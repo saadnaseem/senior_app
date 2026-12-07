@@ -10,6 +10,7 @@ import { notify } from '../lib/hub';
 import { AppError, readBody } from '../lib/http';
 import { requireSession, type AppEnv } from '../lib/session';
 import { doseTaken, dosesFor, findDose } from '../lib/today';
+import { checkEditable } from '../lib/history';
 import { dayMeasurements } from './measurements';
 import { snoozesSince } from '../lib/alerts';
 
@@ -68,6 +69,7 @@ today.post('/doses', async (c) => {
   const t = now().getTime();
   const { dose, date } = await findDose(c.env.DB, circle, body.itemId, body.at, t);
   if (date > careDate(t, circle.time_zone)) throw new AppError('dose_unknown');
+  checkEditable(date, circle, t); // 008 FR-707
 
   let givenAt: string | null = null;
   if (body.status === 'given') {
@@ -123,7 +125,7 @@ today.post('/doses/:id/undo', async (c) => {
       undone_at: string | null;
     }>();
   if (!rec) throw new AppError('record_gone');
-  if (rec.care_date !== careDate(t, circle.time_zone)) throw new AppError('undo_past');
+  checkEditable(rec.care_date, circle, t); // 008 FR-706
   const res = await c.env.DB.prepare(
     'UPDATE dose_record SET undone_at = ?, undone_by = ? WHERE id = ? AND undone_at IS NULL',
   )

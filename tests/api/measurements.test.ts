@@ -74,7 +74,7 @@ describe('CK-42 measurements', () => {
     expect(r.body.error).toMatchObject({ code: 'invalid_input', fields: [field], message });
   });
 
-  it('FR-306: an earlier time today is kept; future or before midnight is refused', async () => {
+  it('FR-306: an earlier time is kept; the future and days before the chart are refused', async () => {
     const { owner } = await circle();
     const ok = await owner.req('POST', '/api/measurements', {
       kind: 'urine',
@@ -82,15 +82,14 @@ describe('CK-42 measurements', () => {
       takenAt: '2026-12-06T01:00:00Z',
     });
     expect(ok.body.takenAt).toBe('2026-12-06T01:00:00.000Z');
-    for (const takenAt of ['2026-12-06T03:00:00Z', '2026-12-05T18:00:00Z']) {
-      expect(
-        (await owner.req('POST', '/api/measurements', { kind: 'urine', volumeMl: 200, takenAt }))
-          .status,
-      ).toBe(400);
-    }
+    const post = async (takenAt: string) =>
+      (await owner.req('POST', '/api/measurements', { kind: 'urine', volumeMl: 200, takenAt })).body
+        .error.code;
+    expect(await post('2026-12-06T03:00:00Z')).toBe('invalid_input'); // future
+    expect(await post('2026-12-05T18:00:00Z')).toBe('day_unknown'); // before the chart started
   });
 
-  it('FR-307: remove hides it, keeps it, only today', async () => {
+  it('FR-307: remove hides it and keeps it; closed after 30 days (008)', async () => {
     const { owner, ayesha, advance } = await circle();
     const m = (await owner.req('POST', '/api/measurements', { kind: 'urine', volumeMl: 300 })).body;
     expect((await ayesha.req('DELETE', `/api/measurements/${m.id}`)).status).toBe(200);
@@ -106,9 +105,9 @@ describe('CK-42 measurements', () => {
 
     const old = (await owner.req('POST', '/api/measurements', { kind: 'urine', volumeMl: 100 }))
       .body;
-    advance(24 * 60 * MIN);
+    advance(31 * 24 * 60 * MIN);
     expect((await owner.req('DELETE', `/api/measurements/${old.id}`)).body.error.code).toBe(
-      'remove_past',
+      'too_old',
     );
   });
 

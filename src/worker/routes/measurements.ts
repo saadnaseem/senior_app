@@ -1,13 +1,14 @@
 import { Hono } from 'hono';
 import { bpProblem, urineProblem, type Measurement } from '../../shared/measurements';
 import { measurementBody } from '../../shared/schemas';
-import { careDate, localToUtc } from '../../shared/tz';
+import { careDate } from '../../shared/tz';
 import { now, nowIso } from '../lib/clock';
 import { isUniqueViolation } from '../lib/db';
 import { AppError, readBody } from '../lib/http';
 import { notify } from '../lib/hub';
 import { requireSession, type AppEnv } from '../lib/session';
 import { doseTaken, findDose } from '../lib/today';
+import { checkEditable } from '../lib/history';
 
 export const measurements = new Hono<AppEnv>();
 measurements.use('*', requireSession);
@@ -60,17 +61,14 @@ measurements.post('/', async (c) => {
   const me = c.get('member');
   const body = await readBody(c, measurementBody);
   const t = now().getTime();
-  const today = careDate(t, circle.time_zone);
-
   const taken = body.takenAt ? Date.parse(body.takenAt) : t;
-  if (
-    Number.isNaN(taken) ||
-    taken > t + 60_000 ||
-    taken < localToUtc(today, '00:00', circle.time_zone)
-  ) {
+  if (Number.isNaN(taken) || taken > t + 60_000) {
     throw new AppError('invalid_input', { fields: ['takenAt'] });
   }
   const takenAt = new Date(Math.min(taken, t)).toISOString();
+  // 008 FR-706: any day in the correction window; the entry counts on the day it was taken.
+  const today = careDate(takenAt, circle.time_zone);
+  checkEditable(today, circle, t);
 
   const id = crypto.randomUUID();
   const ts = nowIso();
@@ -159,9 +157,7 @@ measurements.delete('/:id', async (c) => {
     .bind(c.req.param('id'), circle.id)
     .first<{ care_date: string; removed_at: string | null }>();
   if (!row || row.removed_at) throw new AppError('measurement_gone');
-  if (row.care_date !== careDate(now().getTime(), circle.time_zone)) {
-    throw new AppError('remove_past');
-  }
+  checkEditable(row.care_date, circle, now().getTime()); // 008 FR-706
   const linked = await c.env.DB.prepare(
     'SELECT id FROM dose_record WHERE measurement_id = ? AND undone_at IS NULL',
   )

@@ -1,0 +1,62 @@
+# Requirements — 008-history
+
+> Status: approved · Approved under the owner's standing instruction (D-013), 2026-12-06
+
+## 1. Summary
+A History tab lists every care day from the day the chart started, newest first, each with a
+one-line summary. Opening a day shows its doses, readings and urine total, and a log of everything
+recorded for it, including undone and removed entries. Days in the last 30 can be corrected: mark a
+missed dose given (at the time it was really given) or skipped, undo or change a record, add or
+remove a reading. Nothing is ever deleted; every change shows who made it and when, and entries
+added after the day are marked "added later".
+
+## 2. Links
+JTBD 5; D-018 (30-day correction window). Roadmap Phase 3, feature 008. Needs 003, 004.
+Replaces the "today only" limits of 003 FR-205 (undo) and 004 FR-306/FR-307 (time, remove).
+
+## 3. Functional requirements
+| ID | Requirement | Priority |
+|---|---|---|
+| FR-701 | THE History tab SHALL list care days from today back to the day the chart started, newest first, 30 at a time with "Show older days". | must |
+| FR-702 | Each day in the list SHALL show: doses given, skipped and not marked (out of the day's total; a dose counts as not marked once overdue, D-014), the urine total and the number of BP readings. A day with doses not marked SHALL say so with the overdue colour, an icon and words. | must |
+| FR-703 | WHEN a member opens a past day, THE system SHALL show that day's doses as scheduled on that day (the schedule version in force then), each Given, Skipped or Not marked with who and when, plus BP readings and urine entries with the total. | must |
+| FR-704 | THE day SHALL show a log of everything recorded for it, oldest first: marked given / skipped, undone, reading or urine added / removed, each with who and the date and time it was done. Undone and removed entries stay in the log. | must |
+| FR-705 | An entry recorded after its care day ended SHALL be marked "added later" in the log and on the row. | must |
+| FR-706 | WHILE a day is within the correction window (today and the 30 days before), members SHALL be able to: mark a not-marked dose given at a time they choose (default the dose time) or skipped with a reason; undo a record; change a given time; add a BP reading or urine entry at a time on that day; remove a reading or urine entry. | must |
+| FR-707 | IF a change targets a day older than the window, THE system SHALL refuse it with `too_old` ("Days more than 30 days ago can no longer be changed.") and the day SHALL show as view only. | must |
+| FR-708 | THE system SHALL refuse times in the future, times before the day's midnight, days in the future and days before the chart started. | must |
+| FR-709 | WHEN a correction is saved, open History and Today screens SHALL update (as 003 FR-208). | must |
+| FR-710 | The day view SHALL offer Previous day / Next day, and today's row SHALL open the Today screen. | should |
+
+## 4. Non-functional
+| ID | Requirement | Threshold | Measured by |
+|---|---|---|---|
+| NFR-701 | History list response | one request for 30 days; ≤ 4 D1 queries | code review + API test |
+| NFR-702 | Accessibility | WCAG 2.2 AA | axe |
+
+## 5. Interfaces & data
+```
+GET /api/history?before=YYYY-MM-DD   -> {days: DaySummary[], startDate, editableFrom, more}
+GET /api/history/:date               -> DayBody {date, timeZone, now, editable, doses, bp, urine, urineTotalMl, log}
+POST /api/doses, POST /api/doses/:id/undo, POST/DELETE /api/measurements   (window widened to 30 days)
+```
+DaySummary: date, total, given, skipped, notMarked, urineTotalMl, bpCount.
+LogEntry: at, by, late, and either {kind:'dose', action:'given'|'skipped'|'undone', name, hhmm, givenAt, reason, reading}
+or {kind:'bp'|'urine', action:'added'|'removed', value, takenAt}.
+No new tables: dose_record.undone_* and measurement.removed_* already keep the trail.
+Codes: `too_old` 409, `day_unknown` 404 "That day is not in the care chart." (`undo_past`, `remove_past` retired).
+
+## 6. Edge cases
+| Case | Expected | Req |
+|---|---|---|
+| Item added on the 3rd at 10:00 with an 08:00 dose | the 3rd shows no 08:00 dose (002 FR-109) | FR-703 |
+| Dose time changed on the 5th | days before the 5th show the old time | FR-703 |
+| Item stopped last week | its doses still show on the days it ran | FR-703 |
+| Yesterday's dose marked given today | Given, "added later", log line dated today | FR-705 |
+| Corrected, then undone, then marked again | log shows all three; summary uses the live one | FR-704 |
+| 23:00 insulin given at 00:15 | record it on that day at 23:59 or note it in a skip reason (cross-midnight times out of scope) | FR-706 |
+| Two phones correct the same dose | the second gets 003's `dose_taken` naming who | FR-706 |
+
+## 7. Out of scope
+Editing the reason or reading of an existing entry (undo and re-enter instead), times after the
+care day's midnight, notes on a day, export (010).

@@ -10,7 +10,7 @@ export function Screen({ children, tabs }: { children: ReactNode; tabs?: Tab }) 
   );
 }
 
-type Tab = 'today' | 'schedule' | 'family';
+type Tab = 'today' | 'history' | 'schedule' | 'family';
 
 function Tabs({ current }: { current: Tab }) {
   const tab = (key: Tab, label: string, href: string) => (
@@ -31,9 +31,10 @@ function Tabs({ current }: { current: Tab }) {
   return (
     <nav
       aria-label="Main"
-      className="sticky bottom-0 grid grid-cols-3 border-t-2 border-ink bg-surface pb-[env(safe-area-inset-bottom)]"
+      className="sticky bottom-0 grid grid-cols-4 border-t-2 border-ink bg-surface pb-[env(safe-area-inset-bottom)]"
     >
       {tab('today', 'Today', '/')}
+      {tab('history', 'History', '/history')}
       {tab('schedule', 'Schedule', '/schedule')}
       {tab('family', 'Family', '/family')}
     </nav>

@@ -6,6 +6,7 @@ import { circle } from './routes/circle';
 import { invite } from './routes/invite';
 import { me } from './routes/me';
 import { alerts } from './routes/alerts';
+import { history } from './routes/history';
 import { measurements } from './routes/measurements';
 import { sweep } from './lib/alerts';
 import type { Env } from './env';
@@ -48,6 +49,7 @@ app.route('/api/circle', circle);
 app.route('/api/schedule', schedule);
 app.route('/api/measurements', measurements);
 app.route('/api/alerts', alerts);
+app.route('/api/history', history);
 app.route('/api', today);
 
 // FR-208: live updates. The session is checked here; the hub only holds sockets.

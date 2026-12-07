@@ -111,16 +111,14 @@ describe('CK-32 today and dose records', () => {
     ).toBe(201);
   });
 
-  it('FR-205: undo only on the same care day', async () => {
+  it('FR-205 + 008 FR-707: undo works for 30 days, then the day is closed', async () => {
     const { owner, item, advance } = await circleWithInsulin();
     advance(65 * MIN);
     const at = (await owner.req('GET', '/api/today')).body.doses[0].at;
     const rec = (await owner.req('POST', '/api/doses', { itemId: item.id, at, status: 'given' }))
       .body.record;
-    advance(24 * 60 * MIN);
-    expect((await owner.req('POST', `/api/doses/${rec.id}/undo`)).body.error.code).toBe(
-      'undo_past',
-    );
+    advance(31 * 24 * 60 * MIN);
+    expect((await owner.req('POST', `/api/doses/${rec.id}/undo`)).body.error.code).toBe('too_old');
   });
 
   it('FR-211: given-at can be earlier today, not in the future or before the day', async () => {

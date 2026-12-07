@@ -1,0 +1,95 @@
+// 008-history: past days, the correction window and the day's log.
+import type { Measurement } from './measurements';
+import { addDays } from './tz';
+import { OVERDUE_AFTER_MS, type Dose } from './today';
+
+/** D-018: today and the 30 days before can be corrected. */
+export const CORRECTION_DAYS = 30;
+export const HISTORY_PAGE = 30;
+
+export const editableFrom = (today: string): string => addDays(today, -CORRECTION_DAYS);
+export const isEditable = (date: string, today: string): boolean =>
+  date >= editableFrom(today) && date <= today;
+
+export interface DaySummary {
+  date: string;
+  total: number;
+  given: number;
+  skipped: number;
+  notMarked: number;
+  urineTotalMl: number;
+  bpCount: number;
+}
+
+/** FR-702. A dose with no record counts as not marked once it is overdue (D-014), as on Today. */
+export function summarize(
+  date: string,
+  doses: { at: string; record: { status: 'given' | 'skipped' } | null }[],
+  measurements: Pick<Measurement, 'kind' | 'volumeMl'>[],
+  now: number,
+): DaySummary {
+  let given = 0;
+  let skipped = 0;
+  let notMarked = 0;
+  for (const d of doses) {
+    if (d.record?.status === 'given') given++;
+    else if (d.record?.status === 'skipped') skipped++;
+    else if (Date.parse(d.at) + OVERDUE_AFTER_MS <= now) notMarked++;
+  }
+  return {
+    date,
+    total: doses.length,
+    given,
+    skipped,
+    notMarked,
+    urineTotalMl: measurements
+      .filter((m) => m.kind === 'urine')
+      .reduce((n, m) => n + (m.volumeMl ?? 0), 0),
+    bpCount: measurements.filter((m) => m.kind === 'bp').length,
+  };
+}
+
+interface LogBase {
+  /** When it was done in the app (UTC ISO). */
+  at: string;
+  by: string;
+  /** FR-705: done after the care day ended. */
+  late: boolean;
+}
+
+export type LogEntry =
+  | (LogBase & {
+      kind: 'dose';
+      action: 'given' | 'skipped' | 'undone';
+      name: string;
+      hhmm: string;
+      givenAt: string | null;
+      reason: string | null;
+      reading: string | null;
+    })
+  | (LogBase & {
+      kind: 'bp' | 'urine';
+      action: 'added' | 'removed';
+      value: string;
+      takenAt: string;
+    });
+
+export interface DayBody {
+  date: string;
+  timeZone: string;
+  now: string;
+  editable: boolean;
+  startDate: string;
+  doses: Dose[];
+  bp: Measurement[];
+  urine: Measurement[];
+  urineTotalMl: number;
+  log: LogEntry[];
+}
+
+export interface HistoryBody {
+  days: DaySummary[];
+  startDate: string;
+  editableFrom: string;
+  more: boolean;
+}

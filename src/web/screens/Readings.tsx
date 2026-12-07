@@ -16,9 +16,13 @@ import { PlusIcon } from '../components/icons';
 
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
 
-/** Time field shared by the two sheets (FR-306): Dad's time today, default now. */
-function useTakenAt(zone: string, date: string, now: number) {
-  const [hhmm, setHhmm] = useState(utcToLocal(now, zone).hhmm);
+/**
+ * Time field shared by the two sheets (FR-306): Dad's time on `date`. Default now on today;
+ * on a past day (008) the given time, or empty so the person has to pick.
+ */
+function useTakenAt(zone: string, date: string, now: number, initial?: string) {
+  const here = utcToLocal(now, zone);
+  const [hhmm, setHhmm] = useState(initial ?? (here.date === date ? here.hhmm : ''));
   const iso = (): { error: string; iso?: undefined } | { iso: string; error?: undefined } => {
     if (!hhmm) return { error: 'Pick a time.' };
     const t = localToUtc(date, hhmm, zone);
@@ -55,7 +59,7 @@ export function BpSheet({
   zone: string;
   date: string;
   now: number;
-  dose?: { itemId: string; at: string };
+  dose?: { itemId: string; at: string; hhmm?: string };
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -65,7 +69,8 @@ export function BpSheet({
   const [problem, setProblem] = useState<{ field: string; message: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const time = useTakenAt(zone, date, now);
+  const pastDose = dose?.hhmm && utcToLocal(now, zone).date !== date ? dose.hhmm : undefined;
+  const time = useTakenAt(zone, date, now, pastDose);
   const err = (f: string) => (problem?.field === f ? problem.message : null);
 
   return (
@@ -88,7 +93,7 @@ export function BpSheet({
               diastolic: num(dia),
               pulse: num(pulse),
               takenAt: t.iso,
-              dose,
+              dose: dose && { itemId: dose.itemId, at: dose.at },
             });
             await onSaved();
           } catch (e2) {
@@ -219,12 +224,14 @@ function EntryList({
   zone,
   text,
   label,
+  editable,
   onRemove,
 }: {
   entries: Measurement[];
   zone: string;
   text: (m: Measurement) => string;
   label: string;
+  editable: boolean;
   onRemove: (m: Measurement) => void;
 }) {
   return (
@@ -241,14 +248,16 @@ function EntryList({
             <p className="font-mono text-title font-bold tabular-nums">{text(m)}</p>
             <p className="text-muted">{m.by}</p>
           </div>
-          <Button
-            small
-            variant="ghost"
-            onClick={() => onRemove(m)}
-            aria-label={`Remove ${text(m)} at ${formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}`}
-          >
-            Remove
-          </Button>
+          {editable && (
+            <Button
+              small
+              variant="ghost"
+              onClick={() => onRemove(m)}
+              aria-label={`Remove ${text(m)} at ${formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}`}
+            >
+              Remove
+            </Button>
+          )}
         </li>
       ))}
     </ul>
@@ -265,7 +274,11 @@ export function Readings({
   onAddUrine,
   onChanged,
   onError,
+  day = 'today',
+  editable = true,
 }: {
+  day?: string;
+  editable?: boolean;
   bp: Measurement[];
   urine: Measurement[];
   urineTotalMl: number;
@@ -287,7 +300,7 @@ export function Readings({
     <>
       <section className="mt-8" aria-labelledby="urine-h">
         <h2 id="urine-h" className="text-title font-bold">
-          Urine today
+          Urine {day}
         </h2>
         <p className="mt-1">
           <span className="font-mono text-heading font-extrabold tabular-nums">
@@ -303,18 +316,21 @@ export function Readings({
             zone={zone}
             label="Urine entries"
             text={(m) => `${m.volumeMl} mL`}
+            editable={editable}
             onRemove={(m) => void remove(m)}
           />
         )}
-        <Button variant="ghost" className="mt-3" onClick={onAddUrine}>
-          <PlusIcon />
-          Add urine
-        </Button>
+        {editable && (
+          <Button variant="ghost" className="mt-3" onClick={onAddUrine}>
+            <PlusIcon />
+            Add urine
+          </Button>
+        )}
       </section>
 
       <section className="mt-8" aria-labelledby="bp-h">
         <h2 id="bp-h" className="text-title font-bold">
-          Blood pressure today
+          Blood pressure {day}
         </h2>
         {bp.length === 0 ? (
           <p className="mt-1 text-muted">No readings yet.</p>
@@ -324,13 +340,16 @@ export function Readings({
             zone={zone}
             label="Blood pressure readings"
             text={reading}
+            editable={editable}
             onRemove={(m) => void remove(m)}
           />
         )}
-        <Button variant="ghost" className="mt-3" onClick={onAddBp}>
-          <PlusIcon />
-          Add a reading
-        </Button>
+        {editable && (
+          <Button variant="ghost" className="mt-3" onClick={onAddBp}>
+            <PlusIcon />
+            Add a reading
+          </Button>
+        )}
       </section>
     </>
   );

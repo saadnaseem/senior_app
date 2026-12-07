@@ -18,8 +18,8 @@ JTBD 4; D-006 (each urine volume, app totals), D-016 (BP fields, midnight day), 
 | FR-303 | THE system SHALL show today's urine total (sum of today's entries in Dad's care day) and the entries with time and who. | must |
 | FR-304 | THE system SHALL show today's BP readings with time, values, pulse and who. | must |
 | FR-305 | WHILE a scheduled BP check is open, its row SHALL offer "Record reading" instead of "Given"; saving the reading SHALL mark that dose given at the reading's time and show the values on the row. | must |
-| FR-306 | WHEN recording, a member MAY set an earlier time today (default now; not in the future; not before Dad's midnight). | should |
-| FR-307 | WHEN a member removes an entry recorded today, THE system SHALL hide it and update the total, keeping the entry in history with who removed it. | must |
+| FR-306 | WHEN recording, a member MAY set an earlier time today (default now; not in the future; not before Dad's midnight). (008 FR-706 allows times on any day in the 30-day window.) | should |
+| FR-307 | WHEN a member removes an entry recorded today, THE system SHALL hide it and update the total, keeping the entry in history with who removed it. (008 FR-706: any day in the 30-day window.) | must |
 | FR-308 | THE system SHALL refuse out-of-range or malformed values with a field-specific message. | must |
 | FR-309 | THE system SHALL NOT label readings or totals as high, low, normal or abnormal. | must |
 | FR-310 | WHEN an entry is saved or removed, open Today screens SHALL update (as 003 FR-208). | must |
@@ -42,7 +42,7 @@ GET    /api/today          + {bp: Measurement[], urine: Measurement[], urineTota
 | measurement | id, circle_id, kind, systolic, diastolic, pulse, volume_ml, taken_at, care_date, recorded_by, recorded_at, removed_at, removed_by |
 | dose_record | + measurement_id |
 
-Codes: `measurement_gone` 409 "That entry was already removed.", `remove_past` 409 "Past days are changed from History.", plus 003's `dose_taken` / `dose_unknown`.
+Codes: `measurement_gone` 409 "That entry was already removed.", `remove_past` (retired by 008: days in the 30-day window can be changed, older ones get `too_old`), plus 003's `dose_taken` / `dose_unknown`.
 
 ## 6. Edge cases
 | Case | Expected | Req |

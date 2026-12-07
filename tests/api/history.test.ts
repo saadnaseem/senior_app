@@ -1,0 +1,214 @@
+import { describe, expect, it } from 'vitest';
+import { DAY, MIN, Phone, freezeClock, joinAs, setupCircle } from './helpers';
+
+// Dad is in Asia/Karachi (UTC+5). The chart starts 6 Dec at 07:00 there (02:00Z).
+const START = Date.parse('2026-12-06T02:00:00Z');
+
+async function twoDays() {
+  const advance = freezeClock(START);
+  const c = await setupCircle();
+  const item = (
+    await c.owner.req('POST', '/api/schedule', {
+      kind: 'insulin',
+      name: 'Insulin',
+      times: ['08:00', '20:00'],
+    })
+  ).body;
+  const ayesha = new Phone('203.0.113.2');
+  await joinAs(ayesha, c.token, { newName: 'Ayesha' });
+
+  // 6 Dec: 08:00 given at 08:05, two urine entries, 20:00 left open.
+  advance(65 * MIN);
+  const morning = (await c.owner.req('GET', '/api/today')).body.doses[0];
+  await c.owner.req('POST', '/api/doses', { itemId: item.id, at: morning.at, status: 'given' });
+  await c.owner.req('POST', '/api/measurements', { kind: 'urine', volumeMl: 300 });
+  await ayesha.req('POST', '/api/measurements', { kind: 'urine', volumeMl: 200 });
+
+  // Now 7 Dec, 10:00 in Karachi.
+  advance(DAY + 2 * 60 * MIN - 5 * MIN);
+  return { ...c, item, ayesha, advance };
+}
+
+const day = async (p: Phone, date: string) => (await p.req('GET', `/api/history/${date}`)).body;
+
+describe('CK-82 history list and day view', () => {
+  it('FR-701/FR-702: days newest first with counts and urine totals', async () => {
+    const { owner } = await twoDays();
+    const r = await owner.req('GET', '/api/history');
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({
+      startDate: '2026-12-06',
+      editableFrom: '2026-11-07',
+      more: false,
+    });
+    expect(r.body.days).toEqual([
+      {
+        date: '2026-12-07',
+        total: 2,
+        given: 0,
+        skipped: 0,
+        notMarked: 1,
+        urineTotalMl: 0,
+        bpCount: 0,
+      },
+      {
+        date: '2026-12-06',
+        total: 2,
+        given: 1,
+        skipped: 0,
+        notMarked: 1,
+        urineTotalMl: 500,
+        bpCount: 0,
+      },
+    ]);
+  });
+
+  it('FR-703/FR-704: a past day shows its doses, readings and log', async () => {
+    const { owner } = await twoDays();
+    // FR-703: an item added today does not appear on yesterday.
+    await owner.req('POST', '/api/schedule', { kind: 'medicine', name: 'Pills', times: ['11:00'] });
+    const d = await day(owner, '2026-12-06');
+    expect(d).toMatchObject({ date: '2026-12-06', editable: true, urineTotalMl: 500 });
+    expect(d.doses.map((x: { hhmm: string; state: string }) => [x.hhmm, x.state])).toEqual([
+      ['08:00', 'given'],
+      ['20:00', 'overdue'],
+    ]);
+    expect(
+      d.log.map((e: { action: string; by: string; late: boolean }) => [e.action, e.by, e.late]),
+    ).toEqual([
+      ['given', 'Omar', false],
+      ['added', 'Omar', false],
+      ['added', 'Ayesha', false],
+    ]);
+    expect(d.log[0]).toMatchObject({ kind: 'dose', name: 'Insulin', hhmm: '08:00' });
+    expect(d.log[1]).toMatchObject({ kind: 'urine', value: '300 mL' });
+    expect((await day(owner, '2026-12-07')).doses).toHaveLength(3);
+  });
+
+  it('FR-708: days before the chart, in the future or not real are unknown', async () => {
+    const { owner } = await twoDays();
+    for (const date of ['2026-12-05', '2026-12-08', '2026-02-30', 'yesterday']) {
+      const r = await owner.req('GET', `/api/history/${date}`);
+      expect(r.status).toBe(404);
+      expect(r.body.error.code).toBe('day_unknown');
+    }
+  });
+
+  it('FR-701: 30 days a page, then "show older"', async () => {
+    const { owner, advance } = await twoDays();
+    advance(31 * DAY); // 7 Jan: 33 days of chart
+    const first = (await owner.req('GET', '/api/history')).body;
+    expect(first.days).toHaveLength(30);
+    expect(first.days[0].date).toBe('2027-01-07');
+    expect(first.more).toBe(true);
+    const second = (await owner.req('GET', `/api/history?before=${first.days.at(-1).date}`)).body;
+    expect(second.days.map((d: { date: string }) => d.date)).toEqual([
+      '2026-12-08',
+      '2026-12-07',
+      '2026-12-06',
+    ]);
+    expect(second.more).toBe(false);
+    expect((await owner.req('GET', '/api/history?before=soon')).status).toBe(400);
+  });
+});
+
+describe('CK-82 corrections', () => {
+  it('FR-705/FR-706: mark yesterday’s missed dose given at the real time; it is marked added later', async () => {
+    const { ayesha, item } = await twoDays();
+    const evening = (await day(ayesha, '2026-12-06')).doses[1];
+    const r = await ayesha.req('POST', '/api/doses', {
+      itemId: item.id,
+      at: evening.at,
+      status: 'given',
+      givenAt: '2026-12-06T15:10:00Z', // 20:10 Karachi
+    });
+    expect(r.status).toBe(201);
+    expect(r.body.record).toMatchObject({ by: 'Ayesha', givenAt: '2026-12-06T15:10:00.000Z' });
+    const d = await day(ayesha, '2026-12-06');
+    expect(d.doses[1].state).toBe('given');
+    expect(d.log.at(-1)).toMatchObject({ action: 'given', by: 'Ayesha', late: true });
+    const list = (await ayesha.req('GET', '/api/history')).body.days;
+    expect(list[1]).toMatchObject({ given: 2, notMarked: 0 });
+  });
+
+  it('FR-706: skip with a reason; undo; the log keeps every step', async () => {
+    const { owner, ayesha, item } = await twoDays();
+    const evening = (await day(owner, '2026-12-06')).doses[1];
+    const s = await ayesha.req('POST', '/api/doses', {
+      itemId: item.id,
+      at: evening.at,
+      status: 'skipped',
+      reason: 'Dad refused',
+    });
+    expect(s.status).toBe(201);
+    expect((await owner.req('POST', `/api/doses/${s.body.record.id}/undo`)).status).toBe(200);
+    const d = await day(owner, '2026-12-06');
+    expect(d.doses[1].record).toBeNull();
+    expect(d.log.slice(-2)).toMatchObject([
+      { action: 'skipped', by: 'Ayesha', reason: 'Dad refused', late: true },
+      { action: 'undone', by: 'Omar', late: true },
+    ]);
+  });
+
+  it('FR-706: add and remove readings on a past day', async () => {
+    const { owner, advance } = await twoDays();
+    const add = await owner.req('POST', '/api/measurements', {
+      kind: 'urine',
+      volumeMl: 150,
+      takenAt: '2026-12-06T16:00:00Z', // 21:00 on 6 Dec in Karachi
+    });
+    expect(add.status).toBe(201);
+    let d = await day(owner, '2026-12-06');
+    expect(d.urineTotalMl).toBe(650);
+    expect((await owner.req('GET', '/api/today')).body.urineTotalMl).toBe(0);
+    advance(MIN);
+    expect((await owner.req('DELETE', `/api/measurements/${d.urine[0].id}`)).status).toBe(200);
+    d = await day(owner, '2026-12-06');
+    expect(d.urineTotalMl).toBe(350);
+    expect(d.log.slice(-2)).toMatchObject([
+      { kind: 'urine', action: 'added', value: '150 mL', late: true },
+      { kind: 'urine', action: 'removed', value: '300 mL', by: 'Omar', late: true },
+    ]);
+  });
+
+  it('FR-708: a given time before the day’s midnight or in the future is refused', async () => {
+    const { owner, item } = await twoDays();
+    const evening = (await day(owner, '2026-12-06')).doses[1];
+    for (const givenAt of ['2026-12-05T18:59:00Z', '2026-12-07T06:00:00Z']) {
+      const r = await owner.req('POST', '/api/doses', {
+        itemId: item.id,
+        at: evening.at,
+        status: 'given',
+        givenAt,
+      });
+      expect(r.status).toBe(400);
+    }
+  });
+
+  it('FR-707: after 30 days the day is view only and changes are refused', async () => {
+    const { owner, item, advance } = await twoDays();
+    const before = await day(owner, '2026-12-06');
+    advance(30 * DAY); // 6 Jan: 6 Dec is 31 days back
+    const d = await day(owner, '2026-12-06');
+    expect(d.editable).toBe(false);
+    expect(d.log).toHaveLength(3);
+    const dose = await owner.req('POST', '/api/doses', {
+      itemId: item.id,
+      at: before.doses[1].at,
+      status: 'skipped',
+    });
+    expect(dose.status).toBe(409);
+    expect(dose.body.error).toMatchObject({
+      code: 'too_old',
+      message: 'Days more than 30 days ago can no longer be changed.',
+    });
+    const add = await owner.req('POST', '/api/measurements', {
+      kind: 'urine',
+      volumeMl: 100,
+      takenAt: '2026-12-06T16:00:00Z',
+    });
+    expect(add.body.error.code).toBe('too_old');
+    // 7 Dec is exactly 30 days back: still open.
+    expect((await day(owner, '2026-12-07')).editable).toBe(true);
+  });
+});

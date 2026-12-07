@@ -1,0 +1,27 @@
+# Validation — 008-history
+
+> Status: approved under D-013, 2026-12-06 · Results filled 2026-12-06 (all passing)
+> The e2e chart starts on the day of the run, so past-day corrections are proven in the API tests.
+
+| ID | Check | Verdict | Evidence |
+|---|---|---|---|
+| FR-701 | CK-82, CK-84 | ✅ | newest first; 33 days → pages of 30 + 3, `more` flag; e2e list |
+| FR-702 | CK-81, CK-82, CK-84 | ✅ | given / skipped / not marked counts, urine total, BP count; future doses not counted |
+| FR-703 | CK-82 | ✅ | past day shows the doses scheduled then; an item added later is not on it |
+| FR-704 | CK-82, CK-84 | ✅ | log has given, skipped, undone, added, removed with who; e2e log visible |
+| FR-705 | CK-81, CK-82 | ✅ | corrections made the next day are `late`; same-day entries are not |
+| FR-706 | CK-82 | ✅ | mark given at 20:10 yesterday, skip with reason, undo, add and remove urine on a past day |
+| FR-707 | CK-82 | ✅ | 31 days back: view only, dose and reading refused with `too_old`; 30 days back still open; 003/004 tests updated |
+| FR-708 | CK-82, CK-84 | ✅ | before midnight / future given time refused; days before the chart, future and invalid dates 404 |
+| FR-709 | OS-82 | ✅ | the widened routes are the existing ones, which call `notify` after writes |
+| FR-710 | CK-84 | ✅ | today's row opens Today; Previous day disabled on the first day |
+| NFR-701 | OS-81 | ✅ | `summaries()` runs 3 queries for a page |
+| NFR-702 | CK-84 | ✅ | axe 0 serious on history and day |
+
+| Check | Proves | File |
+|---|---|---|
+| CK-81 | window, summary counts | tests/unit/history.test.ts |
+| CK-82 | list, day, log, corrections in and out of the window, unknown days, paging | tests/api/history.test.ts |
+| CK-84 | e2e: History tab, today's summary, day view and log, unknown day, axe | tests/e2e/history.spec.ts |
+| OS-81 | review: list built from 3 queries | src/worker/lib/history.ts |
+| OS-82 | review: corrections reuse routes that notify | src/worker/routes/{today,measurements}.ts |

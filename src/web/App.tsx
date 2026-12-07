@@ -7,7 +7,9 @@ import { Screen } from './components/Screen';
 import { navigate, useLocation } from './router';
 import { Alerts } from './screens/Alerts';
 import { Changes } from './screens/Changes';
+import { Day } from './screens/Day';
 import { Family } from './screens/Family';
+import { History } from './screens/History';
 import { Invite } from './screens/Invite';
 import { ItemForm } from './screens/ItemForm';
 import { Join } from './screens/Join';
@@ -65,6 +67,7 @@ export function App() {
 
   const itemPath = path.match(/^\/schedule\/([0-9a-f-]{36})$/);
   const join = path.match(/^\/join\/([^/]+)\/?$/);
+  const dayPath = path.match(/^\/history\/(\d{4}-\d{2}-\d{2})$/);
 
   if (boot.kind === 'loading') return <Screen>{null}</Screen>;
   if (boot.kind === 'error')
@@ -90,6 +93,8 @@ export function App() {
   if (path === '/family') screen = <Family />;
   else if (path === '/invite') screen = <Invite />;
   else if (path === '/alerts') screen = <Alerts />;
+  else if (path === '/history') screen = <History />;
+  else if (dayPath) screen = <Day key={dayPath[1]} date={dayPath[1]!} />;
   else if (path === '/schedule') screen = <Schedule />;
   else if (path === '/schedule/new') screen = <ItemForm key="new" />;
   else if (path === '/schedule/changes') screen = <Changes />;

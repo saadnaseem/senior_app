@@ -21,6 +21,7 @@ import { pushState } from '../push';
 import { BpSheet, Readings, UrineSheet } from './Readings';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
+import { longDate } from '../format';
 
 const QUICK_REASONS = ['Dad refused', 'Doctor said to hold it', 'Not needed today'];
 
@@ -281,16 +282,6 @@ export function Today() {
   );
 }
 
-function longDate(date: string): string {
-  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-  });
-}
-
 const BAND_STYLE: Record<Band['tone'], string> = {
   overdue: 'bg-over text-white',
   due: 'bg-due text-[#14201b]',
@@ -315,7 +306,7 @@ function StatusBand({ band }: { band: Band }) {
   );
 }
 
-function Chip({ dose }: { dose: Dose }) {
+export function Chip({ dose, past = false }: { dose: Dose; past?: boolean }) {
   switch (dose.state) {
     case 'given':
       return (
@@ -332,7 +323,7 @@ function Chip({ dose }: { dose: Dose }) {
     case 'overdue':
       return (
         <span className="inline-flex items-center gap-1.5 rounded-lg bg-over px-2 font-bold text-white">
-          <AlertIcon /> Overdue
+          <AlertIcon /> {past ? 'Not marked' : 'Overdue'}
         </span>
       );
     case 'due':
@@ -504,7 +495,7 @@ function DoseRow({
   );
 }
 
-function SkipSheet({
+export function SkipSheet({
   dose,
   pending,
   onClose,
@@ -548,8 +539,9 @@ function SkipSheet({
   );
 }
 
-function TimeSheet({
+export function TimeSheet({
   dad,
+  dayText = 'today',
   dose,
   zone,
   date,
@@ -566,13 +558,18 @@ function TimeSheet({
   pending: boolean;
   onClose: () => void;
   onSave: (iso: string) => void;
+  dayText?: string;
 }) {
-  const current = dose.record?.givenAt ?? new Date(now).toISOString();
+  // A past day (008) defaults to the dose's own time; today defaults to now.
+  const current =
+    dose.record?.givenAt ?? (dayText === 'today' ? new Date(now).toISOString() : dose.at);
   const [hhmm, setHhmm] = useState(utcToLocal(current, zone).hhmm);
   const [error, setError] = useState<string | null>(null);
   return (
     <Sheet title={`When was ${dose.name} given?`} onClose={onClose}>
-      <p className="mt-2 text-muted">{dad}'s time, today.</p>
+      <p className="mt-2 text-muted">
+        {dad}'s time, {dayText}.
+      </p>
       <label className="mt-5 block font-bold" htmlFor="given-at">
         Given at
       </label>

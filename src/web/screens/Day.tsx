@@ -1,0 +1,363 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { DayBody, LogEntry } from '../../shared/history';
+import type { Dose } from '../../shared/today';
+import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
+import { ApiFailure, api, messageOf } from '../api';
+import { Button } from '../components/Button';
+import { Message } from '../components/Message';
+import { Screen } from '../components/Screen';
+import { longDate, shortDate } from '../format';
+import { useLive } from '../live';
+import { navigate, useTitle } from '../router';
+import { useSession } from '../session';
+import { BpSheet, Readings, UrineSheet } from './Readings';
+import { Chip, SkipSheet, TimeSheet } from './Today';
+
+type Sheet =
+  | { kind: 'skip'; dose: Dose }
+  | { kind: 'time'; dose: Dose }
+  | { kind: 'bp'; dose?: Dose }
+  | { kind: 'urine' }
+  | null;
+
+/** One past care day: FR-703 – FR-710. */
+export function Day({ date }: { date: string }) {
+  useTitle(shortDate(date));
+  const { me } = useSession();
+  const dad = me.circle.recipientName;
+  const [data, setData] = useState<DayBody | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const body = await api<DayBody>('GET', `/api/history/${date}`);
+      setOffset(Date.parse(body.now) - Date.now());
+      setData(body);
+      setError(null);
+    } catch (err) {
+      setError(messageOf(err));
+      if (err instanceof ApiFailure && err.code === 'day_unknown') setData(null);
+    }
+  }, [date]);
+  useEffect(() => {
+    setData(null);
+    setNotice(null);
+    void load();
+  }, [load]);
+  useLive(load);
+
+  const now = Date.now() + offset;
+  const zone = data?.timeZone ?? me.circle.timeZone;
+  const today = careDate(now, zone);
+  const key = (d: Dose) => `${d.itemId}|${d.at}`;
+  const on = `on ${shortDate(date)}`;
+  const go = (d: string) => navigate(d >= today ? '/' : `/history/${d}`);
+
+  async function act(dose: Dose, fn: () => Promise<unknown>, done?: string) {
+    setBusy(key(dose));
+    setNotice(null);
+    try {
+      await fn();
+      setSheet(null);
+      if (done) setNotice(done);
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      await load();
+      setBusy(null);
+    }
+  }
+  const mark = (dose: Dose, body: object) =>
+    act(dose, () => api('POST', '/api/doses', { itemId: dose.itemId, at: dose.at, ...body }));
+  const undo = (dose: Dose) =>
+    act(
+      dose,
+      () => api('POST', `/api/doses/${dose.record!.id}/undo`),
+      `${dose.name} ${formatHHMM(dose.hhmm)} is open again.`,
+    );
+  const changeTime = (dose: Dose, givenAt: string) =>
+    act(dose, async () => {
+      if (dose.record) await api('POST', `/api/doses/${dose.record.id}/undo`);
+      await api('POST', '/api/doses', {
+        itemId: dose.itemId,
+        at: dose.at,
+        status: 'given',
+        givenAt,
+      });
+    });
+
+  return (
+    <Screen tabs="history">
+      <button
+        type="button"
+        onClick={() => navigate('/history')}
+        className="min-h-12 font-bold text-link underline"
+      >
+        Back to History
+      </button>
+      <header className="mt-2">
+        <h1 className="text-heading font-extrabold tracking-tight">{longDate(date)}</h1>
+        <p className="mt-1 text-muted">{dad}</p>
+      </header>
+      <nav aria-label="Days" className="mt-4 grid grid-cols-2 gap-3">
+        <Button
+          small
+          variant="ghost"
+          disabled={!data || date <= data.startDate}
+          onClick={() => go(addDays(date, -1))}
+        >
+          Previous day
+        </Button>
+        <Button small variant="ghost" onClick={() => go(addDays(date, 1))}>
+          {addDays(date, 1) >= today ? 'Today' : 'Next day'}
+        </Button>
+      </nav>
+      {error && <Message tone="error">{error}</Message>}
+      {notice && <Message tone="success">{notice}</Message>}
+      {data && !data.editable && <Message>Days more than 30 days ago are view only.</Message>}
+
+      {data && data.doses.length === 0 && (
+        <p className="mt-6 text-muted">Nothing was on the schedule this day.</p>
+      )}
+      {data && data.doses.length > 0 && (
+        <ul className="-mx-5 mt-4 border-t border-line" aria-label="Doses this day">
+          {data.doses.map((d) => (
+            <li key={key(d)} className="border-b border-line px-5 py-3">
+              <PastDoseRow
+                dose={d}
+                date={date}
+                zone={zone}
+                now={now}
+                editable={data.editable}
+                busy={busy === key(d)}
+                onGiven={() =>
+                  d.kind === 'bp'
+                    ? setSheet({ kind: 'bp', dose: d })
+                    : setSheet({ kind: 'time', dose: d })
+                }
+                onSkip={() => setSheet({ kind: 'skip', dose: d })}
+                onUndo={() => void undo(d)}
+                onChangeTime={() => setSheet({ kind: 'time', dose: d })}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {data && (
+        <Readings
+          day={on}
+          editable={data.editable}
+          bp={data.bp}
+          urine={data.urine}
+          urineTotalMl={data.urineTotalMl}
+          zone={zone}
+          onAddBp={() => setSheet({ kind: 'bp' })}
+          onAddUrine={() => setSheet({ kind: 'urine' })}
+          onChanged={load}
+          onError={setError}
+        />
+      )}
+
+      {data && <Log entries={data.log} date={date} zone={zone} />}
+
+      {sheet?.kind === 'bp' && (
+        <BpSheet
+          title={
+            sheet.dose ? `${sheet.dose.name} ${formatHHMM(sheet.dose.hhmm)}` : `Add a reading ${on}`
+          }
+          zone={zone}
+          date={date}
+          now={now}
+          dose={
+            sheet.dose
+              ? { itemId: sheet.dose.itemId, at: sheet.dose.at, hhmm: sheet.dose.hhmm }
+              : undefined
+          }
+          onClose={() => setSheet(null)}
+          onSaved={async () => {
+            setSheet(null);
+            await load();
+          }}
+        />
+      )}
+      {sheet?.kind === 'urine' && (
+        <UrineSheet
+          zone={zone}
+          date={date}
+          now={now}
+          onClose={() => setSheet(null)}
+          onSaved={async () => {
+            setSheet(null);
+            await load();
+          }}
+        />
+      )}
+      {sheet?.kind === 'skip' && (
+        <SkipSheet
+          dose={sheet.dose}
+          pending={busy === key(sheet.dose)}
+          onClose={() => setSheet(null)}
+          onSkip={(reason) => void mark(sheet.dose, { status: 'skipped', reason })}
+        />
+      )}
+      {sheet?.kind === 'time' && (
+        <TimeSheet
+          dad={dad}
+          dayText={on}
+          dose={sheet.dose}
+          zone={zone}
+          date={date}
+          now={now}
+          pending={busy === key(sheet.dose)}
+          onClose={() => setSheet(null)}
+          onSave={(iso) =>
+            void (sheet.dose.record
+              ? changeTime(sheet.dose, iso)
+              : mark(sheet.dose, { status: 'given', givenAt: iso }))
+          }
+        />
+      )}
+    </Screen>
+  );
+}
+
+function PastDoseRow({
+  dose,
+  date,
+  zone,
+  now,
+  editable,
+  busy,
+  onGiven,
+  onSkip,
+  onUndo,
+  onChangeTime,
+}: {
+  dose: Dose;
+  date: string;
+  zone: string;
+  now: number;
+  editable: boolean;
+  busy: boolean;
+  onGiven: () => void;
+  onSkip: () => void;
+  onUndo: () => void;
+  onChangeTime: () => void;
+}) {
+  const r = dose.record;
+  const clock = (iso: string) => formatHHMM(utcToLocal(iso, zone).hhmm);
+  const label = `${dose.name} ${formatHHMM(dose.hhmm)}`;
+  const late = r && careDate(r.at, zone) > date;
+  const open = !r && Date.parse(dose.at) <= now;
+  return (
+    <div className="flex gap-4">
+      <p className="w-[6.5rem] shrink-0 pt-0.5 font-mono text-title font-bold tabular-nums">
+        {formatHHMM(dose.hhmm)}
+      </p>
+      <div className="min-w-0 flex-1">
+        <p className="text-title font-bold break-words">{dose.name}</p>
+        {dose.doseText && <p className="break-words text-muted">{dose.doseText}</p>}
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <Chip dose={dose} past />
+          {r && (
+            <span className="text-muted">
+              {r.by} · {clock(r.givenAt ?? r.at)}
+            </span>
+          )}
+          {late && <span className="font-bold text-muted">Added later</span>}
+        </p>
+        {r?.reason && <p className="mt-1 break-words text-muted">“{r.reason}”</p>}
+        {r?.reading && (
+          <p className="mt-1 font-mono text-title font-bold tabular-nums">{r.reading}</p>
+        )}
+        {editable && r && (
+          <div className="mt-2 flex flex-wrap gap-3">
+            <Button
+              small
+              variant="ghost"
+              onClick={onUndo}
+              pendingLabel={busy && 'Undoing…'}
+              aria-label={`Undo ${label}`}
+            >
+              Undo
+            </Button>
+            {r.status === 'given' && !r.reading && (
+              <Button
+                small
+                variant="ghost"
+                onClick={onChangeTime}
+                disabled={busy}
+                aria-label={`Change time for ${label}`}
+              >
+                Change time
+              </Button>
+            )}
+          </div>
+        )}
+        {editable && open && (
+          <div className="mt-2 flex flex-wrap gap-3">
+            <Button small onClick={onGiven} disabled={busy} aria-label={`Mark given: ${label}`}>
+              {dose.kind === 'bp' ? 'Record reading' : 'Mark given'}
+            </Button>
+            <Button
+              small
+              variant="ghost"
+              onClick={onSkip}
+              disabled={busy}
+              aria-label={`Skip ${label}`}
+            >
+              Skip
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function logText(e: LogEntry, zone: string): string {
+  const t = (iso: string) => formatHHMM(utcToLocal(iso, zone).hhmm);
+  if (e.kind === 'dose') {
+    const what = `${e.name} ${formatHHMM(e.hhmm)}`;
+    if (e.action === 'undone') return `Undid ${what}`;
+    if (e.action === 'skipped') return `Skipped ${what}${e.reason ? ` (“${e.reason}”)` : ''}`;
+    return `Marked ${what} given${e.givenAt ? ` at ${t(e.givenAt)}` : ''}${e.reading ? `: ${e.reading}` : ''}`;
+  }
+  const thing = e.kind === 'bp' ? 'BP' : 'urine';
+  return `${e.action === 'added' ? 'Added' : 'Removed'} ${thing} ${e.value} at ${t(e.takenAt)}`;
+}
+
+/** FR-704, FR-705. */
+function Log({ entries, date, zone }: { entries: LogEntry[]; date: string; zone: string }) {
+  return (
+    <section className="mt-8" aria-labelledby="log-h">
+      <h2 id="log-h" className="text-title font-bold">
+        Everything recorded this day
+      </h2>
+      {entries.length === 0 ? (
+        <p className="mt-1 text-muted">Nothing was recorded.</p>
+      ) : (
+        <ol className="-mx-5 mt-2 border-t border-line" aria-label="Log">
+          {entries.map((e, i) => {
+            const when = utcToLocal(e.at, zone);
+            return (
+              <li key={i} className="border-b border-line px-5 py-3">
+                <p className="break-words">{logText(e, zone)}</p>
+                <p className="text-muted">
+                  {e.by} · {when.date === date ? '' : `${shortDate(when.date)}, `}
+                  {formatHHMM(when.hhmm)}
+                  {e.late && <span className="font-bold"> · Added later</span>}
+                </p>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}

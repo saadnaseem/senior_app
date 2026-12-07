@@ -30,3 +30,28 @@ export function ago(iso: string, now: Date = new Date()): string {
   if (days < 30) return `${days} days ago`;
   return new Date(iso).toLocaleDateString('en', { day: 'numeric', month: 'short' });
 }
+
+const utcDate = (date: string) => {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d));
+};
+
+/** "Sunday, December 6" for a care date. */
+export function longDate(date: string): string {
+  return utcDate(date).toLocaleDateString('en', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  });
+}
+
+/** "Sun 6 Dec" for a care date. */
+export function shortDate(date: string): string {
+  return utcDate(date).toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+}

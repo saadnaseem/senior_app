@@ -20,7 +20,7 @@ JTBD 1–2; principle "I can see in one second if Dad is OK"; D-005, D-014, D-01
 | FR-202 | THE system SHALL give each dose one status: *later* before its time, *due* from its time until 30 minutes after, *overdue* after that, or *given* / *skipped* once recorded. | must |
 | FR-203 | WHEN a member taps "Given" on an open dose, THE system SHALL record it as given by that member at that moment and show "Given · {name} · {time}". | must |
 | FR-204 | WHEN a member taps "Skip", THE system SHALL ask for an optional reason (≤ 80 chars) and record the dose as skipped with who, when and why. | must |
-| FR-205 | WHEN a member taps "Undo" on a given or skipped dose recorded today, THE system SHALL reopen the dose, keeping the undone record for history. | must |
+| FR-205 | WHEN a member taps "Undo" on a given or skipped dose recorded today, THE system SHALL reopen the dose, keeping the undone record for history. (008 FR-706 widens this to the 30-day window.) | must |
 | FR-206 | IF a dose was already recorded by someone else THEN THE system SHALL refuse a second record and show who recorded it. | must |
 | FR-207 | THE system SHALL show a full-width status band: red naming the overdue dose(s); else amber naming the due dose(s); else green "All done so far today" with the next dose. | must |
 | FR-208 | WHEN any member records or undoes a dose, every open Today screen SHALL show the change within 3 seconds without a reload. | must |
