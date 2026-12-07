@@ -13,7 +13,7 @@
     {
       "binding": "DB",
       "database_name": "dads-care-chart",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "c7251f30-5a3c-446f-bd06-0bd1f2a42d1d",
       "migrations_dir": "migrations"
     }
   ],

@@ -26,10 +26,16 @@ npm run typecheck && npm run lint && npm test
 npm run e2e
 ```
 
-## Deploying (not done yet)
+## Deploying
 
-Needs a Cloudflare account: create the D1 database (`wrangler d1 create dads-care-chart`), put its id in
-`wrangler.jsonc`, set `SETUP_CODE` and `SESSION_SECRET` with `wrangler secret put`, then `npm run deploy`.
+Live at https://dads-care-chart.saad455.workers.dev (D1 database `dads-care-chart`, id in `wrangler.jsonc`).
+
+- Update: `npm run deploy` (builds, applies new migrations to the remote database, deploys).
+- Secrets are set with `npx wrangler secret put NAME` from this folder, on Node 22.12+
+  (`source scripts/use-node.sh` first if `node -v` is older). `SETUP_CODE` and `SESSION_SECRET` are required;
+  setup is refused until `SETUP_CODE` is set. Secrets apply at once, with no redeploy.
+- New install elsewhere: `wrangler d1 create dads-care-chart`, put the id in `wrangler.jsonc`, set the
+  secrets, then `npm run deploy`.
 
 ### Alerts (optional, but they are the point)
 
