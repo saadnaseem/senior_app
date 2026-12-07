@@ -98,6 +98,42 @@ describe('CK-52 sweep: remind, escalate, repeat, stop', () => {
     expect((await run()).sent).toBe(0);
   });
 
+  it('012 FR-1102/FR-1103: a timed Other item reminds like a medicine; its entry quiets it; untimed never rings', async () => {
+    const { calls, run, to, owner, item, dose } = await circle();
+    const sugar = (
+      await owner.req('POST', '/api/schedule', {
+        kind: 'custom',
+        name: 'Blood sugar',
+        unit: 'mg/dL',
+        times: ['08:30'],
+      })
+    ).body;
+    await owner.req('POST', '/api/schedule', { kind: 'custom', name: 'Water', times: [] });
+    to(60);
+    await owner.req('POST', '/api/doses', {
+      itemId: item.id,
+      at: (await dose()).at,
+      status: 'given',
+    });
+    calls.length = 0;
+    to(90); // 08:30
+    expect(await run()).toMatchObject({ sent: 1, telegram: 1 });
+    expect(telegram(calls)[0]!.body).toContain('Dad: Blood sugar 8:30 AM is due now.');
+    const sugarDose = (await owner.req('GET', '/api/today')).body.doses.find(
+      (d: { itemId: string }) => d.itemId === sugar.id,
+    );
+    await owner.req('POST', '/api/measurements', {
+      kind: 'custom',
+      itemId: sugar.id,
+      value: 120,
+      dose: { itemId: sugar.id, at: sugarDose.at },
+    });
+    for (const m of [120, 150, 240, 600]) {
+      to(m);
+      expect((await run()).sent).toBe(0);
+    }
+  });
+
   it('FR-402: repeats every 15 min, stops after 2 hours', async () => {
     const { run, to, calls } = await circle();
     const sends: number[] = [];

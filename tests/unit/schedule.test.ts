@@ -23,6 +23,7 @@ const v = (
   name: 'Insulin',
   doseText: null,
   usualBy: null,
+  unit: null,
   times,
 });
 const hhmms = (versions: ItemVersion[], date: string) =>
@@ -97,7 +98,13 @@ describe('CK-22 schedule rules', () => {
   });
 
   it('FR-107: diff lists only changed fields', () => {
-    const a = { name: 'Insulin', doseText: '10 units', usualBy: null, times: ['08:00', '20:00'] };
+    const a = {
+      name: 'Insulin',
+      doseText: '10 units',
+      usualBy: null,
+      unit: null,
+      times: ['08:00', '20:00'],
+    };
     expect(diffVersions(a, { ...a, times: ['08:00', '21:00'] })).toEqual([
       { field: 'times', before: ['08:00', '20:00'], after: ['08:00', '21:00'] },
     ]);

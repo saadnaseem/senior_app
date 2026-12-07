@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { nameProblem, validateName } from '../../shared/names';
 import {
   DEFAULT_NAME,
@@ -7,13 +7,14 @@ import {
   ITEM_NAME_MAX,
   KIND_LABEL,
   MAX_TIMES,
+  UNIT_MAX,
   USUAL_BY_MAX,
   dropsToday,
   todayChange,
   type ItemKind,
 } from '../../shared/schedule';
 import { formatHHMM } from '../../shared/tz';
-import type { ScheduleItem } from '../../shared/types';
+import type { ScheduleItem, TodayBody } from '../../shared/types';
 import { ApiFailure, api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
@@ -31,6 +32,7 @@ interface Draft {
   times: string[];
   doseText: string;
   usualBy: string;
+  unit: string;
 }
 
 const fromItem = (i: ScheduleItem): Draft => ({
@@ -39,6 +41,7 @@ const fromItem = (i: ScheduleItem): Draft => ({
   times: [...i.times],
   doseText: i.doseText ?? '',
   usualBy: i.usualBy ?? '',
+  unit: i.unit ?? '',
 });
 
 const list = (times: string[]) => times.map(formatHHMM).join(times.length === 2 ? ' and ' : ', ');
@@ -55,10 +58,20 @@ export function ItemForm({ id }: { id?: string }) {
     times: [''],
     doseText: '',
     usualBy: '',
+    unit: '',
   });
   const [problems, setProblems] = useState<Partial<Record<keyof Draft, string>>>({});
   const [error, setError] = useState<string | null>(null);
-  const [warning, setWarning] = useState<{ before: string[]; after: string[] } | null>(null);
+  const [warning, setWarning] = useState<{
+    before: string[];
+    after: string[];
+    /** Today's doses of this item already marked given or skipped (FR-110). */
+    marked: { hhmm: string; status: string }[];
+  } | null>(null);
+  const askRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (warning) askRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [warning]);
   const [pending, setPending] = useState(false);
   const [stopping, setStopping] = useState(false);
   useTitle(id ? 'Edit item' : 'Add an item');
@@ -101,10 +114,13 @@ export function ItemForm({ id }: { id?: string }) {
           ? 'Give this set of medicines a name, like "Morning pills".'
           : nameProblem(v.reason, ITEM_NAME_MAX);
     if (draft.times.some((t) => !t)) p.times = 'Pick a time, or remove the empty one.';
+    else if (draft.kind !== 'custom' && draft.times.length === 0)
+      p.times = 'Add at least one time.';
     else if (new Set(draft.times).size !== draft.times.length)
       p.times = 'Each time can appear once.';
     if ([...draft.doseText.trim()].length > DOSE_TEXT_MAX)
       p.doseText = `Up to ${DOSE_TEXT_MAX} characters.`;
+    if ([...draft.unit.trim()].length > UNIT_MAX) p.unit = `Up to ${UNIT_MAX} characters.`;
     if ([...draft.usualBy.trim()].length > USUAL_BY_MAX)
       p.usualBy = `Up to ${USUAL_BY_MAX} characters.`;
     setProblems(p);
@@ -116,14 +132,22 @@ export function ItemForm({ id }: { id?: string }) {
     if (!check()) return;
     if (item && when === 'ask') {
       const change = todayChange(item.todayTimes, draft.times, Date.now(), zone);
-      if (change) return setWarning(change);
+      if (change) {
+        // FR-110: a dose already marked today makes "Start now" risky (it can add a dose).
+        const today = await api<TodayBody>('GET', '/api/today').catch(() => null);
+        const marked = (today?.doses ?? [])
+          .filter((d) => d.itemId === item.id && d.record)
+          .map((d) => ({ hhmm: d.hhmm, status: d.record!.status }));
+        return setWarning({ ...change, marked });
+      }
     }
     setPending(true);
     const fields = {
       name: draft.name,
       times: draft.times,
-      doseText: draft.doseText,
+      doseText: draft.kind === 'custom' ? '' : draft.doseText,
       usualBy: draft.usualBy,
+      unit: draft.kind === 'custom' ? draft.unit : '',
     };
     try {
       if (item)
@@ -176,7 +200,14 @@ export function ItemForm({ id }: { id?: string }) {
               onChange={(kind) => {
                 const usedDefault =
                   draft.name.trim() === '' || Object.values(DEFAULT_NAME).includes(draft.name);
-                set({ kind, ...(usedDefault ? { name: DEFAULT_NAME[kind] } : {}) });
+                // 012: an untouched empty time means "no times" for Other (FR-1101).
+                const untouched = draft.times.length === 1 && draft.times[0] === '';
+                set({
+                  kind,
+                  ...(usedDefault ? { name: DEFAULT_NAME[kind] } : {}),
+                  ...(kind === 'custom' && untouched ? { times: [] } : {}),
+                  ...(kind !== 'custom' && draft.times.length === 0 ? { times: [''] } : {}),
+                });
               }}
             />
           )}
@@ -186,7 +217,9 @@ export function ItemForm({ id }: { id?: string }) {
             hint={
               draft.kind === 'medicine'
                 ? 'For example "Morning pills" or "Night tablets".'
-                : undefined
+                : draft.kind === 'custom'
+                  ? 'What is it? For example "Blood sugar", "Weight" or "Walk".'
+                  : undefined
             }
             value={draft.name}
             onChange={(e) => set({ name: e.target.value })}
@@ -194,20 +227,38 @@ export function ItemForm({ id }: { id?: string }) {
             error={problems.name}
           />
 
-          <Times times={draft.times} error={problems.times} onChange={(times) => set({ times })} />
+          {draft.kind === 'custom' && (
+            <Field
+              label="Unit (optional)"
+              hint='Like "mg/dL", "kg" or "glasses". Leave it empty if there is nothing to count: it is then just "Done".'
+              value={draft.unit}
+              onChange={(e) => set({ unit: e.target.value })}
+              maxLength={40}
+              error={problems.unit}
+            />
+          )}
 
-          <Field
-            label="Dose (optional)"
-            hint={
-              draft.kind === 'medicine'
-                ? 'What is in this set, like "Metformin 500 mg, Amlodipine 5 mg".'
-                : 'Like "10 units". Only a reminder; the app records given or not given.'
-            }
-            value={draft.doseText}
-            onChange={(e) => set({ doseText: e.target.value })}
-            maxLength={120}
-            error={problems.doseText}
+          <Times
+            times={draft.times}
+            optional={draft.kind === 'custom'}
+            error={problems.times}
+            onChange={(times) => set({ times })}
           />
+
+          {draft.kind !== 'custom' && (
+            <Field
+              label="Dose (optional)"
+              hint={
+                draft.kind === 'medicine'
+                  ? 'What is in this set, like "Metformin 500 mg, Amlodipine 5 mg".'
+                  : 'Like "10 units". Only a reminder; the app records given or not given.'
+              }
+              value={draft.doseText}
+              onChange={(e) => set({ doseText: e.target.value })}
+              maxLength={120}
+              error={problems.doseText}
+            />
+          )}
           <Field
             label="Usually done by (optional)"
             hint='Like "Mom" or "the caretaker". Everyone still gets reminders.'
@@ -218,34 +269,13 @@ export function ItemForm({ id }: { id?: string }) {
           />
 
           {warning ? (
-            <>
-              <Message tone="error">
-                <p>This changes what is left of {label} today.</p>
-                <p className="mt-1 font-normal">
-                  Still to come today now:{' '}
-                  {warning.before.length ? list(warning.before) : 'nothing'}. After the change:{' '}
-                  {warning.after.length ? list(warning.after) : 'nothing'}.
-                </p>
-              </Message>
-              <Button
-                className="mt-6"
-                onClick={() => void save('tomorrow')}
-                pendingLabel={pending && 'Saving…'}
-              >
-                Start tomorrow
-              </Button>
-              <p className="mt-2 text-muted">
-                Today stays as it is. Safest if today's dose was already given.
-              </p>
-              <Button
-                variant="ghost"
-                className="mt-4"
-                onClick={() => void save('now')}
-                disabled={pending}
-              >
-                Start now
-              </Button>
-            </>
+            <WhenToStart
+              ref={askRef}
+              label={label}
+              warning={warning}
+              pending={pending}
+              onPick={(when) => void save(when)}
+            />
           ) : (
             <Button type="submit" className="mt-6" pendingLabel={pending && 'Saving…'}>
               {item ? 'Save changes' : 'Add to the schedule'}
@@ -314,17 +344,30 @@ function KindChoice({
 
 function Times({
   times,
+  optional = false,
   error,
   onChange,
 }: {
   times: string[];
+  /** 012: Other items may have no times; then they never remind. */
+  optional?: boolean;
   error?: string;
   onChange: (t: string[]) => void;
 }) {
   const errId = useId();
   return (
     <fieldset className="mt-5" aria-describedby={error ? errId : undefined}>
-      <legend className="font-bold">{times.length === 1 ? 'Time' : 'Times'}</legend>
+      <legend className="font-bold">
+        {times.length === 1 ? 'Time' : 'Times'}
+        {optional && ' (optional)'}
+      </legend>
+      {optional && (
+        <p className="text-muted">
+          {times.length === 0
+            ? 'No times: it never beeps. Log it any time from Today.'
+            : 'It reminds at these times, like a medicine.'}
+        </p>
+      )}
       <ul className="mt-2 grid gap-3">
         {times.map((t, i) => (
           <li key={i} className="flex items-center gap-3">
@@ -335,7 +378,7 @@ function Times({
               onChange={(e) => onChange(times.map((x, j) => (j === i ? e.target.value : x)))}
               className="block min-h-14 flex-1 rounded-xl border-2 border-ink bg-surface px-4 font-mono text-button text-ink"
             />
-            {times.length > 1 && (
+            {(times.length > 1 || optional) && (
               <Button
                 small
                 variant="ghost"
@@ -356,7 +399,7 @@ function Times({
       {times.length < MAX_TIMES && (
         <Button variant="ghost" className="mt-3" onClick={() => onChange([...times, ''])}>
           <PlusIcon />
-          Add another time
+          {times.length === 0 ? 'Add a time' : 'Add another time'}
         </Button>
       )}
     </fieldset>
@@ -407,5 +450,88 @@ function StopSheet({
         Cancel
       </Button>
     </Sheet>
+  );
+}
+
+/** FR-110: a question, not an error. The safer choice is the main button. */
+function WhenToStart({
+  ref,
+  label,
+  warning,
+  pending,
+  onPick,
+}: {
+  ref: React.Ref<HTMLElement>;
+  label: string;
+  warning: { before: string[]; after: string[]; marked: { hhmm: string; status: string }[] };
+  pending: boolean;
+  onPick: (when: 'now' | 'tomorrow') => void;
+}) {
+  const marked = warning.marked;
+  const tomorrowFirst = marked.length > 0;
+  const now = (
+    <>
+      <Button
+        variant={tomorrowFirst ? 'ghost' : 'primary'}
+        className="mt-4"
+        onClick={() => onPick('now')}
+        disabled={pending}
+        pendingLabel={!tomorrowFirst && pending && 'Saving…'}
+      >
+        Start now
+      </Button>
+      <p className="mt-2 text-muted">
+        Today's list changes right away:{' '}
+        {warning.after.length ? list(warning.after) : 'nothing more today'}.
+      </p>
+    </>
+  );
+  const tomorrow = (
+    <>
+      <Button
+        variant={tomorrowFirst ? 'primary' : 'ghost'}
+        className="mt-4"
+        onClick={() => onPick('tomorrow')}
+        disabled={pending}
+        pendingLabel={tomorrowFirst && pending && 'Saving…'}
+      >
+        Start tomorrow
+      </Button>
+      <p className="mt-2 text-muted">
+        Today stays as it is: {warning.before.length ? list(warning.before) : 'nothing more today'}.
+      </p>
+    </>
+  );
+  return (
+    <section ref={ref} aria-labelledby="when-h" className="mt-6 scroll-mt-4">
+      <div className="rounded-xl border-2 border-ink bg-surface px-4 py-3.5">
+        <h2 id="when-h" className="text-title font-bold">
+          When should this change start?
+        </h2>
+        <p className="mt-1">
+          It changes what is left of {label} today. Still to come today now:{' '}
+          {warning.before.length ? list(warning.before) : 'nothing'}. After the change:{' '}
+          {warning.after.length ? list(warning.after) : 'nothing'}.
+        </p>
+        {tomorrowFirst && (
+          <p className="mt-2 font-bold">
+            Today's {list(marked.map((m) => m.hhmm))}{' '}
+            {marked.length === 1 ? 'dose is' : 'doses are'} already marked, so starting now could
+            add another dose today.
+          </p>
+        )}
+      </div>
+      {tomorrowFirst ? (
+        <>
+          {tomorrow}
+          {now}
+        </>
+      ) : (
+        <>
+          {now}
+          {tomorrow}
+        </>
+      )}
+    </section>
   );
 }

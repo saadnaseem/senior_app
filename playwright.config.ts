@@ -21,6 +21,7 @@ export default defineConfig({
     { name: 'schedule', testMatch: 'schedule.spec.ts', dependencies: ['circle'] },
     { name: 'today', testMatch: 'today.spec.ts', dependencies: ['schedule'] },
     { name: 'history', testMatch: 'history.spec.ts', dependencies: ['today'] },
+    { name: 'custom', testMatch: 'custom.spec.ts', dependencies: ['history'] },
   ],
   webServer: {
     command: 'bash scripts/e2e-server.sh',

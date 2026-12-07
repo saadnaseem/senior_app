@@ -1,6 +1,6 @@
 // 010-report: the doctor report.
 import type { ItemKind } from './schedule';
-import type { BpPoint } from './trends';
+import type { BpPoint, CustomSeries } from './trends';
 import { addDays } from './tz';
 
 export const REPORT_MAX_DAYS = 366;
@@ -42,6 +42,8 @@ export interface ReportBody {
   skips: { date: string; hhmm: string; name: string; reason: string | null; by: string }[];
   bp: BpPoint[];
   urine: { date: string; totalMl: number; entries: number }[];
+  /** 012 FR-1109. */
+  custom: CustomSeries[];
 }
 
 export const percent = (given: number, due: number) => (due ? Math.round((given / due) * 100) : 0);

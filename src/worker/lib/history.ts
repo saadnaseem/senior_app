@@ -1,3 +1,4 @@
+import type { CustomSeries } from '../../shared/trends';
 // 008-history: summaries, the day's log and the correction window, on the Worker.
 import {
   HISTORY_PAGE,
@@ -6,8 +7,8 @@ import {
   type DaySummary,
   type LogEntry,
 } from '../../shared/history';
-import { reading } from '../../shared/measurements';
-import { dosesOn } from '../../shared/schedule';
+import { entryText, reading } from '../../shared/measurements';
+import { dosesOn, versionAt } from '../../shared/schedule';
 import { addDays, careDate, utcToLocal } from '../../shared/tz';
 import { AppError } from './http';
 import { loadItems } from './today';
@@ -86,15 +87,17 @@ export async function dayLog(
   date: string,
 ): Promise<LogEntry[]> {
   const zone = circle.time_zone;
-  const [items, recs, ms] = await Promise.all([
+  const [items, recs, ms, entries] = await Promise.all([
     loadItems(db, circle.id),
     db
       .prepare(
         `SELECT r.item_id, r.scheduled_at, r.status, r.reason, r.given_at, r.recorded_at, r.undone_at,
-                a.name AS by_name, u.name AS undone_name, x.systolic, x.diastolic, x.pulse
+                a.name AS by_name, u.name AS undone_name, x.systolic, x.diastolic, x.pulse,
+                r.entry_id, e.value AS e_value, e.unit AS e_unit
          FROM dose_record r JOIN member a ON a.id = r.recorded_by
          LEFT JOIN member u ON u.id = r.undone_by
          LEFT JOIN measurement x ON x.id = r.measurement_id
+         LEFT JOIN custom_entry e ON e.id = r.entry_id
          WHERE r.circle_id = ? AND r.care_date = ?`,
       )
       .bind(circle.id, date)
@@ -111,6 +114,9 @@ export async function dayLog(
         systolic: number | null;
         diastolic: number | null;
         pulse: number | null;
+        entry_id: string | null;
+        e_value: number | null;
+        e_unit: string | null;
       }>(),
     db
       .prepare(
@@ -127,6 +133,28 @@ export async function dayLog(
         diastolic: number | null;
         pulse: number | null;
         volume_ml: number | null;
+        taken_at: string;
+        recorded_at: string;
+        removed_at: string | null;
+        by_name: string;
+        removed_name: string | null;
+      }>(),
+    // 012: custom entries that did not complete a dose (those show on the dose's line).
+    db
+      .prepare(
+        `SELECT e.item_id, e.value, e.unit, e.note, e.taken_at, e.recorded_at, e.removed_at,
+                a.name AS by_name, u.name AS removed_name
+         FROM custom_entry e JOIN member a ON a.id = e.recorded_by
+         LEFT JOIN member u ON u.id = e.removed_by
+         WHERE e.circle_id = ? AND e.care_date = ?
+           AND NOT EXISTS (SELECT 1 FROM dose_record r WHERE r.entry_id = e.id)`,
+      )
+      .bind(circle.id, date)
+      .all<{
+        item_id: string;
+        value: number | null;
+        unit: string | null;
+        note: string | null;
         taken_at: string;
         recorded_at: string;
         removed_at: string | null;
@@ -154,7 +182,8 @@ export async function dayLog(
       ...l,
       givenAt: r.given_at,
       reason: r.reason,
-      reading: r.systolic !== null ? reading(r) : null,
+      reading:
+        r.systolic !== null ? reading(r) : r.entry_id ? entryText(r.e_value, r.e_unit) : null,
     };
     log.push({
       ...base,
@@ -193,5 +222,68 @@ export async function dayLog(
       });
     }
   }
+  for (const e of entries.results) {
+    const versions = items.find((i) => i.id === e.item_id)?.versions ?? [];
+    const name = (versionAt(versions, Date.parse(e.taken_at)) ?? versions.at(-1))?.name ?? 'Entry';
+    const value = `${name}: ${entryText(e.value, e.unit)}${e.note ? ` (“${e.note}”)` : ''}`;
+    const base = { kind: 'custom' as const, value, takenAt: e.taken_at };
+    log.push({
+      ...base,
+      action: 'added',
+      at: e.recorded_at,
+      by: e.by_name,
+      late: late(e.recorded_at),
+    });
+    if (e.removed_at) {
+      log.push({
+        ...base,
+        action: 'removed',
+        at: e.removed_at,
+        by: e.removed_name ?? '',
+        late: late(e.removed_at),
+      });
+    }
+  }
   return log.sort((a, b) => a.at.localeCompare(b.at));
+}
+
+/**
+ * 012 FR-1108, FR-1109: live entries of "Other" items in [from, to], one series per item and
+ * unit (a unit change starts a new series, so numbers in different units never share a chart).
+ */
+export async function customSeries(
+  db: D1Database,
+  circleId: string,
+  from: string,
+  to: string,
+): Promise<CustomSeries[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT e.item_id, e.value, e.unit, e.note, e.taken_at,
+              (SELECT v.name FROM care_item_version v WHERE v.item_id = e.item_id
+               ORDER BY v.version DESC LIMIT 1) AS name
+       FROM custom_entry e
+       WHERE e.circle_id = ? AND e.care_date BETWEEN ? AND ? AND e.removed_at IS NULL
+       ORDER BY e.taken_at, e.rowid`,
+    )
+    .bind(circleId, from, to)
+    .all<{
+      item_id: string;
+      value: number | null;
+      unit: string | null;
+      note: string | null;
+      taken_at: string;
+      name: string;
+    }>();
+  const series = new Map<string, CustomSeries>();
+  for (const r of results) {
+    const key = `${r.item_id}|${r.unit ?? ''}`;
+    let s = series.get(key);
+    if (!s) {
+      s = { itemId: r.item_id, name: r.name, unit: r.unit, points: [] };
+      series.set(key, s);
+    }
+    s.points.push({ takenAt: r.taken_at, value: r.value, note: r.note });
+  }
+  return [...series.values()].sort((a, b) => a.name.localeCompare(b.name));
 }

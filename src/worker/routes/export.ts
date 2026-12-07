@@ -1,0 +1,179 @@
+// 011-export: every record, by name, from three queries (NFR-1001). No CSV or ZIP work here.
+import { Hono } from 'hono';
+import type { ExportBody } from '../../shared/export';
+import type { ItemKind, ItemVersion } from '../../shared/schedule';
+import { nowIso } from '../lib/clock';
+import { startDate } from '../lib/history';
+import { KIND_SQL } from '../lib/today';
+import { requireSession, type AppEnv } from '../lib/session';
+
+export const exportData = new Hono<AppEnv>();
+exportData.use('*', requireSession); // FR-1008
+
+// FR-1002 – FR-1004, FR-1007: nothing secret is selected.
+exportData.get('/', async (c) => {
+  const circle = c.get('circle');
+  const db = c.env.DB;
+  const [versions, doses, readings, entries] = await Promise.all([
+    db
+      .prepare(
+        `SELECT i.id, ${KIND_SQL} AS kind, v.version, v.change, v.name, v.dose_text, v.usual_by, v.times,
+                v.unit, v.effective_from, v.saved_at, m.name AS changed_by
+         FROM care_item i
+         JOIN care_item_version v ON v.item_id = i.id
+         JOIN member m ON m.id = v.changed_by
+         WHERE i.circle_id = ? ORDER BY i.created_at, i.rowid, v.version`,
+      )
+      .bind(circle.id)
+      .all<{
+        id: string;
+        kind: ItemKind;
+        version: number;
+        change: ItemVersion['change'];
+        name: string;
+        dose_text: string | null;
+        usual_by: string | null;
+        times: string;
+        unit: string | null;
+        effective_from: string;
+        saved_at: string | null;
+        changed_by: string;
+      }>(),
+    db
+      .prepare(
+        `SELECT r.item_id, r.scheduled_at, r.care_date, r.status, r.reason, r.given_at,
+                r.recorded_at, r.undone_at, m.name AS by_name, u.name AS undone_name
+         FROM dose_record r
+         JOIN member m ON m.id = r.recorded_by
+         LEFT JOIN member u ON u.id = r.undone_by
+         WHERE r.circle_id = ? ORDER BY r.scheduled_at, r.recorded_at`,
+      )
+      .bind(circle.id)
+      .all<{
+        item_id: string;
+        scheduled_at: string;
+        care_date: string;
+        status: 'given' | 'skipped';
+        reason: string | null;
+        given_at: string | null;
+        recorded_at: string;
+        undone_at: string | null;
+        by_name: string;
+        undone_name: string | null;
+      }>(),
+    db
+      .prepare(
+        `SELECT x.kind, x.systolic, x.diastolic, x.pulse, x.volume_ml, x.taken_at, x.care_date,
+                x.recorded_at, x.removed_at, m.name AS by_name, u.name AS removed_name
+         FROM measurement x
+         JOIN member m ON m.id = x.recorded_by
+         LEFT JOIN member u ON u.id = x.removed_by
+         WHERE x.circle_id = ? ORDER BY x.taken_at, x.rowid`,
+      )
+      .bind(circle.id)
+      .all<{
+        kind: 'bp' | 'urine';
+        systolic: number | null;
+        diastolic: number | null;
+        pulse: number | null;
+        volume_ml: number | null;
+        taken_at: string;
+        care_date: string;
+        recorded_at: string;
+        removed_at: string | null;
+        by_name: string;
+        removed_name: string | null;
+      }>(),
+    db
+      .prepare(
+        `SELECT e.item_id, e.value, e.unit, e.note, e.taken_at, e.care_date, e.recorded_at,
+                e.removed_at, m.name AS by_name, u.name AS removed_name
+         FROM custom_entry e
+         JOIN member m ON m.id = e.recorded_by
+         LEFT JOIN member u ON u.id = e.removed_by
+         WHERE e.circle_id = ? ORDER BY e.taken_at, e.rowid`,
+      )
+      .bind(circle.id)
+      .all<{
+        item_id: string;
+        value: number | null;
+        unit: string | null;
+        note: string | null;
+        taken_at: string;
+        care_date: string;
+        recorded_at: string;
+        removed_at: string | null;
+        by_name: string;
+        removed_name: string | null;
+      }>(),
+  ]);
+
+  const items = new Map<string, ExportBody['items'][number]>();
+  for (const v of versions.results) {
+    let item = items.get(v.id);
+    if (!item) {
+      item = { id: v.id, kind: v.kind, versions: [] };
+      items.set(v.id, item);
+    }
+    item.versions.push({
+      version: v.version,
+      change: v.change,
+      name: v.name,
+      doseText: v.dose_text,
+      usualBy: v.usual_by,
+      times: JSON.parse(v.times) as string[],
+      unit: v.unit,
+      effectiveFrom: v.effective_from,
+      savedAt: v.saved_at,
+      changedBy: v.changed_by,
+    });
+  }
+
+  const body: ExportBody = {
+    format: 1,
+    recipientName: circle.recipient_name,
+    timeZone: circle.time_zone,
+    startDate: startDate(circle),
+    generatedAt: nowIso(),
+    generatedBy: c.get('member').name,
+    items: [...items.values()],
+    doses: doses.results.map((r) => ({
+      itemId: r.item_id,
+      scheduledAt: r.scheduled_at,
+      careDate: r.care_date,
+      status: r.status,
+      reason: r.reason,
+      givenAt: r.given_at,
+      by: r.by_name,
+      recordedAt: r.recorded_at,
+      undoneAt: r.undone_at,
+      undoneBy: r.undone_name,
+    })),
+    readings: readings.results.map((m) => ({
+      kind: m.kind,
+      systolic: m.systolic,
+      diastolic: m.diastolic,
+      pulse: m.pulse,
+      volumeMl: m.volume_ml,
+      takenAt: m.taken_at,
+      careDate: m.care_date,
+      by: m.by_name,
+      recordedAt: m.recorded_at,
+      removedAt: m.removed_at,
+      removedBy: m.removed_name,
+    })),
+    entries: entries.results.map((e) => ({
+      itemId: e.item_id,
+      value: e.value,
+      unit: e.unit,
+      note: e.note,
+      takenAt: e.taken_at,
+      careDate: e.care_date,
+      by: e.by_name,
+      recordedAt: e.recorded_at,
+      removedAt: e.removed_at,
+      removedBy: e.removed_name,
+    })),
+  };
+  return c.json(body);
+});

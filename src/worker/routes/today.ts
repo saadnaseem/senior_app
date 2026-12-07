@@ -27,7 +27,7 @@ today.get('/today', async (c) => {
   const date = careDate(t, circle.time_zone);
   const [doses, readings] = await Promise.all([
     dosesFor(c.env.DB, circle, date, t),
-    dayMeasurements(c.env.DB, circle.id, date),
+    dayMeasurements(c.env.DB, circle, date, t),
   ]);
   const since = new Date(t - 2 * 86_400_000).toISOString();
   const [snoozes, mutes] = await Promise.all([
@@ -70,6 +70,10 @@ today.post('/doses', async (c) => {
   const { dose, date } = await findDose(c.env.DB, circle, body.itemId, body.at, t);
   if (date > careDate(t, circle.time_zone)) throw new AppError('dose_unknown');
   checkEditable(date, circle, t); // 008 FR-707
+  // 012 FR-1104: a custom item with a unit is marked by saving its number.
+  if (body.status === 'given' && dose.kind === 'custom' && dose.unit) {
+    throw new AppError('invalid_input', { fields: ['value'] }, `Enter the number in ${dose.unit}.`);
+  }
 
   let givenAt: string | null = null;
   if (body.status === 'given') {
@@ -126,12 +130,19 @@ today.post('/doses/:id/undo', async (c) => {
     }>();
   if (!rec) throw new AppError('record_gone');
   checkEditable(rec.care_date, circle, t); // 008 FR-706
-  const res = await c.env.DB.prepare(
-    'UPDATE dose_record SET undone_at = ?, undone_by = ? WHERE id = ? AND undone_at IS NULL',
-  )
-    .bind(nowIso(), c.get('member').id, c.req.param('id'))
-    .run();
-  if (!res.meta.changes) throw new AppError('record_gone');
+  const ts = nowIso();
+  const me = c.get('member').id;
+  const [res] = await c.env.DB.batch([
+    c.env.DB.prepare(
+      'UPDATE dose_record SET undone_at = ?, undone_by = ? WHERE id = ? AND undone_at IS NULL',
+    ).bind(ts, me, c.req.param('id')),
+    // 012: undoing a custom dose also removes the entry that completed it (kept, marked removed).
+    c.env.DB.prepare(
+      `UPDATE custom_entry SET removed_at = ?, removed_by = ?
+       WHERE removed_at IS NULL AND id = (SELECT entry_id FROM dose_record WHERE id = ?)`,
+    ).bind(ts, me, c.req.param('id')),
+  ]);
+  if (!res!.meta.changes) throw new AppError('record_gone');
   await notify(c.env, circle.id);
   const { dose } = await findDose(c.env.DB, circle, rec.item_id, rec.scheduled_at, t);
   return c.json(dose);

@@ -1,5 +1,5 @@
 // 008-history: past days, the correction window and the day's log.
-import type { Measurement } from './measurements';
+import type { LogItem, Measurement } from './measurements';
 import { addDays } from './tz';
 import { OVERDUE_AFTER_MS, type Dose } from './today';
 
@@ -68,7 +68,7 @@ export type LogEntry =
       reading: string | null;
     })
   | (LogBase & {
-      kind: 'bp' | 'urine';
+      kind: 'bp' | 'urine' | 'custom';
       action: 'added' | 'removed';
       value: string;
       takenAt: string;
@@ -84,6 +84,7 @@ export interface DayBody {
   bp: Measurement[];
   urine: Measurement[];
   urineTotalMl: number;
+  logs: LogItem[];
   log: LogEntry[];
 }
 

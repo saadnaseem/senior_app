@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { addDays, utcToLocal } from '../../src/shared/tz';
@@ -129,5 +130,86 @@ test('CK-104 Doctor report: renders, prints without navigation or buttons, axe',
   await expect(doc).toBeVisible();
   const ink = await doc.locator('h1').evaluate((el) => getComputedStyle(el).color);
   expect(ink).toBe('rgb(0, 0, 0)');
+  await ctx.close();
+});
+
+test('CK-114 Export: download one ZIP of CSV files that passes unzip -t, axe', async ({
+  browser,
+}, info) => {
+  const ctx = await browser.newContext({ storageState: OWNER_STATE, acceptDownloads: true });
+  const page = await ctx.newPage();
+  await page.goto('/history');
+  await page.getByRole('button', { name: 'Download all data' }).click();
+  await expect(page.getByRole('heading', { name: 'Export data' })).toBeVisible();
+  await expect(page.locator('main')).toContainText('daily_summary.csv');
+  await expect(page.locator('main')).toContainText('health information');
+  await axe(page, 'export');
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download all data' }).click(),
+  ]);
+  const today = utcToLocal(Date.now(), ZONE).date;
+  expect(download.suggestedFilename()).toBe(`seniorApp-export-${today}.zip`);
+  const file = info.outputPath('export.zip');
+  await download.saveAs(file);
+  // NFR-1002: a standard tool accepts it.
+  expect(execFileSync('unzip', ['-t', file]).toString()).toContain('No errors detected');
+  const list = execFileSync('unzip', ['-Z1', file]).toString();
+  for (const name of [
+    'doses.csv',
+    'blood_pressure.csv',
+    'urine.csv',
+    'audit_log.csv',
+    'README.txt',
+  ]) {
+    expect(list).toContain(`seniorApp-export-${today}/${name}`);
+  }
+  const urine = execFileSync('unzip', [
+    '-p',
+    file,
+    `seniorApp-export-${today}/urine.csv`,
+  ]).toString();
+  expect(urine.replace(/^﻿/, '').split('\r\n')[0]).toBe(
+    'date,time,volume_ml,recorded_by,taken_at_utc',
+  );
+  await expect(page.getByRole('status')).toContainText(`Saved seniorApp-export-${today}.zip`);
+  await ctx.close();
+});
+
+test('CK-27b FR-110: once today’s dose is marked, "Start tomorrow" is the main choice', async ({
+  browser,
+}) => {
+  const hour = Number(utcToLocal(Date.now(), ZONE).hhmm.slice(0, 2));
+  test.skip(hour >= 22, 'the moved dose would cross midnight in Dad’s zone');
+  const ctx = await browser.newContext({ storageState: OWNER_STATE });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  const first = utcToLocal(Date.now() + 40 * 60_000, ZONE).hhmm;
+  const moved = utcToLocal(Date.now() + 80 * 60_000, ZONE).hhmm;
+  const add = await page.request.post('/api/schedule', {
+    data: { kind: 'medicine', name: 'Test pills', times: [first] },
+  });
+  expect(add.status()).toBe(201);
+  const today = await (await page.request.get('/api/today')).json();
+  const dose = today.doses.find((d: { name: string }) => d.name === 'Test pills');
+  const given = await page.request.post('/api/doses', {
+    data: { itemId: dose.itemId, at: dose.at, status: 'given' },
+  });
+  expect(given.status()).toBe(201);
+
+  await page.goto('/schedule');
+  await page.getByRole('link', { name: /Test pills/ }).click();
+  await page.getByLabel('Time 1', { exact: true }).fill(moved);
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  const choices = page.getByRole('region', { name: 'When should this change start?' });
+  await expect(choices).toContainText('already marked, so starting now could add another dose');
+  await expect(choices.getByRole('button').first()).toHaveText('Start tomorrow');
+  await expect(choices.getByRole('button', { name: 'Start now' })).toBeInViewport();
+  await axe(page, 'when-to-start');
+  await choices.getByRole('button', { name: 'Start tomorrow' }).click();
+  await expect(page.getByRole('link', { name: /Test pills/ })).toContainText(
+    'new times start tomorrow',
+  );
   await ctx.close();
 });

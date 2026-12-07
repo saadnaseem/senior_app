@@ -18,6 +18,7 @@ import { Schedule } from './screens/Schedule';
 import { Setup } from './screens/Setup';
 import { Today } from './screens/Today';
 import { Trends } from './screens/Trends';
+import { Export } from './screens/Export';
 import { Report } from './screens/Report';
 import { SessionContext, type Session } from './session';
 
@@ -98,6 +99,7 @@ export function App() {
   else if (path === '/history') screen = <History />;
   else if (path === '/trends') screen = <Trends />;
   else if (path === '/report') screen = <Report />;
+  else if (path === '/export') screen = <Export />;
   else if (dayPath) screen = <Day key={dayPath[1]} date={dayPath[1]!} />;
   else if (path === '/schedule') screen = <Schedule />;
   else if (path === '/schedule/new') screen = <ItemForm key="new" />;

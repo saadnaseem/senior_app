@@ -14,11 +14,12 @@ const FIELD_LABEL: Record<FieldChange['field'], string> = {
   doseText: 'dose',
   usualBy: 'usually done by',
   times: 'times',
+  unit: 'unit',
 };
 
 function show(v: FieldChange['before']): string {
   if (v === null) return 'none';
-  if (Array.isArray(v)) return v.map(formatHHMM).join(', ');
+  if (Array.isArray(v)) return v.length ? v.map(formatHHMM).join(', ') : 'anytime';
   return `“${v}”`;
 }
 

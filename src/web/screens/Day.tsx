@@ -10,7 +10,7 @@ import { longDate, shortDate } from '../format';
 import { useLive } from '../live';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
-import { BpSheet, Readings, UrineSheet } from './Readings';
+import { BpSheet, Readings, UrineSheet, ValueSheet } from './Readings';
 import { Chip, SkipSheet, TimeSheet } from './Today';
 
 type Sheet =
@@ -18,6 +18,7 @@ type Sheet =
   | { kind: 'time'; dose: Dose }
   | { kind: 'bp'; dose?: Dose }
   | { kind: 'urine' }
+  | { kind: 'value'; item: { itemId: string; name: string; unit: string | null }; dose?: Dose }
   | null;
 
 /** One past care day: FR-703 – FR-710. */
@@ -137,7 +138,13 @@ export function Day({ date }: { date: string }) {
                 onGiven={() =>
                   d.kind === 'bp'
                     ? setSheet({ kind: 'bp', dose: d })
-                    : setSheet({ kind: 'time', dose: d })
+                    : d.kind === 'custom' && d.unit
+                      ? setSheet({
+                          kind: 'value',
+                          item: { itemId: d.itemId, name: d.name, unit: d.unit },
+                          dose: d,
+                        })
+                      : setSheet({ kind: 'time', dose: d })
                 }
                 onSkip={() => setSheet({ kind: 'skip', dose: d })}
                 onUndo={() => void undo(d)}
@@ -155,9 +162,11 @@ export function Day({ date }: { date: string }) {
           bp={data.bp}
           urine={data.urine}
           urineTotalMl={data.urineTotalMl}
+          logs={data.logs}
           zone={zone}
           onAddBp={() => setSheet({ kind: 'bp' })}
           onAddUrine={() => setSheet({ kind: 'urine' })}
+          onAddCustom={(l) => setSheet({ kind: 'value', item: l })}
           onChanged={load}
           onError={setError}
         />
@@ -178,6 +187,25 @@ export function Day({ date }: { date: string }) {
               ? { itemId: sheet.dose.itemId, at: sheet.dose.at, hhmm: sheet.dose.hhmm }
               : undefined
           }
+          onClose={() => setSheet(null)}
+          onSaved={async () => {
+            setSheet(null);
+            await load();
+          }}
+        />
+      )}
+      {sheet?.kind === 'value' && (
+        <ValueSheet
+          title={
+            sheet.dose
+              ? `${sheet.dose.name} ${formatHHMM(sheet.dose.hhmm)}`
+              : `Add ${sheet.item.name} ${on}`
+          }
+          item={sheet.item}
+          zone={zone}
+          date={date}
+          now={now}
+          dose={sheet.dose ? { itemId: sheet.dose.itemId, at: sheet.dose.at } : undefined}
           onClose={() => setSheet(null)}
           onSaved={async () => {
             setSheet(null);
@@ -302,7 +330,13 @@ function PastDoseRow({
         {editable && open && (
           <div className="mt-2 flex flex-wrap gap-3">
             <Button small onClick={onGiven} disabled={busy} aria-label={`Mark given: ${label}`}>
-              {dose.kind === 'bp' ? 'Record reading' : 'Mark given'}
+              {dose.kind === 'bp'
+                ? 'Record reading'
+                : dose.kind === 'custom'
+                  ? dose.unit
+                    ? `Enter ${dose.unit}`
+                    : 'Mark done'
+                  : 'Mark given'}
             </Button>
             <Button
               small
@@ -327,6 +361,9 @@ function logText(e: LogEntry, zone: string): string {
     if (e.action === 'undone') return `Undid ${what}`;
     if (e.action === 'skipped') return `Skipped ${what}${e.reason ? ` (“${e.reason}”)` : ''}`;
     return `Marked ${what} given${e.givenAt ? ` at ${t(e.givenAt)}` : ''}${e.reading ? `: ${e.reading}` : ''}`;
+  }
+  if (e.kind === 'custom') {
+    return `${e.action === 'added' ? 'Added' : 'Removed'} ${e.value} at ${t(e.takenAt)}`;
   }
   const thing = e.kind === 'bp' ? 'BP' : 'urine';
   return `${e.action === 'added' ? 'Added' : 'Removed'} ${thing} ${e.value} at ${t(e.takenAt)}`;

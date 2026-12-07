@@ -14,7 +14,7 @@ import { editItemBody, newItemBody, stopItemBody } from '../../shared/schemas';
 import type { Schedule, ScheduleChange, ScheduleItem } from '../../shared/types';
 import { addDays, careDate, localToUtc } from '../../shared/tz';
 import { now, nowIso } from '../lib/clock';
-import { loadItems } from '../lib/today';
+import { KIND_SQL, loadItems } from '../lib/today';
 import { isUniqueViolation } from '../lib/db';
 import { notify } from '../lib/hub';
 import { AppError, readBody } from '../lib/http';
@@ -37,10 +37,11 @@ interface Row {
   usual_by: string | null;
   times: string;
   effective_from: string;
+  unit: string | null;
 }
 
 const LATEST = `
-  SELECT i.id, i.kind, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from
+  SELECT i.id, ${KIND_SQL} AS kind, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.unit
   FROM care_item i
   JOIN care_item_version v ON v.item_id = i.id
    AND v.version = (SELECT MAX(version) FROM care_item_version WHERE item_id = i.id)
@@ -53,6 +54,7 @@ const toItem = (r: Row): ScheduleItem => ({
   name: r.name,
   doseText: r.dose_text,
   usualBy: r.usual_by,
+  unit: r.unit,
   times: JSON.parse(r.times) as string[],
   startsAt: r.effective_from,
   todayTimes: JSON.parse(r.times) as string[],
@@ -72,19 +74,28 @@ async function withToday(db: D1Database, circleId: string, items: ScheduleItem[]
   });
 }
 
-function state(body: {
-  name: string;
-  doseText?: string | null;
-  usualBy?: string | null;
-  times: string[];
-}): VersionState {
+function state(
+  body: {
+    name: string;
+    doseText?: string | null;
+    usualBy?: string | null;
+    unit?: string | null;
+    times: string[];
+  },
+  kind: ItemKind,
+): VersionState {
   const v = validateName(body.name, ITEM_NAME_MAX);
   if (!v.ok) throw new AppError('invalid_input', { fields: ['name'] });
+  // 012 FR-1101: only custom items may have no times; only they have a unit.
+  if (kind !== 'custom' && body.times.length === 0) {
+    throw new AppError('invalid_input', { fields: ['times'] });
+  }
   return {
     name: v.name,
-    doseText: optionalText(body.doseText),
+    doseText: kind === 'custom' ? null : optionalText(body.doseText),
     usualBy: optionalText(body.usualBy),
     times: normaliseTimes(body.times),
+    unit: kind === 'custom' ? optionalText(body.unit) : null,
   };
 }
 
@@ -106,8 +117,8 @@ const insertVersion = (
   db
     .prepare(
       `INSERT INTO care_item_version
-        (item_id, version, name, dose_text, usual_by, times, effective_from, changed_by, change, saved_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (item_id, version, name, dose_text, usual_by, times, effective_from, changed_by, change, saved_at, unit)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       itemId,
@@ -120,6 +131,7 @@ const insertVersion = (
       by,
       change,
       nowIso(),
+      s.unit,
     );
 
 // FR-101
@@ -138,9 +150,9 @@ schedule.get('/', async (c) => {
 // FR-108
 schedule.get('/changes', async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT COALESCE(v.saved_at, v.effective_from) AS effective_from, v.change, v.name, v.dose_text, v.usual_by, v.times, i.kind,
+    `SELECT COALESCE(v.saved_at, v.effective_from) AS effective_from, v.change, v.name, v.dose_text, v.usual_by, v.times, v.unit, ${KIND_SQL} AS kind,
             m.name AS member_name,
-            p.name AS p_name, p.dose_text AS p_dose_text, p.usual_by AS p_usual_by, p.times AS p_times
+            p.name AS p_name, p.dose_text AS p_dose_text, p.usual_by AS p_usual_by, p.times AS p_times, p.unit AS p_unit
      FROM care_item_version v
      JOIN care_item i ON i.id = v.item_id
      JOIN member m ON m.id = v.changed_by
@@ -157,12 +169,14 @@ schedule.get('/changes', async (c) => {
       dose_text: string | null;
       usual_by: string | null;
       times: string;
+      unit: string | null;
       kind: ItemKind;
       member_name: string;
       p_name: string | null;
       p_dose_text: string | null;
       p_usual_by: string | null;
       p_times: string | null;
+      p_unit: string | null;
     }>();
   const body: ScheduleChange[] = results.map((r) => {
     const next = {
@@ -170,6 +184,7 @@ schedule.get('/changes', async (c) => {
       doseText: r.dose_text,
       usualBy: r.usual_by,
       times: JSON.parse(r.times) as string[],
+      unit: r.unit,
     };
     const prev =
       r.p_name === null
@@ -179,6 +194,7 @@ schedule.get('/changes', async (c) => {
             doseText: r.p_dose_text,
             usualBy: r.p_usual_by,
             times: JSON.parse(r.p_times ?? '[]') as string[],
+            unit: r.p_unit,
           };
     return {
       at: r.effective_from,
@@ -197,7 +213,7 @@ schedule.post('/', async (c) => {
   const circle = c.get('circle');
   const me = c.get('member');
   const body = await readBody(c, newItemBody);
-  const s = state(body);
+  const s = state(body, body.kind);
   const count = await c.env.DB.prepare(
     'SELECT COUNT(*) AS n FROM care_item WHERE circle_id = ? AND stopped_at IS NULL',
   )
@@ -209,8 +225,15 @@ schedule.post('/', async (c) => {
   const at = nowIso();
   await c.env.DB.batch([
     c.env.DB.prepare(
-      'INSERT INTO care_item (id, circle_id, kind, created_at, created_by) VALUES (?, ?, ?, ?, ?)',
-    ).bind(id, circle.id, body.kind, at, me.id),
+      'INSERT INTO care_item (id, circle_id, kind, is_custom, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?)',
+    ).bind(
+      id,
+      circle.id,
+      body.kind === 'custom' ? 'medicine' : body.kind, // see migration 0006
+      body.kind === 'custom' ? 1 : 0,
+      at,
+      me.id,
+    ),
     insertVersion(c.env.DB, id, 1, s, at, me.id, 'add'),
   ]);
   return c.json(await current(c.env.DB, circle.id, id), 201);
@@ -222,7 +245,7 @@ schedule.put('/:id', async (c) => {
   const body = await readBody(c, editItemBody);
   const item = await current(c.env.DB, circle.id, c.req.param('id'));
   if (body.version !== item.version) throw new AppError('schedule_conflict', { item });
-  const s = state(body);
+  const s = state(body, item.kind);
   if (diffVersions(item, s).length === 0) return c.json(item);
   try {
     await insertVersion(

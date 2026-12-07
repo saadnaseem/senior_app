@@ -29,6 +29,8 @@ export interface Dose {
   name: string;
   doseText: string | null;
   usualBy: string | null;
+  /** 012: custom items with a unit ask for a number when marked. */
+  unit?: string | null;
   hhmm: string;
   at: string; // scheduled instant, UTC ISO
   state: DoseState;
@@ -56,7 +58,7 @@ export interface Band {
   detail: string | null;
 }
 
-const KIND_ORDER: Record<ItemKind, number> = { insulin: 0, medicine: 1, bp: 2 };
+const KIND_ORDER: Record<ItemKind, number> = { insulin: 0, medicine: 1, bp: 2, custom: 3 };
 
 export function compareDoses(a: Dose, b: Dose): number {
   if (a.at !== b.at) return a.at < b.at ? -1 : 1;

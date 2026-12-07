@@ -4,12 +4,16 @@ import {
   RANGES,
   bpStats,
   dayShare,
+  seriesLine,
+  seriesStats,
+  type CustomSeries,
   doseStats,
   urineStats,
   type Range,
   type TrendsBody,
 } from '../../shared/trends';
 import { addDays, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
+import { entryText } from '../../shared/measurements';
 import { api, messageOf } from '../api';
 import { BarChart, RangeChart, TableView } from '../components/Chart';
 import { Message } from '../components/Message';
@@ -84,6 +88,16 @@ export function Trends() {
           <BpSection data={data} zone={zone} xLabels={xLabels(data)} />
           <UrineSection days={data.days} xLabels={xLabels(data)} />
           <DoseSection days={data.days} xLabels={xLabels(data)} />
+          {data.custom.map((s, n) => (
+            <CustomSection
+              key={`${s.itemId}|${s.unit}`}
+              n={n}
+              series={s}
+              data={data}
+              zone={zone}
+              xLabels={xLabels(data)}
+            />
+          ))}
         </>
       )}
     </Screen>
@@ -244,6 +258,55 @@ function DoseSection({ days, xLabels }: { days: DaySummary[]; xLabels: [string, 
           String(d.skipped),
           String(d.notMarked),
         ])}
+      />
+    </Section>
+  );
+}
+
+/** 012 FR-1108: one chart per "Other" item with a unit; a count for ones that are just done. */
+function CustomSection({
+  n,
+  series: s,
+  data,
+  zone,
+  xLabels,
+}: {
+  n: number;
+  series: CustomSeries;
+  data: TrendsBody;
+  zone: string;
+  xLabels: [string, string];
+}) {
+  const when = (iso: string) => {
+    const l = utcToLocal(iso, zone);
+    return `${shortDate(l.date)}, ${formatHHMM(l.hhmm)}`;
+  };
+  const st = seriesStats(s);
+  const numbered = s.points.filter((p) => p.value !== null);
+  const title = s.unit ? `${s.name} (${s.unit})` : s.name;
+  const spread = (st.high ?? 0) - (st.low ?? 0);
+  return (
+    <Section id={`custom-h-${n}`} title={title} line={seriesLine(s)}>
+      {numbered.length > 0 && (
+        <RangeChart
+          label={`${title}, ${span(xLabels)}`}
+          from={localToUtc(data.from, '00:00', zone)}
+          to={localToUtc(addDays(data.to, 1), '00:00', zone)}
+          xLabels={xLabels}
+          pad={Math.max(spread * 0.2, Math.abs(st.high ?? 0) * 0.05, 0.5)}
+          items={numbered.map((p, i) => ({
+            key: `${p.takenAt}-${i}`,
+            at: Date.parse(p.takenAt),
+            lo: p.value!,
+            hi: p.value!,
+            words: `${when(p.takenAt)}: ${entryText(p.value, s.unit)}`,
+          }))}
+        />
+      )}
+      <TableView
+        caption={`${s.name} entries`}
+        head={['When', s.unit ? 'Value' : 'Entry', 'Note']}
+        rows={s.points.map((p) => [when(p.takenAt), entryText(p.value, s.unit), p.note ?? '–'])}
       />
     </Section>
   );

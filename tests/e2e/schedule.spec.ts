@@ -101,10 +101,17 @@ test('CK-27/CK-28 add, share, edit with warning, conflict, stop, recent changes'
   await guest.getByRole('link', { name: /^8:00 PM/ }).click();
   await guest.getByLabel('Time 2', { exact: true }).fill('07:00');
   await guest.getByRole('button', { name: 'Save changes' }).click();
-  await expect(guest.getByText('This changes what is left of Insulin today.')).toBeVisible();
   await expect(
-    guest.getByText('Still to come today now: 8:00 PM. After the change: nothing.'),
+    guest.getByRole('heading', { name: 'When should this change start?' }),
   ).toBeVisible();
+  await expect(
+    guest.getByText(
+      'It changes what is left of Insulin today. Still to come today now: 8:00 PM. After the change: nothing.',
+    ),
+  ).toBeVisible();
+  // Nothing of this item is marked today, so "Start now" is the main (first) choice.
+  const choices = guest.getByRole('region', { name: 'When should this change start?' });
+  await expect(choices.getByRole('button').first()).toHaveText('Start now');
   await axe(guest, 'today-change');
   await guest.getByRole('button', { name: 'Start now' }).click();
   await expect(guest.getByRole('link', { name: /^7:00 AM/ })).toBeVisible();

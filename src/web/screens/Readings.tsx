@@ -1,9 +1,13 @@
 import { useState } from 'react';
 import {
+  NOTE_MAX,
   QUICK_VOLUMES,
   bpProblem,
+  entryText,
   reading,
   urineProblem,
+  valueProblem,
+  type LogItem,
   type Measurement,
 } from '../../shared/measurements';
 import { formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
@@ -219,6 +223,99 @@ export function UrineSheet({
   );
 }
 
+/** 012 FR-1104/FR-1105: a number in the item's unit (or just Done), a note, and the time. */
+export function ValueSheet({
+  title,
+  item,
+  zone,
+  date,
+  now,
+  dose,
+  onClose,
+  onSaved,
+}: {
+  title: string;
+  item: { itemId: string; name: string; unit: string | null };
+  zone: string;
+  date: string;
+  now: number;
+  dose?: { itemId: string; at: string; hhmm?: string };
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const [value, setValue] = useState('');
+  const [note, setNote] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const pastDose = dose?.hhmm && utcToLocal(now, zone).date !== date ? dose.hhmm : undefined;
+  const time = useTakenAt(zone, date, now, pastDose);
+  const unit = item.unit;
+  const parsed = (): number | null => {
+    const v = value.trim().replace(',', '.');
+    return v === '' ? null : Number(v);
+  };
+
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <form
+        noValidate
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setError(null);
+          const n = unit ? parsed() : null;
+          const p = valueProblem(n, unit);
+          setProblem(p);
+          if (p) return;
+          if ([...note.trim()].length > NOTE_MAX)
+            return setError(`Note: up to ${NOTE_MAX} characters.`);
+          const t = time.iso();
+          if (t.error !== undefined) return setError(t.error);
+          setPending(true);
+          try {
+            await api('POST', '/api/measurements', {
+              kind: 'custom',
+              itemId: item.itemId,
+              value: n,
+              note: note.trim() || null,
+              takenAt: t.iso,
+              dose: dose && { itemId: dose.itemId, at: dose.at },
+            });
+            await onSaved();
+          } catch (e2) {
+            setError(messageOf(e2));
+            setPending(false);
+          }
+        }}
+      >
+        {unit && (
+          <Field
+            label={`${item.name} (${unit})`}
+            inputMode="decimal"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            error={problem}
+          />
+        )}
+        <Field
+          label="Note (optional)"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          maxLength={NOTE_MAX * 2}
+        />
+        {time.field}
+        {error && <Message tone="error">{error}</Message>}
+        <Button type="submit" className="mt-6" pendingLabel={pending && 'Saving…'}>
+          {unit ? 'Save' : 'Mark done'}
+        </Button>
+        <Button variant="ghost" className="mt-4" onClick={onClose}>
+          Cancel
+        </Button>
+      </form>
+    </Sheet>
+  );
+}
+
 function EntryList({
   entries,
   zone,
@@ -246,6 +343,7 @@ function EntryList({
           </span>
           <div className="min-w-0 flex-1">
             <p className="font-mono text-title font-bold tabular-nums">{text(m)}</p>
+            {m.note && <p className="break-words">“{m.note}”</p>}
             <p className="text-muted">{m.by}</p>
           </div>
           {editable && (
@@ -269,9 +367,11 @@ export function Readings({
   bp,
   urine,
   urineTotalMl,
+  logs = [],
   zone,
   onAddBp,
   onAddUrine,
+  onAddCustom,
   onChanged,
   onError,
   day = 'today',
@@ -282,9 +382,11 @@ export function Readings({
   bp: Measurement[];
   urine: Measurement[];
   urineTotalMl: number;
+  logs?: LogItem[];
   zone: string;
   onAddBp: () => void;
   onAddUrine: () => void;
+  onAddCustom?: (item: LogItem) => void;
   onChanged: () => Promise<void>;
   onError: (m: string) => void;
 }) {
@@ -351,6 +453,32 @@ export function Readings({
           </Button>
         )}
       </section>
+
+      {logs.map((l) => (
+        <section key={l.itemId} className="mt-8" aria-labelledby={`log-${l.itemId}`}>
+          <h2 id={`log-${l.itemId}`} className="text-title font-bold break-words">
+            {l.name} {day}
+          </h2>
+          {l.entries.length === 0 ? (
+            <p className="mt-1 text-muted">Nothing logged yet.</p>
+          ) : (
+            <EntryList
+              entries={l.entries}
+              zone={zone}
+              label={`${l.name} entries`}
+              text={(m) => entryText(m.value, m.unit)}
+              editable={editable}
+              onRemove={(m) => void remove(m)}
+            />
+          )}
+          {editable && onAddCustom && (
+            <Button variant="ghost" className="mt-3" onClick={() => onAddCustom(l)}>
+              <PlusIcon />
+              Add {l.name}
+            </Button>
+          )}
+        </section>
+      ))}
     </>
   );
 }

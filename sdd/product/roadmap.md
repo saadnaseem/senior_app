@@ -4,7 +4,7 @@ Status: approved · Last updated: 2026-12-06
 
 ## 1. Current phase
 
-Phases 1 and 2 built: 001–004 (care circle, schedule, Today with live sync, BP and urine) and 005–007 (reminders, Telegram, phone alerts). Phase 3 built: 008 history, 009 trends, 010 doctor report. All roadmap features are built; next is deploying to Cloudflare and the real-phone checks.
+Phases 1 and 2 built: 001–004 (care circle, schedule, Today with live sync, BP and urine) and 005–007 (reminders, Telegram, phone alerts). Phase 3 built: 008 history, 009 trends, 010 doctor report. Deployed to Cloudflare on 2026-12-06. 011 data export and 012 "Other" items (owner requests) built. Next: deploy them, then the real-phone checks.
 
 ## 2. Phases and features
 
@@ -35,6 +35,8 @@ Exit: a printable summary for any date range matches the logged data.
 | 008 | History: browse past days, correct entries with audit trail | M | JTBD 5 |
 | 009 | Trends: BP, urine total and adherence charts over 7/30/90 days | M | JTBD 5 |
 | 010 | Doctor report: printable / PDF summary | S | JTBD 5 |
+| 011 | Export: all data as a ZIP of CSV tables (owner request, after Phase 3) | S | JTBD 5 |
+| 012 | Other items: anything to track, optional unit and times (owner request) | M | JTBD 1, 4, 5 |
 
 ## 3. Sequencing
 
@@ -51,7 +53,7 @@ None fixed.
 | Deferred | Why | Revive when |
 |---|---|---|
 | Email alerts | Telegram + push cover it | A member can use neither |
-| Insulin units, blood glucose log | Owner chose given / not given | Doctor asks for glucose history |
+| Insulin units | Owner chose given / not given | Doctor asks for doses in units |
 | Fluid intake vs output balance | Owner chose output only | Doctor asks for balance |
 | On-duty rota (who gets the first reminder) | v1 reminds the whole group, then escalates louder | Alerts feel noisy |
 | Multiple care recipients / families | One circle is the mission | A second family wants it |

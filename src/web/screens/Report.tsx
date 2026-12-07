@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { percent, type ReportBody } from '../../shared/report';
-import { bpStats } from '../../shared/trends';
+import { entryText } from '../../shared/measurements';
+import { bpStats, seriesLine } from '../../shared/trends';
 import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
 import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
@@ -317,6 +318,27 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
           </>
         )}
       </Part>
+
+      {data.custom.map((s, n) => (
+        <Part
+          key={`${s.itemId}|${s.unit}`}
+          id={`r-custom-${n}`}
+          title={s.unit ? `${s.name} (${s.unit})` : s.name}
+        >
+          <p className="mt-1">{seriesLine(s)}</p>
+          <Table
+            caption={`${s.name} entries`}
+            head={['When', s.unit ? 'Value' : 'Entry']}
+            rows={s.points.map((p) => [
+              <>
+                {at(p.takenAt)}
+                {p.note && <span className="block break-words text-muted">“{p.note}”</span>}
+              </>,
+              entryText(p.value, s.unit),
+            ])}
+          />
+        </Part>
+      ))}
     </article>
   );
 }

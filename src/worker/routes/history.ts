@@ -42,7 +42,7 @@ history.get('/:date', async (c) => {
   checkDay(date, circle, t);
   const [doses, readings, log] = await Promise.all([
     dosesFor(c.env.DB, circle, date, t),
-    dayMeasurements(c.env.DB, circle.id, date),
+    dayMeasurements(c.env.DB, circle, date, t),
     dayLog(c.env.DB, circle, date),
   ]);
   const body: DayBody = {

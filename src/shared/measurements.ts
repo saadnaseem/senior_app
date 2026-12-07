@@ -6,14 +6,45 @@ export const QUICK_VOLUMES = [100, 200, 300, 400];
 
 export interface Measurement {
   id: string;
-  kind: 'bp' | 'urine';
+  kind: 'bp' | 'urine' | 'custom';
   systolic: number | null;
   diastolic: number | null;
   pulse: number | null;
   volumeMl: number | null;
   takenAt: string;
   by: string;
+  /** 012: custom entries only. */
+  itemId?: string;
+  name?: string;
+  value?: number | null;
+  unit?: string | null;
+  note?: string | null;
 }
+
+/** 012: a custom item on Today or a past day, in its own section, with that day's entries. */
+export interface LogItem {
+  itemId: string;
+  name: string;
+  unit: string | null;
+  entries: Measurement[];
+}
+
+export const VALUE = { min: -1_000_000, max: 1_000_000 };
+export const NOTE_MAX = 80;
+
+/** FR-1104: a number when the item has a unit, nothing when it does not. */
+export function valueProblem(value: number | null, unit: string | null): string | null {
+  if (!unit) return value === null ? null : 'This item has no unit, so it takes no number.';
+  if (value === null || !Number.isFinite(value) || value < VALUE.min || value > VALUE.max)
+    return `Enter a number in ${unit}.`;
+  return null;
+}
+
+export const formatValue = (v: number) => v.toLocaleString('en', { maximumFractionDigits: 3 });
+
+/** "120 mg/dL", or "Done" for an item with no unit (FR-1104). FR-1111: never judged. */
+export const entryText = (value: number | null | undefined, unit: string | null | undefined) =>
+  unit && value !== null && value !== undefined ? `${formatValue(value)} ${unit}` : 'Done';
 
 type BpField = 'systolic' | 'diastolic' | 'pulse';
 

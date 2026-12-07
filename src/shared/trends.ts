@@ -1,5 +1,6 @@
 // 009-trends: the numbers behind the charts. Numbers only, no judgement (FR-808).
 import type { DaySummary } from './history';
+import { entryText } from './measurements';
 
 export const RANGES = [7, 30, 90] as const;
 export type Range = (typeof RANGES)[number];
@@ -11,12 +12,47 @@ export interface BpPoint {
   pulse: number | null;
 }
 
+/** 012 FR-1108: the entries of one "Other" item in a range, oldest first. */
+export interface CustomSeries {
+  itemId: string;
+  name: string;
+  unit: string | null;
+  points: { takenAt: string; value: number | null; note: string | null }[];
+}
+
 export interface TrendsBody {
   from: string;
   to: string;
   /** Oldest first. */
   days: DaySummary[];
   bp: BpPoint[];
+  custom: CustomSeries[];
+}
+
+/** FR-1108: count, average, lowest and highest of the numbered entries. */
+export function seriesStats(s: CustomSeries) {
+  const xs = s.points.map((p) => p.value).filter((v): v is number => v !== null);
+  const round = (v: number) => Math.round(v * 100) / 100;
+  return {
+    count: s.points.length,
+    numbers: xs.length,
+    average: xs.length ? round(xs.reduce((a, b) => a + b, 0) / xs.length) : null,
+    low: xs.length ? Math.min(...xs) : null,
+    high: xs.length ? Math.max(...xs) : null,
+  };
+}
+
+/** "4 entries · average 120 mg/dL · lowest 98 · highest 140", or "3 times done". */
+export function seriesLine(s: CustomSeries): string {
+  const st = seriesStats(s);
+  if (st.average === null) return `${st.count} ${st.count === 1 ? 'time' : 'times'} done`;
+  const parts = [
+    `${st.count} ${st.count === 1 ? 'entry' : 'entries'}`,
+    `average ${entryText(st.average, s.unit)}`,
+  ];
+  if (st.numbers > 1)
+    parts.push(`lowest ${entryText(st.low, s.unit)}`, `highest ${entryText(st.high, s.unit)}`);
+  return parts.join(' · ');
 }
 
 const avg = (xs: number[]) =>

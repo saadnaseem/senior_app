@@ -1,12 +1,13 @@
 // Pure schedule rules shared by the Worker, the web app and (later) feature 003's Today screen.
 import { careDate, localToUtc } from './tz';
 
-export const ITEM_KINDS = ['insulin', 'medicine', 'bp'] as const;
+export const ITEM_KINDS = ['insulin', 'medicine', 'bp', 'custom'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
 export const ITEM_NAME_MAX = 40;
 export const DOSE_TEXT_MAX = 60;
 export const USUAL_BY_MAX = 30;
+export const UNIT_MAX = 20; // 012 FR-1101
 export const MAX_TIMES = 6;
 export const MAX_ITEMS = 30;
 
@@ -14,6 +15,7 @@ export const KIND_LABEL: Record<ItemKind, string> = {
   insulin: 'Insulin',
   medicine: 'Medicine',
   bp: 'BP check',
+  custom: 'Other',
 };
 
 /** FR-104: names filled in for the user; medicine has none. */
@@ -21,6 +23,7 @@ export const DEFAULT_NAME: Record<ItemKind, string> = {
   insulin: 'Insulin',
   medicine: '',
   bp: 'BP check',
+  custom: '',
 };
 
 export interface VersionState {
@@ -28,6 +31,8 @@ export interface VersionState {
   doseText: string | null;
   usualBy: string | null;
   times: string[];
+  /** 012: custom items only; null means entries are just "Done". */
+  unit: string | null;
 }
 
 export interface ItemVersion extends VersionState {
@@ -88,7 +93,7 @@ export function dropsToday(
   return before.filter((t) => !after.includes(t));
 }
 
-const KIND_ORDER: Record<ItemKind, number> = { insulin: 0, medicine: 1, bp: 2 };
+const KIND_ORDER: Record<ItemKind, number> = { insulin: 0, medicine: 1, bp: 2, custom: 3 };
 
 /** FR-101: by time of day, then insulin / medicine / BP, then name. */
 export function compareRows(
@@ -101,7 +106,7 @@ export function compareRows(
 }
 
 export interface FieldChange {
-  field: 'name' | 'doseText' | 'usualBy' | 'times';
+  field: 'name' | 'doseText' | 'usualBy' | 'times' | 'unit';
   before: string | string[] | null;
   after: string | string[] | null;
 }
@@ -109,7 +114,7 @@ export interface FieldChange {
 /** FR-107: what changed between two versions (prev null for an add). */
 export function diffVersions(prev: VersionState | null, next: VersionState): FieldChange[] {
   const out: FieldChange[] = [];
-  const fields = ['name', 'doseText', 'usualBy', 'times'] as const;
+  const fields = ['name', 'doseText', 'usualBy', 'times', 'unit'] as const;
   for (const field of fields) {
     const before = prev ? prev[field] : null;
     const after = next[field];

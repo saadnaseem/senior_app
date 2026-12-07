@@ -11,6 +11,7 @@ import { measurements } from './routes/measurements';
 import { sweep } from './lib/alerts';
 import type { Env } from './env';
 import { members } from './routes/members';
+import { exportData } from './routes/export';
 import { report } from './routes/report';
 import { schedule } from './routes/schedule';
 import { setup } from './routes/setup';
@@ -54,6 +55,7 @@ app.route('/api/alerts', alerts);
 app.route('/api/history', history);
 app.route('/api/trends', trends);
 app.route('/api/report', report);
+app.route('/api/export', exportData);
 app.route('/api', today);
 
 // FR-208: live updates. The session is checked here; the hub only holds sockets.

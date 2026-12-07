@@ -1,8 +1,11 @@
 import { dosesOn, type ItemKind, type ItemVersion } from '../../shared/schedule';
-import { reading } from '../../shared/measurements';
+import { entryText, reading } from '../../shared/measurements';
 import { compareDoses, doseState, type Dose, type DoseRecord } from '../../shared/today';
 import { careDate, formatHHMM, utcToLocal } from '../../shared/tz';
 import { AppError } from './http';
+
+/** 012: custom items are stored as kind 'medicine' with is_custom = 1 (see migration 0006). */
+export const KIND_SQL = "CASE WHEN i.is_custom = 1 THEN 'custom' ELSE i.kind END";
 
 export interface ItemHistory {
   id: string;
@@ -14,7 +17,7 @@ export interface ItemHistory {
 export async function loadItems(db: D1Database, circleId: string): Promise<ItemHistory[]> {
   const { results } = await db
     .prepare(
-      `SELECT i.id, i.kind, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.change
+      `SELECT i.id, ${KIND_SQL} AS kind, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.change, v.unit
        FROM care_item i JOIN care_item_version v ON v.item_id = i.id
        WHERE i.circle_id = ? ORDER BY i.created_at, i.rowid, v.version`,
     )
@@ -29,6 +32,7 @@ export async function loadItems(db: D1Database, circleId: string): Promise<ItemH
       times: string;
       effective_from: string;
       change: ItemVersion['change'];
+      unit: string | null;
     }>();
   const byId = new Map<string, ItemHistory>();
   for (const r of results) {
@@ -45,6 +49,7 @@ export async function loadItems(db: D1Database, circleId: string): Promise<ItemH
       times: JSON.parse(r.times) as string[],
       effectiveFrom: r.effective_from,
       change: r.change,
+      unit: r.unit,
     });
   }
   return [...byId.values()];
@@ -62,15 +67,21 @@ export interface RecordRow {
   systolic: number | null;
   diastolic: number | null;
   pulse: number | null;
+  entry_id: string | null;
+  e_value: number | null;
+  e_unit: string | null;
+  e_note: string | null;
 }
 
 export async function liveRecords(db: D1Database, circleId: string, date: string) {
   const { results } = await db
     .prepare(
       `SELECT r.id, r.item_id, r.scheduled_at, r.status, r.reason, r.given_at, r.recorded_at,
-              m.name AS by_name, x.systolic, x.diastolic, x.pulse
+              m.name AS by_name, x.systolic, x.diastolic, x.pulse,
+              r.entry_id, e.value AS e_value, e.unit AS e_unit, e.note AS e_note
        FROM dose_record r JOIN member m ON m.id = r.recorded_by
        LEFT JOIN measurement x ON x.id = r.measurement_id
+       LEFT JOIN custom_entry e ON e.id = r.entry_id
        WHERE r.circle_id = ? AND r.care_date = ? AND r.undone_at IS NULL`,
     )
     .bind(circleId, date)
@@ -84,8 +95,9 @@ export const toRecord = (r: RecordRow): DoseRecord => ({
   by: r.by_name,
   at: r.recorded_at,
   givenAt: r.given_at,
-  reason: r.reason,
-  reading: r.systolic !== null ? reading(r) : null,
+  // 012: a custom dose's note shows where a skip reason would.
+  reason: r.reason ?? r.e_note,
+  reading: r.systolic !== null ? reading(r) : r.entry_id ? entryText(r.e_value, r.e_unit) : null,
 });
 
 export const doseKey = (itemId: string, at: number) => `${itemId}|${at}`;
@@ -112,6 +124,7 @@ export async function dosesFor(
         name: d.version.name,
         doseText: d.version.doseText,
         usualBy: d.version.usualBy,
+        unit: d.version.unit,
         hhmm: d.hhmm,
         at: new Date(d.at).toISOString(),
         state: doseState(d.at, r ?? null, now),

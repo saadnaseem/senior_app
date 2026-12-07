@@ -67,6 +67,9 @@ export function History() {
         <Button small variant="ghost" onClick={() => navigate('/report')}>
           Doctor report
         </Button>
+        <Button small variant="ghost" className="col-span-2" onClick={() => navigate('/export')}>
+          Download all data
+        </Button>
       </div>
       {error && <Message tone="error">{error}</Message>}
       {days && (

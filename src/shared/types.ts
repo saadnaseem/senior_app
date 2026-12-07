@@ -1,5 +1,5 @@
+import type { LogItem, Measurement } from './measurements';
 import type { FieldChange, ItemKind } from './schedule';
-import type { Measurement } from './measurements';
 import type { Band, Dose } from './today';
 
 export interface MemberSummary {
@@ -31,6 +31,7 @@ export interface ScheduleItem {
   name: string;
   doseText: string | null;
   usualBy: string | null;
+  unit: string | null;
   times: string[];
   /** Set when the latest change starts later than now (FR-110 "Start tomorrow"). */
   startsAt: string | null;
@@ -61,6 +62,8 @@ export interface TodayBody {
   bp: Measurement[];
   urine: Measurement[];
   urineTotalMl: number;
+  /** 012 FR-1103: custom items logged any time, with today's entries. */
+  logs: LogItem[];
 }
 
 export interface AlertSettings {

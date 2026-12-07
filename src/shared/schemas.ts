@@ -5,11 +5,13 @@ import {
   ITEM_KINDS,
   ITEM_NAME_MAX,
   MAX_TIMES,
+  UNIT_MAX,
   USUAL_BY_MAX,
   optionalText,
 } from './schedule';
 import { isValidHHMM } from './tz';
 import { REASON_MAX } from './today';
+import { NOTE_MAX } from './measurements';
 
 export const PIN_RE = /^\d{6}$/;
 
@@ -64,14 +66,14 @@ const optional = (max: number) =>
 
 const times = z
   .array(z.string().refine(isValidHHMM, 'time'))
-  .min(1)
-  .max(MAX_TIMES)
+  .max(MAX_TIMES) // at least one, except for custom items (checked on the Worker)
   .refine((t) => new Set(t).size === t.length, { message: 'duplicate_time' });
 
 const itemFields = {
   name: name(ITEM_NAME_MAX),
   doseText: optional(DOSE_TEXT_MAX),
   usualBy: optional(USUAL_BY_MAX),
+  unit: optional(UNIT_MAX),
   times,
 };
 
@@ -104,6 +106,14 @@ export const measurementBody = z.discriminatedUnion('kind', [
     dose: z.object({ itemId: z.string().min(1).max(64), at: z.string().min(1).max(40) }).optional(),
   }),
   z.object({ kind: z.literal('urine'), volumeMl: int, takenAt }),
+  z.object({
+    kind: z.literal('custom'),
+    itemId: z.string().min(1).max(64),
+    value: z.number().finite().nullable(),
+    note: optional(NOTE_MAX),
+    takenAt,
+    dose: z.object({ itemId: z.string().min(1).max(64), at: z.string().min(1).max(40) }).optional(),
+  }),
 ]);
 
 export const doseRefBody = z.object({

@@ -18,7 +18,7 @@ import { Sheet } from '../components/Sheet';
 import { AlertIcon, CheckIcon, ClockIcon } from '../components/icons';
 import { useLive } from '../live';
 import { pushState } from '../push';
-import { BpSheet, Readings, UrineSheet } from './Readings';
+import { BpSheet, Readings, UrineSheet, ValueSheet } from './Readings';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 import { longDate } from '../format';
@@ -39,6 +39,7 @@ export function Today() {
     | { kind: 'time'; dose: Dose }
     | { kind: 'bp'; dose?: Dose }
     | { kind: 'urine' }
+    | { kind: 'value'; item: { itemId: string; name: string; unit: string | null }; dose?: Dose }
     | null
   >(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -209,7 +210,15 @@ export function Today() {
                 onSnooze={() => void alarm(d, 'snooze')}
                 onEnd={() => void alarm(d, 'end')}
                 onGiven={() => void record(d, 'given')}
-                onReading={() => setSheet({ kind: 'bp', dose: d })}
+                onReading={() =>
+                  d.kind === 'custom'
+                    ? setSheet({
+                        kind: 'value',
+                        item: { itemId: d.itemId, name: d.name, unit: d.unit ?? null },
+                        dose: d,
+                      })
+                    : setSheet({ kind: 'bp', dose: d })
+                }
                 onSkip={() => setSheet({ kind: 'skip', dose: d })}
                 onUndo={() => void undo(d)}
                 onChangeTime={() => setSheet({ kind: 'time', dose: d })}
@@ -224,11 +233,33 @@ export function Today() {
           bp={data.bp}
           urine={data.urine}
           urineTotalMl={data.urineTotalMl}
+          logs={data.logs}
           zone={zone}
           onAddBp={() => setSheet({ kind: 'bp' })}
           onAddUrine={() => setSheet({ kind: 'urine' })}
+          onAddCustom={(l) => setSheet({ kind: 'value', item: l })}
           onChanged={load}
           onError={setError}
+        />
+      )}
+
+      {sheet?.kind === 'value' && (
+        <ValueSheet
+          title={
+            sheet.dose
+              ? `${sheet.dose.name} ${formatHHMM(sheet.dose.hhmm)}`
+              : `Add ${sheet.item.name}`
+          }
+          item={sheet.item}
+          zone={zone}
+          date={data!.date}
+          now={now}
+          dose={sheet.dose ? { itemId: sheet.dose.itemId, at: sheet.dose.at } : undefined}
+          onClose={() => setSheet(null)}
+          onSaved={async () => {
+            setSheet(null);
+            await load();
+          }}
         />
       )}
 
@@ -437,14 +468,26 @@ function DoseRow({
           </div>
         ) : (
           <div className="mt-2 flex flex-wrap gap-3">
-            {dose.kind === 'bp' ? (
+            {dose.kind === 'bp' || (dose.kind === 'custom' && dose.unit) ? (
               <Button
                 small
                 onClick={onReading}
                 disabled={busy}
-                aria-label={`Record reading: ${label}`}
+                aria-label={
+                  dose.kind === 'bp' ? `Record reading: ${label}` : `Enter ${dose.unit}: ${label}`
+                }
               >
-                Record reading
+                {dose.kind === 'bp' ? 'Record reading' : `Enter ${dose.unit}`}
+              </Button>
+            ) : dose.kind === 'custom' ? (
+              <Button
+                small
+                onClick={onGiven}
+                pendingLabel={busy && 'Saving…'}
+                aria-label={`Done: ${label}`}
+              >
+                <CheckIcon />
+                Done
               </Button>
             ) : (
               <Button

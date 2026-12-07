@@ -3,6 +3,7 @@ import type { ReportBody, ReportItem } from '../../shared/report';
 import { dosesOn } from '../../shared/schedule';
 import { OVERDUE_AFTER_MS } from '../../shared/today';
 import { addDays, utcToLocal } from '../../shared/tz';
+import { customSeries } from './history';
 import { loadItems } from './today';
 
 type CircleLike = { id: string; time_zone: string; recipient_name: string };
@@ -16,7 +17,7 @@ export async function buildReport(
   by: string,
 ): Promise<ReportBody> {
   const zone = circle.time_zone;
-  const [items, recs, ms] = await Promise.all([
+  const [items, recs, ms, custom] = await Promise.all([
     loadItems(db, circle.id),
     db
       .prepare(
@@ -50,6 +51,7 @@ export async function buildReport(
         taken_at: string;
         care_date: string;
       }>(),
+    customSeries(db, circle.id, from, to), // 012 FR-1109
   ]);
 
   const recByDose = new Map(
@@ -138,5 +140,6 @@ export async function buildReport(
     skips,
     bp,
     urine: [...urineByDay.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    custom,
   };
 }

@@ -54,8 +54,16 @@ export function Schedule() {
   const today = careDate(now, zone);
 
   const rows = (data?.items ?? [])
-    .flatMap((item) => item.times.map((hhmm) => ({ item, hhmm, kind: item.kind, name: item.name })))
-    .sort(compareRows);
+    // 012: an Other item with no times is one "Anytime" row, after the timed ones.
+    .flatMap((item) =>
+      (item.times.length ? item.times : ['']).map((hhmm) => ({
+        item,
+        hhmm,
+        kind: item.kind,
+        name: item.name,
+      })),
+    )
+    .sort((a, b) => (!a.hhmm !== !b.hhmm ? (a.hhmm ? -1 : 1) : compareRows(a, b)));
 
   return (
     <Screen tabs="schedule">
@@ -74,7 +82,7 @@ export function Schedule() {
         <section className="mt-6 rounded-xl border-2 border-line bg-surface px-5 py-5">
           <h2 className="text-title font-bold">Nothing on the schedule yet</h2>
           <p className="mt-2 text-muted">
-            Add {dad}'s insulin, medicines and blood pressure checks, with the times they are due.
+            Add {dad}'s insulin, medicines, blood pressure checks and anything else to track.
           </p>
           <Button className="mt-5" onClick={() => navigate('/schedule/new')}>
             <PlusIcon />
@@ -95,7 +103,7 @@ export function Schedule() {
                 <Row
                   item={item}
                   hhmm={hhmm}
-                  mine={showMine ? viewerTime(today, hhmm, zone, mine) : null}
+                  mine={showMine && hhmm ? viewerTime(today, hhmm, zone, mine) : null}
                 />
               </li>
             ))}
@@ -128,6 +136,7 @@ function Row({
   const details = [
     item.name === KIND_LABEL[item.kind] ? null : KIND_LABEL[item.kind],
     item.doseText,
+    item.unit && `in ${item.unit}`,
     item.usualBy && `usually ${item.usualBy}`,
     item.startsAt && 'new times start tomorrow',
   ].filter(Boolean);
@@ -135,7 +144,9 @@ function Row({
   return (
     <a href={href} onClick={go(href)} className="flex min-h-[72px] items-start gap-4 px-5 py-3">
       <div className="w-[6.5rem] shrink-0 pt-0.5">
-        <p className="font-mono text-title font-bold tabular-nums">{formatHHMM(hhmm)}</p>
+        <p className="font-mono text-title font-bold tabular-nums">
+          {hhmm ? formatHHMM(hhmm) : <span className="font-sans">Anytime</span>}
+        </p>
         {mine && (
           <p className="font-mono text-muted tabular-nums">
             you {formatHHMM(mine.hhmm)}

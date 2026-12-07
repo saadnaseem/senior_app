@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { RANGES, type TrendsBody } from '../../shared/trends';
 import { addDays, careDate } from '../../shared/tz';
 import { now } from '../lib/clock';
-import { startDate, summaries } from '../lib/history';
+import { customSeries, startDate, summaries } from '../lib/history';
 import { AppError } from '../lib/http';
 import { requireSession, type AppEnv } from '../lib/session';
 
@@ -20,7 +20,7 @@ trends.get('/', async (c) => {
   const to = careDate(t, circle.time_zone);
   const start = startDate(circle);
   const from = addDays(to, -(days - 1)) < start ? start : addDays(to, -(days - 1));
-  const [summary, bp] = await Promise.all([
+  const [summary, bp, custom] = await Promise.all([
     summaries(c.env.DB, circle, to, t, days),
     c.env.DB.prepare(
       `SELECT taken_at, systolic, diastolic, pulse FROM measurement
@@ -29,6 +29,7 @@ trends.get('/', async (c) => {
     )
       .bind(circle.id, from, to)
       .all<{ taken_at: string; systolic: number; diastolic: number; pulse: number | null }>(),
+    customSeries(c.env.DB, circle.id, from, to),
   ]);
   const body: TrendsBody = {
     from,
@@ -40,6 +41,7 @@ trends.get('/', async (c) => {
       diastolic: r.diastolic,
       pulse: r.pulse,
     })),
+    custom,
   };
   return c.json(body);
 });

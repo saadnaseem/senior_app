@@ -153,16 +153,20 @@ export function RangeChart({
   from,
   to,
   xLabels,
+  pad = 10,
 }: {
   label: string;
   items: RangeItem[];
   from: number;
   to: number;
   xLabels: [string, string];
+  /** Space above and below the data, in its own units. */
+  pad?: number;
 }) {
   const [sel, setSel] = useState<number | null>(null);
-  const lo = Math.min(...items.map((i) => i.lo)) - 10;
-  const hi = Math.max(...items.map((i) => i.hi)) + 10;
+  const min = Math.min(...items.map((i) => i.lo));
+  const lo = min >= 0 ? Math.max(0, min - pad) : min - pad;
+  const hi = Math.max(...items.map((i) => i.hi)) + pad;
   const ticks = niceTicks(lo, hi, 4);
   const [t0, t1] = [ticks[0]!, ticks.at(-1)!];
   const y = (v: number) => PAD.top + PLOT_H - ((v - t0) / (t1 - t0)) * PLOT_H;
@@ -185,7 +189,7 @@ export function RangeChart({
                 strokeWidth={3}
                 strokeLinecap="round"
               />
-              {[it.hi, it.lo].map((v) => (
+              {(it.hi === it.lo ? [it.hi] : [it.hi, it.lo]).map((v) => (
                 <circle
                   key={v}
                   cx={cx}

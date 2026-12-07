@@ -7,3 +7,8 @@ playwright-report/
 .gstack/
 *.log
 .claude/launch.json
+
+# Health data: exports and database backups never go to git.
+seniorApp-export-*
+*.zip
+backup*.sql
