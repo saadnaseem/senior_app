@@ -32,17 +32,17 @@ export function checkEditable(date: string, circle: CircleLike, t: number): void
   if (date < editableFrom(careDate(t, circle.time_zone))) throw new AppError('too_old');
 }
 
-/** FR-701/FR-702: up to a page of day summaries ending at `last`, newest first. Three queries. */
+/** FR-701/FR-702: up to `count` day summaries ending at `last`, newest first. Three queries. */
 export async function summaries(
   db: D1Database,
   circle: CircleLike,
   last: string,
   t: number,
+  count = HISTORY_PAGE,
 ): Promise<{ days: DaySummary[]; more: boolean }> {
   const start = startDate(circle);
   if (last < start) return { days: [], more: false };
-  const first =
-    addDays(last, -(HISTORY_PAGE - 1)) < start ? start : addDays(last, -(HISTORY_PAGE - 1));
+  const first = addDays(last, -(count - 1)) < start ? start : addDays(last, -(count - 1));
   const [items, recs, ms] = await Promise.all([
     loadItems(db, circle.id),
     db

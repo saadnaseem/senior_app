@@ -1,0 +1,50 @@
+# Requirements — 009-trends
+
+> Status: approved · Approved under the owner's standing instruction (D-013), 2026-12-06
+
+## 1. Summary
+A Trends screen, opened from History, shows three charts over the last 7, 30 or 90 days: blood
+pressure readings, the daily urine total, and the share of doses given each day. Each chart has a
+plain summary line above it, a tap-to-read value, and a table view. The charts show numbers only;
+they never say high, low or normal.
+
+## 2. Links
+JTBD 5; principle "record, don't advise" (004 FR-309); DESIGN.md (colour means status only, so
+charts use ink); D-019. Roadmap Phase 3, feature 009. Needs 004, 008.
+
+## 3. Functional requirements
+| ID | Requirement | Priority |
+|---|---|---|
+| FR-801 | THE Trends screen SHALL offer ranges of 7, 30 and 90 days ending today, in one row above the charts (default 30). A range never starts before the chart started. | must |
+| FR-802 | THE blood pressure chart SHALL draw each reading as one mark from the bottom number to the top number at the time it was taken, on one mmHg axis, with a summary line "{n} readings · average {top}/{bottom}". | must |
+| FR-803 | THE urine chart SHALL draw one bar per day for the day's total, with a summary line "Average {x} mL a day" over days that have entries. | must |
+| FR-804 | THE doses chart SHALL draw one bar per day for the share of that day's doses that were given (days with no doses due have no bar), with a summary line "{given} of {due} doses given ({p}%) · {skipped} skipped · {notMarked} not marked". | must |
+| FR-805 | WHEN a member taps a mark, THE chart SHALL show that mark's date (and time for BP) and values in words above it. | must |
+| FR-806 | Each chart SHALL have a "Show as table" view listing the same values. | must |
+| FR-807 | WHEN a range has no data for a chart, it SHALL say so in words instead of drawing an empty chart. | must |
+| FR-808 | THE charts SHALL NOT colour, label or band values as high, low, normal or abnormal. | must |
+
+## 4. Non-functional
+| ID | Requirement | Threshold | Measured by |
+|---|---|---|---|
+| NFR-801 | One request per range | GET /api/trends ≤ 4 D1 queries | code review + API test |
+| NFR-802 | Accessibility | WCAG 2.2 AA; values reachable without colour or pointer (table) | axe + review |
+| NFR-803 | No chart library | hand-built SVG | review |
+
+## 5. Interfaces & data
+```
+GET /api/trends?days=7|30|90 -> {from, to, days: DaySummary[] (oldest first), bp: BpPoint[]}
+BpPoint: {takenAt, systolic, diastolic, pulse}
+```
+No new tables. Code `invalid_input` for any other `days`.
+
+## 6. Edge cases
+| Case | Expected | Req |
+|---|---|---|
+| Chart started 3 days ago, 30-day range | 3 days shown | FR-801 |
+| Today's later doses | not counted as missed (008 FR-702 rule) | FR-804 |
+| Removed readings | not shown | FR-802, FR-803 |
+| One BP reading | one mark, axis padded around it | FR-802 |
+
+## 7. Out of scope
+Comparing periods, targets or reference bands, pulse chart (pulse is in the table), export (010).

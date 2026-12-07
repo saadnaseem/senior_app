@@ -57,3 +57,42 @@ test('CK-84 History tab: today’s summary, the day view with its log, unknown d
   await expect(page.getByText('That day is not in the care chart.')).toBeVisible();
   await ctx.close();
 });
+
+test('CK-94 Trends: ranges, tap to read, table view, axe', async ({ browser }) => {
+  const ctx = await browser.newContext({ storageState: OWNER_STATE });
+  const page = await ctx.newPage();
+  const add = await ctx.request.post('/api/measurements', {
+    data: { kind: 'urine', volumeMl: 275 },
+  });
+  expect(add.status()).toBe(201);
+
+  await page.goto('/history');
+  await page.getByRole('button', { name: 'See trends' }).click();
+  await expect(page.getByRole('heading', { name: 'Trends', exact: true })).toBeVisible();
+  const range = page.getByRole('group', { name: 'Range' });
+  await expect(range.getByRole('button', { name: '30 days' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await range.getByRole('button', { name: '7 days' }).click();
+  await expect(range.getByRole('button', { name: '7 days' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  // FR-803 / FR-805: the urine chart reads out a tapped day in words.
+  const urine = page.getByRole('region', { name: 'Urine per day' });
+  await expect(urine).toContainText(/Average [\d,]+ mL a day/);
+  await expect(urine.getByText('Tap the chart to read a value.')).toBeVisible();
+  await urine.getByTestId('chart-slot').last().click();
+  await expect(urine.getByText(/: [\d,]+ mL$/)).toBeVisible();
+
+  // FR-806: the same numbers as a table.
+  await urine.getByText('Show as table').click();
+  await expect(urine.getByRole('table')).toContainText(/[\d,]+ mL/);
+
+  // FR-808: no judging words anywhere on the screen.
+  await expect(page.locator('main')).not.toContainText(/\b(high|low|normal|abnormal)\b/i);
+  await axe(page, 'trends');
+  await ctx.close();
+});

@@ -14,6 +14,7 @@ import { members } from './routes/members';
 import { schedule } from './routes/schedule';
 import { setup } from './routes/setup';
 import { today } from './routes/today';
+import { trends } from './routes/trends';
 import { hubFor } from './lib/hub';
 import { requireSession } from './lib/session';
 
@@ -50,6 +51,7 @@ app.route('/api/schedule', schedule);
 app.route('/api/measurements', measurements);
 app.route('/api/alerts', alerts);
 app.route('/api/history', history);
+app.route('/api/trends', trends);
 app.route('/api', today);
 
 // FR-208: live updates. The session is checked here; the hub only holds sockets.

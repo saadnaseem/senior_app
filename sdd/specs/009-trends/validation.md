@@ -1,0 +1,25 @@
+# Validation — 009-trends
+
+> Status: approved under D-013, 2026-12-06 · Results filled 2026-12-06 (all passing)
+
+| ID | Check | Verdict | Evidence |
+|---|---|---|---|
+| FR-801 | CK-92, CK-94 | ✅ | range clamps to the chart start; 7 days after a week = 7 days; 90 = all 13; other values 400; e2e range buttons |
+| FR-802 | CK-91, CK-92 | ✅ | average rounded; removed reading left out; one mark per reading (reviewed on screen) |
+| FR-803 | CK-91, CK-92, CK-94 | ✅ | average over days with entries; e2e summary line |
+| FR-804 | CK-91, CK-92 | ✅ | due = given + skipped + not marked; per-day share; unmarked day counted |
+| FR-805 | CK-94 | ✅ | e2e tap a bar → "{day}: {n} mL" |
+| FR-806 | CK-94 | ✅ | e2e Show as table lists the totals |
+| FR-807 | review | ✅ | "No readings / No urine entries / No doses were due in this range" (seen on screen) |
+| FR-808 | CK-94, OS-91 | ✅ | e2e: no high/low/normal on the screen; marks are ink only |
+| NFR-801 | OS-92 | ✅ | items, records, measurements (summaries) + BP readings = 4 queries |
+| NFR-802 | CK-94 | ✅ | axe 0 serious; chart text at body size (NFR-004 test); table view |
+| NFR-803 | OS-92 | ✅ | no chart dependency in package.json |
+
+| Check | Proves | File |
+|---|---|---|
+| CK-91 | stats and ticks | tests/unit/trends.test.ts |
+| CK-92 | range clamp, days oldest first, BP points, removed readings left out, bad range refused | tests/api/trends.test.ts |
+| CK-94 | e2e: range buttons, tap readout, table view, no judging words, axe | tests/e2e/history.spec.ts |
+| OS-91 | review: no status colour in charts | src/web/components/Chart.tsx |
+| OS-92 | review: query count; no chart dependency | src/worker/routes/trends.ts, package.json |
