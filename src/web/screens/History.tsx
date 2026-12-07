@@ -60,9 +60,14 @@ export function History() {
       >
         History
       </Heading>
-      <Button variant="ghost" className="mt-4" onClick={() => navigate('/trends')}>
-        See trends
-      </Button>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <Button small variant="ghost" onClick={() => navigate('/trends')}>
+          See trends
+        </Button>
+        <Button small variant="ghost" onClick={() => navigate('/report')}>
+          Doctor report
+        </Button>
+      </div>
       {error && <Message tone="error">{error}</Message>}
       {days && (
         <ul className="-mx-5 mt-4 border-t border-line" aria-label="Care days">

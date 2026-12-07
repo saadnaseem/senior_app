@@ -1,3 +1,4 @@
+import { careDate } from '../../shared/tz';
 import { Hono } from 'hono';
 import type { Me } from '../../shared/types';
 import { endSession, requireSession, type AppEnv } from '../lib/session';
@@ -9,7 +10,11 @@ me.get('/me', requireSession, (c) => {
   const circle = c.get('circle');
   const body: Me = {
     member: { id: m.id, name: m.name, isAdmin: m.is_admin === 1 },
-    circle: { recipientName: circle.recipient_name, timeZone: circle.time_zone },
+    circle: {
+      recipientName: circle.recipient_name,
+      timeZone: circle.time_zone,
+      startDate: careDate(circle.created_at, circle.time_zone),
+    },
   };
   return c.json(body);
 });

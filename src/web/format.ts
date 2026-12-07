@@ -46,6 +46,16 @@ export function longDate(date: string): string {
   });
 }
 
+/** "6 December 2026" for a care date. */
+export function dateWithYear(date: string): string {
+  return utcDate(date).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
 /** "Sun 6 Dec" for a care date. */
 export function shortDate(date: string): string {
   return utcDate(date).toLocaleDateString('en-GB', {

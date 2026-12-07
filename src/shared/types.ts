@@ -14,7 +14,8 @@ export interface Member extends MemberSummary {
 
 export interface Me {
   member: { id: string; name: string; isAdmin: boolean };
-  circle: { recipientName: string; timeZone: string };
+  /** startDate: the care date the chart started (010 report range). */
+  circle: { recipientName: string; timeZone: string; startDate: string };
 }
 
 export interface PinOk {

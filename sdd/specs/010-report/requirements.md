@@ -1,0 +1,57 @@
+# Requirements — 010-report
+
+> Status: approved · Approved under the owner's standing instruction (D-013), 2026-12-06
+
+## 1. Summary
+A Doctor report screen, opened from History, builds a one-document summary for a date range:
+how many doses of each item were given, skipped or not marked (with skip reasons), every blood
+pressure reading, and the daily urine totals. "Print or save as PDF" uses the phone's own print
+dialog. The numbers match History exactly, because they come from the same records.
+
+## 2. Links
+JTBD 5; D-020 (print from the browser, no server PDF); principle "record, don't advise".
+Roadmap Phase 3, feature 010 (Phase 3 exit: a printable summary for any date range matches the
+logged data). Needs 008.
+
+## 3. Functional requirements
+| ID | Requirement | Priority |
+|---|---|---|
+| FR-901 | THE report SHALL cover a chosen range: quick choices of the last 7, 30 and 90 days (default 30) or any From / To dates, never before the chart started or after today, at most 366 days. | must |
+| FR-902 | THE report SHALL show Dad's name, the range, the time zone, and when and by whom it was made. | must |
+| FR-903 | For each care item in the range, THE report SHALL show doses due, given, skipped and not marked, and the share given; plus a total row. | must |
+| FR-904 | THE report SHALL list every skipped dose with date, time, item, reason and who skipped it. | must |
+| FR-905 | THE report SHALL list every blood pressure reading (date, time, top/bottom, pulse) with the count and average. | must |
+| FR-906 | THE report SHALL list the urine total for each day that has entries, with the average per day. | must |
+| FR-907 | WHEN a member taps "Print or save as PDF", THE system SHALL open the browser's print dialog; the printed page SHALL hide navigation and buttons and print dark text on white whatever the phone's theme. | must |
+| FR-908 | The report's counts SHALL equal History's for the same days (doses due = given + skipped + not marked, by the 008 rules). | must |
+| FR-909 | THE report SHALL NOT label values high, low, normal or abnormal. | must |
+
+## 4. Non-functional
+| ID | Requirement | Threshold | Measured by |
+|---|---|---|---|
+| NFR-901 | One request | GET /api/report ≤ 4 D1 queries | code review |
+| NFR-902 | Accessibility | WCAG 2.2 AA; real tables with headers | axe |
+| NFR-903 | Print | fits A4 / Letter portrait; tables do not split a row across pages | review of print preview |
+
+## 5. Interfaces & data
+```
+GET /api/report?from=YYYY-MM-DD&to=YYYY-MM-DD -> ReportBody
+ReportBody: {recipientName, timeZone, from, to, generatedAt, generatedBy,
+             items: [{itemId, name, kind, due, given, skipped, notMarked}],
+             totals: {due, given, skipped, notMarked},
+             skips: [{date, hhmm, name, reason, by}],
+             bp: [{takenAt, systolic, diastolic, pulse}],
+             urine: [{date, totalMl, entries}]}
+```
+No new tables. Codes: `invalid_input` (bad dates, from after to, over 366 days), `day_unknown` (before the chart or after today).
+
+## 6. Edge cases
+| Case | Expected | Req |
+|---|---|---|
+| Item renamed mid-range | one row under its latest name in the range | FR-903 |
+| Item stopped mid-range | counted for the days it ran | FR-903 |
+| Range includes today | today's doses not yet overdue are not counted | FR-908 |
+| No BP readings | "No readings in this range." | FR-905 |
+
+## 7. Out of scope
+Server-side PDF files, emailing the report, charts in the report (009 has them), notes for the doctor.

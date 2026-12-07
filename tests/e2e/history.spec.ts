@@ -96,3 +96,38 @@ test('CK-94 Trends: ranges, tap to read, table view, axe', async ({ browser }) =
   await axe(page, 'trends');
   await ctx.close();
 });
+
+test('CK-104 Doctor report: renders, prints without navigation or buttons, axe', async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({ storageState: OWNER_STATE });
+  const page = await ctx.newPage();
+  await page.goto('/history');
+  await page.getByRole('button', { name: 'Doctor report' }).click();
+
+  const doc = page.getByRole('article', { name: /Care report: Dad/ });
+  await expect(doc).toBeVisible();
+  await expect(doc).toContainText(/Times are Dad's local time \(Asia\/Karachi\)\. Made .* by Omar/);
+  await expect(doc.getByRole('heading', { name: 'Doses', exact: true })).toBeVisible();
+  await expect(doc.getByRole('heading', { name: 'Urine per day' })).toBeVisible();
+  await expect(doc.getByRole('table', { name: 'Urine total per day' })).toContainText(/[\d,]+ mL/);
+  const range = page.getByRole('group', { name: 'Range' });
+  await range.getByRole('button', { name: '7 days' }).click();
+  await expect(range.getByRole('button', { name: '7 days' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('button', { name: 'Print or save as PDF' })).toBeEnabled();
+  await expect(page.locator('main')).not.toContainText(/\b(high|low|normal|abnormal)\b/i);
+  await axe(page, 'report');
+
+  // FR-907: on paper only the report shows.
+  await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Print or save as PDF' })).toBeHidden();
+  await expect(page.getByRole('group', { name: 'Range' })).toBeHidden();
+  await expect(doc).toBeVisible();
+  const ink = await doc.locator('h1').evaluate((el) => getComputedStyle(el).color);
+  expect(ink).toBe('rgb(0, 0, 0)');
+  await ctx.close();
+});

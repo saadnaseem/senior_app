@@ -109,3 +109,34 @@ dialog::backdrop {
     animation-duration: 0ms !important;
   }
 }
+
+/* 010 FR-907, NFR-903: the doctor report on paper. Dark text on white whatever the phone's theme. */
+@media print {
+  :root {
+    --paper: #ffffff;
+    --surface: #ffffff;
+    --ink: #000000;
+    --muted: #333333;
+    --line: #999999;
+    --link: #000000;
+    color-scheme: light;
+  }
+  [data-print-hide] {
+    display: none !important;
+  }
+  [data-screen] {
+    max-width: none;
+    min-height: 0;
+  }
+  tr,
+  li {
+    break-inside: avoid;
+  }
+  h1,
+  h2 {
+    break-after: avoid;
+  }
+  @page {
+    margin: 15mm;
+  }
+}

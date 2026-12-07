@@ -3,7 +3,7 @@ import { navigate } from '../router';
 
 export function Screen({ children, tabs }: { children: ReactNode; tabs?: Tab }) {
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[480px] flex-col bg-paper">
+    <div data-screen className="mx-auto flex min-h-dvh max-w-[480px] flex-col bg-paper">
       <main className="flex-1 px-5 pt-6 pb-8">{children}</main>
       {tabs && <Tabs current={tabs} />}
     </div>
@@ -30,6 +30,7 @@ function Tabs({ current }: { current: Tab }) {
   );
   return (
     <nav
+      data-print-hide
       aria-label="Main"
       className="sticky bottom-0 grid grid-cols-4 border-t-2 border-ink bg-surface pb-[env(safe-area-inset-bottom)]"
     >

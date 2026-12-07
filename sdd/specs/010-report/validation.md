@@ -1,0 +1,26 @@
+# Validation — 010-report
+
+> Status: approved under D-013, 2026-12-06 · Results filled 2026-12-06 (passing; MV-101 needs a real phone printer dialog)
+
+| ID | Check | Verdict | Evidence |
+|---|---|---|---|
+| FR-901 | CK-101, CK-102, CK-104 | ✅ | real dates, ≤ 366 days, inside the chart; quick ranges in e2e |
+| FR-902 | CK-102, CK-104 | ✅ | name, range, time zone, made by Omar |
+| FR-903 | CK-102 | ✅ | per item due / given / skipped / not marked; latest name in range; total row |
+| FR-904 | CK-102 | ✅ | skipped dose listed with time, reason and who |
+| FR-905 | CK-102 | ✅ | BP readings with pulse |
+| FR-906 | CK-102, CK-104 | ✅ | urine per day with entry count |
+| FR-907 | CK-104 | ✅ | print media (dark phone theme): nav, range and buttons hidden; heading prints black |
+| FR-908 | CK-102 | ✅ | totals equal History's day summaries for the same days |
+| FR-909 | CK-104 | ✅ | no high/low/normal on the screen |
+| NFR-901 | OS-101 | ✅ | items, records, measurements = 3 queries |
+| NFR-902 | CK-104 | ✅ | axe 0 serious; tables with captions and header cells |
+| NFR-903 | MV-101 | ⏳ | real print preview on a phone, A4 and Letter |
+
+| Check | Proves | File |
+|---|---|---|
+| CK-101 | range rules, percent | tests/unit/report.test.ts |
+| CK-102 | per-item counts, skips, BP, urine, equality with History, bad ranges | tests/api/report.test.ts |
+| CK-104 | e2e: report renders, print media hides nav and buttons and prints black, axe | tests/e2e/history.spec.ts |
+| MV-101 | manual: print preview on a phone, A4 and Letter | after deploy |
+| OS-101 | review: 3 queries | src/worker/lib/report.ts |

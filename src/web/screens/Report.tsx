@@ -1,0 +1,322 @@
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { percent, type ReportBody } from '../../shared/report';
+import { bpStats } from '../../shared/trends';
+import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
+import { api, messageOf } from '../api';
+import { Button } from '../components/Button';
+import { Message } from '../components/Message';
+import { Screen } from '../components/Screen';
+import { dateWithYear, shortDate } from '../format';
+import { navigate, useTitle } from '../router';
+import { useSession } from '../session';
+
+const QUICK = [7, 30, 90] as const;
+const ml = (n: number) => `${n.toLocaleString('en')} mL`;
+
+/** FR-901 – FR-909. */
+export function Report() {
+  useTitle('Doctor report');
+  const { me } = useSession();
+  const zone = me.circle.timeZone;
+  const today = careDate(Date.now(), zone);
+  const start = me.circle.startDate;
+  const clamp = (d: string) => (d < start ? start : d);
+  const [from, setFrom] = useState(clamp(addDays(today, -29)));
+  const [to, setTo] = useState(today);
+  const [picked, setPicked] = useState<number | null>(30);
+  const [data, setData] = useState<ReportBody | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await api<ReportBody>('GET', `/api/report?from=${from}&to=${to}`));
+      setError(null);
+    } catch (err) {
+      setData(null);
+      setError(messageOf(err));
+    }
+  }, [from, to]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const quick = (n: number) => {
+    setFrom(clamp(addDays(today, -(n - 1))));
+    setTo(today);
+    setPicked(n);
+  };
+  const isQuick = (n: number) => picked === n;
+
+  return (
+    <Screen tabs="history">
+      <div data-print-hide>
+        <button
+          type="button"
+          onClick={() => navigate('/history')}
+          className="min-h-12 font-bold text-link underline"
+        >
+          Back to History
+        </button>
+        <div role="group" aria-label="Range" className="mt-2 grid grid-cols-3 gap-2">
+          {QUICK.map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={isQuick(n)}
+              onClick={() => quick(n)}
+              className={`min-h-12 rounded-xl border-2 border-ink font-bold ${
+                isQuick(n) ? 'bg-ink text-on-ink' : 'bg-transparent text-ink'
+              }`}
+            >
+              {n} days
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <DateField
+            label="From"
+            value={from}
+            min={start}
+            max={to}
+            onChange={(v) => {
+              setFrom(v);
+              setPicked(null);
+            }}
+          />
+          <DateField
+            label="To"
+            value={to}
+            min={from}
+            max={today}
+            onChange={(v) => {
+              setTo(v);
+              setPicked(null);
+            }}
+          />
+        </div>
+        {error && <Message tone="error">{error}</Message>}
+        <Button className="mt-4" disabled={!data} onClick={() => window.print()}>
+          Print or save as PDF
+        </Button>
+      </div>
+
+      {data && <ReportDoc data={data} zone={zone} />}
+    </Screen>
+  );
+}
+
+function DateField({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  min: string;
+  max: string;
+  onChange: (v: string) => void;
+}) {
+  const id = `report-${label.toLowerCase()}`;
+  return (
+    <div>
+      <label htmlFor={id} className="block font-bold">
+        {label}
+      </label>
+      <input
+        id={id}
+        type="date"
+        value={value}
+        min={min}
+        max={max}
+        onChange={(e) => e.target.value && onChange(e.target.value)}
+        className="mt-2 block min-h-14 w-full rounded-xl border-2 border-ink bg-surface px-3 font-mono text-ink"
+      />
+    </div>
+  );
+}
+
+function Table({
+  caption,
+  head,
+  rows,
+  foot,
+}: {
+  caption: string;
+  head: string[];
+  rows: ReactNode[][];
+  foot?: ReactNode[];
+}) {
+  return (
+    <table className="mt-2 w-full text-left">
+      <caption className="sr-only">{caption}</caption>
+      <thead>
+        <tr className="border-b-2 border-ink">
+          {head.map((h, i) => (
+            <th key={h} scope="col" className={`py-2 pr-2 font-bold ${i > 0 ? 'text-right' : ''}`}>
+              {h}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr key={i} className="border-b border-line">
+            {r.map((cell, j) => (
+              <td
+                key={j}
+                className={`py-2 pr-2 ${j > 0 ? 'text-right font-mono whitespace-nowrap tabular-nums' : ''}`}
+              >
+                {cell}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+      {foot && (
+        <tfoot>
+          <tr className="border-t-2 border-ink font-bold">
+            {foot.map((cell, j) => (
+              <td
+                key={j}
+                className={`py-2 pr-2 ${j > 0 ? 'text-right font-mono whitespace-nowrap tabular-nums' : ''}`}
+              >
+                {cell}
+              </td>
+            ))}
+          </tr>
+        </tfoot>
+      )}
+    </table>
+  );
+}
+
+function Part({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section className="mt-8 break-inside-avoid-page" aria-labelledby={id}>
+      <h2 id={id} className="text-title font-bold">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
+  const at = (iso: string) => {
+    const l = utcToLocal(iso, zone);
+    return `${shortDate(l.date)}, ${formatHHMM(l.hhmm)}`;
+  };
+  const made = utcToLocal(data.generatedAt, zone);
+  const bp = bpStats(data.bp);
+  const urineAvg = data.urine.length
+    ? Math.round(data.urine.reduce((n, u) => n + u.totalMl, 0) / data.urine.length)
+    : 0;
+  const t = data.totals;
+  return (
+    <article className="mt-8" aria-labelledby="report-h">
+      <header>
+        <h1 id="report-h" className="text-heading font-extrabold tracking-tight">
+          Care report: {data.recipientName}
+        </h1>
+        <p className="mt-1 font-bold">
+          {dateWithYear(data.from)} to {dateWithYear(data.to)}
+        </p>
+        <p className="mt-1 text-muted">
+          Times are {data.recipientName}'s local time ({zone}). Made {dateWithYear(made.date)},{' '}
+          {formatHHMM(made.hhmm)} by {data.generatedBy}, from the family's care chart.
+        </p>
+      </header>
+
+      <Part id="r-doses" title="Doses">
+        {data.items.length === 0 ? (
+          <p className="mt-1">No doses were due in this range.</p>
+        ) : (
+          <>
+            <p className="mt-1">
+              {t.given} of {t.due} doses given ({percent(t.given, t.due)}%) · {t.skipped} skipped ·{' '}
+              {t.notMarked} not marked
+            </p>
+            <Table
+              caption="Doses by item"
+              head={['Item', 'Due', 'Given', 'Skipped', 'Not marked']}
+              rows={data.items.map((i) => [
+                <>
+                  {i.name}
+                  <span className="block whitespace-nowrap text-muted">
+                    {percent(i.given, i.due)}% given
+                  </span>
+                </>,
+                i.due,
+                i.given,
+                i.skipped,
+                i.notMarked,
+              ])}
+              foot={['All', t.due, t.given, t.skipped, t.notMarked]}
+            />
+          </>
+        )}
+      </Part>
+
+      <Part id="r-skips" title="Skipped doses">
+        {data.skips.length === 0 ? (
+          <p className="mt-1">None.</p>
+        ) : (
+          <ul className="mt-2 border-t border-line">
+            {data.skips.map((s, i) => (
+              <li key={i} className="break-inside-avoid border-b border-line py-2">
+                <span className="font-bold">
+                  {shortDate(s.date)}, {formatHHMM(s.hhmm)} · {s.name}
+                </span>
+                <span className="block">
+                  {s.reason ? `“${s.reason}”` : 'No reason given'} · {s.by}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Part>
+
+      <Part id="r-bp" title="Blood pressure">
+        {bp.count === 0 ? (
+          <p className="mt-1">No readings in this range.</p>
+        ) : (
+          <>
+            <p className="mt-1">
+              {bp.count} {bp.count === 1 ? 'reading' : 'readings'} · average {bp.systolic}/
+              {bp.diastolic} mmHg
+            </p>
+            <Table
+              caption="Blood pressure readings"
+              head={['When', 'Top/bottom', 'Pulse']}
+              rows={data.bp.map((p) => [
+                at(p.takenAt),
+                `${p.systolic}/${p.diastolic}`,
+                p.pulse ?? '–',
+              ])}
+            />
+          </>
+        )}
+      </Part>
+
+      <Part id="r-urine" title="Urine per day">
+        {data.urine.length === 0 ? (
+          <p className="mt-1">No urine entries in this range.</p>
+        ) : (
+          <>
+            <p className="mt-1">
+              Average {ml(urineAvg)} a day, over {data.urine.length}{' '}
+              {data.urine.length === 1 ? 'day' : 'days'} with entries
+            </p>
+            <Table
+              caption="Urine total per day"
+              head={['Day', 'Total', 'Entries']}
+              rows={data.urine.map((u) => [shortDate(u.date), ml(u.totalMl), u.entries])}
+            />
+          </>
+        )}
+      </Part>
+    </article>
+  );
+}
