@@ -6,6 +6,10 @@ export interface CircleRow {
   pin_salt: string;
   invite_token: string;
   created_at: string;
+  telegram_chat_id: string | null;
+  telegram_chat_title: string | null;
+  telegram_last_error: string | null;
+  app_url: string | null;
 }
 
 export interface MemberRow {

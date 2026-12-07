@@ -1,0 +1,23 @@
+# Validation — 007-push
+
+> Status: approved under D-013, 2026-12-06 · Results filled 2026-12-06 (passing; MV-71/72 need real phones)
+
+| ID | Check | Verdict | Evidence |
+|---|---|---|---|
+| FR-601 | CK-53 | ✅ | http endpoint refused; subscribe/unsubscribe counted |
+| FR-602 | CK-61 | ✅ | payload decrypts with an independent RFC 8291 decoder; JWT verifies, aud = push origin, 12 h expiry |
+| FR-603 | CK-53 | ✅ | test push reaches only the caller's phone, no Telegram |
+| FR-604 | CK-54 | ✅ | e2e: Today nudge → Alerts shows Turn on alerts; iPhone steps reviewed |
+| FR-605 | CK-52 | ✅ | 410 deletes both subscriptions |
+| FR-606 | MV-71 | ⏳ | real phone: Snooze from the notification |
+| FR-607 | MV-72 | ⏳ | real phone: Add to Home Screen opens standalone |
+| NFR-601 | OS-71 | ✅ | no push dependency in package.json |
+| NFR-602 | OS-71 | ✅ | private key only read in vapidOf |
+
+| Check | Proves | File |
+|---|---|---|
+| CK-61 | encryption round trip and VAPID signature | tests/unit/webpush.test.ts |
+| CK-53 / CK-52 | routes, test push, gone cleanup | tests/api/alerts.test.ts |
+| CK-54 | e2e Alerts screen and nudge, axe | tests/e2e/today.spec.ts |
+| MV-71 | manual: Android Chrome and iPhone Home Screen app receive an alert; Snooze and End buttons work | after deploy |
+| MV-72 | manual: install from the browser; icon and standalone window | after deploy |

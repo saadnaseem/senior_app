@@ -1,4 +1,6 @@
 import type { FieldChange, ItemKind } from './schedule';
+import type { Measurement } from './measurements';
+import type { Band, Dose } from './today';
 
 export interface MemberSummary {
   id: string;
@@ -29,6 +31,10 @@ export interface ScheduleItem {
   doseText: string | null;
   usualBy: string | null;
   times: string[];
+  /** Set when the latest change starts later than now (FR-110 "Start tomorrow"). */
+  startsAt: string | null;
+  /** The times in force right now (differs from `times` only when startsAt is set). */
+  todayTimes: string[];
 }
 
 export interface Schedule {
@@ -43,4 +49,20 @@ export interface ScheduleChange {
   kind: ItemKind;
   change: 'add' | 'edit' | 'stop';
   fields: FieldChange[];
+}
+
+export interface TodayBody {
+  date: string;
+  timeZone: string;
+  now: string;
+  doses: Dose[];
+  band: Band;
+  bp: Measurement[];
+  urine: Measurement[];
+  urineTotalMl: number;
+}
+
+export interface AlertSettings {
+  telegram: { botReady: boolean; chatTitle: string | null; lastError: string | null };
+  push: { publicKey: string | null; myDevices: number };
 }

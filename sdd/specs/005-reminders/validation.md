@@ -1,0 +1,22 @@
+# Validation — 005-reminders
+
+> Status: approved under D-013, 2026-12-06 · Results filled 2026-12-06 (all passing)
+
+| ID | Check | Verdict | Evidence |
+|---|---|---|---|
+| FR-401 | CK-51, CK-52 | ✅ | reminder at the time with dose text and "Usually"; nothing a minute before |
+| FR-402 | CK-51, CK-52 | ✅ | sweeps every 5 min for 140 min send at 0, 30, 45, 60, 75, 90, 105, 120 only |
+| FR-403 | CK-51 | ✅ | first sweep at +62 sends only stage s3 |
+| FR-404 | CK-52 | ✅ | given before +45: no more sends |
+| FR-405 | CK-52 | ✅ | two sweeps at once send one Telegram message |
+| FR-406 | CK-51, CK-52, CK-54 | ✅ | quiet until the snooze ends, one "Ayesha snoozed it" alert, +30 still follows; refused early / when marked; e2e shows "Snoozed by Omar until" |
+| FR-407 | CK-52, CK-54 | ✅ | after End only the other phone and Telegram get the +30 alert; dose still due; e2e "Alarm off on this phone" |
+| FR-408 | CK-54 | ✅ | e2e: no Snooze before the time; Snooze appears when due |
+| NFR-401 | CK-52 | ✅ | stage boundaries hit on the minute |
+| NFR-402 | — | ✅ | one cron trigger per minute |
+
+| Check | Proves | File |
+|---|---|---|
+| CK-51 | decideAlert stages, catch-up, snooze end; alert words | tests/unit/alerts.test.ts |
+| CK-52 | sweep end to end with stand-in Telegram and push; snooze/end routes | tests/api/alerts.test.ts |
+| CK-54 | e2e: ringing dose shows Snooze / End, status lines, axe | tests/e2e/today.spec.ts |

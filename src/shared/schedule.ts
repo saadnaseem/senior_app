@@ -118,6 +118,23 @@ export function diffVersions(prev: VersionState | null, next: VersionState): Fie
   return out;
 }
 
+/**
+ * FR-110: the doses still ahead today before and after an edit, or null when the edit
+ * leaves today's remaining doses as they were.
+ */
+export function todayChange(
+  oldTimes: string[],
+  newTimes: string[],
+  now: number,
+  zone: string,
+): { before: string[]; after: string[] } | null {
+  const today = careDate(now, zone);
+  const ahead = (times: string[]) => times.filter((t) => localToUtc(today, t, zone) > now).sort();
+  const before = ahead(oldTimes);
+  const after = ahead(newTimes);
+  return JSON.stringify(before) === JSON.stringify(after) ? null : { before, after };
+}
+
 /** Times as stored: distinct, sorted HH:MM. */
 export function normaliseTimes(times: string[]): string[] {
   return [...new Set(times)].sort();

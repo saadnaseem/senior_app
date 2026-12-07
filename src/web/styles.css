@@ -72,6 +72,8 @@
   --text-title--line-height: 1.2;
   --text-heading: 1.875rem;
   --text-heading--line-height: 1.15;
+  --text-band: 2rem;
+  --text-band--line-height: 1.15;
   --text-pin: 2rem;
   --text-pin--line-height: 1;
 }

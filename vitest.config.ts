@@ -12,6 +12,11 @@ export default defineConfig(async () => {
             TEST_MIGRATIONS: migrations,
             SETUP_CODE: 'test-setup-code',
             SESSION_SECRET: 'test-session-secret-0123456789abcdef',
+            // Test-only values: Telegram calls and push sends are stood in for (lib/outbound.ts).
+            TELEGRAM_BOT_TOKEN: 'test-telegram-token',
+            VAPID_PUBLIC_KEY: 'BEXbi4Y2jHkNVVit2ByRWSqb83eX2cYF0W45HyFFq1k_yuyCw_uF-QGdvUXnYqNIiw_lDKMtGyKbiHR4UVVA2Sc',
+            VAPID_PRIVATE_KEY: 'TjNQujFn_sVs4okqCxoKFCRHMS6gX_MRLQM9ArQD8DU',
+            VAPID_SUBJECT: 'mailto:test@example.invalid',
           },
         },
       }),

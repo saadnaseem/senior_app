@@ -1,0 +1,88 @@
+// Reminder and escalation rules (005). Pure, so the cron sweep and the tests share them.
+import { formatHHMM } from './tz';
+
+const MIN = 60_000;
+/** Minutes after the dose time: reminder at 0, family alert at 30 (D-014), then every 15 until 2 h. */
+export const STAGES = [0, 30, 45, 60, 75, 90, 105, 120];
+export const SNOOZE_MIN = 10;
+/** How far back the sweep looks for open doses. */
+export const HORIZON_MS = (STAGES[STAGES.length - 1]! + 5) * MIN;
+
+export type AlertKind = 'reminder' | 'overdue' | 'still' | 'snooze-over';
+
+export interface AlertDecision {
+  /** Keys to mark as sent; the first one decides whether this sweep sends. */
+  keys: string[];
+  kind: AlertKind;
+  minutesLate: number;
+}
+
+/**
+ * What to send for one open dose right now, or null (FR-401 – FR-405).
+ * Only the latest due stage is sent, so a sweep that was down never sends a backlog.
+ */
+export function decideAlert(
+  at: number,
+  now: number,
+  snoozeUntil: number | null,
+  sent: Set<string>,
+): AlertDecision | null {
+  if (snoozeUntil !== null && now < snoozeUntil) return null;
+  let stage = -1;
+  for (let i = 0; i < STAGES.length; i++) if (at + STAGES[i]! * MIN <= now) stage = i;
+  if (stage < 0) return null;
+  const minutesLate = Math.floor((now - at) / MIN);
+  const kind: AlertKind = stage === 0 ? 'reminder' : stage === 1 ? 'overdue' : 'still';
+  const stageKey = `s${stage}`;
+  if (snoozeUntil !== null) {
+    const z = `z${snoozeUntil}`;
+    if (!sent.has(z)) return { keys: [z, stageKey], kind: 'snooze-over', minutesLate };
+  }
+  if (sent.has(stageKey)) return null;
+  return { keys: [stageKey], kind, minutesLate };
+}
+
+export interface AlertText {
+  title: string;
+  body: string;
+  urgent: boolean;
+}
+
+/** Words for Telegram and push. Item names and times only (tech-stack privacy note). */
+export function alertText(
+  d: { name: string; hhmm: string; doseText: string | null; usualBy: string | null },
+  kind: AlertKind,
+  minutesLate: number,
+  dad: string,
+  snoozedBy?: string,
+): AlertText {
+  const what = `${d.name} ${formatHHMM(d.hhmm)}`;
+  switch (kind) {
+    case 'reminder':
+      return {
+        title: `${what} is due`,
+        body: [`${dad}: ${what} is due now.`, d.doseText, d.usualBy && `Usually ${d.usualBy}.`]
+          .filter(Boolean)
+          .join(' '),
+        urgent: false,
+      };
+    case 'overdue':
+      return {
+        title: `${what} is overdue`,
+        body: `${dad}: ${what} is overdue and nobody has marked it. Please check and tap Given or Skip.`,
+        urgent: true,
+      };
+    case 'still':
+      return {
+        title: `Still not marked: ${what}`,
+        body: `${dad}: ${what} is ${minutesLate} min late and still not marked.`,
+        urgent: true,
+      };
+    case 'snooze-over':
+      return {
+        title: `Snooze over: ${what}`,
+        body: `${dad}: ${what} is still not marked${snoozedBy ? ` (${snoozedBy} snoozed it)` : ''}.`,
+        urgent: minutesLate >= 30,
+      };
+  }
+}

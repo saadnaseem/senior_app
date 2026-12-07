@@ -129,6 +129,7 @@ function Row({
     item.name === KIND_LABEL[item.kind] ? null : KIND_LABEL[item.kind],
     item.doseText,
     item.usualBy && `usually ${item.usualBy}`,
+    item.startsAt && 'new times start tomorrow',
   ].filter(Boolean);
   const href = `/schedule/${item.id}`;
   return (

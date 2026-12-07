@@ -33,3 +33,9 @@ export const ChevronIcon = () => (
     <path d="M9 5l7 7-7 7" />
   </svg>
 );
+export const ClockIcon = () => (
+  <svg {...base}>
+    <circle cx="12" cy="12" r="9.5" />
+    <path d="M12 7v5l3 2" />
+  </svg>
+);

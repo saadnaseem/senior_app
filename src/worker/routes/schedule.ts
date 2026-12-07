@@ -4,6 +4,7 @@ import {
   ITEM_NAME_MAX,
   MAX_ITEMS,
   diffVersions,
+  versionAt,
   normaliseTimes,
   optionalText,
   type ItemKind,
@@ -11,13 +12,21 @@ import {
 } from '../../shared/schedule';
 import { editItemBody, newItemBody, stopItemBody } from '../../shared/schemas';
 import type { Schedule, ScheduleChange, ScheduleItem } from '../../shared/types';
-import { nowIso } from '../lib/clock';
+import { addDays, careDate, localToUtc } from '../../shared/tz';
+import { now, nowIso } from '../lib/clock';
+import { loadItems } from '../lib/today';
 import { isUniqueViolation } from '../lib/db';
+import { notify } from '../lib/hub';
 import { AppError, readBody } from '../lib/http';
 import { requireSession, type AppEnv } from '../lib/session';
 
 export const schedule = new Hono<AppEnv>();
 schedule.use('*', requireSession); // FR-116
+// Open Today screens refetch after any successful schedule change (003 FR-208).
+schedule.use('*', async (c, next) => {
+  await next();
+  if (c.req.method !== 'GET' && c.res.ok) await notify(c.env, c.get('circle').id);
+});
 
 interface Row {
   id: string;
@@ -27,10 +36,11 @@ interface Row {
   dose_text: string | null;
   usual_by: string | null;
   times: string;
+  effective_from: string;
 }
 
 const LATEST = `
-  SELECT i.id, i.kind, v.version, v.name, v.dose_text, v.usual_by, v.times
+  SELECT i.id, i.kind, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from
   FROM care_item i
   JOIN care_item_version v ON v.item_id = i.id
    AND v.version = (SELECT MAX(version) FROM care_item_version WHERE item_id = i.id)
@@ -44,7 +54,23 @@ const toItem = (r: Row): ScheduleItem => ({
   doseText: r.dose_text,
   usualBy: r.usual_by,
   times: JSON.parse(r.times) as string[],
+  startsAt: r.effective_from,
+  todayTimes: JSON.parse(r.times) as string[],
 });
+
+/** FR-110: what is in force right now, when the latest change starts later (tomorrow). */
+async function withToday(db: D1Database, circleId: string, items: ScheduleItem[]) {
+  const t = now().getTime();
+  if (!items.some((i) => Date.parse(i.startsAt!) > t)) {
+    return items.map((i) => ({ ...i, startsAt: null }));
+  }
+  const history = new Map((await loadItems(db, circleId)).map((h) => [h.id, h.versions]));
+  return items.map((i) => {
+    if (Date.parse(i.startsAt!) <= t) return { ...i, startsAt: null };
+    const inForce = versionAt(history.get(i.id) ?? [], t);
+    return { ...i, todayTimes: inForce ? inForce.times : [] };
+  });
+}
 
 function state(body: {
   name: string;
@@ -65,7 +91,7 @@ function state(body: {
 async function current(db: D1Database, circleId: string, id: string) {
   const row = await db.prepare(`${LATEST} AND i.id = ?`).bind(circleId, id).first<Row>();
   if (!row) throw new AppError('item_not_found');
-  return toItem(row);
+  return (await withToday(db, circleId, [toItem(row)]))[0]!;
 }
 
 const insertVersion = (
@@ -80,10 +106,21 @@ const insertVersion = (
   db
     .prepare(
       `INSERT INTO care_item_version
-        (item_id, version, name, dose_text, usual_by, times, effective_from, changed_by, change)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (item_id, version, name, dose_text, usual_by, times, effective_from, changed_by, change, saved_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(itemId, version, s.name, s.doseText, s.usualBy, JSON.stringify(s.times), at, by, change);
+    .bind(
+      itemId,
+      version,
+      s.name,
+      s.doseText,
+      s.usualBy,
+      JSON.stringify(s.times),
+      at,
+      by,
+      change,
+      nowIso(),
+    );
 
 // FR-101
 schedule.get('/', async (c) => {
@@ -91,14 +128,17 @@ schedule.get('/', async (c) => {
   const { results } = await c.env.DB.prepare(`${LATEST} ORDER BY i.created_at, i.rowid`)
     .bind(circle.id)
     .all<Row>();
-  const body: Schedule = { timeZone: circle.time_zone, items: results.map(toItem) };
+  const body: Schedule = {
+    timeZone: circle.time_zone,
+    items: await withToday(c.env.DB, circle.id, results.map(toItem)),
+  };
   return c.json(body);
 });
 
 // FR-108
 schedule.get('/changes', async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT v.effective_from, v.change, v.name, v.dose_text, v.usual_by, v.times, i.kind,
+    `SELECT COALESCE(v.saved_at, v.effective_from) AS effective_from, v.change, v.name, v.dose_text, v.usual_by, v.times, i.kind,
             m.name AS member_name,
             p.name AS p_name, p.dose_text AS p_dose_text, p.usual_by AS p_usual_by, p.times AS p_times
      FROM care_item_version v
@@ -106,7 +146,7 @@ schedule.get('/changes', async (c) => {
      JOIN member m ON m.id = v.changed_by
      LEFT JOIN care_item_version p ON p.item_id = v.item_id AND p.version = v.version - 1
      WHERE i.circle_id = ?
-     ORDER BY v.effective_from DESC, v.version DESC
+     ORDER BY COALESCE(v.saved_at, v.effective_from) DESC, v.version DESC
      LIMIT 50`,
   )
     .bind(c.get('circle').id)
@@ -190,7 +230,15 @@ schedule.put('/:id', async (c) => {
       item.id,
       item.version + 1,
       s,
-      nowIso(),
+      body.startsTomorrow
+        ? new Date(
+            localToUtc(
+              addDays(careDate(now().getTime(), circle.time_zone), 1),
+              '00:00',
+              circle.time_zone,
+            ),
+          ).toISOString()
+        : nowIso(),
       c.get('member').id,
       'edit',
     ).run();

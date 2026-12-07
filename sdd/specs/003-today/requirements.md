@@ -1,0 +1,76 @@
+# Requirements — 003-today
+
+> Status: approved · Approved under the owner's standing instruction (D-013), 2026-12-06
+> The **what & why**.
+
+## 1. Summary
+The Today screen turns the schedule (002) into today's checklist. Each dose shows as later, due,
+overdue, given or skipped, with who and when. One tap marks it given; Skip records that it was not
+given and why; Undo reverses a mistake. A status band at the top says in one sentence whether Dad is
+OK. Every phone sees a change within 3 seconds.
+
+## 2. Links
+JTBD 1–2; principle "I can see in one second if Dad is OK"; D-005, D-014, D-015, D-017. Roadmap Phase 1, feature 003. Needs 002.
+
+## 3. Functional requirements
+
+| ID | Requirement | Priority |
+|---|---|---|
+| FR-201 | WHILE signed in, THE system SHALL show today's doses (care day in Dad's zone) in time order, each with time, item name, dose text and status. | must |
+| FR-202 | THE system SHALL give each dose one status: *later* before its time, *due* from its time until 30 minutes after, *overdue* after that, or *given* / *skipped* once recorded. | must |
+| FR-203 | WHEN a member taps "Given" on an open dose, THE system SHALL record it as given by that member at that moment and show "Given · {name} · {time}". | must |
+| FR-204 | WHEN a member taps "Skip", THE system SHALL ask for an optional reason (≤ 80 chars) and record the dose as skipped with who, when and why. | must |
+| FR-205 | WHEN a member taps "Undo" on a given or skipped dose recorded today, THE system SHALL reopen the dose, keeping the undone record for history. | must |
+| FR-206 | IF a dose was already recorded by someone else THEN THE system SHALL refuse a second record and show who recorded it. | must |
+| FR-207 | THE system SHALL show a full-width status band: red naming the overdue dose(s); else amber naming the due dose(s); else green "All done so far today" with the next dose. | must |
+| FR-208 | WHEN any member records or undoes a dose, every open Today screen SHALL show the change within 3 seconds without a reload. | must |
+| FR-209 | IF the live connection drops THEN THE system SHALL refetch every 30 seconds until it reconnects, and refetch on reconnect and when the app returns to the foreground. | must |
+| FR-210 | WHILE the viewer's zone differs from Dad's, THE system SHALL show the viewer's time next to each dose time. | should |
+| FR-211 | WHEN a member taps "Given", THE system SHALL let them adjust the time it was given (default now, not in the future, not before the care day). | should |
+| FR-212 | THE system SHALL refuse records for doses that are not on that day's schedule. | must |
+| FR-213 | WHILE the schedule is empty, Today SHALL say so and link to the Schedule. | should |
+
+## 4. Non-functional
+| ID | Requirement | Threshold | Measured by |
+|---|---|---|---|
+| NFR-201 | Marking a dose | ≤ 2 taps from opening the app | e2e |
+| NFR-202 | Live update | ≤ 3 s phone to phone | e2e with two contexts |
+| NFR-203 | Accessibility | WCAG 2.2 AA; status by colour + icon + word | axe + review |
+| NFR-204 | Today loads | usable ≤ 2 s on throttled 4G | CDP throttling |
+
+## 5. Constraints
+| ID | Constraint | Source |
+|---|---|---|
+| CON-201 | Which doses exist on a day comes only from `dosesOn` (002 FR-109) | 002 plan |
+| CON-202 | Records are never deleted; undo sets `undone_at` | D-007 |
+
+## 6. Interfaces & data
+```
+GET    /api/today                 -> {date, timeZone, now, doses:[Dose], band}
+POST   /api/doses                 {itemId, at, status:'given'|'skipped', reason?, givenAt?} -> Dose
+POST   /api/doses/:id/undo        -> Dose
+GET    /api/live                  WebSocket upgrade; server sends {"type":"changed"}
+```
+`Dose = {itemId, kind, name, doseText, usualBy, hhmm, at, state, record?: {id, status, by, at, givenAt, reason}}`
+
+| Entity | Fields |
+|---|---|
+| dose_record | id, circle_id, item_id, scheduled_at, care_date, status, reason, given_at, recorded_by, recorded_at, undone_at, undone_by |
+
+Unique: one live record per (item_id, scheduled_at) where undone_at is null.
+
+| Code | HTTP | Message |
+|---|---|---|
+| `dose_taken` | 409 | {name} already recorded this at {time}. |
+| `dose_unknown` | 404 | That dose is not on the schedule. |
+
+## 7. Edge cases
+| Case | Expected | Req |
+|---|---|---|
+| Two people tap Given at once | one record; the other sees who | FR-206 |
+| Dose time changed after it was given | record stays with the old dose (version in force) | CON-201 |
+| Given at 23:50, viewed after midnight | belongs to yesterday; today starts fresh | FR-201 |
+| Undo after someone else re-recorded | refused if record already undone | FR-205 |
+
+## 8. Out of scope
+Reminders and snooze (005), End (007), BP readings and urine (004), past days (008).

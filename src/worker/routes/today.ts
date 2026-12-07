@@ -1,0 +1,136 @@
+import { Hono } from 'hono';
+import { optionalText } from '../../shared/schedule';
+import { doseBody } from '../../shared/schemas';
+import { band } from '../../shared/today';
+import type { TodayBody } from '../../shared/types';
+import { careDate, localToUtc } from '../../shared/tz';
+import { now, nowIso } from '../lib/clock';
+import { isUniqueViolation } from '../lib/db';
+import { notify } from '../lib/hub';
+import { AppError, readBody } from '../lib/http';
+import { requireSession, type AppEnv } from '../lib/session';
+import { doseTaken, dosesFor, findDose } from '../lib/today';
+import { dayMeasurements } from './measurements';
+import { snoozesSince } from '../lib/alerts';
+
+export const today = new Hono<AppEnv>();
+// Only its own paths: it is mounted at /api, so '*' would catch unknown routes too.
+today.use('/today', requireSession);
+today.use('/doses', requireSession);
+today.use('/doses/*', requireSession);
+
+// FR-201, FR-202, FR-207
+today.get('/today', async (c) => {
+  const circle = c.get('circle');
+  const t = now().getTime();
+  const date = careDate(t, circle.time_zone);
+  const [doses, readings] = await Promise.all([
+    dosesFor(c.env.DB, circle, date, t),
+    dayMeasurements(c.env.DB, circle.id, date),
+  ]);
+  const since = new Date(t - 2 * 86_400_000).toISOString();
+  const [snoozes, mutes] = await Promise.all([
+    snoozesSince(c.env.DB, circle.id, since),
+    c.env.DB.prepare(
+      'SELECT item_id, scheduled_at FROM alert_mute WHERE member_id = ? AND scheduled_at >= ?',
+    )
+      .bind(c.get('member').id, since)
+      .all<{ item_id: string; scheduled_at: string }>(),
+  ]);
+  const muted = new Set(mutes.results.map((m) => `${m.item_id}|${m.scheduled_at}`));
+  for (const d of doses) {
+    const k = `${d.itemId}|${d.at}`;
+    const s = snoozes.get(k);
+    d.snooze = s && Date.parse(s.until) > t && !d.record ? s : null;
+    d.muted = muted.has(k);
+  }
+  if (!circle.app_url) {
+    await c.env.DB.prepare('UPDATE circle SET app_url = ? WHERE id = ?')
+      .bind(new URL(c.req.url).origin, circle.id)
+      .run();
+  }
+  const body: TodayBody = {
+    ...readings,
+    date,
+    timeZone: circle.time_zone,
+    now: new Date(t).toISOString(),
+    doses,
+    band: band(doses),
+  };
+  return c.json(body);
+});
+
+// FR-203, FR-204, FR-206, FR-211, FR-212
+today.post('/doses', async (c) => {
+  const circle = c.get('circle');
+  const me = c.get('member');
+  const body = await readBody(c, doseBody);
+  const t = now().getTime();
+  const { dose, date } = await findDose(c.env.DB, circle, body.itemId, body.at, t);
+  if (date > careDate(t, circle.time_zone)) throw new AppError('dose_unknown');
+
+  let givenAt: string | null = null;
+  if (body.status === 'given') {
+    const g = body.givenAt ? Date.parse(body.givenAt) : t;
+    const dayStart = localToUtc(date, '00:00', circle.time_zone);
+    if (Number.isNaN(g) || g > t + 60_000 || g < dayStart) {
+      throw new AppError('invalid_input', { fields: ['givenAt'] });
+    }
+    givenAt = new Date(Math.min(g, t)).toISOString();
+  }
+
+  const id = crypto.randomUUID();
+  try {
+    await c.env.DB.prepare(
+      `INSERT INTO dose_record
+        (id, circle_id, item_id, scheduled_at, care_date, status, reason, given_at, recorded_by, recorded_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(
+        id,
+        circle.id,
+        dose.itemId,
+        dose.at,
+        date,
+        body.status,
+        body.status === 'skipped' ? optionalText(body.reason) : null,
+        givenAt,
+        me.id,
+        nowIso(),
+      )
+      .run();
+  } catch (err) {
+    if (!isUniqueViolation(err)) throw err;
+    throw await doseTaken(c.env.DB, circle, dose.itemId, dose.at);
+  }
+  await notify(c.env, circle.id);
+  const { dose: updated } = await findDose(c.env.DB, circle, dose.itemId, dose.at, t);
+  return c.json(updated, 201);
+});
+
+// FR-205
+today.post('/doses/:id/undo', async (c) => {
+  const circle = c.get('circle');
+  const t = now().getTime();
+  const rec = await c.env.DB.prepare(
+    'SELECT item_id, scheduled_at, care_date, undone_at FROM dose_record WHERE id = ? AND circle_id = ?',
+  )
+    .bind(c.req.param('id'), circle.id)
+    .first<{
+      item_id: string;
+      scheduled_at: string;
+      care_date: string;
+      undone_at: string | null;
+    }>();
+  if (!rec) throw new AppError('record_gone');
+  if (rec.care_date !== careDate(t, circle.time_zone)) throw new AppError('undo_past');
+  const res = await c.env.DB.prepare(
+    'UPDATE dose_record SET undone_at = ?, undone_by = ? WHERE id = ? AND undone_at IS NULL',
+  )
+    .bind(nowIso(), c.get('member').id, c.req.param('id'))
+    .run();
+  if (!res.meta.changes) throw new AppError('record_gone');
+  await notify(c.env, circle.id);
+  const { dose } = await findDose(c.env.DB, circle, rec.item_id, rec.scheduled_at, t);
+  return c.json(dose);
+});

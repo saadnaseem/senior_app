@@ -56,6 +56,9 @@ export function Family() {
         <PlusIcon />
         Invite someone
       </Button>
+      <Button variant="ghost" className="mt-3" onClick={() => navigate('/alerts')}>
+        Alerts
+      </Button>
       {notice && <Message tone="success">{notice}</Message>}
       {error && <Message tone="error">{error}</Message>}
 

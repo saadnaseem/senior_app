@@ -19,6 +19,7 @@ export default defineConfig({
   projects: [
     { name: 'circle', testMatch: 'join.spec.ts' },
     { name: 'schedule', testMatch: 'schedule.spec.ts', dependencies: ['circle'] },
+    { name: 'today', testMatch: 'today.spec.ts', dependencies: ['schedule'] },
   ],
   webServer: {
     command: 'bash scripts/e2e-server.sh',

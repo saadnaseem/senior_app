@@ -1,0 +1,162 @@
+import { dosesOn, type ItemKind, type ItemVersion } from '../../shared/schedule';
+import { reading } from '../../shared/measurements';
+import { compareDoses, doseState, type Dose, type DoseRecord } from '../../shared/today';
+import { careDate, formatHHMM, utcToLocal } from '../../shared/tz';
+import { AppError } from './http';
+
+export interface ItemHistory {
+  id: string;
+  kind: ItemKind;
+  versions: ItemVersion[];
+}
+
+/** Every item the circle ever had, with all its versions (stopped ones too: CON-201). */
+export async function loadItems(db: D1Database, circleId: string): Promise<ItemHistory[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT i.id, i.kind, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.change
+       FROM care_item i JOIN care_item_version v ON v.item_id = i.id
+       WHERE i.circle_id = ? ORDER BY i.created_at, i.rowid, v.version`,
+    )
+    .bind(circleId)
+    .all<{
+      id: string;
+      kind: ItemKind;
+      version: number;
+      name: string;
+      dose_text: string | null;
+      usual_by: string | null;
+      times: string;
+      effective_from: string;
+      change: ItemVersion['change'];
+    }>();
+  const byId = new Map<string, ItemHistory>();
+  for (const r of results) {
+    let item = byId.get(r.id);
+    if (!item) {
+      item = { id: r.id, kind: r.kind, versions: [] };
+      byId.set(r.id, item);
+    }
+    item.versions.push({
+      version: r.version,
+      name: r.name,
+      doseText: r.dose_text,
+      usualBy: r.usual_by,
+      times: JSON.parse(r.times) as string[],
+      effectiveFrom: r.effective_from,
+      change: r.change,
+    });
+  }
+  return [...byId.values()];
+}
+
+export interface RecordRow {
+  id: string;
+  item_id: string;
+  scheduled_at: string;
+  status: 'given' | 'skipped';
+  reason: string | null;
+  given_at: string | null;
+  recorded_at: string;
+  by_name: string;
+  systolic: number | null;
+  diastolic: number | null;
+  pulse: number | null;
+}
+
+export async function liveRecords(db: D1Database, circleId: string, date: string) {
+  const { results } = await db
+    .prepare(
+      `SELECT r.id, r.item_id, r.scheduled_at, r.status, r.reason, r.given_at, r.recorded_at,
+              m.name AS by_name, x.systolic, x.diastolic, x.pulse
+       FROM dose_record r JOIN member m ON m.id = r.recorded_by
+       LEFT JOIN measurement x ON x.id = r.measurement_id
+       WHERE r.circle_id = ? AND r.care_date = ? AND r.undone_at IS NULL`,
+    )
+    .bind(circleId, date)
+    .all<RecordRow>();
+  return results;
+}
+
+export const toRecord = (r: RecordRow): DoseRecord => ({
+  id: r.id,
+  status: r.status,
+  by: r.by_name,
+  at: r.recorded_at,
+  givenAt: r.given_at,
+  reason: r.reason,
+  reading: r.systolic !== null ? reading(r) : null,
+});
+
+export const doseKey = (itemId: string, at: number) => `${itemId}|${at}`;
+
+/** The checklist for one care date (FR-201, FR-202). */
+export async function dosesFor(
+  db: D1Database,
+  circle: { id: string; time_zone: string },
+  date: string,
+  now: number,
+): Promise<Dose[]> {
+  const [items, records] = await Promise.all([
+    loadItems(db, circle.id),
+    liveRecords(db, circle.id, date),
+  ]);
+  const recs = new Map(records.map((r) => [doseKey(r.item_id, Date.parse(r.scheduled_at)), r]));
+  const doses: Dose[] = [];
+  for (const item of items) {
+    for (const d of dosesOn(item.versions, date, circle.time_zone)) {
+      const r = recs.get(doseKey(item.id, d.at));
+      doses.push({
+        itemId: item.id,
+        kind: item.kind,
+        name: d.version.name,
+        doseText: d.version.doseText,
+        usualBy: d.version.usualBy,
+        hhmm: d.hhmm,
+        at: new Date(d.at).toISOString(),
+        state: doseState(d.at, r ?? null, now),
+        record: r ? toRecord(r) : null,
+      });
+    }
+  }
+  return doses.sort(compareDoses);
+}
+
+/** A dose on the schedule, or `dose_unknown` (003 FR-212). */
+export async function findDose(
+  db: D1Database,
+  circle: { id: string; time_zone: string },
+  itemId: string,
+  atIso: string,
+  t: number,
+) {
+  const at = Date.parse(atIso);
+  if (Number.isNaN(at)) throw new AppError('dose_unknown');
+  const date = careDate(at, circle.time_zone);
+  const doses = await dosesFor(db, circle, date, t);
+  const dose = doses.find((d) => d.itemId === itemId && Date.parse(d.at) === at);
+  if (!dose) throw new AppError('dose_unknown');
+  return { dose, date };
+}
+
+/** 003 FR-206: the error for a dose someone else already recorded, naming them. */
+export async function doseTaken(
+  db: D1Database,
+  circle: { time_zone: string },
+  itemId: string,
+  at: string,
+): Promise<AppError> {
+  const prev = await db
+    .prepare(
+      `SELECT r.recorded_at, m.name FROM dose_record r JOIN member m ON m.id = r.recorded_by
+       WHERE r.item_id = ? AND r.scheduled_at = ? AND r.undone_at IS NULL`,
+    )
+    .bind(itemId, at)
+    .first<{ recorded_at: string; name: string }>();
+  const when = prev ? formatHHMM(utcToLocal(prev.recorded_at, circle.time_zone).hhmm) : '';
+  return new AppError(
+    'dose_taken',
+    { by: prev?.name ?? null },
+    prev ? `${prev.name} already recorded this at ${when}.` : undefined,
+  );
+}

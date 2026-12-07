@@ -1,0 +1,214 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { formatHHMM, utcToLocal } from '../../src/shared/tz';
+
+test.describe.configure({ mode: 'serial' });
+
+const OWNER_STATE = '.wrangler/e2e/owner.json';
+const circle = () =>
+  JSON.parse(readFileSync('.wrangler/e2e/circle.json', 'utf8')) as {
+    inviteUrl: string;
+    pin: string;
+  };
+
+async function axe(page: Page, screen: string) {
+  // At the end of the page the sticky tab bar sits below the content instead of over it;
+  // axe otherwise flags whichever button the bar happens to cover at this scroll position.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const r = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  expect(
+    bad.map(
+      (v) => `${screen}: ${v.id} ${v.help} @ ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
+    ),
+  ).toEqual([]);
+}
+
+// The server's clock is real, so doses are placed around the real time in Dad's zone.
+const ZONE = 'Asia/Karachi';
+const shift = (min: number) => utcToLocal(Date.now() + min * 60_000, ZONE).hhmm;
+const hour = Number(utcToLocal(Date.now(), ZONE).hhmm.slice(0, 2));
+
+test('CK-35 two phones: given, skip with reason and undo show on the other within 3 s', async ({
+  browser,
+}) => {
+  test.skip(hour < 2 || hour >= 22, 'needs room either side of now in Karachi');
+  const overdue = shift(-60);
+  const due = shift(-5);
+  const later = shift(90);
+
+  const ownerCtx = await browser.newContext({ storageState: OWNER_STATE });
+  const guestCtx = await browser.newContext();
+  const owner = await ownerCtx.newPage();
+  const guest = await guestCtx.newPage();
+
+  for (const data of [
+    { kind: 'insulin', name: 'Insulin', doseText: '10 units', times: [overdue, later] },
+    { kind: 'medicine', name: 'Morning pills', times: [due] },
+  ]) {
+    expect((await ownerCtx.request.post('/api/schedule', { data })).status()).toBe(201);
+  }
+  // A dose added after its time only counts from tomorrow (002 FR-109), so these
+  // past doses would not show today. Backdate isn't possible from the API, so check
+  // the rule and then work with the later dose for live updates.
+  await owner.goto('/');
+  await expect(owner.getByRole('list', { name: "Today's doses" })).toBeVisible();
+  const rows = owner.getByRole('listitem');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText(formatHHMM(later));
+  await expect(owner.getByText('Nothing due yet')).toBeVisible();
+  await axe(owner, 'today');
+
+  const { inviteUrl, pin } = circle();
+  await guest.goto(inviteUrl);
+  await guest.getByLabel('Enter the family PIN').fill(pin);
+  await guest.getByLabel('Your name').fill('Bilal');
+  await guest.getByRole('button', { name: 'Join as a new member' }).click();
+  await expect(guest.getByRole('list', { name: "Today's doses" })).toBeVisible();
+
+  const label = `Insulin ${formatHHMM(later)}`;
+  // FR-203 + FR-208/NFR-202: given on the guest's phone appears on the owner's within 3 s.
+  const t0 = Date.now();
+  await guest.getByRole('button', { name: `Given: ${label}` }).click();
+  await expect(owner.getByText('Bilal ·')).toBeVisible({ timeout: 3_000 });
+  const ms = Date.now() - t0;
+  console.log(`live update reached the other phone in ${ms} ms`);
+  await expect(owner.getByText('All done for today')).toBeVisible();
+
+  // FR-205: undo on the owner's phone reopens it on the guest's.
+  await owner.getByRole('button', { name: `Undo ${label}` }).click();
+  await expect(guest.getByRole('button', { name: `Given: ${label}` })).toBeVisible({
+    timeout: 3_000,
+  });
+
+  // FR-204: skip with a reason.
+  await owner.getByRole('button', { name: `Skip ${label}` }).click();
+  await expect(owner.getByRole('heading', { name: `Skip ${label}?` })).toBeVisible();
+  await axe(owner, 'skip-sheet');
+  await owner.getByRole('button', { name: 'Dad refused' }).click();
+  await owner.getByRole('button', { name: 'Skip this dose' }).click();
+  await expect(guest.getByText('“Dad refused”')).toBeVisible({ timeout: 3_000 });
+  await expect(guest.getByText('Skipped', { exact: true })).toBeVisible();
+  await axe(guest, 'today-skipped');
+
+  // FR-206: the guest's stale screen can't record it again (button gone after live update).
+  await expect(guest.getByRole('button', { name: `Given: ${label}` })).toHaveCount(0);
+
+  // FR-209: after losing the connection, the phone catches up when it is back.
+  await owner.getByRole('button', { name: `Undo ${label}` }).click();
+  await expect(guest.getByRole('button', { name: `Given: ${label}` })).toBeVisible({
+    timeout: 3_000,
+  });
+  await guestCtx.setOffline(true);
+  await owner.getByRole('button', { name: `Given: ${label}` }).click();
+  await guestCtx.setOffline(false);
+  await expect(guest.getByText('Omar ·')).toBeVisible({ timeout: 10_000 });
+});
+
+test('CK-44 urine in 3 taps with a live total; BP reading; remove', async ({ browser }) => {
+  const ownerCtx = await browser.newContext({ storageState: OWNER_STATE });
+  const owner = await ownerCtx.newPage();
+  const otherCtx = await browser.newContext({ storageState: OWNER_STATE });
+  const other = await otherCtx.newPage();
+  await owner.goto('/');
+  await other.goto('/');
+  await expect(owner.getByText('0 mL')).toBeVisible();
+
+  // NFR-301: Add urine → 200 mL is two taps after opening Today.
+  await owner.getByRole('button', { name: 'Add urine' }).click();
+  await axe(owner, 'urine-sheet');
+  await owner.getByRole('button', { name: '200 mL' }).click();
+  await expect(owner.getByText('200 mL', { exact: true }).first()).toBeVisible();
+  await expect(other.getByText('from 1 entry')).toBeVisible({ timeout: 3_000 });
+
+  await owner.getByRole('button', { name: 'Add urine' }).click();
+  await owner.getByLabel('Other amount (mL)').fill('350');
+  await owner.getByRole('button', { name: 'Add amount' }).click();
+  await expect(other.getByText('550 mL')).toBeVisible({ timeout: 3_000 });
+
+  // FR-301/FR-308: BP reading with a mistake first.
+  await owner.getByRole('button', { name: 'Add a reading' }).click();
+  await owner.getByLabel('Top (mmHg)').fill('120');
+  await owner.getByLabel('Bottom (mmHg)').fill('130');
+  await owner.getByRole('button', { name: 'Save reading' }).click();
+  await expect(
+    owner.getByText('The top number should be higher than the bottom one.'),
+  ).toBeVisible();
+  await owner.getByLabel('Top (mmHg)').fill('132');
+  await owner.getByLabel('Bottom (mmHg)').fill('84');
+  await owner.getByLabel('Pulse (optional)').fill('72');
+  await axe(owner, 'bp-sheet');
+  await owner.getByRole('button', { name: 'Save reading' }).click();
+  await expect(other.getByText('132/84 · pulse 72')).toBeVisible({ timeout: 3_000 });
+  await axe(owner, 'today-readings');
+
+  // FR-307: remove updates the total everywhere.
+  await owner.getByRole('button', { name: /^Remove 350 mL/ }).click();
+  await expect(other.getByText('200 mL', { exact: true }).first()).toBeVisible({ timeout: 3_000 });
+  await expect(other.getByText('from 1 entry')).toBeVisible();
+});
+
+test('CK-54 a ringing dose: Snooze for everyone, End on this phone; Alerts screen', async ({
+  browser,
+}) => {
+  test.skip(shift(0) >= '23:55', 'the dose must stay on today');
+  test.setTimeout(240_000);
+  const at = shift(2); // 1–2 minutes ahead: a dose added after its time only starts tomorrow
+  const ctx = await browser.newContext({ storageState: OWNER_STATE });
+  const page = await ctx.newPage();
+  const data = { kind: 'medicine', name: 'Evening pills', times: [at] };
+  expect((await ctx.request.post('/api/schedule', { data })).status()).toBe(201);
+  const label = `Evening pills ${formatHHMM(at)}`;
+
+  await page.goto('/');
+  // FR-207: Snooze and End are offered only once the dose is ringing.
+  await expect(page.getByRole('button', { name: `Given: ${label}` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Snooze ${label} for 10 minutes` })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: `Snooze ${label} for 10 minutes` })).toBeVisible({
+    timeout: 180_000,
+  });
+
+  await page.getByRole('button', { name: `Snooze ${label} for 10 minutes` }).click();
+  await expect(page.getByText(/Snoozed by Omar until/)).toBeVisible();
+  await expect(page.getByRole('button', { name: `Snooze ${label} for 10 minutes` })).toHaveCount(0);
+
+  await page.getByRole('button', { name: `End alarm on this phone: ${label}` }).click();
+  await expect(page.getByText('Alarm off on this phone', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Given: ${label}` })).toBeVisible();
+  await axe(page, 'today ringing');
+
+  // FR-604: this phone has alerts off, so Today offers to turn them on.
+  await page.getByRole('link', { name: 'Turn them on' }).click();
+  await expect(page.getByRole('heading', { name: 'Alerts', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Turn on alerts' })).toBeVisible();
+  await expect(page.getByText('Telegram is not set up for this app yet.')).toBeVisible();
+  await axe(page, 'alerts');
+
+  await page.goto('/');
+  await page.getByRole('button', { name: `Given: ${label}` }).click();
+  await expect(page.getByRole('button', { name: `Undo ${label}` })).toBeVisible();
+  await ctx.close();
+});
+
+test('CK-36 NFR-204: Today usable within 2 s on a slow 4G phone', async ({ browser }) => {
+  const ctx = await browser.newContext({ storageState: OWNER_STATE });
+  const page = await ctx.newPage();
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 150,
+    downloadThroughput: (1.6 * 1024 * 1024) / 8,
+    uploadThroughput: (750 * 1024) / 8,
+  });
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const t0 = Date.now();
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(page.getByRole('region', { name: 'How Dad is doing today' })).toBeVisible();
+  const ms = Date.now() - t0;
+  console.log(`today screen usable after ${ms} ms (throttled)`);
+  expect(ms).toBeLessThanOrEqual(2000);
+});

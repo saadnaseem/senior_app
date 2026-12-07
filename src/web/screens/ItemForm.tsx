@@ -9,6 +9,7 @@ import {
   MAX_TIMES,
   USUAL_BY_MAX,
   dropsToday,
+  todayChange,
   type ItemKind,
 } from '../../shared/schedule';
 import { formatHHMM } from '../../shared/tz';
@@ -57,7 +58,7 @@ export function ItemForm({ id }: { id?: string }) {
   });
   const [problems, setProblems] = useState<Partial<Record<keyof Draft, string>>>({});
   const [error, setError] = useState<string | null>(null);
-  const [warning, setWarning] = useState<string[] | null>(null);
+  const [warning, setWarning] = useState<{ before: string[]; after: string[] } | null>(null);
   const [pending, setPending] = useState(false);
   const [stopping, setStopping] = useState(false);
   useTitle(id ? 'Edit item' : 'Add an item');
@@ -110,12 +111,12 @@ export function ItemForm({ id }: { id?: string }) {
     return Object.keys(p).length === 0;
   }
 
-  async function save(confirmed: boolean) {
+  async function save(when: 'ask' | 'now' | 'tomorrow') {
     setError(null);
     if (!check()) return;
-    if (item && !confirmed) {
-      const dropped = dropsToday(item.times, draft.times, Date.now(), zone);
-      if (dropped.length) return setWarning(dropped);
+    if (item && when === 'ask') {
+      const change = todayChange(item.todayTimes, draft.times, Date.now(), zone);
+      if (change) return setWarning(change);
     }
     setPending(true);
     const fields = {
@@ -125,7 +126,12 @@ export function ItemForm({ id }: { id?: string }) {
       usualBy: draft.usualBy,
     };
     try {
-      if (item) await api('PUT', `/api/schedule/${item.id}`, { version: item.version, ...fields });
+      if (item)
+        await api('PUT', `/api/schedule/${item.id}`, {
+          version: item.version,
+          startsTomorrow: when === 'tomorrow',
+          ...fields,
+        });
       else await api('POST', '/api/schedule', { kind: draft.kind, ...fields });
       navigate('/schedule');
     } catch (err) {
@@ -155,7 +161,7 @@ export function ItemForm({ id }: { id?: string }) {
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            void save(warning !== null);
+            void save('ask');
           }}
         >
           {item ? (
@@ -211,15 +217,40 @@ export function ItemForm({ id }: { id?: string }) {
             error={problems.usualBy}
           />
 
-          {warning && (
-            <Message tone="error">
-              The {list(warning)} {label} still to come today will not be on today's list. Save
-              anyway?
-            </Message>
+          {warning ? (
+            <>
+              <Message tone="error">
+                <p>This changes what is left of {label} today.</p>
+                <p className="mt-1 font-normal">
+                  Still to come today now:{' '}
+                  {warning.before.length ? list(warning.before) : 'nothing'}. After the change:{' '}
+                  {warning.after.length ? list(warning.after) : 'nothing'}.
+                </p>
+              </Message>
+              <Button
+                className="mt-6"
+                onClick={() => void save('tomorrow')}
+                pendingLabel={pending && 'Saving…'}
+              >
+                Start tomorrow
+              </Button>
+              <p className="mt-2 text-muted">
+                Today stays as it is. Safest if today's dose was already given.
+              </p>
+              <Button
+                variant="ghost"
+                className="mt-4"
+                onClick={() => void save('now')}
+                disabled={pending}
+              >
+                Start now
+              </Button>
+            </>
+          ) : (
+            <Button type="submit" className="mt-6" pendingLabel={pending && 'Saving…'}>
+              {item ? 'Save changes' : 'Add to the schedule'}
+            </Button>
           )}
-          <Button type="submit" className="mt-6" pendingLabel={pending && 'Saving…'}>
-            {warning ? 'Save anyway' : item ? 'Save changes' : 'Add to the schedule'}
-          </Button>
           <Button variant="ghost" className="mt-4" onClick={() => navigate('/schedule')}>
             Cancel
           </Button>

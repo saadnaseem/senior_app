@@ -90,7 +90,7 @@ test('CK-12 setup → invite → join on a second phone → removal signs them o
 
   await guest.getByLabel('Your name').fill('Sara');
   await guest.getByRole('button', { name: 'Join as a new member' }).click();
-  await expect(guest.getByText('Signed in as Sara.')).toBeVisible();
+  await expect(guest.getByRole('region', { name: 'How Dad is doing today' })).toBeVisible();
   const joinSeconds = (Date.now() - started) / 1000;
   expect(joinSeconds).toBeLessThan(30);
   await axe(guest, 'today');

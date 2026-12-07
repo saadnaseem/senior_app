@@ -4,7 +4,7 @@ Status: approved · Last updated: 2026-12-06
 
 ## 1. Current phase
 
-Phase 1. 001 (care circle) and 002 (schedule) built; next is 003 (Today checklist).
+Phases 1 and 2 built: 001–004 (care circle, schedule, Today with live sync, BP and urine) and 005–007 (reminders, Telegram, phone alerts). Next is Phase 3: 008 history.
 
 ## 2. Phases and features
 

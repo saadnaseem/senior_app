@@ -1,30 +1,604 @@
+import { useCallback, useEffect, useState } from 'react';
+import { REASON_MAX, band, doseState, type Band, type Dose } from '../../shared/today';
+import {
+  formatHHMM,
+  localToUtc,
+  phoneZone,
+  utcToLocal,
+  viewerTime,
+  zonesDiffer,
+} from '../../shared/tz';
+import type { TodayBody } from '../../shared/types';
+import { ApiFailure, api, messageOf } from '../api';
 import { Button } from '../components/Button';
-import { Heading, Screen } from '../components/Screen';
-import { PlusIcon } from '../components/icons';
+import { Field } from '../components/Field';
+import { Message } from '../components/Message';
+import { Screen } from '../components/Screen';
+import { Sheet } from '../components/Sheet';
+import { AlertIcon, CheckIcon, ClockIcon } from '../components/icons';
+import { useLive } from '../live';
+import { pushState } from '../push';
+import { BpSheet, Readings, UrineSheet } from './Readings';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 
-/** Placeholder until feature 003 (Today checklist) lands. */
+const QUICK_REASONS = ['Dad refused', 'Doctor said to hold it', 'Not needed today'];
+
+/** Today's checklist: FR-201 – FR-213. */
 export function Today() {
   useTitle('Today');
   const { me } = useSession();
+  const [data, setData] = useState<TodayBody | null>(null);
+  const [offset, setOffset] = useState(0); // server clock minus phone clock
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const [sheet, setSheet] = useState<
+    | { kind: 'skip'; dose: Dose }
+    | { kind: 'time'; dose: Dose }
+    | { kind: 'bp'; dose?: Dose }
+    | { kind: 'urine' }
+    | null
+  >(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [alertsOff, setAlertsOff] = useState(false);
+  useEffect(() => {
+    void (async () => {
+      try {
+        const s = await api<{ push: { publicKey: string | null } }>('GET', '/api/alerts/settings');
+        const p = await pushState();
+        setAlertsOff(Boolean(s.push.publicKey) && (p === 'off' || p === 'needs-home-screen'));
+      } catch {
+        // Not worth an error on the main screen.
+      }
+    })();
+  }, []);
+
+  const load = useCallback(async () => {
+    try {
+      const body = await api<TodayBody>('GET', '/api/today');
+      setOffset(Date.parse(body.now) - Date.now());
+      setData(body);
+      setError(null);
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  useLive(load);
+  // Due turns overdue on its own: re-evaluate states every 20 s.
+  useEffect(() => {
+    const t = window.setInterval(() => setTick((n) => n + 1), 20_000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  const now = Date.now() + offset;
+  void tick;
+  const doses = (data?.doses ?? []).map((d) => ({
+    ...d,
+    state: doseState(Date.parse(d.at), d.record, now),
+  }));
+  const status = data ? band(doses) : null;
+  const zone = data?.timeZone ?? me.circle.timeZone;
+  const mine = phoneZone();
+  const showMine = zonesDiffer(zone, mine, now);
+  const dad = me.circle.recipientName;
+  const key = (d: Dose) => `${d.itemId}|${d.at}`;
+
+  async function record(dose: Dose, status: 'given' | 'skipped', extra: object = {}) {
+    setBusy(key(dose));
+    setNotice(null);
+    try {
+      await api('POST', '/api/doses', { itemId: dose.itemId, at: dose.at, status, ...extra });
+      setSheet(null);
+      await load();
+    } catch (err) {
+      setError(messageOf(err));
+      if (err instanceof ApiFailure && err.code === 'dose_taken') {
+        setSheet(null);
+        await load();
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function undo(dose: Dose) {
+    if (!dose.record) return;
+    setBusy(key(dose));
+    try {
+      await api('POST', `/api/doses/${dose.record.id}/undo`);
+      setNotice(`${dose.name} ${formatHHMM(dose.hhmm)} is open again.`);
+      await load();
+    } catch (err) {
+      setError(messageOf(err));
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // FR-406 / FR-407: alarm controls on a ringing dose.
+  async function alarm(dose: Dose, action: 'snooze' | 'end') {
+    setBusy(key(dose));
+    setNotice(null);
+    try {
+      await api('POST', `/api/alerts/${action}`, { itemId: dose.itemId, at: dose.at });
+      if (action === 'end')
+        setNotice(`Alarm off on this phone for ${dose.name}. It is still open.`);
+      await load();
+    } catch (err) {
+      setError(messageOf(err));
+      await load();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function changeTime(dose: Dose, givenAt: string) {
+    if (!dose.record) return;
+    setBusy(key(dose));
+    try {
+      await api('POST', `/api/doses/${dose.record.id}/undo`);
+      await api('POST', '/api/doses', {
+        itemId: dose.itemId,
+        at: dose.at,
+        status: 'given',
+        givenAt,
+      });
+      setSheet(null);
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      await load();
+      setBusy(null);
+    }
+  }
+
   return (
     <Screen tabs="today">
-      <Heading sub={`Signed in as ${me.member.name}.`}>{me.circle.recipientName}</Heading>
-      <section className="mt-8 rounded-xl border-2 border-line bg-surface px-5 py-5">
-        <h2 className="text-title font-bold">The daily checklist is coming next</h2>
-        <p className="mt-2 text-muted">
-          Insulin, medicines and blood pressure checks from the schedule will appear here as a
-          checklist. Set up the schedule and invite the family meanwhile.
-        </p>
-        <Button className="mt-5" onClick={() => navigate('/schedule')}>
-          Set up the schedule
-        </Button>
-        <Button variant="ghost" className="mt-4" onClick={() => navigate('/invite')}>
-          <PlusIcon />
-          Invite someone
-        </Button>
-      </section>
+      {status && <StatusBand band={status} />}
+      <header className="mt-6">
+        <h1 className="text-heading font-extrabold tracking-tight">{dad}</h1>
+        {data && <p className="mt-1 text-muted">{longDate(data.date)}</p>}
+      </header>
+      {error && <Message tone="error">{error}</Message>}
+      {notice && <Message tone="success">{notice}</Message>}
+      {alertsOff && (
+        <Message>
+          Alerts are off on this phone.{' '}
+          <a
+            href="/alerts"
+            className="font-bold text-link underline"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/alerts');
+            }}
+          >
+            Turn them on
+          </a>
+        </Message>
+      )}
+
+      {data && doses.length === 0 && (
+        <section className="mt-6 rounded-xl border-2 border-line bg-surface px-5 py-5">
+          <h2 className="text-title font-bold">Nothing on the schedule yet</h2>
+          <p className="mt-2 text-muted">
+            Add {dad}'s insulin, medicines and blood pressure checks, and they will show here each
+            day.
+          </p>
+          <Button className="mt-5" onClick={() => navigate('/schedule')}>
+            Set up the schedule
+          </Button>
+        </section>
+      )}
+
+      {doses.length > 0 && (
+        <ul className="-mx-5 mt-4 border-t border-line" aria-label="Today's doses">
+          {doses.map((d) => (
+            <li key={key(d)} className="border-b border-line px-5 py-3">
+              <DoseRow
+                dose={d}
+                zone={zone}
+                mine={showMine ? viewerTime(data!.date, d.hhmm, zone, mine) : null}
+                busy={busy === key(d)}
+                now={now}
+                onSnooze={() => void alarm(d, 'snooze')}
+                onEnd={() => void alarm(d, 'end')}
+                onGiven={() => void record(d, 'given')}
+                onReading={() => setSheet({ kind: 'bp', dose: d })}
+                onSkip={() => setSheet({ kind: 'skip', dose: d })}
+                onUndo={() => void undo(d)}
+                onChangeTime={() => setSheet({ kind: 'time', dose: d })}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {data && (
+        <Readings
+          bp={data.bp}
+          urine={data.urine}
+          urineTotalMl={data.urineTotalMl}
+          zone={zone}
+          onAddBp={() => setSheet({ kind: 'bp' })}
+          onAddUrine={() => setSheet({ kind: 'urine' })}
+          onChanged={load}
+          onError={setError}
+        />
+      )}
+
+      {sheet?.kind === 'bp' && (
+        <BpSheet
+          title={sheet.dose ? `${sheet.dose.name} ${formatHHMM(sheet.dose.hhmm)}` : 'Add a reading'}
+          zone={zone}
+          date={data!.date}
+          now={now}
+          dose={sheet.dose ? { itemId: sheet.dose.itemId, at: sheet.dose.at } : undefined}
+          onClose={() => setSheet(null)}
+          onSaved={async () => {
+            setSheet(null);
+            await load();
+          }}
+        />
+      )}
+      {sheet?.kind === 'urine' && (
+        <UrineSheet
+          zone={zone}
+          date={data!.date}
+          now={now}
+          onClose={() => setSheet(null)}
+          onSaved={async () => {
+            setSheet(null);
+            await load();
+          }}
+        />
+      )}
+      {sheet?.kind === 'skip' && (
+        <SkipSheet
+          dose={sheet.dose}
+          pending={busy === key(sheet.dose)}
+          onClose={() => setSheet(null)}
+          onSkip={(reason) => void record(sheet.dose, 'skipped', { reason })}
+        />
+      )}
+      {sheet?.kind === 'time' && (
+        <TimeSheet
+          dad={dad}
+          dose={sheet.dose}
+          zone={zone}
+          date={data!.date}
+          now={now}
+          pending={busy === key(sheet.dose)}
+          onClose={() => setSheet(null)}
+          onSave={(iso) => void changeTime(sheet.dose, iso)}
+        />
+      )}
     </Screen>
+  );
+}
+
+function longDate(date: string): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  });
+}
+
+const BAND_STYLE: Record<Band['tone'], string> = {
+  overdue: 'bg-over text-white',
+  due: 'bg-due text-[#14201b]',
+  done: 'bg-done text-white',
+};
+
+function StatusBand({ band }: { band: Band }) {
+  return (
+    <section
+      aria-live="polite"
+      aria-label="How Dad is doing today"
+      className={`-mx-5 -mt-6 flex items-start gap-3 px-5 pt-6 pb-5 transition-colors duration-200 motion-reduce:transition-none ${BAND_STYLE[band.tone]}`}
+    >
+      <span className="mt-1">
+        {band.tone === 'done' ? <CheckIcon /> : band.tone === 'due' ? <ClockIcon /> : <AlertIcon />}
+      </span>
+      <div className="min-w-0">
+        <p className="text-band font-extrabold break-words">{band.headline}</p>
+        {band.detail && <p className="mt-1 font-bold">{band.detail}</p>}
+      </div>
+    </section>
+  );
+}
+
+function Chip({ dose }: { dose: Dose }) {
+  switch (dose.state) {
+    case 'given':
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-lg bg-done-tint px-2 font-bold text-done-text">
+          <CheckIcon /> Given
+        </span>
+      );
+    case 'skipped':
+      return (
+        <span className="inline-flex items-center rounded-lg border-2 border-muted px-2 font-bold text-muted">
+          Skipped
+        </span>
+      );
+    case 'overdue':
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-lg bg-over px-2 font-bold text-white">
+          <AlertIcon /> Overdue
+        </span>
+      );
+    case 'due':
+      return (
+        <span className="inline-flex items-center gap-1.5 rounded-lg bg-due-tint px-2 font-bold text-due-text">
+          <ClockIcon /> Due now
+        </span>
+      );
+    default:
+      return (
+        <span className="inline-flex items-center rounded-lg border-2 border-line px-2 font-bold text-muted">
+          Later
+        </span>
+      );
+  }
+}
+
+function DoseRow({
+  dose,
+  zone,
+  mine,
+  busy,
+  now,
+  onSnooze,
+  onEnd,
+  onGiven,
+  onReading,
+  onSkip,
+  onUndo,
+  onChangeTime,
+}: {
+  dose: Dose;
+  zone: string;
+  mine: { hhmm: string; dayShift: -1 | 0 | 1 } | null;
+  busy: boolean;
+  now: number;
+  onSnooze: () => void;
+  onEnd: () => void;
+  onGiven: () => void;
+  onReading: () => void;
+  onSkip: () => void;
+  onUndo: () => void;
+  onChangeTime: () => void;
+}) {
+  const r = dose.record;
+  const clock = (iso: string) => formatHHMM(utcToLocal(iso, zone).hhmm);
+  const label = `${dose.name} ${formatHHMM(dose.hhmm)}`;
+  const ringing = !r && (dose.state === 'due' || dose.state === 'overdue');
+  const snoozed =
+    ringing && dose.snooze && Date.parse(dose.snooze.until) > now ? dose.snooze : null;
+  return (
+    <div className="flex gap-4">
+      <div className="w-[6.5rem] shrink-0 pt-0.5">
+        <p className="font-mono text-title font-bold tabular-nums">{formatHHMM(dose.hhmm)}</p>
+        {mine && (
+          <p className="font-mono text-muted tabular-nums">
+            you {formatHHMM(mine.hhmm)}
+            {mine.dayShift !== 0 && (
+              <span className="block font-sans">
+                {mine.dayShift < 0 ? 'day before' : 'next day'}
+              </span>
+            )}
+          </p>
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-title font-bold break-words">{dose.name}</p>
+        {dose.doseText && <p className="break-words text-muted">{dose.doseText}</p>}
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <Chip dose={dose} />
+          {r && (
+            <span className="text-muted">
+              {r.by} · {clock(r.givenAt ?? r.at)}
+            </span>
+          )}
+        </p>
+        {snoozed && (
+          <p className="mt-1 flex items-center gap-1.5 font-bold text-muted">
+            <ClockIcon /> Snoozed by {snoozed.by} until {clock(snoozed.until)}
+          </p>
+        )}
+        {ringing && dose.muted && (
+          <p className="mt-1 font-bold text-muted">Alarm off on this phone</p>
+        )}
+        {r?.reason && <p className="mt-1 break-words text-muted">“{r.reason}”</p>}
+        {r?.reading && (
+          <p className="mt-1 font-mono text-title font-bold tabular-nums">{r.reading}</p>
+        )}
+        {r ? (
+          <div className="mt-2 flex flex-wrap gap-3">
+            <Button
+              small
+              variant="ghost"
+              onClick={onUndo}
+              pendingLabel={busy && 'Undoing…'}
+              aria-label={`Undo ${label}`}
+            >
+              Undo
+            </Button>
+            {r.status === 'given' && !r.reading && (
+              <Button
+                small
+                variant="ghost"
+                onClick={onChangeTime}
+                disabled={busy}
+                aria-label={`Change time for ${label}`}
+              >
+                Change time
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="mt-2 flex flex-wrap gap-3">
+            {dose.kind === 'bp' ? (
+              <Button
+                small
+                onClick={onReading}
+                disabled={busy}
+                aria-label={`Record reading: ${label}`}
+              >
+                Record reading
+              </Button>
+            ) : (
+              <Button
+                small
+                onClick={onGiven}
+                pendingLabel={busy && 'Saving…'}
+                aria-label={`Given: ${label}`}
+              >
+                <CheckIcon />
+                Given
+              </Button>
+            )}
+            <Button
+              small
+              variant="ghost"
+              onClick={onSkip}
+              disabled={busy}
+              aria-label={`Skip ${label}`}
+            >
+              Skip
+            </Button>
+            {ringing && !snoozed && (
+              <Button
+                small
+                variant="ghost"
+                onClick={onSnooze}
+                disabled={busy}
+                aria-label={`Snooze ${label} for 10 minutes`}
+              >
+                Snooze 10 min
+              </Button>
+            )}
+            {ringing && !dose.muted && (
+              <Button
+                small
+                variant="ghost"
+                onClick={onEnd}
+                disabled={busy}
+                aria-label={`End alarm on this phone: ${label}`}
+              >
+                End alarm
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SkipSheet({
+  dose,
+  pending,
+  onClose,
+  onSkip,
+}: {
+  dose: Dose;
+  pending: boolean;
+  onClose: () => void;
+  onSkip: (reason: string) => void;
+}) {
+  const [reason, setReason] = useState('');
+  return (
+    <Sheet title={`Skip ${dose.name} ${formatHHMM(dose.hhmm)}?`} onClose={onClose}>
+      <p className="mt-2 text-muted">It will show as not given, with your name and the reason.</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {QUICK_REASONS.map((q) => (
+          <Button
+            key={q}
+            small
+            variant="ghost"
+            onClick={() => setReason(q)}
+            aria-pressed={reason === q}
+          >
+            {q}
+          </Button>
+        ))}
+      </div>
+      <Field
+        label="Reason (optional)"
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        maxLength={REASON_MAX}
+      />
+      <Button className="mt-6" onClick={() => onSkip(reason)} pendingLabel={pending && 'Saving…'}>
+        Skip this dose
+      </Button>
+      <Button variant="ghost" className="mt-4" onClick={onClose}>
+        Cancel
+      </Button>
+    </Sheet>
+  );
+}
+
+function TimeSheet({
+  dad,
+  dose,
+  zone,
+  date,
+  now,
+  pending,
+  onClose,
+  onSave,
+}: {
+  dad: string;
+  dose: Dose;
+  zone: string;
+  date: string;
+  now: number;
+  pending: boolean;
+  onClose: () => void;
+  onSave: (iso: string) => void;
+}) {
+  const current = dose.record?.givenAt ?? new Date(now).toISOString();
+  const [hhmm, setHhmm] = useState(utcToLocal(current, zone).hhmm);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Sheet title={`When was ${dose.name} given?`} onClose={onClose}>
+      <p className="mt-2 text-muted">{dad}'s time, today.</p>
+      <label className="mt-5 block font-bold" htmlFor="given-at">
+        Given at
+      </label>
+      <input
+        id="given-at"
+        type="time"
+        value={hhmm}
+        onChange={(e) => setHhmm(e.target.value)}
+        className="mt-2 block min-h-14 w-full rounded-xl border-2 border-ink bg-surface px-4 font-mono text-button text-ink"
+      />
+      {error && <Message tone="error">{error}</Message>}
+      <Button
+        className="mt-6"
+        pendingLabel={pending && 'Saving…'}
+        onClick={() => {
+          if (!hhmm) return setError('Pick a time.');
+          const t = localToUtc(date, hhmm, zone);
+          if (t > now + 60_000) return setError('That time has not happened yet.');
+          onSave(new Date(t).toISOString());
+        }}
+      >
+        Save time
+      </Button>
+      <Button variant="ghost" className="mt-4" onClick={onClose}>
+        Cancel
+      </Button>
+    </Sheet>
   );
 }

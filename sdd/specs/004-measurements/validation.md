@@ -1,0 +1,26 @@
+# Validation — 004-measurements
+
+> Status: approved under D-013, 2026-12-06 · Results filled 2026-12-06 (all passing)
+> Note: axe runs at the end of the page; mid-scroll the sticky tab bar covers a button, which axe flags as target-size.
+
+| ID | Check | Verdict | Evidence |
+|---|---|---|---|
+| FR-301 | CK-41, CK-42 | ✅ | measurements.test.ts; e2e reading |
+| FR-302 | CK-41, CK-42 | ✅ | measurements.test.ts; e2e 200 mL + 350 mL |
+| FR-303 | CK-42, CK-44 | ✅ | total by care day resets after Dad's midnight; e2e live total |
+| FR-304 | CK-42, CK-44 | ✅ | API list with optional pulse; e2e |
+| FR-305 | CK-42, CK-44 | ✅ | atomic dose link, duplicate refused and not saved, non-BP refused, removal reopens |
+| FR-306 | CK-42 | ✅ | earlier time kept; future / before midnight refused |
+| FR-307 | CK-42, CK-44 | ✅ | soft remove, kept with who, same day only; e2e live |
+| FR-308 | CK-41, CK-42 | ✅ | unit limits + API field messages; e2e 120/130 |
+| FR-309 | OS-41 | ✅ | grep: no high/low/normal wording in src/web |
+| FR-310 | CK-42 | ✅ | e2e second phone updates ≤ 3 s |
+| NFR-301 | CK-44 | ✅ | e2e: Add urine → 200 mL (2 taps on Today) |
+| NFR-302 | CK-44 | ✅ | axe 0 serious on urine-sheet, bp-sheet, today-readings; inputMode numeric |
+
+| Check | Proves | File |
+|---|---|---|
+| CK-41 | limits and problems: 120/130 refused, pulse optional, urine 0 and 2001 refused | tests/unit/measurements.test.ts |
+| CK-42 | record, total by care day, remove (same day only, kept in history), BP dose link atomic, notify | tests/api/measurements.test.ts |
+| CK-44 | e2e: urine in 3 taps, total updates on second phone, BP reading via sheet, remove, axe | tests/e2e/today.spec.ts |
+| OS-41 | review: no high/low/normal wording anywhere in the UI | grep |

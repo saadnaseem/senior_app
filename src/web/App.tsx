@@ -5,6 +5,7 @@ import { Button } from './components/Button';
 import { Message } from './components/Message';
 import { Screen } from './components/Screen';
 import { navigate, useLocation } from './router';
+import { Alerts } from './screens/Alerts';
 import { Changes } from './screens/Changes';
 import { Family } from './screens/Family';
 import { Invite } from './screens/Invite';
@@ -88,6 +89,7 @@ export function App() {
   let screen;
   if (path === '/family') screen = <Family />;
   else if (path === '/invite') screen = <Invite />;
+  else if (path === '/alerts') screen = <Alerts />;
   else if (path === '/schedule') screen = <Schedule />;
   else if (path === '/schedule/new') screen = <ItemForm key="new" />;
   else if (path === '/schedule/changes') screen = <Changes />;

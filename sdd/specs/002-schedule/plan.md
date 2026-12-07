@@ -150,3 +150,4 @@ Migration is additive. No feature flag: the Schedule tab simply appears. Today s
 - An edit that changes nothing adds no version (keeps the change log meaningful).
 - `formatHHMM` and `phoneZone` live in `src/shared/tz.ts` with the rest of the time code (OS-11).
 - Today placeholder now points to the Schedule.
+- (During 003) FR-110 widened: any change to today's remaining doses asks "Start now" / "Start tomorrow". `startsTomorrow` sets `effective_from` to Dad's next midnight. Versions gained `saved_at` (migration 0003) so Recent changes shows when a change was made, not when it starts.

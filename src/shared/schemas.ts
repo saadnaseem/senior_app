@@ -9,6 +9,7 @@ import {
   optionalText,
 } from './schedule';
 import { isValidHHMM } from './tz';
+import { REASON_MAX } from './today';
 
 export const PIN_RE = /^\d{6}$/;
 
@@ -75,5 +76,47 @@ const itemFields = {
 };
 
 export const newItemBody = z.object({ kind: z.enum(ITEM_KINDS), ...itemFields });
-export const editItemBody = z.object({ version: z.number().int().min(1), ...itemFields });
+export const editItemBody = z.object({
+  version: z.number().int().min(1),
+  startsTomorrow: z.boolean().optional(),
+  ...itemFields,
+});
 export const stopItemBody = z.object({ version: z.number().int().min(1) });
+
+export const doseBody = z.object({
+  itemId: z.string().min(1).max(64),
+  at: z.string().min(1).max(40),
+  status: z.enum(['given', 'skipped']),
+  reason: optional(REASON_MAX),
+  givenAt: z.string().max(40).optional(),
+});
+
+const int = z.number().int().min(-100000).max(100000);
+const takenAt = z.string().max(40).optional();
+
+export const measurementBody = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('bp'),
+    systolic: int,
+    diastolic: int,
+    pulse: int.nullable().optional(),
+    takenAt,
+    dose: z.object({ itemId: z.string().min(1).max(64), at: z.string().min(1).max(40) }).optional(),
+  }),
+  z.object({ kind: z.literal('urine'), volumeMl: int, takenAt }),
+]);
+
+export const doseRefBody = z.object({
+  itemId: z.string().min(1).max(64),
+  at: z.string().min(1).max(40),
+});
+
+export const telegramBody = z.object({
+  chatId: z.string().regex(/^-?\d{1,20}$/),
+  chatTitle: z.string().min(1).max(120),
+});
+
+export const pushSubBody = z.object({
+  endpoint: z.string().url().max(1000).startsWith('https://'),
+  keys: z.object({ p256dh: z.string().min(80).max(120), auth: z.string().min(16).max(40) }),
+});

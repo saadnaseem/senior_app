@@ -1,0 +1,337 @@
+import { useState } from 'react';
+import {
+  QUICK_VOLUMES,
+  bpProblem,
+  reading,
+  urineProblem,
+  type Measurement,
+} from '../../shared/measurements';
+import { formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
+import { api, messageOf } from '../api';
+import { Button } from '../components/Button';
+import { Field } from '../components/Field';
+import { Message } from '../components/Message';
+import { Sheet } from '../components/Sheet';
+import { PlusIcon } from '../components/icons';
+
+const num = (v: string) => (v.trim() === '' ? null : Number(v));
+
+/** Time field shared by the two sheets (FR-306): Dad's time today, default now. */
+function useTakenAt(zone: string, date: string, now: number) {
+  const [hhmm, setHhmm] = useState(utcToLocal(now, zone).hhmm);
+  const iso = (): { error: string; iso?: undefined } | { iso: string; error?: undefined } => {
+    if (!hhmm) return { error: 'Pick a time.' };
+    const t = localToUtc(date, hhmm, zone);
+    if (t > now + 60_000) return { error: 'That time has not happened yet.' };
+    return { iso: new Date(t).toISOString() };
+  };
+  const field = (
+    <div className="mt-5">
+      <label htmlFor="taken-at" className="block font-bold">
+        Time
+      </label>
+      <input
+        id="taken-at"
+        type="time"
+        value={hhmm}
+        onChange={(e) => setHhmm(e.target.value)}
+        className="mt-2 block min-h-14 w-full rounded-xl border-2 border-ink bg-surface px-4 font-mono text-button text-ink"
+      />
+    </div>
+  );
+  return { field, iso };
+}
+
+export function BpSheet({
+  title,
+  zone,
+  date,
+  now,
+  dose,
+  onClose,
+  onSaved,
+}: {
+  title: string;
+  zone: string;
+  date: string;
+  now: number;
+  dose?: { itemId: string; at: string };
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const [sys, setSys] = useState('');
+  const [dia, setDia] = useState('');
+  const [pulse, setPulse] = useState('');
+  const [problem, setProblem] = useState<{ field: string; message: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const time = useTakenAt(zone, date, now);
+  const err = (f: string) => (problem?.field === f ? problem.message : null);
+
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <form
+        noValidate
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setError(null);
+          const p = bpProblem(num(sys), num(dia), num(pulse));
+          setProblem(p);
+          if (p) return;
+          const t = time.iso();
+          if (t.error !== undefined) return setError(t.error);
+          setPending(true);
+          try {
+            await api('POST', '/api/measurements', {
+              kind: 'bp',
+              systolic: num(sys),
+              diastolic: num(dia),
+              pulse: num(pulse),
+              takenAt: t.iso,
+              dose,
+            });
+            await onSaved();
+          } catch (e2) {
+            setError(messageOf(e2));
+            setPending(false);
+          }
+        }}
+      >
+        <div className="grid grid-cols-2 gap-x-3">
+          <Field
+            label="Top (mmHg)"
+            inputMode="numeric"
+            value={sys}
+            onChange={(e) => setSys(e.target.value)}
+            error={err('systolic')}
+          />
+          <Field
+            label="Bottom (mmHg)"
+            inputMode="numeric"
+            value={dia}
+            onChange={(e) => setDia(e.target.value)}
+            error={err('diastolic')}
+          />
+        </div>
+        <Field
+          label="Pulse (optional)"
+          inputMode="numeric"
+          value={pulse}
+          onChange={(e) => setPulse(e.target.value)}
+          error={err('pulse')}
+        />
+        {time.field}
+        {error && <Message tone="error">{error}</Message>}
+        <Button type="submit" className="mt-6" pendingLabel={pending && 'Saving…'}>
+          Save reading
+        </Button>
+        <Button variant="ghost" className="mt-4" onClick={onClose}>
+          Cancel
+        </Button>
+      </form>
+    </Sheet>
+  );
+}
+
+export function UrineSheet({
+  zone,
+  date,
+  now,
+  onClose,
+  onSaved,
+}: {
+  zone: string;
+  date: string;
+  now: number;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const [custom, setCustom] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<number | 'custom' | null>(null);
+  const time = useTakenAt(zone, date, now);
+
+  async function save(volumeMl: number | null, which: number | 'custom') {
+    setError(null);
+    const p = urineProblem(volumeMl);
+    if (p) return setError(p);
+    const t = time.iso();
+    if (t.error !== undefined) return setError(t.error);
+    setPending(which);
+    try {
+      await api('POST', '/api/measurements', { kind: 'urine', volumeMl, takenAt: t.iso });
+      await onSaved();
+    } catch (e) {
+      setError(messageOf(e));
+      setPending(null);
+    }
+  }
+
+  return (
+    <Sheet title="Add urine" onClose={onClose}>
+      <p className="mt-2 text-muted">Tap the amount, or type it.</p>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        {QUICK_VOLUMES.map((v) => (
+          <Button
+            key={v}
+            variant="ghost"
+            onClick={() => void save(v, v)}
+            pendingLabel={pending === v && 'Saving…'}
+            disabled={pending !== null}
+          >
+            <span className="font-mono">{v} mL</span>
+          </Button>
+        ))}
+      </div>
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save(num(custom), 'custom');
+        }}
+      >
+        <Field
+          label="Other amount (mL)"
+          inputMode="numeric"
+          value={custom}
+          onChange={(e) => setCustom(e.target.value)}
+        />
+        {time.field}
+        {error && <Message tone="error">{error}</Message>}
+        <Button
+          type="submit"
+          className="mt-6"
+          pendingLabel={pending === 'custom' && 'Saving…'}
+          disabled={pending !== null && pending !== 'custom'}
+        >
+          Add amount
+        </Button>
+      </form>
+      <Button variant="ghost" className="mt-4" onClick={onClose}>
+        Cancel
+      </Button>
+    </Sheet>
+  );
+}
+
+function EntryList({
+  entries,
+  zone,
+  text,
+  label,
+  onRemove,
+}: {
+  entries: Measurement[];
+  zone: string;
+  text: (m: Measurement) => string;
+  label: string;
+  onRemove: (m: Measurement) => void;
+}) {
+  return (
+    <ul className="-mx-5 mt-2 border-t border-line" aria-label={label}>
+      {entries.map((m) => (
+        <li
+          key={m.id}
+          className="flex min-h-[72px] items-center gap-4 border-b border-line px-5 py-2"
+        >
+          <span className="w-[6.5rem] shrink-0 font-mono text-title font-bold tabular-nums">
+            {formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-mono text-title font-bold tabular-nums">{text(m)}</p>
+            <p className="text-muted">{m.by}</p>
+          </div>
+          <Button
+            small
+            variant="ghost"
+            onClick={() => onRemove(m)}
+            aria-label={`Remove ${text(m)} at ${formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}`}
+          >
+            Remove
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** FR-303, FR-304, FR-307: the two sections under today's doses. */
+export function Readings({
+  bp,
+  urine,
+  urineTotalMl,
+  zone,
+  onAddBp,
+  onAddUrine,
+  onChanged,
+  onError,
+}: {
+  bp: Measurement[];
+  urine: Measurement[];
+  urineTotalMl: number;
+  zone: string;
+  onAddBp: () => void;
+  onAddUrine: () => void;
+  onChanged: () => Promise<void>;
+  onError: (m: string) => void;
+}) {
+  async function remove(m: Measurement) {
+    try {
+      await api('DELETE', `/api/measurements/${m.id}`);
+    } catch (e) {
+      onError(messageOf(e));
+    }
+    await onChanged();
+  }
+  return (
+    <>
+      <section className="mt-8" aria-labelledby="urine-h">
+        <h2 id="urine-h" className="text-title font-bold">
+          Urine today
+        </h2>
+        <p className="mt-1">
+          <span className="font-mono text-heading font-extrabold tabular-nums">
+            {urineTotalMl} mL
+          </span>
+          <span className="ml-2 text-muted">
+            from {urine.length} {urine.length === 1 ? 'entry' : 'entries'}
+          </span>
+        </p>
+        {urine.length > 0 && (
+          <EntryList
+            entries={urine}
+            zone={zone}
+            label="Urine entries"
+            text={(m) => `${m.volumeMl} mL`}
+            onRemove={(m) => void remove(m)}
+          />
+        )}
+        <Button variant="ghost" className="mt-3" onClick={onAddUrine}>
+          <PlusIcon />
+          Add urine
+        </Button>
+      </section>
+
+      <section className="mt-8" aria-labelledby="bp-h">
+        <h2 id="bp-h" className="text-title font-bold">
+          Blood pressure today
+        </h2>
+        {bp.length === 0 ? (
+          <p className="mt-1 text-muted">No readings yet.</p>
+        ) : (
+          <EntryList
+            entries={bp}
+            zone={zone}
+            label="Blood pressure readings"
+            text={reading}
+            onRemove={(m) => void remove(m)}
+          />
+        )}
+        <Button variant="ghost" className="mt-3" onClick={onAddBp}>
+          <PlusIcon />
+          Add a reading
+        </Button>
+      </section>
+    </>
+  );
+}

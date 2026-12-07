@@ -4,6 +4,7 @@ import {
   diffVersions,
   dosesOn,
   dropsToday,
+  todayChange,
   versionAt,
   type ItemVersion,
 } from '../../src/shared/schedule';
@@ -101,5 +102,18 @@ describe('CK-22 schedule rules', () => {
       { field: 'times', before: ['08:00', '20:00'], after: ['08:00', '21:00'] },
     ]);
     expect(diffVersions(null, a).map((c) => c.field)).toEqual(['name', 'doseText', 'times']);
+  });
+
+  it('FR-110: any change to what is left today is reported, before and after', () => {
+    const now = at('2026-12-06T08:05');
+    expect(todayChange(['08:00', '20:00'], ['09:00', '20:00'], now, Z)).toEqual({
+      before: ['20:00'],
+      after: ['09:00', '20:00'],
+    });
+    expect(todayChange(['20:00'], ['21:00'], now, Z)).toEqual({
+      before: ['20:00'],
+      after: ['21:00'],
+    });
+    expect(todayChange(['08:00', '20:00'], ['07:00', '20:00'], now, Z)).toBeNull();
   });
 });

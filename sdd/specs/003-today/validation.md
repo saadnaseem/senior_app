@@ -1,0 +1,36 @@
+# Validation — 003-today
+
+> Status: approved under D-013, 2026-12-06 · Results filled 2026-12-06 (unit/API 155, e2e 8, all passing)
+> Note: the overdue and due band colours are proven by unit tests; the e2e server runs on the real clock, so it exercises later/given/skipped.
+
+## 1. Traceability
+| ID | Check | Verdict | Evidence |
+|---|---|---|---|
+| FR-201 | CK-31, CK-35 | ✅ | today.test.ts list; e2e rows |
+| FR-202 | CK-31 | ✅ | today.test.ts (unit) boundaries; API due→overdue |
+| FR-203 | CK-32, CK-35 | ✅ | today.test.ts; e2e Given |
+| FR-204 | CK-32, CK-35 | ✅ | today.test.ts reason trim + limit; e2e quick reason |
+| FR-205 | CK-32, CK-35 | ✅ | today.test.ts undo, same-day only; e2e undo both ways |
+| FR-206 | CK-32 | ✅ | today.test.ts names who, simultaneous taps; e2e stale button gone |
+| FR-207 | CK-31, CK-35 | ✅ | unit band priority + sentences; e2e "Nothing due yet" / "All done for today" |
+| FR-208 | CK-33, CK-35 | ✅ | hub test; e2e 53 ms phone to phone |
+| FR-209 | CK-35 | ✅ | e2e offline then back: caught up |
+| FR-210 | CK-35 | ✅ | shared viewerTime (002 CK-21); same row code as Schedule |
+| FR-211 | CK-32 | ✅ | today.test.ts given-at limits |
+| FR-212 | CK-32 | ✅ | today.test.ts unknown doses |
+| FR-213 | CK-35 | ✅ | empty state checked in browser |
+| NFR-201 | CK-35 | ✅ | e2e: open app → one tap Given |
+| NFR-202 | CK-35 | ✅ | e2e 53 ms |
+| NFR-203 | CK-35 | ✅ | axe 0 serious/critical on today, skip-sheet, today-skipped; chips = colour + icon + word |
+| NFR-204 | CK-36 | ✅ | 1,527 ms throttled |
+| CON-201 | CK-31 | ✅ | today.test.ts record stays with dose; start-tomorrow case |
+| CON-202 | CK-32 | ✅ | trigger blocks DELETE; undo keeps row |
+
+## 2. Checks
+| Check | Proves | File |
+|---|---|---|
+| CK-31 | states at boundaries (t−1 min later, t due, t+30 overdue), band priority and sentences | tests/unit/today.test.ts |
+| CK-32 | today list, given/skip/undo, duplicate refused with name, unknown dose refused, given-at limits, records never deleted, session required | tests/api/today.test.ts |
+| CK-33 | a write notifies the hub | tests/api/today.test.ts |
+| CK-35 | e2e: two phones, Given on one appears on the other ≤ 3 s, Skip with reason, Undo, band colours, axe | tests/e2e/today.spec.ts |
+| CK-36 | Today usable ≤ 2 s throttled | tests/e2e/today.spec.ts |

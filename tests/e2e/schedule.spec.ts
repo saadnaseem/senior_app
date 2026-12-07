@@ -101,11 +101,12 @@ test('CK-27/CK-28 add, share, edit with warning, conflict, stop, recent changes'
   await guest.getByRole('link', { name: /^8:00 PM/ }).click();
   await guest.getByLabel('Time 2', { exact: true }).fill('07:00');
   await guest.getByRole('button', { name: 'Save changes' }).click();
+  await expect(guest.getByText('This changes what is left of Insulin today.')).toBeVisible();
   await expect(
-    guest.getByText("The 8:00 PM Insulin still to come today will not be on today's list."),
+    guest.getByText('Still to come today now: 8:00 PM. After the change: nothing.'),
   ).toBeVisible();
-  await axe(guest, 'drop-warning');
-  await guest.getByRole('button', { name: 'Save anyway' }).click();
+  await axe(guest, 'today-change');
+  await guest.getByRole('button', { name: 'Start now' }).click();
   await expect(guest.getByRole('link', { name: /^7:00 AM/ })).toBeVisible();
   await expect(guest.getByRole('link', { name: /^8:00 PM/ })).toHaveCount(0);
 

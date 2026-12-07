@@ -40,7 +40,7 @@ As the owner I want to see recent schedule changes so that a wrong edit can be s
 | FR-107 | THE system SHALL record every add, edit and stop with the member, the time, and the values before and after. | must |
 | FR-108 | WHEN a member opens "Recent changes", THE system SHALL list the latest 50 schedule changes, newest first, as "who · what changed · when". | should |
 | FR-109 | WHEN a schedule change is saved, THE system SHALL make each dose follow the version of the item that was in force at that dose's scheduled time, so doses already past keep their old time, name and dose text. | must |
-| FR-110 | IF saving a change would remove a dose still ahead today without a replacement later today THEN THE system SHALL warn before saving, naming the dose (e.g. "Tonight's 8:00 pm insulin will not be on today's list"). | must |
+| FR-110 | IF saving an edit would change the doses still ahead today (any added, removed or moved) THEN THE system SHALL show what is left today before and after, and ask whether the change starts now or tomorrow; "Start tomorrow" leaves today's list untouched. A stop that removes a dose still ahead today SHALL be warned about in its confirmation. *(Revised during 003: moving 08:00 to 09:00 after the 08:00 dose was given would otherwise add a second dose today.)* | must |
 | FR-111 | IF two members edit the same item at once THEN THE system SHALL save the first and refuse the second with "Someone just changed this — here's the latest", showing the current values. | must |
 | FR-112 | WHILE the viewer's phone is in a different time zone from Dad's, THE system SHALL show the viewer's local time next to each scheduled time. | must |
 | FR-113 | IF a time is entered that does not exist or occurs twice on a daylight-saving change day THEN THE system SHALL place that day's dose at the first valid instant after the gap, or the first of the two instants. | must |
@@ -69,7 +69,7 @@ As the owner I want to see recent schedule changes so that a wrong edit can be s
 ```
 GET    /api/schedule                 -> {timeZone, items:[{id, version, kind, name, doseText, usualBy, times:["08:00",...]}]}
 POST   /api/schedule                 {kind, name, doseText?, usualBy?, times} -> item
-PUT    /api/schedule/:id             {version, name, doseText?, usualBy?, times} -> item   (409 schedule_conflict if version is stale)
+PUT    /api/schedule/:id             {version, name, doseText?, usualBy?, times, startsTomorrow?} -> item   (409 schedule_conflict if version is stale)
 DELETE /api/schedule/:id             {version}
 GET    /api/schedule/changes         -> [{at, memberName, itemName, change:{field, before, after}[]}]
 ```
@@ -98,8 +98,9 @@ The type of an item cannot change after it is added (stop it and add another), s
 | Case | Expected behaviour | Requirement |
 |---|---|---|
 | 8:00 dose overdue, then its time is changed to 9:00 at 10:00 | 8:00 dose stays overdue on today's record (old version); tomorrow uses 9:00 | FR-109 |
-| At 10:00 the 20:00 time is changed to 21:00 | tonight's dose is at 21:00, no warning | FR-109, FR-110 |
-| At 10:00 the 20:00 time is changed to 09:00 | warning: tonight's 8:00 pm dose will not be on today's list | FR-110 |
+| At 10:00 the 20:00 time is changed to 21:00 | asked: start now (tonight at 21:00) or tomorrow (tonight stays 20:00) | FR-109, FR-110 |
+| At 08:05, after 08:00 was given, 08:00 is changed to 09:00 | asked; "Start tomorrow" keeps today to the one 08:00 dose | FR-110 |
+| At 10:00 the 20:00 time is changed to 09:00 | asked: start now (nothing left today) or tomorrow | FR-110 |
 | Item added at 10:00 with times 08:00 and 20:00 | only the 20:00 dose appears today | FR-109 |
 | Item stopped at 10:00 with a 20:00 dose ahead | stop confirmation includes the warning | FR-106, FR-110 |
 | Same time entered twice | refused: "Each time can appear once" | FR-103 |

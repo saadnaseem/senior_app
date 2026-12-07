@@ -17,5 +17,10 @@
       "migrations_dir": "migrations"
     }
   ],
+  "durable_objects": {
+    "bindings": [{ "name": "HUB", "class_name": "CircleHub" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CircleHub"] }],
+  "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true }
 }
