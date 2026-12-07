@@ -1,10 +1,9 @@
-# Care chart
+# seniorApp
 
 A shared, live daily care checklist for one person, used by family and a caretaker on their phones.
 Built spec-first: see `sdd/` for the mission, tech stack, roadmap and each feature's spec.
 
-**Status:** feature 001 (care circle: setup, invite link, join with PIN and name, members) is built.
-The daily checklist (feature 003) is next on the roadmap.
+**Status:** every roadmap feature (001–010) is built and deployed. Real-phone checks are next.
 
 ## Run it locally
 

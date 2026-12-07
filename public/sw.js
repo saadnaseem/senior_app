@@ -1,4 +1,4 @@
-// Care chart service worker: shows alerts (007) and handles Snooze / End from the notification.
+// seniorApp service worker: shows alerts (007) and handles Snooze / End from the notification.
 // It caches nothing: the app is live data, and a stale chart is worse than no chart.
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -9,7 +9,7 @@ self.addEventListener('push', (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: 'Care chart', body: event.data ? event.data.text() : '' };
+    data = { title: 'seniorApp', body: event.data ? event.data.text() : '' };
   }
   const actions = data.dose
     ? [
@@ -18,7 +18,7 @@ self.addEventListener('push', (event) => {
       ]
     : [];
   event.waitUntil(
-    self.registration.showNotification(data.title || 'Care chart', {
+    self.registration.showNotification(data.title || 'seniorApp', {
       body: data.body || '',
       tag: data.tag || 'care-chart',
       renotify: true,

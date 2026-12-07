@@ -250,7 +250,7 @@ function PhonePart({
           <ol className="mt-2 list-decimal space-y-1 pl-6">
             <li>Tap the Share button in Safari.</li>
             <li>Tap Add to Home Screen.</li>
-            <li>Open Care chart from your Home Screen and come back here.</li>
+            <li>Open seniorApp from your Home Screen and come back here.</li>
           </ol>
         </>
       );

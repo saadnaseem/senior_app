@@ -20,6 +20,6 @@ export function useLocation(): { path: string; search: URLSearchParams } {
 
 export function useTitle(title: string): void {
   useEffect(() => {
-    document.title = `${title} · Care chart`;
+    document.title = `${title} · seniorApp`;
   }, [title]);
 }

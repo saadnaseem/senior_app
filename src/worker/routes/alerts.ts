@@ -109,7 +109,7 @@ alerts.post('/telegram', requireAdmin, async (c) => {
     null,
     {
       title: 'Test',
-      body: `Care chart is connected. Alerts about ${circle.recipient_name}'s doses will come here.`,
+      body: `seniorApp is connected. Alerts about ${circle.recipient_name}'s doses will come here.`,
       urgent: false,
     },
     now().getTime(),

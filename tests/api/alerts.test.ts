@@ -217,7 +217,7 @@ describe('CK-53 alert settings', () => {
       chatTitle: 'Dad care',
     });
     expect(r.body).toEqual({ ok: true, error: null });
-    expect(telegram(calls)[0]!.body).toContain('Care chart is connected');
+    expect(telegram(calls)[0]!.body).toContain('seniorApp is connected');
     const s = await owner.req('GET', '/api/alerts/settings');
     expect(s.body.telegram).toEqual({ botReady: true, chatTitle: 'Dad care', lastError: null });
     expect(s.body.push.publicKey).toMatch(/^B[A-Za-z0-9_-]{86}$/);

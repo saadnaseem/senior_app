@@ -5,7 +5,7 @@
 | ID | Check | Verdict | Evidence |
 |---|---|---|---|
 | FR-501 | CK-53 | ✅ | groups listed, private chat left out |
-| FR-502 | CK-53 | ✅ | connect sends "Care chart is connected" |
+| FR-502 | CK-53 | ✅ | connect sends "seniorApp is connected" |
 | FR-503 | CK-53 | ✅ | HTTP 500 recorded and shown in settings; sweep finishes |
 | FR-504 | CK-53 | ✅ | member gets 403 on groups and connect |
 | FR-505 | CK-52 | ✅ | message contains the app link |

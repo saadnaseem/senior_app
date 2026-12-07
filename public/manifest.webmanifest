@@ -1,6 +1,6 @@
 {
-  "name": "Care chart",
-  "short_name": "Care chart",
+  "name": "seniorApp",
+  "short_name": "seniorApp",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
