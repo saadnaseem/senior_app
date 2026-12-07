@@ -1,0 +1,153 @@
+---
+# gstack: design-md-format=spec
+name: Dad's care chart
+description: A plain, legible timetable, like the medication chart on the fridge; colour means status and nothing else.
+colors:
+  paper: "#F6F7F4"
+  surface: "#FFFFFF"
+  ink: "#14201B"
+  on-ink: "#FFFFFF"
+  muted: "#4D5A54"
+  line: "#D5DAD4"
+  link: "#1D4E89"
+  done: "#1F6B45"
+  done-tint: "#DDF0E4"
+  due: "#F5B93A"
+  due-text: "#7A4E00"
+  due-tint: "#FFE9B0"
+  overdue: "#A4231C"
+  overdue-tint: "#FCE0DC"
+  dark-paper: "#101613"
+  dark-surface: "#18211D"
+  dark-ink: "#EEF2EE"
+  dark-muted: "#A9B5AE"
+  dark-line: "#33403A"
+typography:
+  display:
+    fontFamily: Atkinson Hyperlegible Next
+    fontWeight: 800
+    fontSize: 1.875rem
+    letterSpacing: -0.01em
+  title:
+    fontFamily: Atkinson Hyperlegible Next
+    fontWeight: 700
+    fontSize: 1.375rem
+  body:
+    fontFamily: Atkinson Hyperlegible Next
+    fontSize: 1.125rem
+    lineHeight: 1.4
+  label:
+    fontFamily: Atkinson Hyperlegible Next
+    fontWeight: 700
+    fontSize: 1.125rem
+  mono:
+    fontFamily: Atkinson Hyperlegible Mono
+    fontFeature: tnum
+rounded:
+  sm: 8px
+  md: 12px
+  lg: 20px
+spacing:
+  xs: 4px
+  sm: 8px
+  md: 12px
+  lg: 20px
+  xl: 24px
+  2xl: 32px
+components:
+  button-primary:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-ink}"
+    rounded: "{rounded.md}"
+  button-ghost:
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+  button-danger:
+    textColor: "{colors.overdue}"
+    rounded: "{rounded.md}"
+  input:
+    backgroundColor: "{colors.surface}"
+    borderColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+  status-band-overdue:
+    backgroundColor: "{colors.overdue}"
+    textColor: "#FFFFFF"
+  status-band-due:
+    backgroundColor: "{colors.due}"
+    textColor: "{colors.ink}"
+  status-band-done:
+    backgroundColor: "{colors.done}"
+    textColor: "#FFFFFF"
+---
+
+# Dad's care chart
+
+## Overview
+
+**Creative North Star:** The chart on the fridge. A utilitarian timetable anyone in the family can read from across the room, because the one thing to remember is "I can see in one second if Dad is OK".
+**Product context:** A shared live daily care checklist for one senior, used on phones by a non-technical caretaker and family, some in other time zones. Peers: Caring Village, MyTherapy, ianacare, Medisafe.
+**Mode per surface:** Every screen is Operate. There is no marketing surface.
+**Reference sites:** caringvillage.com, mytherapyapp.com, ianacare.com, medisafe.com (reviewed 2026-12-06; the category uses blue/teal, pastel tints and small check circles in dense lists).
+**Key characteristics:**
+- A full-width status band at the top of Today says the state of the day in one sentence.
+- Rows are a timetable: clock time first, then the item, then who did it and when.
+- No brand colour. Green, amber and red appear only as status.
+- Large type everywhere; nothing under 18px.
+- Words on every control; icons only accompany words.
+
+## Colors
+
+**Strategy:** Restrained. Ink on paper, plus three status colours that are never used for decoration, so a patch of colour always means something.
+**Light or dark:** Light by default (daytime, indoors). Dark follows the phone's setting, for the night-time insulin in a dim bedroom.
+Primary buttons are ink, not coloured. Status is always carried by colour plus an icon plus a word, never colour alone. The band uses solid status colours (white text on green and red, ink text on amber); rows and messages use the tints. In dark mode surfaces get lighter as they rise (paper, then surface) and tints are darkened versions of the same hues, not inversions.
+
+## Typography
+
+Atkinson Hyperlegible Next was drawn by the Braille Institute for low-vision readers: open counters and unambiguous 1/l/I and 0/O. It is the only family, used at weight 400 for body, 700 for titles and labels and 800 for screen headings. Atkinson Hyperlegible Mono is used only for clock times in the timetable column, readings and PINs, where digits must align. Both are self-hosted from npm (`@fontsource-variable/*`) so the app makes no third-party requests. Scale: 18 body and secondary, 20 buttons, 22 row titles, 30 headings, 32 band headline. Secondary text is muted in colour, never smaller.
+
+## Layout
+
+One column, full width, 20px side padding, max content width 480px centred on larger screens. Lists are rows separated by hairlines, at least 72px tall, not cards. The bottom tab bar has three text tabs. One primary action per screen, full width, at the natural end of the content.
+
+## Elevation & Depth
+
+Flat. Depth is expressed with 2px ink borders and hairlines. The only raised layer is the bottom sheet, marked by a 2px top border and a dimmed page behind it. No shadows, no glows.
+
+## Shapes
+
+8px for chips, 12px for buttons, inputs and messages, 20px for the top corners of sheets. Nothing is pill-shaped.
+
+## Components
+
+- **Button:** 60px tall (48px for the small in-row variant), 20px bold label. Primary is ink; ghost is a 2px ink outline; danger is a 2px red outline with red text. Focus-visible: 3px link-blue outline offset 2px. Disabled: 50% opacity and not focusable. Pending: label changes to a verb ("Joining…") and the button is disabled.
+- **Field:** 56px tall, 2px ink border, label above in bold. Errors appear as a message below, not as a red border alone.
+- **PIN input:** six 64px boxes, mono digits, numeric keypad.
+- **Message:** tinted block with icon and sentence; error uses the overdue tint, info uses surface with a hairline border.
+- **Row:** time column in mono, title in 22px bold, status line beneath with chip then "who · when".
+- **Chip:** icon + word on a tint (Given/Done), solid red (Overdue), or outlined muted (Later).
+- **Sheet:** confirmation for destructive actions; the destructive button is solid red and names the thing ("Remove Ayesha"), with Cancel beneath.
+
+## Do's and Don'ts
+
+- Do: pair every status colour with an icon and a word.
+- Do: keep all text at 18px or larger and all controls at 48px or taller.
+- Do: write buttons as the outcome ("Mark insulin given", "Remove Ayesha").
+- Do: show who and when on every logged item.
+- Don't: use green, amber or red for anything that is not status.
+- Don't: add a brand accent colour, gradients, shadows or illustrations.
+- Don't: wrap rows in cards or nest containers.
+- Don't: use icon-only buttons or hide actions behind gestures.
+- Don't: shrink text to fit; wrap it.
+
+## Motion
+
+- **Approach:** minimal-functional.
+- **Easing:** enter(ease-out) exit(ease-out) move(ease-in-out)
+- **Duration:** micro(80ms) short(200ms) medium(300ms)
+- **The one authored moment:** marking an item given. The row's chip draws its check and the status band changes colour and sentence over 200ms. Respect reduced motion by switching instantly.
+
+## Decisions Log
+| Date | Decision | Rationale |
+|------|----------|-----------|
+| 2026-12-06 | Initial design system created | /design-consultation, from mission.md, research on four category sites, and the owner's answer "I can see in one second if Dad is OK" |
+| 2026-12-06 | Fonts self-hosted instead of Google Fonts | CON-003: no third-party requests |

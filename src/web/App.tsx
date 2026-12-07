@@ -1,0 +1,90 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { Me } from '../shared/types';
+import { ApiFailure, api, onSignedOut } from './api';
+import { Button } from './components/Button';
+import { Message } from './components/Message';
+import { Screen } from './components/Screen';
+import { navigate, useLocation } from './router';
+import { Family } from './screens/Family';
+import { Invite } from './screens/Invite';
+import { Join } from './screens/Join';
+import { NoAccess } from './screens/NoAccess';
+import { Setup } from './screens/Setup';
+import { Today } from './screens/Today';
+import { SessionContext, type Session } from './session';
+
+type Boot =
+  | { kind: 'loading' }
+  | { kind: 'in'; me: Me }
+  | { kind: 'setup' }
+  | { kind: 'out' }
+  | { kind: 'error'; message: string };
+
+function Redirect({ to }: { to: string }) {
+  useEffect(() => navigate(to, { replace: true }), [to]);
+  return null;
+}
+
+export function App() {
+  const { path } = useLocation();
+  const [boot, setBoot] = useState<Boot>({ kind: 'loading' });
+
+  const load = useCallback(async () => {
+    try {
+      setBoot({ kind: 'in', me: await api<Me>('GET', '/api/me') });
+    } catch (err) {
+      if (err instanceof ApiFailure && err.code === 'not_signed_in') {
+        try {
+          const s = await api<{ setupNeeded: boolean }>('GET', '/api/setup/status');
+          setBoot({ kind: s.setupNeeded ? 'setup' : 'out' });
+        } catch (e) {
+          setBoot({ kind: 'error', message: (e as Error).message });
+        }
+      } else {
+        setBoot({ kind: 'error', message: (err as Error).message });
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+  useEffect(() => onSignedOut(() => setBoot({ kind: 'out' })), []);
+
+  const session = useMemo<Session | null>(
+    () =>
+      boot.kind === 'in'
+        ? { me: boot.me, refresh: load, signOut: () => setBoot({ kind: 'out' }) }
+        : null,
+    [boot, load],
+  );
+
+  const join = path.match(/^\/join\/([^/]+)\/?$/);
+
+  if (boot.kind === 'loading') return <Screen>{null}</Screen>;
+  if (boot.kind === 'error')
+    return (
+      <Screen>
+        <Message tone="error">{boot.message}</Message>
+        <Button className="mt-4" onClick={() => void load()}>
+          Try again
+        </Button>
+      </Screen>
+    );
+
+  if (join) {
+    // Already in the circle on this phone: the link just opens the app.
+    if (session) return <Redirect to="/" />;
+    return <Join token={decodeURIComponent(join[1]!)} onJoined={load} />;
+  }
+
+  if (boot.kind === 'setup') return <Setup onDone={load} />;
+  if (!session) return <NoAccess />;
+
+  let screen;
+  if (path === '/family') screen = <Family />;
+  else if (path === '/invite') screen = <Invite />;
+  else if (path === '/') screen = <Today />;
+  else return <Redirect to="/" />;
+  return <SessionContext.Provider value={session}>{screen}</SessionContext.Provider>;
+}

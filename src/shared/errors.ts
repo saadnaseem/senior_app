@@ -1,0 +1,26 @@
+// Error codes and the exact user-facing messages from requirements §7.
+export const ERRORS = {
+  invite_invalid: [404, 'This link no longer works — ask the family for a new one.'],
+  pin_wrong: [401, "That PIN isn't right."],
+  pin_locked: [429, 'Too many tries. Try again in 15 minutes.'],
+  ticket_expired: [401, 'That took too long. Please enter the PIN again.'],
+  name_taken: [409, 'Someone is already called that. Is that you?'],
+  name_invalid: [400, 'Please check the name.'],
+  circle_full: [409, 'The circle already has 20 people. An admin can remove someone first.'],
+  not_signed_in: [401, 'Ask a family member for the invite link.'],
+  not_admin: [403, 'Only an admin can do that.'],
+  not_allowed: [403, 'You can only change your own name.'],
+  last_admin: [409, 'The circle needs at least one admin.'],
+  member_not_found: [404, 'That person is no longer in the circle.'],
+  setup_done: [409, 'The care circle is already set up.'],
+  setup_code_wrong: [401, "That setup code isn't right."],
+  invalid_input: [400, 'Something in the form needs fixing.'],
+  unsupported: [415, 'Send JSON.'],
+  server_error: [500, 'Something went wrong on our side. Please try again.'],
+} as const satisfies Record<string, readonly [number, string]>;
+
+export type ErrorCode = keyof typeof ERRORS;
+
+export interface ApiError {
+  error: { code: ErrorCode; message: string; [extra: string]: unknown };
+}

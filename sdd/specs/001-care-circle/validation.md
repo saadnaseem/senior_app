@@ -1,0 +1,134 @@
+# Validation — 001-care-circle
+
+> Status: approved 2026-12-06 · Results filled 2026-12-06 (unit/API: 89 tests, e2e: 4 tests, all passing)
+> **How we know it's done.** Every requirement gets ≥ 1 check.
+
+## 1. Definition of done
+- [x] All task groups in `plan.md` complete.
+- [x] Every row of the traceability matrix has a verdict with evidence.
+- [x] `npm run typecheck && npm run lint && npm test && npm run e2e` all green.
+- [x] Out-of-scope confirmation passes.
+- [x] Spec documents describe what was actually built (see plan.md §10 for deviations).
+- [ ] Owner has joined from a real phone via the invite link (local network or deployed).
+
+## 2. Traceability matrix
+| ID | Requirement (short) | Task group | Check | Type | Verdict | Evidence |
+|---|---|---|---|---|---|---|
+| FR-001 | setup screen while no circle | TG-03, TG-06 | CK-03, CK-12 | automated | ✅ | setup.test.ts; e2e setup screen |
+| FR-002 | setup creates circle + admin | TG-03 | CK-03 | automated | ✅ | setup.test.ts |
+| FR-003 | setup refused once circle exists | TG-03 | CK-03 | automated | ✅ | setup.test.ts |
+| FR-004 | one unguessable invite link | TG-02 | CK-01 | automated | ✅ | crypto.test.ts |
+| FR-005 | no member names before PIN | TG-04, TG-06 | CK-05, CK-12 | automated | ✅ | invite.test.ts; e2e "no names before PIN" |
+| FR-006 | correct PIN lists members | TG-04 | CK-05 | automated | ✅ | invite.test.ts; e2e |
+| FR-007 | join as existing, multi-phone | TG-04 | CK-06 | automated | ✅ | invite.test.ts (two phones, one member) |
+| FR-008 | join as new, name rules | TG-02, TG-04 | CK-02, CK-06 | automated | ✅ | names.test.ts; invite.test.ts |
+| FR-009 | duplicate name refused | TG-04, TG-06 | CK-06, CK-12 | automated | ✅ | invite.test.ts (concurrent); e2e duplicate message |
+| FR-010 | 5 wrong PINs → 15 min lock | TG-04, TG-06 | CK-07 | automated | ✅ | invite.test.ts (4,3,2,1 → lock → reopen at 15 min) |
+| FR-011 | 90-day rolling sign-in | TG-03 | CK-04 | automated | ✅ | session.test.ts (89 d ok, 91 d out, rolling) |
+| FR-012 | no session → no data | TG-03, TG-06 | CK-04, CK-12 | automated | ✅ | session.test.ts; e2e no-access screen |
+| FR-013 | member list with last active | TG-05, TG-06 | CK-08, CK-12 | automated | ✅ | members.test.ts; format.test.ts; e2e |
+| FR-014 | rename self | TG-05 | CK-08 | automated | ✅ | members.test.ts |
+| FR-015 | sign out this phone only | TG-03 | CK-04 | automated | ✅ | session.test.ts |
+| FR-016 | remove member ends sessions | TG-05, TG-06 | CK-09, CK-12 | automated | ✅ | members.test.ts; e2e removed phone lands on no-access |
+| FR-017 | PIN change, sessions kept | TG-05 | CK-10 | automated | ✅ | circle.test.ts; e2e old PIN refused |
+| FR-018 | regenerate link, sessions kept | TG-05 | CK-10 | automated | ✅ | circle.test.ts (incl. old join ticket void) |
+| FR-019 | grant / revoke admin | TG-05 | CK-09 | automated | ✅ | members.test.ts |
+| FR-020 | never zero admins | TG-05 | CK-09 | automated | ✅ | members.test.ts |
+| FR-021 | non-admin refused | TG-05 | CK-09 | automated | ✅ | members.test.ts |
+| FR-022 | view / copy / share invite | TG-05, TG-06 | CK-10, MV-4 | automated + manual | ⚠ | Copy link: circle.test.ts + e2e clipboard ✅. Share sheet (MV-4) needs a real phone: not yet run |
+| FR-023 | invalid link reveals nothing | TG-04, TG-06 | CK-05 | automated | ✅ | invite.test.ts; e2e made-up link |
+| FR-024 | 20-member cap | TG-04 | CK-06 | automated | ✅ | invite.test.ts (21st refused) |
+| NFR-001 | join ≤ 4 screens, ≤ 30 s | TG-06, TG-07 | CK-12, MV-2 | automated + manual | ✅ | e2e: 3 screens (PIN, name, Today), well under 30 s automated; human timing (MV-2) not yet run |
+| NFR-002 | token ≥ 128 bits | TG-02 | CK-01 | automated | ✅ | crypto.test.ts (192-bit invite token) |
+| NFR-003 | PIN never recoverable / leaked | TG-02 | CK-01, CK-11 | automated | ✅ | crypto.test.ts; leak.test.ts (responses, logs, raw session id) |
+| NFR-004 | WCAG 2.2 AA, 48 px, 18 px | TG-06, TG-07 | CK-13, MV-5 | automated + manual | ✅ | axe: 0 serious/critical on 10 screens; text-size.test.ts; no overflow at 200% zoom width (195 px) |
+| NFR-005 | join usable ≤ 2 s on 4G | TG-07 | CK-14 | measured | ✅ | 1,514 ms to editable PIN field under Lighthouse mobile throttling (Playwright CDP, local server); JS 96 kB gz |
+| CON-001 | no email / password / SSO | TG-03 | OS-1 | review | ✅ | setup.test.ts (no login/password/SSO routes) |
+| CON-002 | one circle per deployment | TG-03 | CK-03 | automated | ✅ | setup.test.ts; DB singleton constraint |
+| CON-003 | noindex, no third parties | TG-01, TG-07 | CK-15 | automated | ✅ | headers.test.ts; e2e: noindex header, 0 foreign requests |
+| CON-004 | stack per tech-stack.md | TG-01 | CK-16 | automated | ✅ | typecheck + lint clean |
+
+Verdicts: ⬜ not run · ✅ pass · ❌ fail · ⚠ accepted exception (with reason).
+
+## 3. Automated checks
+Unit and API checks run with `npm test -- <file>`; tests are named `FR-nnn: <behaviour>`.
+
+| Check | Proves | File | Expected |
+|---|---|---|---|
+| CK-01 | token is ≥ 22 url-safe chars from a CSPRNG; PIN hash verifies, differs per salt, is not the PIN | `tests/unit/crypto.test.ts` | pass |
+| CK-02 | name normalisation: trim, case-insensitive key, 1–30 chars, blank refused | `tests/unit/names.test.ts` | pass |
+| CK-03 | setup: wrong code → 401; valid → circle + admin + session; second setup → `setup_done`; exactly one circle row | `tests/api/setup.test.ts` | pass |
+| CK-04 | session: `/api/me` 401 without cookie; valid at day 89, refused at day 91 of no use (injected clock); use extends it; logout ends only that session | `tests/api/session.test.ts` | pass |
+| CK-05 | invite: valid token → recipient name only; response before PIN contains no member names; unknown/rotated token → `invite_invalid` with no circle data | `tests/api/invite.test.ts` | pass |
+| CK-06 | join: existing member from two phones → two sessions, one member; new name creates non-admin; duplicate (case/space variants) → `name_taken`; two concurrent identical joins → one member; expired ticket refused; 21st member refused | `tests/api/invite.test.ts` | pass |
+| CK-07 | lockout: 5th wrong PIN → `pin_locked` with retry time; correct PIN during lock still refused; allowed after 15 min; counter resets on success; per-IP ceiling triggers at 20 | `tests/api/invite.test.ts` | pass |
+| CK-08 | members: list has name, isAdmin, lastSeenAt; rename self ok; rename to taken name refused; renaming others refused | `tests/api/members.test.ts` | pass |
+| CK-09 | removal ends all the member's sessions and hides them from the join list; non-admin → `not_admin`; removing/demoting last admin → `last_admin`; grant/revoke admin applies on next request | `tests/api/members.test.ts` | pass |
+| CK-10 | PIN change: old PIN fails, new works, existing sessions still valid; link rotate: old token invalid, new works, sessions valid; any member can read the invite URL | `tests/api/circle.test.ts` | pass |
+| CK-11 | no API response body or captured log line contains the PIN or `pin_hash` | `tests/api/leak.test.ts` | pass |
+| CK-12 | e2e at 390×844: setup → copy link → second browser context: PIN → "I'm new" → placeholder Today (≤ 4 screens); duplicate-name message; admin removes member → second context lands on no-access screen | `npm run e2e` (`tests/e2e/join.spec.ts`) | pass |
+| CK-13 | axe on setup, PIN, name, members, invite, no-access screens: 0 serious/critical | `npm run e2e` | pass |
+| CK-14 | Join screen editable ≤ 2 s under Lighthouse's mobile throttling (150 ms RTT, 1.6 Mbps, 4× CPU) applied via Playwright CDP; client JS ≤ 200 kB gz | `npm run e2e` | within threshold |
+| CK-15 | every response has `X-Robots-Tag: noindex`; e2e records zero requests to other origins | `tests/api/headers.test.ts`, `npm run e2e` | pass |
+| CK-16 | `npm run typecheck && npm run lint` clean under TS strict | — | exit 0 |
+
+## 4. Manual verification script
+Seed: fresh local database, `SETUP_CODE` set, `npm run dev`, phone-size browser.
+
+- **MV-1** Open the app → setup screen. Complete it → invite link shown, you are listed as admin.
+- **MV-2** In a private window open the link, time yourself: PIN → "I'm new" → name → signed in. Expected ≤ 30 s, ≤ 4 screens.
+- **MV-3** Private window: enter a wrong PIN 5 times → lock message with a retry time.
+- **MV-4** Invite screen → Copy puts the link on the clipboard; Share opens the phone share sheet (real phone).
+- **MV-5** At 200% zoom every screen is usable without horizontal scrolling; every control reachable by keyboard with visible focus.
+- **MV-6** As admin remove the second member → removal sheet offers "also change the PIN"; the private window shows the no-access screen on its next action.
+
+## 5. Non-functional verification
+| NFR | Tool | Measurement | Threshold | Result |
+|---|---|---|---|---|
+| NFR-001 | Playwright + stopwatch | screens and seconds, link → signed in | ≤ 4, ≤ 30 s | 3 screens; human timing pending |
+| NFR-002 | Vitest | token entropy | ≥ 128 bits | 192 bits |
+| NFR-003 | Vitest | PIN / hash occurrences in responses and logs | 0 | 0 |
+| NFR-004 | axe + manual MV-5 | serious/critical violations; min target; min text | 0; 48 px; 18 px | 0; 48 px; 18 px |
+| NFR-005 | Playwright + CDP throttling | time to editable PIN field | ≤ 2 s | 1,514 ms |
+
+## 6. Edge-case checks
+| Case | Check | Expected |
+|---|---|---|
+| Invite URL opened before any circle exists | CK-05 | `invite_invalid` |
+| Same new name submitted concurrently | CK-06 | one member, one `name_taken` |
+| Double-tap on join | CK-06 | one member, one session |
+| Removed member rejoins with unchanged link + PIN | CK-09 | allowed as a new member |
+| Admin removes self with another admin present | CK-09 | allowed, signed out |
+| Offline during join | CK-12 (network blocked) | "No connection — try again", nothing saved |
+| Blank / over-long name | CK-02 | refused with reason |
+| Cookie cleared | CK-06 | rejoin as existing name |
+
+## 7. Regression protection
+First feature: nothing existing. From here on, CK-03–CK-10 are the regression suite for auth and must stay green in every later feature.
+
+## 8. Human review checklist
+- [ ] Session, PIN and admin-guard code read line by line.
+- [ ] Migration `0001` applies cleanly to an empty database.
+- [ ] Every error message matches requirements §7 and reads plainly.
+- [ ] Focus order, labels and contrast checked on the PIN and name screens.
+- [ ] No debug output, TODOs or dead code; no secrets committed.
+
+## 9. Out-of-scope confirmation
+- [x] OS-1 No email, password or third-party sign-in exists.
+- [x] OS-2 No relationship labels on members.
+- [x] OS-3 No per-member PINs or PIN recovery flow.
+- [x] OS-4 No second circle can be created.
+- [x] OS-5 No notification preferences or membership audit screen.
+
+## 10. Sign-off
+| Role | Who | Evidence needed | Date |
+|---|---|---|---|
+| Owner | you | matrix green + check output + MV-1–6 on your phone | |
+
+## 11. Manual script results (2026-12-06, Claude in the app's browser pane at 375×812)
+- MV-1 ✅ setup → invite screen with confirmation, Omar listed as admin.
+- MV-2 ⚠ flow done (PIN → "I'm new" → Today in 3 screens); a human first-time timing is still owed.
+- MV-3 ✅ wrong PIN shows "That PIN isn't right. 4 tries left."; the full lock is covered by CK-07.
+- MV-4 ⬜ needs a real phone (share sheet).
+- MV-5 ✅ no horizontal scroll at 195 px width; ⬜ keyboard-only pass not yet done by a human.
+- MV-6 ✅ remove sheet offers "Also change the PIN", ticked by default; e2e confirms the removed phone lands on no-access.

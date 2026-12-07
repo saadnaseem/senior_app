@@ -1,0 +1,109 @@
+@import 'tailwindcss';
+
+/* Tokens from DESIGN.md. Colour means status and nothing else. */
+:root {
+  --paper: #f6f7f4;
+  --surface: #ffffff;
+  --ink: #14201b;
+  --on-ink: #ffffff;
+  --muted: #4d5a54;
+  --line: #d5dad4;
+  --link: #1d4e89;
+  --done: #1f6b45;
+  --done-tint: #ddf0e4;
+  --done-text: #1f6b45;
+  --due: #f5b93a;
+  --due-text: #7a4e00;
+  --due-tint: #ffe9b0;
+  --over: #a4231c;
+  --over-tint: #fce0dc;
+  --over-text: #a4231c;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #101613;
+    --surface: #18211d;
+    --ink: #eef2ee;
+    --on-ink: #101613;
+    --muted: #a9b5ae;
+    --line: #33403a;
+    --link: #9cc4f2;
+    --done: #2f8f5e;
+    --done-tint: #173524;
+    --done-text: #8fd9ae;
+    --due-text: #ffd98a;
+    --due-tint: #3a2c0a;
+    --over: #c8392f;
+    --over-tint: #3f1613;
+    --over-text: #ffb4ac;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-link: var(--link);
+  --color-done: var(--done);
+  --color-done-tint: var(--done-tint);
+  --color-done-text: var(--done-text);
+  --color-due: var(--due);
+  --color-due-text: var(--due-text);
+  --color-due-tint: var(--due-tint);
+  --color-over: var(--over);
+  --color-over-tint: var(--over-tint);
+  --color-over-text: var(--over-text);
+
+  --font-sans: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono Variable', 'Atkinson Hyperlegible Mono', monospace;
+
+  /* The only text sizes in the app: nothing below 18px (NFR-004). */
+  --text-body: 1.125rem;
+  --text-body--line-height: 1.4;
+  --text-button: 1.25rem;
+  --text-button--line-height: 1.2;
+  --text-title: 1.375rem;
+  --text-title--line-height: 1.2;
+  --text-heading: 1.875rem;
+  --text-heading--line-height: 1.15;
+  --text-pin: 2rem;
+  --text-pin--line-height: 1;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-size: var(--text-body);
+  line-height: 1.4;
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}

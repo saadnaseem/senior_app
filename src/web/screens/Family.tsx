@@ -1,0 +1,311 @@
+import { useCallback, useEffect, useState } from 'react';
+import { PIN_RE } from '../../shared/schemas';
+import { nameProblem, validateName } from '../../shared/names';
+import type { Member } from '../../shared/types';
+import { api, messageOf } from '../api';
+import { Button } from '../components/Button';
+import { Field } from '../components/Field';
+import { Message } from '../components/Message';
+import { PinInput } from '../components/PinInput';
+import { Heading, Screen } from '../components/Screen';
+import { Sheet } from '../components/Sheet';
+import { CheckIcon, PlusIcon } from '../components/icons';
+import { lastActive } from '../format';
+import { navigate, useTitle } from '../router';
+import { useSession } from '../session';
+
+type Open = { kind: 'manage'; member: Member } | { kind: 'rename' } | null;
+
+/** FR-013 – FR-016, FR-019. */
+export function Family() {
+  useTitle('Family');
+  const { me, refresh, signOut } = useSession();
+  const [members, setMembers] = useState<Member[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [open, setOpen] = useState<Open>(null);
+  const [signingOut, setSigningOut] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setMembers(await api<Member[]>('GET', '/api/members'));
+      setError(null);
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const isAdmin = me.member.isAdmin;
+  const count = members?.length ?? 0;
+
+  return (
+    <Screen tabs="family">
+      <Heading
+        sub={
+          members
+            ? `${count} ${count === 1 ? 'person can' : 'people can'} see and log ${me.circle.recipientName}'s care.`
+            : undefined
+        }
+      >
+        Family
+      </Heading>
+      <Button className="mt-4" onClick={() => navigate('/invite')}>
+        <PlusIcon />
+        Invite someone
+      </Button>
+      {notice && <Message tone="success">{notice}</Message>}
+      {error && <Message tone="error">{error}</Message>}
+
+      <ul className="-mx-5 mt-4 border-t border-line">
+        {members?.map((m) => {
+          const self = m.id === me.member.id;
+          return (
+            <li
+              key={m.id}
+              className="flex min-h-[72px] items-center justify-between gap-3 border-b border-line px-5 py-3"
+            >
+              <div className="min-w-0">
+                <p className="text-title font-bold break-words">
+                  {m.name}
+                  {m.isAdmin && (
+                    <span className="ml-2 inline-block rounded-lg border-2 border-ink px-2 align-middle text-body font-bold">
+                      Admin
+                    </span>
+                  )}
+                </p>
+                <p className="text-muted">{self ? 'You · active now' : lastActive(m.lastSeenAt)}</p>
+              </div>
+              {self ? (
+                <Button small variant="ghost" onClick={() => setOpen({ kind: 'rename' })}>
+                  Change name
+                </Button>
+              ) : (
+                isAdmin && (
+                  <Button
+                    small
+                    variant="ghost"
+                    aria-label={`Manage ${m.name}`}
+                    onClick={() => setOpen({ kind: 'manage', member: m })}
+                  >
+                    Manage
+                  </Button>
+                )
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <button
+        type="button"
+        disabled={signingOut}
+        onClick={async () => {
+          setSigningOut(true);
+          try {
+            await api('POST', '/api/logout');
+          } finally {
+            signOut();
+          }
+        }}
+        className="mt-6 min-h-12 font-bold text-link underline"
+      >
+        {signingOut ? 'Signing out…' : 'Sign out on this phone'}
+      </button>
+
+      {open?.kind === 'rename' && (
+        <RenameSheet
+          current={me.member.name}
+          memberId={me.member.id}
+          onClose={() => setOpen(null)}
+          onDone={async () => {
+            setOpen(null);
+            setNotice('Your name is updated.');
+            await Promise.all([refresh(), load()]);
+          }}
+        />
+      )}
+      {open?.kind === 'manage' && (
+        <ManageSheet
+          member={open.member}
+          canDemote={open.member.isAdmin}
+          onClose={() => setOpen(null)}
+          onDone={async (message) => {
+            setOpen(null);
+            setNotice(message);
+            await load();
+          }}
+        />
+      )}
+    </Screen>
+  );
+}
+
+function RenameSheet({
+  current,
+  memberId,
+  onClose,
+  onDone,
+}: {
+  current: string;
+  memberId: string;
+  onClose: () => void;
+  onDone: () => Promise<void>;
+}) {
+  const [name, setName] = useState(current);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  return (
+    <Sheet title="Change your name" onClose={onClose}>
+      <form
+        noValidate
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const v = validateName(name);
+          if (!v.ok) return setError(nameProblem(v.reason));
+          setPending(true);
+          try {
+            await api('PATCH', `/api/members/${memberId}`, { name: v.name });
+            await onDone();
+          } catch (err) {
+            setError(messageOf(err));
+            setPending(false);
+          }
+        }}
+      >
+        <Field
+          label="Your name"
+          hint="It changes on everything you have logged, too."
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={60}
+          error={error}
+          autoFocus
+        />
+        <Button type="submit" className="mt-6" pendingLabel={pending && 'Saving…'}>
+          Save name
+        </Button>
+        <Button variant="ghost" className="mt-4" onClick={onClose}>
+          Cancel
+        </Button>
+      </form>
+    </Sheet>
+  );
+}
+
+function ManageSheet({
+  member,
+  canDemote,
+  onClose,
+  onDone,
+}: {
+  member: Member;
+  canDemote: boolean;
+  onClose: () => void;
+  onDone: (message: string) => Promise<void>;
+}) {
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [changePin, setChangePin] = useState(true);
+  const [newPin, setNewPin] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+
+  async function toggleAdmin() {
+    setPending('admin');
+    try {
+      await api('PATCH', `/api/members/${member.id}`, { isAdmin: !canDemote });
+      await onDone(
+        canDemote ? `${member.name} is no longer an admin.` : `${member.name} is now an admin.`,
+      );
+    } catch (err) {
+      setError(messageOf(err));
+      setPending(null);
+    }
+  }
+
+  async function remove() {
+    if (changePin && !PIN_RE.test(newPin)) return setError('The new PIN is 6 digits.');
+    setPending('remove');
+    try {
+      await api('DELETE', `/api/members/${member.id}`);
+      if (changePin) {
+        await api('POST', '/api/circle/pin', { newPin });
+        await onDone(`${member.name} was removed. The new PIN is ${newPin}. Tell the family.`);
+      } else {
+        await onDone(`${member.name} was removed.`);
+      }
+    } catch (err) {
+      setError(messageOf(err));
+      setPending(null);
+    }
+  }
+
+  if (confirmRemove) {
+    return (
+      <Sheet title={`Remove ${member.name}?`} onClose={onClose}>
+        <p className="mt-2 text-muted">
+          Their phones will be signed out at once. Their name stays on what they logged.
+        </p>
+        <label className="mt-5 flex min-h-12 items-center gap-3 text-button font-bold">
+          <input
+            type="checkbox"
+            checked={changePin}
+            onChange={(e) => setChangePin(e.target.checked)}
+            className="peer sr-only"
+          />
+          <span
+            aria-hidden="true"
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-ink peer-checked:bg-ink peer-checked:text-on-ink peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-link"
+          >
+            {changePin && <CheckIcon />}
+          </span>
+          Also change the PIN
+        </label>
+        <p className="mt-1 text-muted">
+          Without a new PIN they could join again with the old link.
+        </p>
+        {changePin && (
+          <PinInput label="New 6-digit PIN" big={false} value={newPin} onChange={setNewPin} />
+        )}
+        {error && <Message tone="error">{error}</Message>}
+        <Button
+          variant="danger-solid"
+          className="mt-6"
+          onClick={() => void remove()}
+          pendingLabel={pending === 'remove' && 'Removing…'}
+        >
+          Remove {member.name}
+        </Button>
+        <Button variant="ghost" className="mt-4" onClick={onClose}>
+          Cancel
+        </Button>
+      </Sheet>
+    );
+  }
+
+  return (
+    <Sheet title={member.name} onClose={onClose}>
+      <p className="mt-2 text-muted">{lastActive(member.lastSeenAt)}</p>
+      {error && <Message tone="error">{error}</Message>}
+      <Button
+        variant="ghost"
+        className="mt-6"
+        onClick={() => void toggleAdmin()}
+        pendingLabel={pending === 'admin' && 'Saving…'}
+      >
+        {canDemote ? 'Remove admin rights' : 'Make admin'}
+      </Button>
+      <p className="mt-2 text-muted">
+        Admins can remove people, change the PIN and make a new link.
+      </p>
+      <Button variant="danger" className="mt-6" onClick={() => setConfirmRemove(true)}>
+        Remove from the circle
+      </Button>
+      <Button variant="ghost" className="mt-4" onClick={onClose}>
+        Close
+      </Button>
+    </Sheet>
+  );
+}

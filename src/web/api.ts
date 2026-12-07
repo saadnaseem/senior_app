@@ -1,0 +1,56 @@
+import type { ErrorCode } from '../shared/errors';
+
+export class ApiFailure extends Error {
+  constructor(
+    public code: ErrorCode | 'offline',
+    message: string,
+    public status: number,
+    public data: Record<string, unknown>,
+  ) {
+    super(message);
+  }
+}
+
+type Listener = () => void;
+const signedOutListeners = new Set<Listener>();
+
+/** The app shell listens so any 401 from a signed-in screen sends the phone to "no access". */
+export function onSignedOut(fn: Listener): () => void {
+  signedOutListeners.add(fn);
+  return () => signedOutListeners.delete(fn);
+}
+
+export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' },
+      body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
+    });
+  } catch {
+    throw new ApiFailure('offline', 'No connection — try again.', 0, {});
+  }
+  const data = (await res.json().catch(() => null)) as {
+    error?: { code?: ErrorCode; message?: string } & Record<string, unknown>;
+  } | null;
+  if (!res.ok) {
+    const e = data?.error ?? {};
+    const failure = new ApiFailure(
+      e.code ?? 'server_error',
+      e.message ?? 'Something went wrong on our side. Please try again.',
+      res.status,
+      e,
+    );
+    if (failure.code === 'not_signed_in' && !path.startsWith('/api/invite')) {
+      signedOutListeners.forEach((fn) => fn());
+    }
+    throw failure;
+  }
+  return data as T;
+}
+
+export function messageOf(err: unknown): string {
+  return err instanceof ApiFailure ? err.message : 'Something went wrong. Please try again.';
+}

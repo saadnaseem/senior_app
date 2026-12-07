@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dad's care chart — screen mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400..800&family=Atkinson+Hyperlegible+Mono:wght@400..700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F6F7F4; --surface:#FFFFFF; --ink:#14201B; --muted:#4D5A54; --line:#D5DAD4;
+  --done:#1F6B45; --done-tint:#DDF0E4; --due:#F5B93A; --due-text:#7A4E00; --due-tint:#FFE9B0;
+  --over:#A4231C; --over-tint:#FCE0DC; --link:#1D4E89; --on-ink:#FFFFFF; --page:#E4E7E1;
+}
+[data-theme=dark]{
+  --paper:#101613; --surface:#18211D; --ink:#EEF2EE; --muted:#A9B5AE; --line:#33403A;
+  --done:#2F8F5E; --done-tint:#173524; --due:#F5B93A; --due-text:#FFD98A; --due-tint:#3A2C0A;
+  --over:#C8392F; --over-tint:#3F1613; --link:#9CC4F2; --on-ink:#101613; --page:#070A08;
+}
+*{box-sizing:border-box;margin:0}
+body{font-family:'Atkinson Hyperlegible Next',sans-serif;background:var(--page);color:var(--ink);font-size:18px;line-height:1.4;padding:32px 24px 80px}
+.mono{font-family:'Atkinson Hyperlegible Mono',monospace;font-variant-numeric:tabular-nums}
+header.top{max-width:1320px;margin:0 auto 32px;display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
+header.top h1{font-size:40px;font-weight:800;letter-spacing:-.01em;line-height:1.1}
+header.top p{color:var(--muted);max-width:60ch;margin-top:8px}
+.toggle{font:inherit;font-weight:700;min-height:48px;padding:0 20px;border-radius:12px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.grid{max-width:1320px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(390px,1fr));gap:48px 32px;justify-items:center}
+figure{width:390px;max-width:100%}
+figcaption{font-weight:700;font-size:20px;margin-bottom:12px}
+figcaption span{display:block;font-weight:400;font-size:18px;color:var(--muted)}
+.phone{background:var(--paper);border:2px solid var(--ink);border-radius:28px;overflow:hidden;min-height:780px;display:flex;flex-direction:column}
+.pad{padding:24px 20px}
+h2{font-size:30px;font-weight:800;line-height:1.15;letter-spacing:-.01em}
+.sub{color:var(--muted);margin-top:8px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:60px;border-radius:12px;border:2px solid var(--ink);background:var(--ink);color:var(--on-ink);font:inherit;font-size:20px;font-weight:700;margin-top:16px}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn.small{width:auto;min-height:48px;padding:0 16px;font-size:18px;margin:0}
+.btn.danger{background:transparent;color:var(--over);border-color:var(--over)}
+svg{width:24px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+
+/* status band */
+.band{padding:20px 20px 24px;color:#fff}
+.band.over{background:var(--over)} .band.done{background:var(--done)} .band.due{background:var(--due);color:#14201B}
+.band .tag{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:18px;text-transform:uppercase;letter-spacing:.04em}
+.band h2{margin-top:8px;font-size:32px}
+.band p{margin-top:6px;font-size:18px}
+.band .btn{background:#fff;color:#14201B;border-color:#fff}
+.band.due .btn{background:#14201B;color:#fff;border-color:#14201B}
+.clock{padding:12px 20px;border-bottom:2px solid var(--line);font-size:18px;font-variant-numeric:tabular-nums}
+.clock span{display:block;color:var(--muted)}
+.clock b{font-weight:700}
+/* timetable rows */
+.row{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:center;min-height:76px;padding:12px 20px;border-bottom:1px solid var(--line)}
+.row .t{font-size:22px;font-weight:700;line-height:1.1}
+.row .t small{display:block;font-size:18px;font-weight:400;color:var(--muted)}
+.row .n{font-size:22px;font-weight:700;line-height:1.2}
+.row .n small{display:block;font-size:18px;font-weight:400;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:18px;padding:4px 10px;border-radius:8px;margin-right:8px}
+.st{display:flex;flex-wrap:wrap;align-items:center;gap:4px 0;margin-top:6px;font-size:18px;font-weight:400;color:var(--muted)}
+.chip.done{background:var(--done-tint);color:var(--done)} .chip.over{background:var(--over);color:#fff} .chip.later{color:var(--muted);border:2px solid var(--line)}
+[data-theme=dark] .chip.done{color:#8FD9AE}
+.row.over{background:var(--over-tint)}
+.urine{padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+.urine .big{font-size:30px;font-weight:700}
+.tabs{margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);border-top:2px solid var(--ink);background:var(--surface)}
+.tabs div{min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:18px;color:var(--muted)}
+.tabs .on{color:var(--ink);box-shadow:inset 0 4px 0 var(--ink)}
+/* forms */
+label{display:block;font-weight:700;margin-top:20px}
+.field{margin-top:8px;min-height:56px;border:2px solid var(--ink);border-radius:12px;background:var(--surface);padding:0 16px;display:flex;align-items:center;font-size:20px}
+.field.ph{color:var(--muted)}
+.pin{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:24px}
+.pin div{height:64px;border:2px solid var(--ink);border-radius:12px;background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700}
+.pin .empty{border-color:var(--line)}
+.msg{display:flex;gap:10px;align-items:flex-start;padding:14px 16px;border-radius:12px;margin-top:16px;font-weight:700}
+.msg.err{background:var(--over-tint);color:var(--over)} [data-theme=dark] .msg.err{color:#FFB4AC}
+.msg.info{background:var(--surface);border:2px solid var(--line);font-weight:400}
+.person{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:72px;padding:12px 20px;border-bottom:1px solid var(--line);font-size:22px;font-weight:700}
+.person small{display:block;font-size:18px;font-weight:400;color:var(--muted)}
+.person .adm{font-size:18px;font-weight:700;border:2px solid var(--ink);border-radius:8px;padding:2px 8px;margin-left:8px}
+.pick{display:flex;justify-content:space-between;align-items:center;min-height:68px;padding:0 20px;border:2px solid var(--ink);border-radius:12px;background:var(--surface);font-size:22px;font-weight:700;margin-top:12px}
+.sheet{margin-top:auto;background:var(--surface);border-top:2px solid var(--ink);border-radius:20px 20px 0 0;padding:24px 20px}
+.check{display:flex;gap:12px;align-items:center;margin-top:16px;font-size:20px;font-weight:700}
+.check i{width:32px;height:32px;border-radius:8px;background:var(--ink);color:var(--on-ink);display:flex;align-items:center;justify-content:center;flex:none}
+.states{max-width:1320px;margin:56px auto 0}
+.states h3{font-size:24px;font-weight:800;margin-bottom:16px}
+.states .three{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.states .band{border-radius:16px}
+.link{color:var(--link);font-weight:700;text-decoration:underline}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Dad's care chart</h1>
+    <p>Screen mockups for feature 001 (care circle) plus a preview of Today. Direction: the chart on the fridge. Colour means status and nothing else. All text is 18px or larger; every control is at least 48px tall.</p>
+  </div>
+  <button class="toggle" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'':'dark'">Switch light / dark</button>
+</header>
+
+<div class="grid">
+
+<figure><figcaption>Today (preview of feature 003)<span>One item overdue. The band answers "is Dad OK?" first.</span></figcaption>
+<div class="phone">
+  <div class="band over">
+    <span class="tag"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 17h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>Overdue</span>
+    <h2>Evening insulin is 40 min overdue</h2>
+    <p>Nobody has marked it yet.</p>
+    <button class="btn"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Mark insulin given</button>
+  </div>
+  <div class="clock"><b>Sunday 6 December · 8:40 PM for Dad</b><span>7:40 AM where you are</span></div>
+  <div class="row"><div class="t mono">8:00<small>AM</small></div><div class="n">Morning insulin<div class="st"><span class="chip done"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Given</span>Ayesha · 8:04 AM</div></div></div>
+  <div class="row"><div class="t mono">9:00<small>AM</small></div><div class="n">Blood pressure <span class="mono">132/84</span><div class="st"><span class="chip done"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Done</span>Mom · 9:10 AM</div></div></div>
+  <div class="row over"><div class="t mono">8:00<small>PM</small></div><div class="n">Evening insulin<div class="st"><span class="chip over"><svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/><circle cx="12" cy="12" r="9.5"/></svg> Overdue</span><span style="color:var(--ink)">40 min late</span></div></div></div>
+  <div class="row"><div class="t mono">10:00<small>PM</small></div><div class="n">Atorvastatin, 1 tablet<div class="st"><span class="chip later">Later</span></div></div></div>
+  <div class="urine"><div><div class="sub" style="margin:0">Urine today · 4 entries</div><div class="big mono">1,150 mL</div></div><button class="btn small ghost">+ Add volume</button></div>
+  <div class="tabs"><div class="on">Today</div><div>History</div><div>Family</div></div>
+</div></figure>
+
+<figure><figcaption>Join: enter the PIN<span>Opened from the invite link. No member names shown yet. Wrong-PIN state shown.</span></figcaption>
+<div class="phone"><div class="pad">
+  <p class="sub" style="margin:0">Care circle for</p>
+  <h2>Dad</h2>
+  <label style="margin-top:32px;font-size:22px">Enter the family PIN</label>
+  <div class="pin mono"><div>4</div><div>8</div><div>1</div><div class="empty"></div><div class="empty"></div><div class="empty"></div></div>
+  <div class="msg err"><svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/><circle cx="12" cy="12" r="9.5"/></svg><span>That PIN isn't right. 3 tries left.</span></div>
+  <button class="btn">Continue</button>
+  <p class="sub" style="margin-top:24px">Don't know the PIN? Ask whoever sent you this link.</p>
+</div></div></figure>
+
+<figure><figcaption>Join: who are you?<span>After the correct PIN. Tap your name, or add yourself.</span></figcaption>
+<div class="phone"><div class="pad">
+  <h2>Who are you?</h2>
+  <p class="sub">Tap your name. Your name is shown on everything you log.</p>
+  <div class="pick">Mom <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>
+  <div class="pick">Ayesha <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>
+  <div class="pick">Omar <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>
+  <label style="margin-top:32px">I'm new</label>
+  <div class="field ph">Your name</div>
+  <button class="btn ghost">Join as a new member</button>
+</div></div></figure>
+
+<figure><figcaption>Family (members)<span>Admin view. Non-admins see the same list without Remove.</span></figcaption>
+<div class="phone">
+  <div class="pad" style="padding-bottom:8px"><h2>Family</h2><p class="sub">4 people can see and log Dad's care.</p>
+  <button class="btn"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Invite someone</button></div>
+  <div class="person"><div>Omar <span class="adm">Admin</span><small>You · active now</small></div></div>
+  <div class="person"><div>Mom<small>Active 5 min ago</small></div><button class="btn small danger">Remove</button></div>
+  <div class="person"><div>Ayesha<small>Active 40 min ago</small></div><button class="btn small danger">Remove</button></div>
+  <div class="person"><div>Sara<small>Active yesterday</small></div><button class="btn small danger">Remove</button></div>
+  <div class="pad"><span class="link">Sign out on this phone</span></div>
+  <div class="tabs"><div>Today</div><div>History</div><div class="on">Family</div></div>
+</div></figure>
+
+<figure><figcaption>Remove a member<span>Confirmation sheet. Offers to change the PIN in the same step.</span></figcaption>
+<div class="phone">
+  <div class="pad" style="opacity:.35"><h2>Family</h2><p class="sub">4 people can see and log Dad's care.</p></div>
+  <div class="sheet">
+    <h2>Remove Ayesha?</h2>
+    <p class="sub">Her phones are signed out now. Her name stays on what she logged.</p>
+    <div class="check"><i><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>Also change the PIN</div>
+    <p class="sub">Without a new PIN she could join again with the old link.</p>
+    <button class="btn" style="background:var(--over);border-color:var(--over);color:#fff">Remove Ayesha</button>
+    <button class="btn ghost">Cancel</button>
+  </div>
+</div></figure>
+
+<figure><figcaption>Invite someone<span>Any member can share the link. Admins also see the two controls at the bottom.</span></figcaption>
+<div class="phone"><div class="pad">
+  <h2>Invite someone</h2>
+  <p class="sub">Send this link, then tell them the PIN yourself. The PIN is not in the link.</p>
+  <div class="field mono" style="font-size:18px;margin-top:20px;overflow:hidden;white-space:nowrap">dadcare.workers.dev/join/Xk3…</div>
+  <button class="btn">Share link</button>
+  <button class="btn ghost">Copy link</button>
+  <div class="msg info"><span>Link copied.</span></div>
+  <label style="margin-top:36px">Admin</label>
+  <button class="btn ghost">Change the PIN</button>
+  <button class="btn ghost">Make a new link</button>
+  <p class="sub">A new link stops the old one working. Nobody already signed in is affected.</p>
+</div></div></figure>
+
+<figure><figcaption>Set up (owner, once)<span>Shown only while no circle exists.</span></figcaption>
+<div class="phone"><div class="pad">
+  <h2>Set up the care circle</h2>
+  <label>Setup code</label><div class="field ph">From your deployment</div>
+  <label>Who is being cared for?</label><div class="field">Dad</div>
+  <label>Their time zone</label><div class="field">Asia/Karachi <span style="margin-left:auto;color:var(--muted)">Change</span></div>
+  <label>Your name</label><div class="field">Omar</div>
+  <label>Choose a 6-digit family PIN</label><div class="field mono">482 915</div>
+  <button class="btn">Create circle</button>
+</div></div></figure>
+
+<figure><figcaption>No access<span>Signed out, removed, or the link no longer works.</span></figcaption>
+<div class="phone"><div class="pad" style="margin:auto 0">
+  <h2>Ask the family for the invite link</h2>
+  <p class="sub">This phone isn't signed in to Dad's care circle. Anyone already in the circle can send you the link from the Family screen.</p>
+  <div class="msg info"><span>If you opened a link and landed here, that link no longer works. Ask for a new one.</span></div>
+</div></div></figure>
+
+</div>
+
+<section class="states">
+  <h3>The three states of the Today band</h3>
+  <div class="three">
+    <div class="band done"><span class="tag"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>All done so far</span><h2>Everything due is done</h2><p>Next: Evening insulin at 8:00 PM.</p></div>
+    <div class="band due"><span class="tag"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3 2"/></svg>Due now</span><h2>Evening insulin is due</h2><p>Due at 8:00 PM. The family is alerted at 8:30 PM.</p></div>
+    <div class="band over"><span class="tag"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 17h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>Overdue</span><h2>Evening insulin is 40 min overdue</h2><p>Nobody has marked it yet.</p></div>
+  </div>
+</section>
+</body>
+</html>
