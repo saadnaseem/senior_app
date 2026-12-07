@@ -15,6 +15,11 @@ export default defineConfig({
     hasTouch: true,
     deviceScaleFactor: 2,
   },
+  // One database per run: the schedule tests use the circle the join tests set up.
+  projects: [
+    { name: 'circle', testMatch: 'join.spec.ts' },
+    { name: 'schedule', testMatch: 'schedule.spec.ts', dependencies: ['circle'] },
+  ],
   webServer: {
     command: 'bash scripts/e2e-server.sh',
     url: 'http://localhost:8788/api/health',

@@ -1,0 +1,130 @@
+// Pure schedule rules shared by the Worker, the web app and (later) feature 003's Today screen.
+import { careDate, localToUtc } from './tz';
+
+export const ITEM_KINDS = ['insulin', 'medicine', 'bp'] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
+export const ITEM_NAME_MAX = 40;
+export const DOSE_TEXT_MAX = 60;
+export const USUAL_BY_MAX = 30;
+export const MAX_TIMES = 6;
+export const MAX_ITEMS = 30;
+
+export const KIND_LABEL: Record<ItemKind, string> = {
+  insulin: 'Insulin',
+  medicine: 'Medicine',
+  bp: 'BP check',
+};
+
+/** FR-104: names filled in for the user; medicine has none. */
+export const DEFAULT_NAME: Record<ItemKind, string> = {
+  insulin: 'Insulin',
+  medicine: '',
+  bp: 'BP check',
+};
+
+export interface VersionState {
+  name: string;
+  doseText: string | null;
+  usualBy: string | null;
+  times: string[];
+}
+
+export interface ItemVersion extends VersionState {
+  version: number;
+  effectiveFrom: string;
+  change: 'add' | 'edit' | 'stop';
+}
+
+/** The version in force at an instant, or null if the item did not exist or was stopped (FR-109). */
+export function versionAt(versions: ItemVersion[], instant: number): ItemVersion | null {
+  let best: ItemVersion | null = null;
+  for (const v of versions) {
+    if (Date.parse(v.effectiveFrom) > instant) continue;
+    if (!best || v.version > best.version) best = v;
+  }
+  return best && best.change !== 'stop' ? best : null;
+}
+
+export interface Dose {
+  hhmm: string;
+  at: number;
+  version: ItemVersion;
+}
+
+/** The doses of one item on a care date: each time counts only if its version is in force then. */
+export function dosesOn(versions: ItemVersion[], date: string, zone: string): Dose[] {
+  const doses: Dose[] = [];
+  const seen = new Set<string>();
+  for (const v of versions) {
+    for (const hhmm of v.times) {
+      if (seen.has(hhmm)) continue;
+      const at = localToUtc(date, hhmm, zone);
+      const inForce = versionAt(versions, at);
+      if (inForce && inForce.version === v.version) {
+        doses.push({ hhmm, at, version: v });
+        seen.add(hhmm);
+      }
+    }
+  }
+  return doses.sort((a, b) => a.at - b.at);
+}
+
+/**
+ * FR-110: times still ahead today under the old schedule that will not be on
+ * today's list after the change, when the change leaves fewer doses to come today.
+ */
+export function dropsToday(
+  oldTimes: string[],
+  newTimes: string[],
+  now: number,
+  zone: string,
+): string[] {
+  const today = careDate(now, zone);
+  const ahead = (times: string[]) => times.filter((t) => localToUtc(today, t, zone) > now).sort();
+  const before = ahead(oldTimes);
+  const after = ahead(newTimes);
+  if (after.length >= before.length) return [];
+  return before.filter((t) => !after.includes(t));
+}
+
+const KIND_ORDER: Record<ItemKind, number> = { insulin: 0, medicine: 1, bp: 2 };
+
+/** FR-101: by time of day, then insulin / medicine / BP, then name. */
+export function compareRows(
+  a: { hhmm: string; kind: ItemKind; name: string },
+  b: { hhmm: string; kind: ItemKind; name: string },
+): number {
+  if (a.hhmm !== b.hhmm) return a.hhmm < b.hhmm ? -1 : 1;
+  if (a.kind !== b.kind) return KIND_ORDER[a.kind] - KIND_ORDER[b.kind];
+  return a.name.localeCompare(b.name, 'en');
+}
+
+export interface FieldChange {
+  field: 'name' | 'doseText' | 'usualBy' | 'times';
+  before: string | string[] | null;
+  after: string | string[] | null;
+}
+
+/** FR-107: what changed between two versions (prev null for an add). */
+export function diffVersions(prev: VersionState | null, next: VersionState): FieldChange[] {
+  const out: FieldChange[] = [];
+  const fields = ['name', 'doseText', 'usualBy', 'times'] as const;
+  for (const field of fields) {
+    const before = prev ? prev[field] : null;
+    const after = next[field];
+    if (JSON.stringify(before) !== JSON.stringify(after)) out.push({ field, before, after });
+  }
+  return out;
+}
+
+/** Times as stored: distinct, sorted HH:MM. */
+export function normaliseTimes(times: string[]): string[] {
+  return [...new Set(times)].sort();
+}
+
+/** Trimmed optional text; blank becomes null. */
+export function optionalText(v: string | null | undefined): string | null {
+  const t = (v ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ');
+  return t === '' ? null : t;
+}

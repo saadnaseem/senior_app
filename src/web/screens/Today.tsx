@@ -14,10 +14,13 @@ export function Today() {
       <section className="mt-8 rounded-xl border-2 border-line bg-surface px-5 py-5">
         <h2 className="text-title font-bold">The daily checklist is coming next</h2>
         <p className="mt-2 text-muted">
-          Insulin, medicines, blood pressure and urine will appear here once the schedule is set up.
-          For now, get everyone into the circle.
+          Insulin, medicines and blood pressure checks from the schedule will appear here as a
+          checklist. Set up the schedule and invite the family meanwhile.
         </p>
-        <Button className="mt-5" onClick={() => navigate('/invite')}>
+        <Button className="mt-5" onClick={() => navigate('/schedule')}>
+          Set up the schedule
+        </Button>
+        <Button variant="ghost" className="mt-4" onClick={() => navigate('/invite')}>
           <PlusIcon />
           Invite someone
         </Button>

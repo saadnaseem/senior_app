@@ -1,0 +1,77 @@
+# Validation — 002-schedule
+
+> Status: approved 2026-12-06 · Results filled 2026-12-06 (unit/API: 139 tests incl. 50 new; e2e: 6 tests incl. 2 new; all passing)
+> **How we know it's done.** Every requirement gets ≥ 1 check.
+
+## 1. Definition of done
+- [x] All task groups in `plan.md` complete.
+- [x] Every row of the traceability matrix has a verdict with evidence.
+- [x] `npm run typecheck && npm run lint && npm test && npm run e2e` all green.
+- [x] Out-of-scope confirmation passes.
+- [x] Spec documents describe what was actually built (plan.md §10).
+- [ ] MV-11 / MV-12 on a real phone.
+
+## 2. Traceability matrix
+| ID | Requirement (short) | Task group | Check | Type | Verdict | Evidence |
+|---|---|---|---|---|---|---|
+| FR-101 | timetable, one row per time, ordered | TG-12, TG-14 | CK-22, CK-27 | automated | ✅ | schedule.test.ts (CK-22 ordering); e2e rows by time |
+| FR-102 | three item types | TG-13 | CK-23 | automated | ✅ | schedule.test.ts: all three kinds added; unknown kind refused |
+| FR-103 | add with validation | TG-13 | CK-23 | automated | ✅ | schedule.test.ts: limits, duplicate time, trimming; e2e second phone sees item |
+| FR-104 | name pre-fill for insulin / BP | TG-14 | CK-27 | automated | ✅ | e2e: insulin pre-fills "Insulin"; medicine needs a name |
+| FR-105 | edit visible to all | TG-13 | CK-24, CK-27 | automated | ✅ | schedule.test.ts: edit seen by other phone; e2e |
+| FR-106 | stop with named confirmation, kept on records | TG-13, TG-14 | CK-24, CK-27 | automated | ✅ | schedule.test.ts: stopped item gone, versions kept; e2e "Stop Insulin?" sheet |
+| FR-107 | every change recorded | TG-12, TG-13 | CK-25 | automated | ✅ | schedule.test.ts CK-25: one version per write, before/after |
+| FR-108 | recent changes list | TG-13, TG-14 | CK-25, CK-27 | automated | ✅ | schedule.test.ts: newest first, 50 cap, removed member name kept; e2e list |
+| FR-109 | dose follows version in force | TG-12 | CK-22 | automated | ✅ | schedule.test.ts (unit): the §9 timing cases |
+| FR-110 | warn when a dose today is dropped | TG-12, TG-14 | CK-22, CK-27 | automated | ✅ | schedule.test.ts (unit) dropsToday; e2e warning then "Save anyway" |
+| FR-111 | concurrent edit refused | TG-13, TG-14 | CK-24 | automated | ✅ | schedule.test.ts: stale + simultaneous edits; e2e stale form refreshed |
+| FR-112 | viewer's time alongside | TG-11, TG-14 | CK-21, CK-27 | automated | ✅ | tz.test.ts viewerTime; e2e New York phone shows "you 10:00 PM day before" |
+| FR-113 | DST gap / overlap | TG-11 | CK-21 | automated | ✅ | tz.test.ts: gap → 03:00, overlap → first, NY and London |
+| FR-114 | 30-item cap | TG-13 | CK-23 | automated | ✅ | schedule.test.ts: 31st refused |
+| FR-115 | empty state | TG-14 | CK-27 | automated | ✅ | e2e empty state + axe |
+| FR-116 | session required | TG-13 | CK-26 | automated | ✅ | schedule.test.ts CK-26: all five routes 401 |
+| NFR-101 | add ≤ 30 s, one screen | TG-14, TG-15 | CK-27, MV-11 | automated + manual | ✅ | e2e: one screen, well under 30 s automated; human timing (MV-11) not yet run |
+| NFR-102 | tz case table 100% | TG-11 | CK-21 | automated | ✅ | tz.test.ts: 11-case table + DST cases, 3 zones |
+| NFR-103 | WCAG 2.2 AA | TG-14, TG-15 | CK-28 | automated + manual | ✅ | axe: 0 serious/critical on schedule-empty, item-form, schedule, drop-warning, stop-sheet, changes |
+| NFR-104 | ≤ 2 s on 4G, JS < 200 kB | TG-15 | CK-29 | measured | ✅ | 1,524 ms to usable under CDP 4G throttling; JS 101.2 kB gz |
+| CON-101 | one tz module | TG-11 | OS-11 | review | ✅ | only src/shared/tz.ts does zone maths (grep) |
+| CON-102 | versions append-only | TG-13 | CK-25 | automated | ✅ | DB triggers refuse UPDATE/DELETE on versions; schedule.test.ts |
+| CON-103 | no medical advice | — | OS-12 | review | ✅ | copy reviewed: dose text is free, "only a reminder" |
+
+Verdicts: ⬜ not run · ✅ pass · ❌ fail · ⚠ accepted exception (with reason).
+
+## 3. Automated checks
+| Check | Proves | File | Expected |
+|---|---|---|---|
+| CK-21 | local ↔ UTC for New York, Karachi, London; spring-forward 02:30 → 03:00; fall-back 01:30 → first; 00:00, 23:59; viewer-time formatting | `tests/unit/tz.test.ts` | pass |
+| CK-22 | `versionAt` picks version in force; the four §9 timing cases; `dropsToday`; row ordering | `tests/unit/schedule.test.ts` | pass |
+| CK-23 | add: each kind, name/time/dose/label limits, duplicate time refused, 31st item refused | `tests/api/schedule.test.ts` | pass |
+| CK-24 | edit and stop seen by a second phone; stale version → `schedule_conflict` with current values; stopped item gone from list | `tests/api/schedule.test.ts` | pass |
+| CK-25 | every write adds exactly one version; no version row is ever updated; changes list newest first with before/after and removed member's name | `tests/api/schedule.test.ts` | pass |
+| CK-26 | all schedule routes 401 without a session | `tests/api/schedule.test.ts` | pass |
+| CK-27 | e2e: empty state → add insulin 08:00 + 20:00 (pre-filled name) → seen on second phone → edit with drop warning → stop sheet → recent changes; viewer-time column with a different browser zone | `tests/e2e/schedule.spec.ts` | pass |
+| CK-28 | axe: 0 serious/critical on Schedule, form, stop sheet, changes | `tests/e2e/schedule.spec.ts` | pass |
+| CK-29 | Schedule usable ≤ 2 s under CDP 4G throttling; JS < 200 kB gz | `tests/e2e/schedule.spec.ts` | pass |
+
+## 4. Manual verification script
+- MV-11: on a real phone, time how long it takes to add "Insulin 8:00 am and 8:00 pm, 10 units, usually Mom" (target ≤ 30 s).
+- MV-12: native time picker on iPhone and Android stores the right HH:MM.
+
+## 5. Non-functional verification
+NFR-101..104 as above.
+
+## 6. Edge-case checks
+Every row of requirements §9 is a named case in CK-22 or CK-23.
+
+## 7. Regression protection
+Feature 001 suites stay green (89 unit/API, 4 e2e).
+
+## 8. Human review checklist
+- OS-11: no `Intl.DateTimeFormat` time-zone maths outside `src/shared/tz.ts`.
+- OS-12: no copy suggests doses, limits or times.
+
+## 9. Out-of-scope confirmation
+No weekday/as-needed options, no instructions field, no reminder settings, no time-zone change control.
+
+## 10. Sign-off
+Owner approves after the matrix is filled.

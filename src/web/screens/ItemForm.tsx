@@ -1,0 +1,380 @@
+import { useEffect, useId, useState } from 'react';
+import { nameProblem, validateName } from '../../shared/names';
+import {
+  DEFAULT_NAME,
+  DOSE_TEXT_MAX,
+  ITEM_KINDS,
+  ITEM_NAME_MAX,
+  KIND_LABEL,
+  MAX_TIMES,
+  USUAL_BY_MAX,
+  dropsToday,
+  type ItemKind,
+} from '../../shared/schedule';
+import { formatHHMM } from '../../shared/tz';
+import type { ScheduleItem } from '../../shared/types';
+import { ApiFailure, api, messageOf } from '../api';
+import { Button } from '../components/Button';
+import { Field } from '../components/Field';
+import { Message } from '../components/Message';
+import { Heading, Screen } from '../components/Screen';
+import { Sheet } from '../components/Sheet';
+import { CheckIcon, PlusIcon } from '../components/icons';
+import { navigate, useTitle } from '../router';
+import { useSession } from '../session';
+import { useSchedule } from './Schedule';
+
+interface Draft {
+  kind: ItemKind | null;
+  name: string;
+  times: string[];
+  doseText: string;
+  usualBy: string;
+}
+
+const fromItem = (i: ScheduleItem): Draft => ({
+  kind: i.kind,
+  name: i.name,
+  times: [...i.times],
+  doseText: i.doseText ?? '',
+  usualBy: i.usualBy ?? '',
+});
+
+const list = (times: string[]) => times.map(formatHHMM).join(times.length === 2 ? ' and ' : ', ');
+
+/** Add (id undefined) or edit an item: FR-103 – FR-106, FR-110, FR-111. */
+export function ItemForm({ id }: { id?: string }) {
+  const { me } = useSession();
+  const dad = me.circle.recipientName;
+  const { data, error: loadError } = useSchedule();
+  const [item, setItem] = useState<ScheduleItem | null>(null);
+  const [draft, setDraft] = useState<Draft>({
+    kind: null,
+    name: '',
+    times: [''],
+    doseText: '',
+    usualBy: '',
+  });
+  const [problems, setProblems] = useState<Partial<Record<keyof Draft, string>>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string[] | null>(null);
+  const [pending, setPending] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  useTitle(id ? 'Edit item' : 'Add an item');
+
+  // Fill the form once the item has loaded.
+  useEffect(() => {
+    if (!id || !data || item) return;
+    const found = data.items.find((i) => i.id === id);
+    if (found) {
+      setItem(found);
+      setDraft(fromItem(found));
+    }
+  }, [id, data, item]);
+
+  const zone = data?.timeZone ?? me.circle.timeZone;
+  const set = (patch: Partial<Draft>) => {
+    setDraft((d) => ({ ...d, ...patch }));
+    setWarning(null);
+  };
+
+  if (id && data && !item && !data.items.some((i) => i.id === id)) {
+    return (
+      <Screen tabs="schedule">
+        <Heading>Edit item</Heading>
+        <Message tone="error">That item has been stopped.</Message>
+        <Button className="mt-6" onClick={() => navigate('/schedule')}>
+          Back to the schedule
+        </Button>
+      </Screen>
+    );
+  }
+
+  function check(): boolean {
+    const p: typeof problems = {};
+    if (!draft.kind) p.kind = 'Choose what this is.';
+    const v = validateName(draft.name, ITEM_NAME_MAX);
+    if (!v.ok)
+      p.name =
+        v.reason === 'empty' && draft.kind === 'medicine'
+          ? 'Give this set of medicines a name, like "Morning pills".'
+          : nameProblem(v.reason, ITEM_NAME_MAX);
+    if (draft.times.some((t) => !t)) p.times = 'Pick a time, or remove the empty one.';
+    else if (new Set(draft.times).size !== draft.times.length)
+      p.times = 'Each time can appear once.';
+    if ([...draft.doseText.trim()].length > DOSE_TEXT_MAX)
+      p.doseText = `Up to ${DOSE_TEXT_MAX} characters.`;
+    if ([...draft.usualBy.trim()].length > USUAL_BY_MAX)
+      p.usualBy = `Up to ${USUAL_BY_MAX} characters.`;
+    setProblems(p);
+    return Object.keys(p).length === 0;
+  }
+
+  async function save(confirmed: boolean) {
+    setError(null);
+    if (!check()) return;
+    if (item && !confirmed) {
+      const dropped = dropsToday(item.times, draft.times, Date.now(), zone);
+      if (dropped.length) return setWarning(dropped);
+    }
+    setPending(true);
+    const fields = {
+      name: draft.name,
+      times: draft.times,
+      doseText: draft.doseText,
+      usualBy: draft.usualBy,
+    };
+    try {
+      if (item) await api('PUT', `/api/schedule/${item.id}`, { version: item.version, ...fields });
+      else await api('POST', '/api/schedule', { kind: draft.kind, ...fields });
+      navigate('/schedule');
+    } catch (err) {
+      setPending(false);
+      setWarning(null);
+      if (err instanceof ApiFailure && err.code === 'schedule_conflict' && err.data.item) {
+        const latest = err.data.item as ScheduleItem;
+        setItem(latest);
+        setDraft(fromItem(latest));
+      }
+      setError(messageOf(err));
+    }
+  }
+
+  const label = draft.name.trim() || 'this item';
+
+  return (
+    <Screen>
+      <Heading sub={`Times are ${dad}'s time. It repeats every day.`}>
+        {item ? `Edit ${item.name}` : 'Add an item'}
+      </Heading>
+      {loadError && <Message tone="error">{loadError}</Message>}
+      {error && <Message tone="error">{error}</Message>}
+
+      {(!id || item) && (
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save(warning !== null);
+          }}
+        >
+          {item ? (
+            <p className="mt-5 text-muted">
+              <span className="font-bold text-ink">{KIND_LABEL[item.kind]}</span> · to change the
+              type, stop this item and add a new one.
+            </p>
+          ) : (
+            <KindChoice
+              value={draft.kind}
+              error={problems.kind}
+              onChange={(kind) => {
+                const usedDefault =
+                  draft.name.trim() === '' || Object.values(DEFAULT_NAME).includes(draft.name);
+                set({ kind, ...(usedDefault ? { name: DEFAULT_NAME[kind] } : {}) });
+              }}
+            />
+          )}
+
+          <Field
+            label="Name"
+            hint={
+              draft.kind === 'medicine'
+                ? 'For example "Morning pills" or "Night tablets".'
+                : undefined
+            }
+            value={draft.name}
+            onChange={(e) => set({ name: e.target.value })}
+            maxLength={80}
+            error={problems.name}
+          />
+
+          <Times times={draft.times} error={problems.times} onChange={(times) => set({ times })} />
+
+          <Field
+            label="Dose (optional)"
+            hint={
+              draft.kind === 'medicine'
+                ? 'What is in this set, like "Metformin 500 mg, Amlodipine 5 mg".'
+                : 'Like "10 units". Only a reminder; the app records given or not given.'
+            }
+            value={draft.doseText}
+            onChange={(e) => set({ doseText: e.target.value })}
+            maxLength={120}
+            error={problems.doseText}
+          />
+          <Field
+            label="Usually done by (optional)"
+            hint='Like "Mom" or "the caretaker". Everyone still gets reminders.'
+            value={draft.usualBy}
+            onChange={(e) => set({ usualBy: e.target.value })}
+            maxLength={60}
+            error={problems.usualBy}
+          />
+
+          {warning && (
+            <Message tone="error">
+              The {list(warning)} {label} still to come today will not be on today's list. Save
+              anyway?
+            </Message>
+          )}
+          <Button type="submit" className="mt-6" pendingLabel={pending && 'Saving…'}>
+            {warning ? 'Save anyway' : item ? 'Save changes' : 'Add to the schedule'}
+          </Button>
+          <Button variant="ghost" className="mt-4" onClick={() => navigate('/schedule')}>
+            Cancel
+          </Button>
+          {item && (
+            <Button variant="danger" className="mt-8" onClick={() => setStopping(true)}>
+              Stop this item
+            </Button>
+          )}
+        </form>
+      )}
+
+      {stopping && item && <StopSheet item={item} zone={zone} onClose={() => setStopping(false)} />}
+    </Screen>
+  );
+}
+
+function KindChoice({
+  value,
+  error,
+  onChange,
+}: {
+  value: ItemKind | null;
+  error?: string;
+  onChange: (k: ItemKind) => void;
+}) {
+  const errId = useId();
+  return (
+    <fieldset className="mt-5" aria-describedby={error ? errId : undefined}>
+      <legend className="font-bold">What is it?</legend>
+      <div className="mt-2 grid gap-3">
+        {ITEM_KINDS.map((k) => (
+          <label
+            key={k}
+            className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 px-4 text-button font-bold ${
+              value === k ? 'border-ink bg-ink text-on-ink' : 'border-ink bg-surface'
+            } has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-link`}
+          >
+            <input
+              type="radio"
+              name="kind"
+              value={k}
+              checked={value === k}
+              onChange={() => onChange(k)}
+              className="sr-only"
+            />
+            <span aria-hidden="true" className="flex size-6 items-center justify-center">
+              {value === k && <CheckIcon />}
+            </span>
+            {KIND_LABEL[k]}
+          </label>
+        ))}
+      </div>
+      {error && (
+        <p id={errId} role="alert" className="mt-2 font-bold text-over-text">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+function Times({
+  times,
+  error,
+  onChange,
+}: {
+  times: string[];
+  error?: string;
+  onChange: (t: string[]) => void;
+}) {
+  const errId = useId();
+  return (
+    <fieldset className="mt-5" aria-describedby={error ? errId : undefined}>
+      <legend className="font-bold">{times.length === 1 ? 'Time' : 'Times'}</legend>
+      <ul className="mt-2 grid gap-3">
+        {times.map((t, i) => (
+          <li key={i} className="flex items-center gap-3">
+            <input
+              type="time"
+              aria-label={`Time ${i + 1}`}
+              value={t}
+              onChange={(e) => onChange(times.map((x, j) => (j === i ? e.target.value : x)))}
+              className="block min-h-14 flex-1 rounded-xl border-2 border-ink bg-surface px-4 font-mono text-button text-ink"
+            />
+            {times.length > 1 && (
+              <Button
+                small
+                variant="ghost"
+                aria-label={`Remove time ${i + 1}`}
+                onClick={() => onChange(times.filter((_, j) => j !== i))}
+              >
+                Remove
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p id={errId} role="alert" className="mt-2 font-bold text-over-text">
+          {error}
+        </p>
+      )}
+      {times.length < MAX_TIMES && (
+        <Button variant="ghost" className="mt-3" onClick={() => onChange([...times, ''])}>
+          <PlusIcon />
+          Add another time
+        </Button>
+      )}
+    </fieldset>
+  );
+}
+
+function StopSheet({
+  item,
+  zone,
+  onClose,
+}: {
+  item: ScheduleItem;
+  zone: string;
+  onClose: () => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const dropped = dropsToday(item.times, [], Date.now(), zone);
+  return (
+    <Sheet title={`Stop ${item.name}?`} onClose={onClose}>
+      <p className="mt-2 text-muted">
+        It comes off the schedule from now on. Past records keep it.
+      </p>
+      {dropped.length > 0 && (
+        <Message tone="error">
+          The {list(dropped)} dose still to come today will not be on today's list.
+        </Message>
+      )}
+      {error && <Message tone="error">{error}</Message>}
+      <Button
+        variant="danger-solid"
+        className="mt-6"
+        pendingLabel={pending && 'Stopping…'}
+        onClick={async () => {
+          setPending(true);
+          try {
+            await api('DELETE', `/api/schedule/${item.id}`, { version: item.version });
+            navigate('/schedule');
+          } catch (err) {
+            setPending(false);
+            setError(messageOf(err));
+          }
+        }}
+      >
+        Stop {item.name}
+      </Button>
+      <Button variant="ghost" className="mt-4" onClick={onClose}>
+        Cancel
+      </Button>
+    </Sheet>
+  );
+}

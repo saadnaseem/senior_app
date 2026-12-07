@@ -5,10 +5,13 @@ import { Button } from './components/Button';
 import { Message } from './components/Message';
 import { Screen } from './components/Screen';
 import { navigate, useLocation } from './router';
+import { Changes } from './screens/Changes';
 import { Family } from './screens/Family';
 import { Invite } from './screens/Invite';
+import { ItemForm } from './screens/ItemForm';
 import { Join } from './screens/Join';
 import { NoAccess } from './screens/NoAccess';
+import { Schedule } from './screens/Schedule';
 import { Setup } from './screens/Setup';
 import { Today } from './screens/Today';
 import { SessionContext, type Session } from './session';
@@ -59,6 +62,7 @@ export function App() {
     [boot, load],
   );
 
+  const itemPath = path.match(/^\/schedule\/([0-9a-f-]{36})$/);
   const join = path.match(/^\/join\/([^/]+)\/?$/);
 
   if (boot.kind === 'loading') return <Screen>{null}</Screen>;
@@ -84,6 +88,10 @@ export function App() {
   let screen;
   if (path === '/family') screen = <Family />;
   else if (path === '/invite') screen = <Invite />;
+  else if (path === '/schedule') screen = <Schedule />;
+  else if (path === '/schedule/new') screen = <ItemForm key="new" />;
+  else if (path === '/schedule/changes') screen = <Changes />;
+  else if (itemPath) screen = <ItemForm key={itemPath[1]} id={itemPath[1]} />;
   else if (path === '/') screen = <Today />;
   else return <Redirect to="/" />;
   return <SessionContext.Provider value={session}>{screen}</SessionContext.Provider>;

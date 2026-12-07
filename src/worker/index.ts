@@ -6,6 +6,7 @@ import { circle } from './routes/circle';
 import { invite } from './routes/invite';
 import { me } from './routes/me';
 import { members } from './routes/members';
+import { schedule } from './routes/schedule';
 import { setup } from './routes/setup';
 
 export const app = new Hono<AppEnv>();
@@ -34,6 +35,7 @@ app.route('/api/invite', invite);
 app.route('/api', me);
 app.route('/api/members', members);
 app.route('/api/circle', circle);
+app.route('/api/schedule', schedule);
 
 app.notFound((c) =>
   c.req.path.startsWith('/api/')

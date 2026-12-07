@@ -1,5 +1,14 @@
 import { z } from 'zod';
 import { MEMBER_NAME_MAX, RECIPIENT_NAME_MAX, validateName } from './names';
+import {
+  DOSE_TEXT_MAX,
+  ITEM_KINDS,
+  ITEM_NAME_MAX,
+  MAX_TIMES,
+  USUAL_BY_MAX,
+  optionalText,
+} from './schedule';
+import { isValidHHMM } from './tz';
 
 export const PIN_RE = /^\d{6}$/;
 
@@ -43,3 +52,28 @@ export const patchMemberBody = z
   .refine((b) => (b.name === undefined) !== (b.isAdmin === undefined), 'one of');
 
 export const newPinBody = z.object({ newPin: pin });
+
+const optional = (max: number) =>
+  z
+    .string()
+    .max(200)
+    .nullable()
+    .optional()
+    .refine((v) => [...(optionalText(v) ?? '')].length <= max, { message: 'too_long' });
+
+const times = z
+  .array(z.string().refine(isValidHHMM, 'time'))
+  .min(1)
+  .max(MAX_TIMES)
+  .refine((t) => new Set(t).size === t.length, { message: 'duplicate_time' });
+
+const itemFields = {
+  name: name(ITEM_NAME_MAX),
+  doseText: optional(DOSE_TEXT_MAX),
+  usualBy: optional(USUAL_BY_MAX),
+  times,
+};
+
+export const newItemBody = z.object({ kind: z.enum(ITEM_KINDS), ...itemFields });
+export const editItemBody = z.object({ version: z.number().int().min(1), ...itemFields });
+export const stopItemBody = z.object({ version: z.number().int().min(1) });

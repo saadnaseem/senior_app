@@ -1,0 +1,143 @@
+# Requirements — 002-schedule
+
+> Status: approved · Approved by: owner, 2026-12-06 · Last updated: 2026-12-06
+> The **what & why**. Behaviour and constraints only.
+
+## 1. Summary
+Any member sets up Dad's daily care items: insulin, medicines and blood pressure checks, each with
+one or more daily times in Dad's time zone. A medicine item is one dose time's set of pills
+("Morning pills"), not one item per tablet. Every change is recorded with who and when, and a
+change applies from the next dose on, never rewriting what was already due. Feature 003 turns this
+schedule into the Today checklist.
+
+## 2. Mission & roadmap link
+- Serves: JTBD 1 (know what Dad needs today). Principle 4 ("every entry has a name and a time").
+- Decisions: D-009 (any member edits, every change logged), D-010 (Dad's time zone, viewer's time alongside), D-005 (insulin is given / not given; dose text is only a reminder).
+- Roadmap: Phase 1, feature 002. Needs 001 (member identity). Needed by 003.
+
+## 3. User stories
+### US-004 — Set up the schedule
+As a family member I want to list what Dad takes and when, so that everyone works from the same chart.
+- WHEN a member saves a new item with a type, name and at least one time, THE system SHALL add it to the schedule for every member.
+
+### US-005 — Change the schedule safely
+As a family member I want to change a time or dose when the doctor changes it, without breaking today's record.
+- WHEN a member changes an item, THE system SHALL apply the change from the next dose on and record who changed what.
+
+### US-006 — See who changed what
+As the owner I want to see recent schedule changes so that a wrong edit can be spotted and fixed.
+
+## 4. Functional requirements
+
+| ID | Requirement | Priority |
+|---|---|---|
+| FR-101 | WHILE signed in, THE system SHALL show a Schedule tab listing every active care item as a timetable: one row per daily time, ordered by time of day in Dad's time zone. | must |
+| FR-102 | THE system SHALL support three item types: insulin, medicine and BP check. | must |
+| FR-103 | WHEN a member adds an item with a type, a name (1–40 chars), 1–6 distinct daily times (HH:MM, Dad's time zone), optional dose text (≤ 60 chars) and an optional "usually done by" label (≤ 30 chars), THE system SHALL save it and show it to all members. | must |
+| FR-104 | WHEN the type is insulin or BP check, THE system SHALL pre-fill the name ("Insulin", "BP check"); a medicine item SHALL require a name typed by the member. | should |
+| FR-105 | WHEN a member edits an item's name, times, dose text or label, THE system SHALL save the change for all members. | must |
+| FR-106 | WHEN a member stops an item, THE system SHALL ask for confirmation naming the item, then remove it from the schedule while keeping it on past records. | must |
+| FR-107 | THE system SHALL record every add, edit and stop with the member, the time, and the values before and after. | must |
+| FR-108 | WHEN a member opens "Recent changes", THE system SHALL list the latest 50 schedule changes, newest first, as "who · what changed · when". | should |
+| FR-109 | WHEN a schedule change is saved, THE system SHALL make each dose follow the version of the item that was in force at that dose's scheduled time, so doses already past keep their old time, name and dose text. | must |
+| FR-110 | IF saving a change would remove a dose still ahead today without a replacement later today THEN THE system SHALL warn before saving, naming the dose (e.g. "Tonight's 8:00 pm insulin will not be on today's list"). | must |
+| FR-111 | IF two members edit the same item at once THEN THE system SHALL save the first and refuse the second with "Someone just changed this — here's the latest", showing the current values. | must |
+| FR-112 | WHILE the viewer's phone is in a different time zone from Dad's, THE system SHALL show the viewer's local time next to each scheduled time. | must |
+| FR-113 | IF a time is entered that does not exist or occurs twice on a daylight-saving change day THEN THE system SHALL place that day's dose at the first valid instant after the gap, or the first of the two instants. | must |
+| FR-114 | IF the circle already has 30 active items THEN THE system SHALL refuse new items. | could |
+| FR-115 | WHILE the schedule is empty, THE system SHALL say so and offer "Add Dad's first item". | should |
+| FR-116 | THE system SHALL refuse every schedule read and write without a valid session (as FR-012). | must |
+
+## 5. Non-functional requirements
+
+| ID | Requirement | Threshold | Measured by |
+|---|---|---|---|
+| NFR-101 | Adding an item is quick | ≤ 30 s and one screen for a first-time user adding "Insulin 8:00, 20:00" | e2e step count; manual timing |
+| NFR-102 | Time-zone maths is correct | 100% of cases in a table covering 3 zones, both DST transitions, midnight and 23:59 | unit tests on the shared conversion layer |
+| NFR-103 | Accessibility | WCAG 2.2 AA; targets ≥ 48 px; text ≥ 18 px (as NFR-004) | axe in e2e + manual |
+| NFR-104 | Schedule screen loads | usable ≤ 2 s on throttled 4G; client JS stays < 200 kB gzipped | Playwright CDP throttling (as CK-14) |
+
+## 6. Constraints
+
+| ID | Constraint | Source |
+|---|---|---|
+| CON-101 | All local-time ↔ UTC conversion goes through one shared module | D-010 |
+| CON-102 | Schedule history is append-only: a change adds a version, never edits one | D-009, D-007 |
+| CON-103 | No medical advice: no dose limits, interaction checks or suggested times | mission principle "record, don't advise" |
+
+## 7. Interfaces & data (sketch)
+```
+GET    /api/schedule                 -> {timeZone, items:[{id, version, kind, name, doseText, usualBy, times:["08:00",...]}]}
+POST   /api/schedule                 {kind, name, doseText?, usualBy?, times} -> item
+PUT    /api/schedule/:id             {version, name, doseText?, usualBy?, times} -> item   (409 schedule_conflict if version is stale)
+DELETE /api/schedule/:id             {version}
+GET    /api/schedule/changes         -> [{at, memberName, itemName, change:{field, before, after}[]}]
+```
+| Entity | Fields |
+|---|---|
+| care_item | id, circle_id, kind, created_at, created_by, stopped_at (null) |
+| care_item_version | item_id, version, name, dose_text, usual_by, times (JSON array of "HH:MM"), effective_from (UTC), changed_by, change (add / edit / stop) |
+
+The type of an item cannot change after it is added (stop it and add another), so past records keep a stable meaning.
+
+| Code | HTTP | User-facing message |
+|---|---|---|
+| `schedule_conflict` | 409 | Someone just changed this — here's the latest. |
+| `item_not_found` | 404 | That item has been stopped. |
+| `schedule_full` | 409 | Dad's schedule has 30 items, which is the most it can hold. |
+| `invalid_input` | 400 | (field-specific, e.g. "Add at least one time") |
+
+## 8. Flows
+**Add:** Schedule tab → "Add an item" → pick type → name (pre-filled for insulin / BP) → times → dose text, usually done by (optional) → Save → back to Schedule, new rows shown.
+**Edit:** Schedule → tap a row → same form with current values → Save (warning first if FR-110 applies).
+**Stop:** edit form → "Stop this item" → sheet "Stop Morning pills" / Cancel.
+**History:** Schedule → "Recent changes".
+
+## 9. Edge cases
+
+| Case | Expected behaviour | Requirement |
+|---|---|---|
+| 8:00 dose overdue, then its time is changed to 9:00 at 10:00 | 8:00 dose stays overdue on today's record (old version); tomorrow uses 9:00 | FR-109 |
+| At 10:00 the 20:00 time is changed to 21:00 | tonight's dose is at 21:00, no warning | FR-109, FR-110 |
+| At 10:00 the 20:00 time is changed to 09:00 | warning: tonight's 8:00 pm dose will not be on today's list | FR-110 |
+| Item added at 10:00 with times 08:00 and 20:00 | only the 20:00 dose appears today | FR-109 |
+| Item stopped at 10:00 with a 20:00 dose ahead | stop confirmation includes the warning | FR-106, FR-110 |
+| Same time entered twice | refused: "Each time can appear once" | FR-103 |
+| Two items at the same time | both rows, ordered by type (insulin, medicine, BP) then name | FR-101 |
+| 02:30 on spring-forward day | that day's dose at 03:00 | FR-113 |
+| 01:30 on fall-back day | first 01:30 only | FR-113 |
+| Dad's time zone changed later | out of scope; times are kept as local HH:MM | — |
+| Member who made a change is later removed | change still shows their name | FR-107 |
+
+## 10. Reuse
+- Session check, error shape, `readBody` + zod, Sheet, Field, Button, Message, Screen/Tabs from 001.
+- `src/shared/names.ts` style for validation helpers.
+
+## 11. Out of scope
+- Weekday or as-needed schedules (owner chose every day only).
+- Per-medicine items, stock / refill tracking, photos of pills.
+- Instructions notes (owner did not choose them).
+- Routing reminders to the "usually done by" person (feature 005 reminds everyone).
+- Grace periods and reminder timing (feature 005).
+- Live push of schedule changes to open screens (feature 003 adds live sync; 002 refreshes on open and on focus).
+- Changing Dad's time zone.
+
+## 12. Decisions made while shaping
+| Decision | Rationale | Alternative rejected |
+|---|---|---|
+| One medicine item per dose time (USER) | One tap marks the set given; simple for the caretaker | One item per medicine |
+| Every day only (USER) | Covers insulin, daily pills, BP checks | Weekdays; as-needed |
+| Dose text + "usually done by" label (USER) | Reminder of what and who, no extra workflow | Instructions note |
+| Change applies from the next dose (USER) | History is never rewritten | Applies to all of today |
+| Versioned items, dose follows version in force at its time | Makes FR-109 exact and gives the audit log for free | Separate change log + mutable item |
+| Warn when a change drops a dose today | A moved insulin time must not silently vanish | Silently skip |
+| Item type is fixed after adding | Past records keep a stable meaning for 008–010 | Editable type |
+
+## 13. Assumptions
+- [ASSUMED: up to 6 times per item and 30 active items]
+- [ASSUMED: "usually done by" is free text, not a member pick, because the person (e.g. Mom) may not be a member]
+- [ASSUMED: times are minute-precise, entered with the phone's native time picker]
+- [ASSUMED: the care day for the schedule runs midnight to midnight in Dad's time zone]
+
+## 14. Open questions
+None blocking.

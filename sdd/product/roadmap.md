@@ -1,10 +1,10 @@
 # Roadmap — the WHEN
 
-Status: DRAFT (awaiting approval) · Last updated: 2026-12-06
+Status: approved · Last updated: 2026-12-06
 
 ## 1. Current phase
 
-Pre-build. Constitution under review; no code yet.
+Phase 1. 001 (care circle) and 002 (schedule) built; next is 003 (Today checklist).
 
 ## 2. Phases and features
 

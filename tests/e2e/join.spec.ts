@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 test.describe.configure({ mode: 'serial' });
@@ -126,6 +126,10 @@ test('CK-12 setup → invite → join on a second phone → removal signs them o
   await third.goto(inviteUrl);
   await third.getByLabel('Enter the family PIN').fill(PIN);
   await expect(third.getByText("That PIN isn't right.")).toBeVisible();
+
+  // Hand the signed-in owner and the current link + PIN to schedule.spec.ts.
+  await ownerCtx.storageState({ path: '.wrangler/e2e/owner.json' });
+  writeFileSync('.wrangler/e2e/circle.json', JSON.stringify({ inviteUrl, pin: NEW_PIN }));
 
   test.info().annotations.push({ type: 'join-seconds', description: joinSeconds.toFixed(1) });
   expect([...foreignOwner, ...foreignGuest]).toEqual([]);

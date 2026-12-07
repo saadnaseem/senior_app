@@ -1,0 +1,155 @@
+import { useCallback, useEffect, useState } from 'react';
+import { KIND_LABEL, compareRows } from '../../shared/schedule';
+import { careDate, formatHHMM, phoneZone, viewerTime, zonesDiffer } from '../../shared/tz';
+import type { Schedule as ScheduleData, ScheduleItem } from '../../shared/types';
+import { api, messageOf } from '../api';
+import { Button } from '../components/Button';
+import { Message } from '../components/Message';
+import { Heading, Screen } from '../components/Screen';
+import { ChevronIcon, PlusIcon } from '../components/icons';
+import { navigate, useTitle } from '../router';
+import { useSession } from '../session';
+
+/** Loads the schedule, and again whenever the phone comes back to the app. */
+export function useSchedule() {
+  const [data, setData] = useState<ScheduleData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    try {
+      setData(await api<ScheduleData>('GET', '/api/schedule'));
+      setError(null);
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [load]);
+  return { data, error, load };
+}
+
+function go(href: string) {
+  return (e: React.MouseEvent) => {
+    e.preventDefault();
+    navigate(href);
+  };
+}
+
+/** FR-101, FR-112, FR-115. */
+export function Schedule() {
+  useTitle('Schedule');
+  const { me } = useSession();
+  const dad = me.circle.recipientName;
+  const { data, error } = useSchedule();
+
+  const zone = data?.timeZone ?? me.circle.timeZone;
+  const mine = phoneZone();
+  const now = Date.now();
+  const showMine = zonesDiffer(zone, mine, now);
+  const today = careDate(now, zone);
+
+  const rows = (data?.items ?? [])
+    .flatMap((item) => item.times.map((hhmm) => ({ item, hhmm, kind: item.kind, name: item.name })))
+    .sort(compareRows);
+
+  return (
+    <Screen tabs="schedule">
+      <Heading
+        sub={
+          showMine
+            ? `${dad}'s daily care, in ${dad}'s time. Your time is shown under each.`
+            : `${dad}'s daily care. Every item repeats each day.`
+        }
+      >
+        Schedule
+      </Heading>
+      {error && <Message tone="error">{error}</Message>}
+
+      {data && rows.length === 0 && (
+        <section className="mt-6 rounded-xl border-2 border-line bg-surface px-5 py-5">
+          <h2 className="text-title font-bold">Nothing on the schedule yet</h2>
+          <p className="mt-2 text-muted">
+            Add {dad}'s insulin, medicines and blood pressure checks, with the times they are due.
+          </p>
+          <Button className="mt-5" onClick={() => navigate('/schedule/new')}>
+            <PlusIcon />
+            Add {dad}'s first item
+          </Button>
+        </section>
+      )}
+
+      {rows.length > 0 && (
+        <>
+          <Button className="mt-4" onClick={() => navigate('/schedule/new')}>
+            <PlusIcon />
+            Add an item
+          </Button>
+          <ul className="-mx-5 mt-4 border-t border-line">
+            {rows.map(({ item, hhmm }) => (
+              <li key={`${item.id}-${hhmm}`} className="border-b border-line">
+                <Row
+                  item={item}
+                  hhmm={hhmm}
+                  mine={showMine ? viewerTime(today, hhmm, zone, mine) : null}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {data && (
+        <a
+          href="/schedule/changes"
+          onClick={go('/schedule/changes')}
+          className="mt-6 inline-flex min-h-12 items-center font-bold text-link underline"
+        >
+          Recent changes
+        </a>
+      )}
+    </Screen>
+  );
+}
+
+function Row({
+  item,
+  hhmm,
+  mine,
+}: {
+  item: ScheduleItem;
+  hhmm: string;
+  mine: { hhmm: string; dayShift: -1 | 0 | 1 } | null;
+}) {
+  const details = [
+    item.name === KIND_LABEL[item.kind] ? null : KIND_LABEL[item.kind],
+    item.doseText,
+    item.usualBy && `usually ${item.usualBy}`,
+  ].filter(Boolean);
+  const href = `/schedule/${item.id}`;
+  return (
+    <a href={href} onClick={go(href)} className="flex min-h-[72px] items-start gap-4 px-5 py-3">
+      <div className="w-[6.5rem] shrink-0 pt-0.5">
+        <p className="font-mono text-title font-bold tabular-nums">{formatHHMM(hhmm)}</p>
+        {mine && (
+          <p className="font-mono text-muted tabular-nums">
+            you {formatHHMM(mine.hhmm)}
+            {mine.dayShift === -1 && <span className="block font-sans">day before</span>}
+            {mine.dayShift === 1 && <span className="block font-sans">next day</span>}
+          </p>
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-title font-bold break-words">{item.name}</p>
+        {details.length > 0 && <p className="break-words text-muted">{details.join(' · ')}</p>}
+      </div>
+      <span className="self-center text-muted">
+        <ChevronIcon />
+      </span>
+    </a>
+  );
+}

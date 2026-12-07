@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { navigate } from '../router';
 
-export function Screen({ children, tabs }: { children: ReactNode; tabs?: 'today' | 'family' }) {
+export function Screen({ children, tabs }: { children: ReactNode; tabs?: Tab }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-[480px] flex-col bg-paper">
       <main className="flex-1 px-5 pt-6 pb-8">{children}</main>
@@ -10,8 +10,10 @@ export function Screen({ children, tabs }: { children: ReactNode; tabs?: 'today'
   );
 }
 
-function Tabs({ current }: { current: 'today' | 'family' }) {
-  const tab = (key: 'today' | 'family', label: string, href: string) => (
+type Tab = 'today' | 'schedule' | 'family';
+
+function Tabs({ current }: { current: Tab }) {
+  const tab = (key: Tab, label: string, href: string) => (
     <a
       href={href}
       aria-current={current === key ? 'page' : undefined}
@@ -29,9 +31,10 @@ function Tabs({ current }: { current: 'today' | 'family' }) {
   return (
     <nav
       aria-label="Main"
-      className="sticky bottom-0 grid grid-cols-2 border-t-2 border-ink bg-surface pb-[env(safe-area-inset-bottom)]"
+      className="sticky bottom-0 grid grid-cols-3 border-t-2 border-ink bg-surface pb-[env(safe-area-inset-bottom)]"
     >
       {tab('today', 'Today', '/')}
+      {tab('schedule', 'Schedule', '/schedule')}
       {tab('family', 'Family', '/family')}
     </nav>
   );
