@@ -212,3 +212,142 @@ describe('CK-82 corrections', () => {
     expect((await day(owner, '2026-12-07')).editable).toBe(true);
   });
 });
+
+const activity = async (p: Phone, before?: string) =>
+  (
+    await p.req(
+      'GET',
+      `/api/history/activity${before ? `?before=${encodeURIComponent(before)}` : ''}`,
+    )
+  ).body;
+
+describe('CK-85 All activity', () => {
+  it('FR-711: every day newest first, with who, when, its care day and "added later"; an Edit is one line', async () => {
+    const { owner, ayesha, advance } = await twoDays();
+    const urine = (await day(owner, '2026-12-06')).urine as { id: string; volumeMl: number }[];
+    const mine = urine.find((u) => u.volumeMl === 300)!;
+    const hers = urine.find((u) => u.volumeMl === 200)!;
+    // 7 Dec 10:00: Ayesha corrects yesterday's 300 to 350.
+    const edit = await ayesha.req('PUT', `/api/measurements/${mine.id}`, {
+      kind: 'urine',
+      volumeMl: 350,
+    });
+    expect(edit.status).toBe(200);
+    advance(MIN);
+    await owner.req('POST', '/api/measurements', { kind: 'urine', volumeMl: 100 });
+    advance(MIN);
+    expect((await owner.req('DELETE', `/api/measurements/${hers.id}`)).status).toBe(200);
+
+    const r = await owner.req('GET', '/api/history/activity');
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ timeZone: 'Asia/Karachi', more: false });
+    expect(r.body.next).toBeUndefined();
+    const e = r.body.entries;
+    expect(e.slice(0, 3)).toMatchObject([
+      {
+        kind: 'urine',
+        action: 'removed',
+        value: '200 mL',
+        by: 'Omar',
+        at: '2026-12-07T05:02:00.000Z',
+        date: '2026-12-06',
+        late: true,
+      },
+      {
+        kind: 'urine',
+        action: 'added',
+        value: '100 mL',
+        by: 'Omar',
+        at: '2026-12-07T05:01:00.000Z',
+        date: '2026-12-07',
+        late: false,
+      },
+      {
+        kind: 'urine',
+        action: 'changed',
+        value: '350 mL',
+        was: '300 mL',
+        by: 'Ayesha',
+        at: '2026-12-07T05:00:00.000Z',
+        date: '2026-12-06',
+        late: true,
+      },
+    ]);
+    // 6 Dec 08:05: three things in the same moment, all on their own day.
+    expect(e.slice(3)).toHaveLength(3);
+    expect(
+      e
+        .slice(3)
+        .map((x: { kind: string; action: string; by: string; value?: string; name?: string }) =>
+          [x.kind, x.action, x.by, x.value ?? x.name].join(' '),
+        )
+        .sort(),
+    ).toEqual(['dose given Omar Insulin', 'urine added Ayesha 200 mL', 'urine added Omar 300 mL']);
+    for (const x of e.slice(3)) {
+      expect(x).toMatchObject({ at: '2026-12-06T03:05:00.000Z', date: '2026-12-06', late: false });
+    }
+    // The Edit's removal of 300 is folded into "changed".
+    expect(e.filter((x: { action: string }) => x.action === 'removed')).toHaveLength(1);
+  });
+
+  it('FR-711: an undone dose shows both lines with the dose as scheduled that day', async () => {
+    const { owner, ayesha, item, advance } = await twoDays();
+    const evening = (await day(owner, '2026-12-06')).doses[1];
+    const s = await ayesha.req('POST', '/api/doses', {
+      itemId: item.id,
+      at: evening.at,
+      status: 'skipped',
+      reason: 'Dad refused',
+    });
+    advance(MIN);
+    await owner.req('POST', `/api/doses/${s.body.record.id}/undo`);
+    const e = (await activity(owner)).entries;
+    expect(e.slice(0, 2)).toMatchObject([
+      { kind: 'dose', action: 'undone', name: 'Insulin', hhmm: '20:00', by: 'Omar', late: true },
+      {
+        kind: 'dose',
+        action: 'skipped',
+        name: 'Insulin',
+        hhmm: '20:00',
+        by: 'Ayesha',
+        reason: 'Dad refused',
+        date: '2026-12-06',
+        late: true,
+      },
+    ]);
+  });
+
+  it('FR-711: 50 a page with "Show more"; lines at the same moment are never skipped or repeated', async () => {
+    freezeClock(START);
+    const { owner } = await setupCircle();
+    for (let i = 0; i < 55; i++) {
+      const r = await owner.req('POST', '/api/measurements', { kind: 'urine', volumeMl: 10 + i });
+      expect(r.status).toBe(201);
+    }
+    const first = await activity(owner);
+    expect(first.entries).toHaveLength(50);
+    expect(first.more).toBe(true);
+    expect(first.next).toEqual(expect.any(String));
+    const second = await activity(owner, first.next);
+    expect(second.entries).toHaveLength(5);
+    expect(second.more).toBe(false);
+    expect(second.next).toBeUndefined();
+    const values = [...first.entries, ...second.entries].map((x: { value: string }) => x.value);
+    expect(new Set(values).size).toBe(55);
+    const keys = [...first.entries, ...second.entries].map((x: { key: string }) => x.key);
+    expect(new Set(keys).size).toBe(55);
+  });
+
+  it('FR-711: a bad cursor is invalid_input; a signed-out phone gets nothing', async () => {
+    const { owner } = await twoDays();
+    for (const before of ['soon', '2026-12-07T05:00:00.000Z', '2026-12-07T05:00:00.000Z~xx:1']) {
+      const r = await owner.req(
+        'GET',
+        `/api/history/activity?before=${encodeURIComponent(before)}`,
+      );
+      expect(r.status).toBe(400);
+      expect(r.body.error.code).toBe('invalid_input');
+    }
+    expect((await new Phone('203.0.113.9').req('GET', '/api/history/activity')).status).toBe(401);
+  });
+});

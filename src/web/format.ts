@@ -1,3 +1,28 @@
+import type { LogEntry } from '../shared/history';
+import { formatHHMM, utcToLocal } from '../shared/tz';
+
+/** One log line in words, for the day's log (008 FR-704) and All activity (FR-711). */
+export function logText(e: LogEntry, zone: string): string {
+  const t = (iso: string) => formatHHMM(utcToLocal(iso, zone).hhmm);
+  if (e.kind === 'dose') {
+    const what = `${e.name} ${formatHHMM(e.hhmm)}`;
+    if (e.action === 'undone') return `Undid ${what}`;
+    // 003 FR-216.
+    if (e.action === 'retimed') {
+      return `Changed the time of ${what}${e.wasGivenAt ? ` from ${t(e.wasGivenAt)}` : ''} to ${e.givenAt ? t(e.givenAt) : '?'}`;
+    }
+    if (e.action === 'skipped') return `Skipped ${what}${e.reason ? ` (“${e.reason}”)` : ''}`;
+    return `Marked ${what} given${e.givenAt ? ` at ${t(e.givenAt)}` : ''}${e.reading ? `: ${e.reading}` : ''}`;
+  }
+  const thing = e.kind === 'bp' ? 'BP ' : e.kind === 'urine' ? 'urine ' : '';
+  // 004 FR-312/FR-313.
+  if (e.action === 'changed') {
+    return `Changed ${thing}${e.was ? `${e.was} to ` : 'to '}${e.value} at ${t(e.takenAt)}`;
+  }
+  const verb = { added: 'Added', removed: 'Removed', restored: 'Put back' }[e.action];
+  return `${verb} ${thing}${e.value} at ${t(e.takenAt)}`;
+}
+
 /** "active now", "Active 5 min ago", "Active yesterday" (FR-013). */
 export function lastActive(iso: string | null, now: Date = new Date()): string {
   if (!iso) return 'Not active yet';

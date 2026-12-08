@@ -27,22 +27,29 @@ Replaces the "today only" limits of 003 FR-205 (undo) and 004 FR-306/FR-307 (tim
 | FR-708 | THE system SHALL refuse times in the future, times before the day's midnight, days in the future and days before the chart started. | must |
 | FR-709 | WHEN a correction is saved, open History and Today screens SHALL update (as 003 FR-208). | must |
 | FR-710 | The day view SHALL offer Previous day / Next day, and today's row SHALL open the Today screen. | should |
+| FR-711 | (IMP-006) An "All activity" screen SHALL list everything recorded on every care day of the chart, newest first by when it was done, 50 at a time with "Show more". Each line SHALL use the same words as the day's log (FR-704), with who, the date and time it was done, "added later" (FR-705) and a link to its care day. An Edit is one "changed" line (its removal is folded in, 004 FR-313). | must |
+| FR-712 | (IMP-006) The History screen SHALL show an "All activity" button near the top, and Recent changes (002 FR-108) SHALL link to All activity. | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |
 |---|---|---|---|
 | NFR-701 | History list response | one request for 30 days; ≤ 4 D1 queries | code review + API test |
 | NFR-702 | Accessibility | WCAG 2.2 AA | axe |
+| NFR-703 | All activity page response | one request per page of 50; ≤ 7 D1 queries, independent of how many days the chart has | code review + API test |
 
 ## 5. Interfaces & data
 ```
 GET /api/history?before=YYYY-MM-DD   -> {days: DaySummary[], startDate, editableFrom, more}
+GET /api/history/activity?before=<cursor> -> {entries: ActivityEntry[], timeZone, more, next?}
 GET /api/history/:date               -> DayBody {date, timeZone, now, editable, doses, bp, urine, urineTotalMl, log}
 POST /api/doses, POST /api/doses/:id/undo, POST/DELETE /api/measurements   (window widened to 30 days)
 ```
 DaySummary: date, total, given, skipped, notMarked, urineTotalMl, bpCount.
 LogEntry: at, by, late, and either {kind:'dose', action:'given'|'skipped'|'undone', name, hhmm, givenAt, reason, reading}
 or {kind:'bp'|'urine', action:'added'|'removed', value, takenAt}.
+ActivityEntry: LogEntry plus `date` (its care day) and `key` (unique per line). The cursor is
+`<at>~<key>` of the last line shown; lines are ordered by `at` then `key`, both descending, so equal
+times never skip or repeat a line across pages. A bad cursor is `invalid_input`.
 No new tables: dose_record.undone_* and measurement.removed_* already keep the trail.
 Codes: `too_old` 409, `day_unknown` 404 "That day is not in the care chart." (`undo_past`, `remove_past` retired).
 
@@ -55,6 +62,8 @@ Codes: `too_old` 409, `day_unknown` 404 "That day is not in the care chart." (`u
 | Yesterday's dose marked given today | Given, "added later", log line dated today | FR-705 |
 | Corrected, then undone, then marked again | log shows all three; summary uses the live one | FR-704 |
 | 23:00 insulin given at 00:15 | record it on that day at 23:59 or note it in a skip reason (cross-midnight times out of scope) | FR-706 |
+| Yesterday's reading changed today | All activity: one "Changed" line at today's time, for yesterday, added later | FR-711 |
+| Three things recorded in the same second, page boundary between them | each shows exactly once | FR-711 |
 | Two phones correct the same dose | the second gets 003's `dose_taken` naming who | FR-706 |
 
 ## 7. Out of scope

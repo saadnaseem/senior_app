@@ -60,7 +60,12 @@ export function Changes() {
           ))}
         </ul>
       )}
-      <Button variant="ghost" className="mt-6" onClick={() => navigate('/schedule')}>
+      {/* FR-712 (008): doses and readings are in All activity. */}
+      <p className="mt-6 text-muted">Doses given and readings recorded are in All activity.</p>
+      <Button variant="ghost" className="mt-3" onClick={() => navigate('/history/activity')}>
+        See all activity
+      </Button>
+      <Button variant="ghost" className="mt-3" onClick={() => navigate('/schedule')}>
         Back to the schedule
       </Button>
     </Screen>
