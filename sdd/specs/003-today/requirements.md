@@ -30,6 +30,7 @@ JTBD 1–2; principle "I can see in one second if Dad is OK"; D-005, D-014, D-01
 | FR-212 | THE system SHALL refuse records for doses that are not on that day's schedule. | must |
 | FR-213 | WHILE the schedule is empty, Today SHALL say so and link to the Schedule. | should |
 | FR-214 | WHILE Today is open and visible, THE system SHALL refetch it at least once a minute even when the live connection looks up, and at once when Dad's care day changes, so a silently dropped connection or midnight never leaves an old list on screen (improvements IMP-062). | must |
+| FR-215 | WHILE a screen's data has not arrived, THE screen SHALL say "Loading…" in words (not an empty list or a spinner alone); IF loading failed, it SHALL show the error and a "Try again" button. Applies to Today, day pages, Schedule, History, Trends, Report, Family, Alerts and Recent changes (improvements IMP-008). | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

@@ -89,6 +89,7 @@ export async function dayMeasurements(
       itemId: item.id,
       name,
       unit: v ? v.unit : (item.versions.at(-1)?.unit ?? null),
+      range: (v ?? item.versions.at(-1))?.range ?? null,
       entries: entries.map((e) => toEntry(e, name)),
     });
   }
@@ -157,7 +158,7 @@ measurements.post('/', async (c) => {
         ? first
         : versionAt(item.versions, Date.parse(takenAt));
     if (!item || !v) throw new AppError('item_not_found');
-    const problem = valueProblem(body.value, v.unit);
+    const problem = valueProblem(body.value, v.unit, v.range ?? null);
     if (problem) throw new AppError('invalid_input', { fields: ['value'] }, problem);
     const note = optionalText(body.note);
     const entry = c.env.DB.prepare(
@@ -630,8 +631,11 @@ measurements.put('/:id', async (c) => {
     if (p) throw new AppError('invalid_input', { fields: ['volumeMl'] }, p);
     v.volume_ml = body.volumeMl;
   } else {
-    // 012 FR-1107: the entry keeps the unit it was saved with.
-    const p = valueProblem(body.value, old.unit);
+    // 012 FR-1107: the entry keeps the unit it was saved with; FR-1112: the limits in force then.
+    const versions =
+      (await loadItems(db, circle.id)).find((i) => i.id === old.item_id)?.versions ?? [];
+    const range = (versionAt(versions, Date.parse(old.taken_at)) ?? versions[0])?.range ?? null;
+    const p = valueProblem(body.value, old.unit, old.unit ? range : null);
     if (p) throw new AppError('invalid_input', { fields: ['value'] }, p);
     v.value = old.unit ? body.value : null;
     v.note = optionalText(body.note);

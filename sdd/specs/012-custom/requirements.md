@@ -27,6 +27,7 @@ D-022. Builds on 002 (schedule), 003 (Today), 004 (entries), 005–007 (alerts),
 | FR-1109 | The doctor report SHALL list each Other item's entries in the range (when, value, note) with the count, and the average when it has a unit. | must |
 | FR-1110 | The export SHALL include `other.csv` (date, time, item, value, unit, note, who, UTC time, item id), and the audit log SHALL include custom entries. | must |
 | FR-1111 | THE app SHALL NOT label custom values high, low, normal or abnormal. | must |
+| FR-1112 | An Other item with a unit MAY set a lowest and a highest number (either optional; lowest below highest). WHEN an entry is outside them, THE system SHALL refuse it with "Enter 20 to 600 mg/dL." and save nothing; this catches typing mistakes and is not a judgement (FR-1111). The Add form SHALL offer a "Blood sugar" shortcut filling name Blood sugar, unit mg/dL, 20 to 600. Changing the limits is a schedule change shown in Recent changes as "limits"; an edit of an entry (004 FR-313) uses the limits in force when it was taken. (improvements IMP-007) | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

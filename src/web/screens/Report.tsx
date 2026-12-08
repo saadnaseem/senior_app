@@ -12,7 +12,7 @@ import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
 import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
-import { Screen } from '../components/Screen';
+import { Loading, Screen } from '../components/Screen';
 import { dateWithYear, shortDate } from '../format';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
@@ -111,6 +111,7 @@ export function Report() {
           </Message>
         ) : null}
         {error && <Message tone="error">{error}</Message>}
+        <Loading show={!data} error={error} onRetry={() => void load()} />
         <Button className="mt-4" disabled={!data} onClick={() => window.print()}>
           Print or save as PDF
         </Button>

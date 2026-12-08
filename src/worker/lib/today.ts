@@ -1,4 +1,4 @@
-import { dosesOn, type ItemKind, type ItemVersion } from '../../shared/schedule';
+import { dosesOn, parseRange, type ItemKind, type ItemVersion } from '../../shared/schedule';
 import { entryText, reading } from '../../shared/measurements';
 import { compareDoses, doseState, type Dose, type DoseRecord } from '../../shared/today';
 import { careDate, formatHHMM, utcToLocal } from '../../shared/tz';
@@ -17,7 +17,7 @@ export interface ItemHistory {
 export async function loadItems(db: D1Database, circleId: string): Promise<ItemHistory[]> {
   const { results } = await db
     .prepare(
-      `SELECT i.id, ${KIND_SQL} AS kind, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.change, v.unit
+      `SELECT i.id, ${KIND_SQL} AS kind, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.change, v.unit, v.value_range
        FROM care_item i JOIN care_item_version v ON v.item_id = i.id
        WHERE i.circle_id = ? ORDER BY i.created_at, i.rowid, v.version`,
     )
@@ -33,6 +33,7 @@ export async function loadItems(db: D1Database, circleId: string): Promise<ItemH
       effective_from: string;
       change: ItemVersion['change'];
       unit: string | null;
+      value_range: string | null;
     }>();
   const byId = new Map<string, ItemHistory>();
   for (const r of results) {
@@ -50,6 +51,7 @@ export async function loadItems(db: D1Database, circleId: string): Promise<ItemH
       effectiveFrom: r.effective_from,
       change: r.change,
       unit: r.unit,
+      range: parseRange(r.value_range),
     });
   }
   return [...byId.values()];
@@ -126,6 +128,7 @@ export async function dosesFor(
         doseText: d.version.doseText,
         usualBy: d.version.usualBy,
         unit: d.version.unit,
+        range: d.version.range ?? null,
         hhmm: d.hhmm,
         at: new Date(d.at).toISOString(),
         state: doseState(d.at, r ?? null, now),

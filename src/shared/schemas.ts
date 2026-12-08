@@ -74,6 +74,11 @@ const itemFields = {
   doseText: optional(DOSE_TEXT_MAX),
   usualBy: optional(USUAL_BY_MAX),
   unit: optional(UNIT_MAX),
+  // 012 FR-1112.
+  range: z
+    .tuple([z.number().finite().nullable(), z.number().finite().nullable()])
+    .nullable()
+    .optional(),
   times,
 };
 

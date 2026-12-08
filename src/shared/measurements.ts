@@ -26,17 +26,31 @@ export interface LogItem {
   itemId: string;
   name: string;
   unit: string | null;
+  /** 012 FR-1112. */
+  range?: [number | null, number | null] | null;
   entries: Measurement[];
 }
 
 export const VALUE = { min: -1_000_000, max: 1_000_000 };
 export const NOTE_MAX = 80;
 
-/** FR-1104: a number when the item has a unit, nothing when it does not. */
-export function valueProblem(value: number | null, unit: string | null): string | null {
+/**
+ * FR-1104: a number when the item has a unit, nothing when it does not. FR-1112: inside the
+ * item's own limits when it has them (Blood sugar 20 to 600).
+ */
+export function valueProblem(
+  value: number | null,
+  unit: string | null,
+  range: [number | null, number | null] | null = null,
+): string | null {
   if (!unit) return value === null ? null : 'This item has no unit, so it takes no number.';
   if (value === null || !Number.isFinite(value) || value < VALUE.min || value > VALUE.max)
     return `Enter a number in ${unit}.`;
+  const [lo, hi] = range ?? [null, null];
+  if ((lo !== null && value < lo) || (hi !== null && value > hi)) {
+    if (lo !== null && hi !== null) return `Enter ${lo} to ${hi} ${unit}.`;
+    return lo !== null ? `Enter ${lo} ${unit} or more.` : `Enter up to ${hi} ${unit}.`;
+  }
   return null;
 }
 

@@ -14,7 +14,7 @@ import { ApiFailure, api, failedMessage, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
-import { Screen } from '../components/Screen';
+import { Loading, Screen } from '../components/Screen';
 import { Sheet } from '../components/Sheet';
 import { AlertIcon, CheckIcon, ClockIcon } from '../components/icons';
 import { useLive } from '../live';
@@ -42,7 +42,16 @@ export function Today() {
     | { kind: 'time'; dose: Dose }
     | { kind: 'bp'; dose?: Dose }
     | { kind: 'urine' }
-    | { kind: 'value'; item: { itemId: string; name: string; unit: string | null }; dose?: Dose }
+    | {
+        kind: 'value';
+        item: {
+          itemId: string;
+          name: string;
+          unit: string | null;
+          range?: [number | null, number | null] | null;
+        };
+        dose?: Dose;
+      }
     | null
   >(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -187,6 +196,7 @@ export function Today() {
       </header>
       {loadError && <Message tone="error">{loadError}</Message>}
       {error && <Message tone="error">{error}</Message>}
+      <Loading show={!data} error={loadError} onRetry={() => void load()} />
       {notice && <Message tone="success">{notice}</Message>}
       {alertsOff && (
         <Message>
@@ -234,7 +244,12 @@ export function Today() {
                   d.kind === 'custom'
                     ? setSheet({
                         kind: 'value',
-                        item: { itemId: d.itemId, name: d.name, unit: d.unit ?? null },
+                        item: {
+                          itemId: d.itemId,
+                          name: d.name,
+                          unit: d.unit ?? null,
+                          range: d.range,
+                        },
                         dose: d,
                       })
                     : setSheet({ kind: 'bp', dose: d })

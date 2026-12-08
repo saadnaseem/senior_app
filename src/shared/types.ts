@@ -32,6 +32,8 @@ export interface ScheduleItem {
   doseText: string | null;
   usualBy: string | null;
   unit: string | null;
+  /** 012 FR-1112. */
+  range: [number | null, number | null] | null;
   times: string[];
   /** Set when the latest change starts later than now (FR-110 "Start tomorrow"). */
   startsAt: string | null;

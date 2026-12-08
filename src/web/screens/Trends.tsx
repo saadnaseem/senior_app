@@ -17,7 +17,7 @@ import { entryText } from '../../shared/measurements';
 import { api, messageOf } from '../api';
 import { BarChart, RangeChart, TableView } from '../components/Chart';
 import { Message } from '../components/Message';
-import { Heading, Screen } from '../components/Screen';
+import { Heading, Loading, Screen } from '../components/Screen';
 import { shortDate } from '../format';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
@@ -79,6 +79,7 @@ export function Trends() {
         ))}
       </div>
       {error && <Message tone="error">{error}</Message>}
+      <Loading show={!data} error={error} onRetry={() => void load()} />
       {data && data.from !== addDays(data.to, -(range - 1)) && (
         <p className="mt-3 text-muted">The chart started on {shortDate(data.from)}.</p>
       )}

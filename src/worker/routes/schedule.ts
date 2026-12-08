@@ -7,9 +7,12 @@ import {
   versionAt,
   normaliseTimes,
   optionalText,
+  parseRange,
+  rangeJson,
   type ItemKind,
   type VersionState,
 } from '../../shared/schedule';
+import { VALUE } from '../../shared/measurements';
 import { editItemBody, newItemBody, stopItemBody } from '../../shared/schemas';
 import type { Schedule, ScheduleChange, ScheduleItem } from '../../shared/types';
 import { addDays, careDate, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
@@ -38,10 +41,11 @@ interface Row {
   times: string;
   effective_from: string;
   unit: string | null;
+  value_range: string | null;
 }
 
 const LATEST = `
-  SELECT i.id, ${KIND_SQL} AS kind, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.unit
+  SELECT i.id, ${KIND_SQL} AS kind, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.unit, v.value_range
   FROM care_item i
   JOIN care_item_version v ON v.item_id = i.id
    AND v.version = (SELECT MAX(version) FROM care_item_version WHERE item_id = i.id)
@@ -55,6 +59,7 @@ const toItem = (r: Row): ScheduleItem => ({
   doseText: r.dose_text,
   usualBy: r.usual_by,
   unit: r.unit,
+  range: parseRange(r.value_range),
   times: JSON.parse(r.times) as string[],
   startsAt: r.effective_from,
   todayTimes: JSON.parse(r.times) as string[],
@@ -80,6 +85,7 @@ function state(
     doseText?: string | null;
     usualBy?: string | null;
     unit?: string | null;
+    range?: [number | null, number | null] | null;
     times: string[];
   },
   kind: ItemKind,
@@ -96,7 +102,23 @@ function state(
     usualBy: optionalText(body.usualBy),
     times: normaliseTimes(body.times),
     unit: kind === 'custom' ? optionalText(body.unit) : null,
+    range: kind === 'custom' && optionalText(body.unit) ? checkRange(body.range ?? null) : null,
   };
+}
+
+/** 012 FR-1112: limits must be inside the general limits, lowest below highest. */
+function checkRange(r: [number | null, number | null] | null) {
+  if (!r || (r[0] === null && r[1] === null)) return null;
+  const [lo, hi] = r;
+  const bad = (v: number | null) => v !== null && (v < VALUE.min || v > VALUE.max);
+  if (bad(lo) || bad(hi) || (lo !== null && hi !== null && lo >= hi)) {
+    throw new AppError(
+      'invalid_input',
+      { fields: ['range'] },
+      'The lowest number must be below the highest.',
+    );
+  }
+  return r;
 }
 
 async function current(db: D1Database, circleId: string, id: string) {
@@ -117,8 +139,8 @@ const insertVersion = (
   db
     .prepare(
       `INSERT INTO care_item_version
-        (item_id, version, name, dose_text, usual_by, times, effective_from, changed_by, change, saved_at, unit)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (item_id, version, name, dose_text, usual_by, times, effective_from, changed_by, change, saved_at, unit, value_range)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       itemId,
@@ -132,6 +154,7 @@ const insertVersion = (
       change,
       nowIso(),
       s.unit,
+      rangeJson(s.range),
     );
 
 // FR-101
@@ -150,9 +173,9 @@ schedule.get('/', async (c) => {
 // FR-108
 schedule.get('/changes', async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT COALESCE(v.saved_at, v.effective_from) AS effective_from, v.change, v.name, v.dose_text, v.usual_by, v.times, v.unit, ${KIND_SQL} AS kind,
+    `SELECT COALESCE(v.saved_at, v.effective_from) AS effective_from, v.change, v.name, v.dose_text, v.usual_by, v.times, v.unit, v.value_range, ${KIND_SQL} AS kind,
             m.name AS member_name,
-            p.name AS p_name, p.dose_text AS p_dose_text, p.usual_by AS p_usual_by, p.times AS p_times, p.unit AS p_unit
+            p.name AS p_name, p.dose_text AS p_dose_text, p.usual_by AS p_usual_by, p.times AS p_times, p.unit AS p_unit, p.value_range AS p_range
      FROM care_item_version v
      JOIN care_item i ON i.id = v.item_id
      JOIN member m ON m.id = v.changed_by
@@ -170,6 +193,7 @@ schedule.get('/changes', async (c) => {
       usual_by: string | null;
       times: string;
       unit: string | null;
+      value_range: string | null;
       kind: ItemKind;
       member_name: string;
       p_name: string | null;
@@ -177,6 +201,7 @@ schedule.get('/changes', async (c) => {
       p_usual_by: string | null;
       p_times: string | null;
       p_unit: string | null;
+      p_range: string | null;
     }>();
   const body: ScheduleChange[] = results.map((r) => {
     const next = {
@@ -185,6 +210,7 @@ schedule.get('/changes', async (c) => {
       usualBy: r.usual_by,
       times: JSON.parse(r.times) as string[],
       unit: r.unit,
+      range: parseRange(r.value_range),
     };
     const prev =
       r.p_name === null
@@ -195,6 +221,7 @@ schedule.get('/changes', async (c) => {
             usualBy: r.p_usual_by,
             times: JSON.parse(r.p_times ?? '[]') as string[],
             unit: r.p_unit,
+            range: parseRange(r.p_range),
           };
     return {
       at: r.effective_from,

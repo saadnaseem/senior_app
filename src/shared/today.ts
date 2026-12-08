@@ -31,6 +31,8 @@ export interface Dose {
   usualBy: string | null;
   /** 012: custom items with a unit ask for a number when marked. */
   unit?: string | null;
+  /** 012 FR-1112. */
+  range?: [number | null, number | null] | null;
   hhmm: string;
   at: string; // scheduled instant, UTC ISO
   state: DoseState;

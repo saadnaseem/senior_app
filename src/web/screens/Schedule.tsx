@@ -5,7 +5,7 @@ import type { Schedule as ScheduleData, ScheduleItem } from '../../shared/types'
 import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
-import { Heading, Screen } from '../components/Screen';
+import { Heading, Loading, Screen } from '../components/Screen';
 import { ChevronIcon, PlusIcon } from '../components/icons';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
@@ -77,6 +77,7 @@ export function Schedule() {
         Schedule
       </Heading>
       {error && <Message tone="error">{error}</Message>}
+      <Loading show={!data} error={error} />
 
       {data && rows.length === 0 && (
         <section className="mt-6 rounded-xl border-2 border-line bg-surface px-5 py-5">

@@ -5,7 +5,7 @@ import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
 import { ApiFailure, api, failedMessage, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
-import { Screen } from '../components/Screen';
+import { Loading, Screen } from '../components/Screen';
 import { longDate, shortDate } from '../format';
 import { useLive } from '../live';
 import { navigate, useTitle } from '../router';
@@ -18,7 +18,16 @@ type Sheet =
   | { kind: 'time'; dose: Dose }
   | { kind: 'bp'; dose?: Dose }
   | { kind: 'urine' }
-  | { kind: 'value'; item: { itemId: string; name: string; unit: string | null }; dose?: Dose }
+  | {
+      kind: 'value';
+      item: {
+        itemId: string;
+        name: string;
+        unit: string | null;
+        range?: [number | null, number | null] | null;
+      };
+      dose?: Dose;
+    }
   | null;
 
 /** One past care day: FR-703 – FR-710. */
@@ -122,6 +131,7 @@ export function Day({ date }: { date: string }) {
       </nav>
       {loadError && <Message tone="error">{loadError}</Message>}
       {error && <Message tone="error">{error}</Message>}
+      <Loading show={!data} error={loadError} onRetry={() => void load()} />
       {notice && <Message tone="success">{notice}</Message>}
       {data && !data.editable && <Message>Days more than 30 days ago are view only.</Message>}
 
@@ -145,7 +155,7 @@ export function Day({ date }: { date: string }) {
                     : d.kind === 'custom' && d.unit
                       ? setSheet({
                           kind: 'value',
-                          item: { itemId: d.itemId, name: d.name, unit: d.unit },
+                          item: { itemId: d.itemId, name: d.name, unit: d.unit, range: d.range },
                           dose: d,
                         })
                       : setSheet({ kind: 'time', dose: d })

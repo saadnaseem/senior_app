@@ -3,7 +3,7 @@ import type { AlertSettings } from '../../shared/types';
 import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
-import { Heading, Screen } from '../components/Screen';
+import { Heading, Loading, Screen } from '../components/Screen';
 import { pushState, turnOff, turnOn, type PushState } from '../push';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
@@ -63,6 +63,7 @@ export function Alerts() {
       </button>
       <Heading sub={`Who gets told when ${dad}'s doses are due or late.`}>Alerts</Heading>
       {error && <Message tone="error">{error}</Message>}
+      <Loading show={!settings || !phone} error={error} onRetry={() => void load()} />
       {notice && <Message tone="success">{notice}</Message>}
 
       <section className="mt-6 rounded-xl border-2 border-line bg-surface px-5 py-5">

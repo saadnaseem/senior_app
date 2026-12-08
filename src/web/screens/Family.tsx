@@ -7,7 +7,7 @@ import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { PinInput } from '../components/PinInput';
-import { Heading, Screen } from '../components/Screen';
+import { Heading, Loading, Screen } from '../components/Screen';
 import { turnOff } from '../push';
 import { Sheet } from '../components/Sheet';
 import { CheckIcon, PlusIcon } from '../components/icons';
@@ -62,6 +62,7 @@ export function Family() {
       </Button>
       {notice && <Message tone="success">{notice}</Message>}
       {error && <Message tone="error">{error}</Message>}
+      <Loading show={!members} error={error} onRetry={() => void load()} />
 
       <ul className="-mx-5 mt-4 border-t border-line">
         {members?.map((m) => {
