@@ -335,3 +335,337 @@ measurements.delete('/:id', async (c) => {
   await notify(c.env, circle.id);
   return c.json({ ok: true });
 });
+
+/** An entry with everything Undo and Edit need, from either table. */
+interface Stored {
+  table: 'measurement' | 'custom_entry';
+  id: string;
+  kind: 'bp' | 'urine' | 'custom';
+  systolic: number | null;
+  diastolic: number | null;
+  pulse: number | null;
+  volume_ml: number | null;
+  item_id: string | null;
+  value: number | null;
+  unit: string | null;
+  note: string | null;
+  taken_at: string;
+  care_date: string;
+  removed_at: string | null;
+  /** The latest dose this entry completed, if any. */
+  dose: {
+    id: string;
+    item_id: string;
+    scheduled_at: string;
+    care_date: string;
+    undone_at: string | null;
+  } | null;
+}
+
+async function loadStored(db: D1Database, circleId: string, id: string): Promise<Stored | null> {
+  const m = await db
+    .prepare(
+      `SELECT id, kind, systolic, diastolic, pulse, volume_ml, taken_at, care_date, removed_at
+       FROM measurement WHERE id = ? AND circle_id = ?`,
+    )
+    .bind(id, circleId)
+    .first<Omit<Stored, 'table' | 'item_id' | 'value' | 'unit' | 'note' | 'dose'>>();
+  const e = m
+    ? null
+    : await db
+        .prepare(
+          `SELECT id, item_id, value, unit, note, taken_at, care_date, removed_at
+           FROM custom_entry WHERE id = ? AND circle_id = ?`,
+        )
+        .bind(id, circleId)
+        .first<{
+          id: string;
+          item_id: string;
+          value: number | null;
+          unit: string | null;
+          note: string | null;
+          taken_at: string;
+          care_date: string;
+          removed_at: string | null;
+        }>();
+  if (!m && !e) return null;
+  const table = m ? 'measurement' : 'custom_entry';
+  const dose = await db
+    .prepare(
+      `SELECT id, item_id, scheduled_at, care_date, undone_at FROM dose_record
+       WHERE ${m ? 'measurement_id' : 'entry_id'} = ? ORDER BY recorded_at DESC, rowid DESC LIMIT 1`,
+    )
+    .bind(id)
+    .first<NonNullable<Stored['dose']>>();
+  const blank = { systolic: null, diastolic: null, pulse: null, volume_ml: null };
+  return m
+    ? { ...m, table, item_id: null, value: null, unit: null, note: null, dose }
+    : { ...e!, ...blank, table, kind: 'custom', dose };
+}
+
+type Values = Pick<Stored, 'systolic' | 'diastolic' | 'pulse' | 'volume_ml' | 'value' | 'note'> & {
+  taken_at: string;
+  care_date: string;
+};
+
+/**
+ * The new row for Undo or Edit. With `guard`, it is only written if the old row was removed in
+ * this same batch (`removed_at = guard.ts AND removed_by = guard.me`), so a Remove from another
+ * phone at the same moment cannot leave two live entries.
+ */
+function insertCopy(
+  db: D1Database,
+  old: Stored,
+  v: Values,
+  ids: { id: string; circle: string; me: string; ts: string },
+  how: 'edit' | 'undo',
+): D1PreparedStatement {
+  const guard =
+    how === 'edit'
+      ? ` WHERE EXISTS (SELECT 1 FROM ${old.table} WHERE id = ? AND removed_at = ? AND removed_by = ?)`
+      : '';
+  const tail = how === 'edit' ? [old.id, ids.ts, ids.me] : [];
+  if (old.table === 'custom_entry') {
+    return db
+      .prepare(
+        `INSERT INTO custom_entry
+          (id, circle_id, item_id, value, unit, note, taken_at, care_date, recorded_by, recorded_at, replaces, replace_kind)
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${guard}`,
+      )
+      .bind(
+        ids.id,
+        ids.circle,
+        old.item_id,
+        v.value,
+        old.unit,
+        v.note,
+        v.taken_at,
+        v.care_date,
+        ids.me,
+        ids.ts,
+        old.id,
+        how,
+        ...tail,
+      );
+  }
+  return db
+    .prepare(
+      `INSERT INTO measurement
+        (id, circle_id, kind, systolic, diastolic, pulse, volume_ml, taken_at, care_date, recorded_by, recorded_at, replaces, replace_kind)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${guard}`,
+    )
+    .bind(
+      ids.id,
+      ids.circle,
+      old.kind,
+      v.systolic,
+      v.diastolic,
+      v.pulse,
+      v.volume_ml,
+      v.taken_at,
+      v.care_date,
+      ids.me,
+      ids.ts,
+      old.id,
+      how,
+      ...tail,
+    );
+}
+
+/** The dose the old entry completed, completed again by the new one. */
+function regive(
+  db: D1Database,
+  old: Stored,
+  dose: NonNullable<Stored['dose']>,
+  newId: string,
+  givenAt: string,
+  ids: { circle: string; me: string; ts: string },
+): D1PreparedStatement {
+  const link = old.table === 'measurement' ? 'measurement_id' : 'entry_id';
+  return db
+    .prepare(
+      `INSERT INTO dose_record
+        (id, circle_id, item_id, scheduled_at, care_date, status, given_at, recorded_by, recorded_at, ${link})
+       SELECT ?, ?, ?, ?, ?, 'given', ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM ${old.table} WHERE id = ?)`,
+    )
+    .bind(
+      crypto.randomUUID(),
+      ids.circle,
+      dose.item_id,
+      dose.scheduled_at,
+      dose.care_date,
+      givenAt,
+      ids.me,
+      ids.ts,
+      newId,
+      newId,
+    );
+}
+
+async function customName(db: D1Database, circleId: string, itemId: string, takenAt: string) {
+  const versions = (await loadItems(db, circleId)).find((i) => i.id === itemId)?.versions ?? [];
+  return (versionAt(versions, Date.parse(takenAt)) ?? versions.at(-1))?.name ?? 'Entry';
+}
+
+async function asMeasurement(
+  db: D1Database,
+  circleId: string,
+  old: Stored,
+  v: Values,
+  id: string,
+  by: string,
+): Promise<Measurement> {
+  if (old.table === 'custom_entry') {
+    const name = await customName(db, circleId, old.item_id!, v.taken_at);
+    return toEntry(
+      {
+        id,
+        item_id: old.item_id!,
+        value: v.value,
+        unit: old.unit,
+        note: v.note,
+        taken_at: v.taken_at,
+        by_name: by,
+      },
+      name,
+    );
+  }
+  return toMeasurement({
+    id,
+    kind: old.kind as 'bp' | 'urine',
+    systolic: v.systolic,
+    diastolic: v.diastolic,
+    pulse: v.pulse,
+    volume_ml: v.volume_ml,
+    taken_at: v.taken_at,
+    by_name: by,
+  });
+}
+
+// FR-312: Undo a Remove. The same values and time come back as a new entry.
+measurements.post('/:id/restore', async (c) => {
+  const circle = c.get('circle');
+  const me = c.get('member');
+  const db = c.env.DB;
+  const old = await loadStored(db, circle.id, c.req.param('id'));
+  if (!old) throw new AppError('measurement_gone');
+  if (!old.removed_at) throw new AppError('measurement_live');
+  checkEditable(old.care_date, circle, now().getTime());
+  const taken = await db
+    .prepare(`SELECT 1 FROM ${old.table} WHERE replaces = ?`)
+    .bind(old.id)
+    .first();
+  if (taken) throw new AppError('measurement_restored');
+
+  const id = crypto.randomUUID();
+  const ts = nowIso();
+  const ids = { id, circle: circle.id, me: me.id, ts };
+  const v: Values = { ...old };
+  // Only a dose this removal opened again (not one undone on its own earlier).
+  const dose = old.dose && old.dose.undone_at === old.removed_at ? old.dose : null;
+  try {
+    await db.batch([
+      insertCopy(db, old, v, ids, 'undo'),
+      ...(dose ? [regive(db, old, dose, id, old.taken_at, ids)] : []),
+    ]);
+  } catch (err) {
+    if (!isUniqueViolation(err)) throw err;
+    const again = await db
+      .prepare(`SELECT 1 FROM ${old.table} WHERE replaces = ?`)
+      .bind(old.id)
+      .first();
+    if (again || !dose) throw new AppError('measurement_restored');
+    throw await doseTaken(db, circle, dose.item_id, dose.scheduled_at);
+  }
+  await notify(c.env, circle.id);
+  return c.json(await asMeasurement(db, circle.id, old, v, id, me.name), 201);
+});
+
+// FR-313: Edit = remove the old entry and add the new values, in one step.
+measurements.put('/:id', async (c) => {
+  const circle = c.get('circle');
+  const me = c.get('member');
+  const db = c.env.DB;
+  const body = await readBody(c, measurementBody);
+  const old = await loadStored(db, circle.id, c.req.param('id'));
+  if (!old || old.removed_at) throw new AppError('measurement_gone');
+  if (body.kind !== old.kind || (body.kind === 'custom' && body.itemId !== old.item_id)) {
+    throw new AppError('invalid_input', { fields: ['kind'] });
+  }
+  const t = now().getTime();
+  checkEditable(old.care_date, circle, t);
+  const taken = body.takenAt ? Date.parse(body.takenAt) : Date.parse(old.taken_at);
+  if (Number.isNaN(taken) || taken > t + 60_000) {
+    throw new AppError('invalid_input', { fields: ['takenAt'] });
+  }
+  const takenAt = new Date(Math.min(taken, t)).toISOString();
+  const day = careDate(takenAt, circle.time_zone);
+  checkEditable(day, circle, t);
+  const dose = old.dose && !old.dose.undone_at ? old.dose : null;
+  if (dose && day !== old.care_date) {
+    throw new AppError(
+      'invalid_input',
+      { fields: ['takenAt'] },
+      'This entry completed a scheduled dose, so it stays on that day.',
+    );
+  }
+
+  const v: Values = {
+    systolic: null,
+    diastolic: null,
+    pulse: null,
+    volume_ml: null,
+    value: null,
+    note: null,
+    taken_at: takenAt,
+    care_date: day,
+  };
+  if (body.kind === 'bp') {
+    const pulse = body.pulse ?? null;
+    const p = bpProblem(body.systolic, body.diastolic, pulse);
+    if (p) throw new AppError('invalid_input', { fields: [p.field] }, p.message);
+    Object.assign(v, { systolic: body.systolic, diastolic: body.diastolic, pulse });
+  } else if (body.kind === 'urine') {
+    const p = urineProblem(body.volumeMl);
+    if (p) throw new AppError('invalid_input', { fields: ['volumeMl'] }, p);
+    v.volume_ml = body.volumeMl;
+  } else {
+    // 012 FR-1107: the entry keeps the unit it was saved with.
+    const p = valueProblem(body.value, old.unit);
+    if (p) throw new AppError('invalid_input', { fields: ['value'] }, p);
+    v.value = old.unit ? body.value : null;
+    v.note = optionalText(body.note);
+  }
+
+  const id = crypto.randomUUID();
+  const ts = nowIso();
+  const ids = { id, circle: circle.id, me: me.id, ts };
+  let res: D1Result[];
+  try {
+    res = await db.batch([
+      db
+        .prepare(
+          `UPDATE ${old.table} SET removed_at = ?, removed_by = ? WHERE id = ? AND removed_at IS NULL`,
+        )
+        .bind(ts, me.id, old.id),
+      ...(dose
+        ? [
+            db
+              .prepare(
+                `UPDATE dose_record SET undone_at = ?, undone_by = ? WHERE id = ? AND undone_at IS NULL
+                 AND EXISTS (SELECT 1 FROM ${old.table} WHERE id = ? AND removed_at = ? AND removed_by = ?)`,
+              )
+              .bind(ts, me.id, dose.id, old.id, ts, me.id),
+          ]
+        : []),
+      insertCopy(db, old, v, ids, 'edit'),
+      ...(dose ? [regive(db, old, dose, id, takenAt, ids)] : []),
+    ]);
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new AppError('measurement_gone');
+    throw err;
+  }
+  if (!res[0]!.meta.changes) throw new AppError('measurement_gone');
+  await notify(c.env, circle.id);
+  return c.json(await asMeasurement(db, circle.id, old, v, id, me.name), 200);
+});

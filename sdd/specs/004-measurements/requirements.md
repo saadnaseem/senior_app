@@ -21,6 +21,8 @@ JTBD 4; D-006 (each urine volume, app totals), D-016 (BP fields, midnight day), 
 | FR-306 | WHEN recording, a member MAY set an earlier time today (default now; not in the future; not before Dad's midnight). (008 FR-706 allows times on any day in the 30-day window.) | should |
 | FR-307 | WHEN a member removes an entry recorded today, THE system SHALL hide it and update the total, keeping the entry in history with who removed it. (008 FR-706: any day in the 30-day window.) | must |
 | FR-311 | WHEN a member taps Remove on an entry, THE system SHALL first ask in a sheet that names the entry and its time ("Remove 350 mL at 9:20 PM?"), with a red button naming it and Cancel beneath, and SHALL remove nothing until they confirm (improvements IMP-005; DESIGN.md Sheet). | must |
+| FR-312 | WHEN a member removes an entry, THE section it was in SHALL say what was removed ("Removed 350 mL at 9:20 PM.") with an Undo button that stays until they change something else or leave the screen. Undo SHALL put the same values and time back as a new entry recorded by the person who tapped Undo, keep the removal in the log, and, if the entry had completed a BP check or an Other dose, complete that dose again. Undo SHALL be refused if the entry was already put back or changed (`measurement_restored`), or if someone else has since completed that dose (`dose_taken`, naming who; nothing is put back). (improvements IMP-005) | must |
+| FR-313 | WHEN a member taps Edit on an entry, THE system SHALL open the entry's sheet filled in with its values and time; saving SHALL replace it in one step: the old entry is kept as removed, the new one is recorded by the editor, a dose it completed stays completed (with the new reading), and the log shows one "Changed … to …" line. Editing an entry already removed or changed SHALL be refused (`measurement_gone`). The same limits as FR-301, FR-302, FR-308, 012 FR-1105 apply. (improvements IMP-005) | must |
 | FR-308 | THE system SHALL refuse out-of-range or malformed values with a field-specific message. | must |
 | FR-309 | THE system SHALL NOT label readings or totals as high, low, normal or abnormal. | must |
 | FR-310 | WHEN an entry is saved or removed, open Today screens SHALL update (as 003 FR-208). | must |
@@ -36,14 +38,17 @@ JTBD 4; D-006 (each urine volume, app totals), D-016 (BP fields, midnight day), 
 POST   /api/measurements   {kind:'bp', systolic, diastolic, pulse?, takenAt?, dose?:{itemId, at}}
                            {kind:'urine', volumeMl, takenAt?}                          -> Measurement
 DELETE /api/measurements/:id                                                           -> {ok}
+PUT    /api/measurements/:id          same body as POST without dose; kind (and itemId) must match -> Measurement (FR-313)
+POST   /api/measurements/:id/restore                                                   -> Measurement (FR-312)
 GET    /api/today          + {bp: Measurement[], urine: Measurement[], urineTotalMl}
 ```
 | Entity | Fields |
 |---|---|
-| measurement | id, circle_id, kind, systolic, diastolic, pulse, volume_ml, taken_at, care_date, recorded_by, recorded_at, removed_at, removed_by |
+| measurement | id, circle_id, kind, systolic, diastolic, pulse, volume_ml, taken_at, care_date, recorded_by, recorded_at, removed_at, removed_by, + replaces (the entry this one edits or puts back; unique), replace_kind ('edit' / 'undo') |
+| custom_entry | + replaces, replace_kind (same meaning) |
 | dose_record | + measurement_id |
 
-Codes: `measurement_gone` 409 "That entry was already removed.", `remove_past` (retired by 008: days in the 30-day window can be changed, older ones get `too_old`), plus 003's `dose_taken` / `dose_unknown`.
+Codes: `measurement_gone` 409 "That entry was already removed.", `measurement_live` 409 "That entry is still there." (Undo on an entry not removed), `measurement_restored` 409 "That entry was already put back or changed.", `remove_past` (retired by 008: days in the 30-day window can be changed, older ones get `too_old`), plus 003's `dose_taken` / `dose_unknown`.
 
 ## 6. Edge cases
 | Case | Expected | Req |
@@ -52,6 +57,10 @@ Codes: `measurement_gone` 409 "That entry was already removed.", `remove_past` (
 | Reading for a BP dose someone just recorded | refused with who; the reading is not saved | FR-305 |
 | Urine entry at 23:55 viewed after midnight | counts in yesterday | FR-303 |
 | BP dose given by "Given" before this feature | stays given, no values | FR-305 |
+| Undo tapped twice, or on two phones | one entry put back; the other gets `measurement_restored` | FR-312 |
+| Remove a BP check reading, someone gives the check, then Undo | refused with who; nothing put back | FR-312 |
+| Edit a BP check reading to new numbers | check stays given, row shows the new numbers | FR-313 |
+| Edit a urine entry to 0 mL | refused, the old entry stays | FR-313 |
 
 ## 7. Out of scope
 Fluid intake, colour/notes on urine, out-of-range alerts (roadmap "not now"), past-day entry (008).

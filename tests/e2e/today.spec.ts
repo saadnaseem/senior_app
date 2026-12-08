@@ -175,6 +175,23 @@ test('CK-44 urine in 3 taps with a live total; BP reading; remove', async ({ bro
   await owner.getByRole('dialog').getByRole('button', { name: 'Remove 350 mL' }).click();
   await expect(other.getByText('200 mL', { exact: true }).first()).toBeVisible({ timeout: 3_000 });
   await expect(other.getByText('from 1 entry')).toBeVisible();
+
+  // FR-312: Undo puts it back, everywhere.
+  await expect(owner.getByText(/^Removed 350 mL at .*\.$/)).toBeVisible();
+  await axe(owner, 'undo-notice');
+  await owner.getByRole('button', { name: /^Undo: put back 350 mL at/ }).click();
+  await expect(other.getByText('550 mL', { exact: true })).toBeVisible({ timeout: 3_000 });
+  await expect(owner.getByText(/^Removed 350 mL at/)).toHaveCount(0);
+
+  // FR-313: Edit opens the entry filled in; saving changes it everywhere.
+  await owner.getByRole('button', { name: /^Edit 132\/84 · pulse 72 at/ }).click();
+  const edit = owner.getByRole('dialog');
+  await expect(edit.getByLabel('Top (mmHg)')).toHaveValue('132');
+  await axe(owner, 'edit-sheet');
+  await edit.getByLabel('Top (mmHg)').fill('134');
+  await edit.getByRole('button', { name: 'Save changes' }).click();
+  await expect(other.getByText('134/84 · pulse 72')).toBeVisible({ timeout: 3_000 });
+  await expect(owner.getByText('132/84 · pulse 72')).toHaveCount(0);
 });
 
 test('CK-54 a ringing dose: Snooze for everyone, End on this phone; Alerts screen', async ({

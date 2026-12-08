@@ -255,6 +255,8 @@ export function Today() {
           urineTotalMl={data.urineTotalMl}
           logs={data.logs}
           zone={zone}
+          date={data.date}
+          now={now}
           onAddBp={() => setSheet({ kind: 'bp' })}
           onAddUrine={() => setSheet({ kind: 'urine' })}
           onAddCustom={(l) => setSheet({ kind: 'value', item: l })}

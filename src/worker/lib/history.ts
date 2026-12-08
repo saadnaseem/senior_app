@@ -122,7 +122,8 @@ export async function dayLog(
       }>(),
     db
       .prepare(
-        `SELECT x.kind, x.systolic, x.diastolic, x.pulse, x.volume_ml, x.taken_at, x.recorded_at,
+        `SELECT x.id, x.replaces, x.replace_kind, x.kind, x.systolic, x.diastolic, x.pulse,
+                x.volume_ml, x.taken_at, x.recorded_at,
                 x.removed_at, a.name AS by_name, u.name AS removed_name
          FROM measurement x JOIN member a ON a.id = x.recorded_by
          LEFT JOIN member u ON u.id = x.removed_by
@@ -130,6 +131,9 @@ export async function dayLog(
       )
       .bind(circle.id, date)
       .all<{
+        id: string;
+        replaces: string | null;
+        replace_kind: 'edit' | 'undo' | null;
         kind: 'bp' | 'urine';
         systolic: number | null;
         diastolic: number | null;
@@ -144,8 +148,8 @@ export async function dayLog(
     // 012: custom entries that did not complete a dose (those show on the dose's line).
     db
       .prepare(
-        `SELECT e.item_id, e.value, e.unit, e.note, e.taken_at, e.recorded_at, e.removed_at,
-                a.name AS by_name, u.name AS removed_name
+        `SELECT e.id, e.replaces, e.replace_kind, e.item_id, e.value, e.unit, e.note, e.taken_at,
+                e.recorded_at, e.removed_at, a.name AS by_name, u.name AS removed_name
          FROM custom_entry e JOIN member a ON a.id = e.recorded_by
          LEFT JOIN member u ON u.id = e.removed_by
          WHERE e.circle_id = ? AND e.care_date = ?
@@ -153,6 +157,9 @@ export async function dayLog(
       )
       .bind(circle.id, date)
       .all<{
+        id: string;
+        replaces: string | null;
+        replace_kind: 'edit' | 'undo' | null;
         item_id: string;
         value: number | null;
         unit: string | null;
@@ -205,45 +212,46 @@ export async function dayLog(
       });
     }
   }
-  for (const m of ms.results) {
-    const value = m.kind === 'urine' ? `${m.volume_ml} mL` : reading(m);
-    const base = { kind: m.kind, value, takenAt: m.taken_at };
+  // 004 FR-312/FR-313: an Edit shows as one "changed" line (its old row's removal is folded in);
+  // an Undo as "put back" after the removal.
+  const rows = [
+    ...ms.results.map((m) => ({
+      ...m,
+      kind: m.kind,
+      value: m.kind === 'urine' ? `${m.volume_ml} mL` : reading(m),
+    })),
+    ...entries.results.map((e) => {
+      const versions = items.find((i) => i.id === e.item_id)?.versions ?? [];
+      const name =
+        (versionAt(versions, Date.parse(e.taken_at)) ?? versions.at(-1))?.name ?? 'Entry';
+      return {
+        ...e,
+        kind: 'custom' as const,
+        value: `${name}: ${entryText(e.value, e.unit)}${e.note ? ` (“${e.note}”)` : ''}`,
+      };
+    }),
+  ];
+  const valueOf = new Map(rows.map((r) => [r.id, r.value]));
+  const edited = new Set(rows.filter((r) => r.replace_kind === 'edit').map((r) => r.replaces));
+  for (const r of rows) {
+    const base = { kind: r.kind, value: r.value, takenAt: r.taken_at };
+    const was = r.replaces ? valueOf.get(r.replaces) : undefined;
     log.push({
       ...base,
-      action: 'added',
-      at: m.recorded_at,
-      by: m.by_name,
-      late: late(m.recorded_at),
+      ...(r.replace_kind === 'edit' && was !== undefined ? { was } : {}),
+      action:
+        r.replace_kind === 'edit' ? 'changed' : r.replace_kind === 'undo' ? 'restored' : 'added',
+      at: r.recorded_at,
+      by: r.by_name,
+      late: late(r.recorded_at),
     });
-    if (m.removed_at) {
+    if (r.removed_at && !edited.has(r.id)) {
       log.push({
         ...base,
         action: 'removed',
-        at: m.removed_at,
-        by: m.removed_name ?? '',
-        late: late(m.removed_at),
-      });
-    }
-  }
-  for (const e of entries.results) {
-    const versions = items.find((i) => i.id === e.item_id)?.versions ?? [];
-    const name = (versionAt(versions, Date.parse(e.taken_at)) ?? versions.at(-1))?.name ?? 'Entry';
-    const value = `${name}: ${entryText(e.value, e.unit)}${e.note ? ` (“${e.note}”)` : ''}`;
-    const base = { kind: 'custom' as const, value, takenAt: e.taken_at };
-    log.push({
-      ...base,
-      action: 'added',
-      at: e.recorded_at,
-      by: e.by_name,
-      late: late(e.recorded_at),
-    });
-    if (e.removed_at) {
-      log.push({
-        ...base,
-        action: 'removed',
-        at: e.removed_at,
-        by: e.removed_name ?? '',
-        late: late(e.removed_at),
+        at: r.removed_at,
+        by: r.removed_name ?? '',
+        late: late(r.removed_at),
       });
     }
   }

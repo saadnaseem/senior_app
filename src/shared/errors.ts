@@ -21,6 +21,8 @@ export const ERRORS = {
   dose_unknown: [404, 'That dose is not on the schedule.'],
   record_gone: [409, 'That was already undone.'],
   measurement_gone: [409, 'That entry was already removed.'],
+  measurement_live: [409, 'That entry is still there.'], // 004 FR-312
+  measurement_restored: [409, 'That entry was already put back or changed.'], // 004 FR-312
   too_old: [409, 'Days more than 30 days ago can no longer be changed.'],
   day_unknown: [404, 'That day is not in the care chart.'],
   dose_closed: [409, 'That dose is already marked.'],
