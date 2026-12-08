@@ -24,6 +24,7 @@ charts use ink); D-019. Roadmap Phase 3, feature 009. Needs 004, 008.
 | FR-807 | WHEN a range has no data for a chart, it SHALL say so in words instead of drawing an empty chart. | must |
 | FR-808 | THE charts SHALL NOT colour, label or band values as high, low, normal or abnormal. | must |
 | FR-840 | THE chart axis labels SHALL use the 004 FR-332 format, shortened from 10,000 up ("10k", "1.5M", "-20k"), and the chart SHALL leave enough room on the left for its longest label at the phone's text size, so labels never overlap the plot, each other, or the edge (improvements IMP-053). | should |
+| FR-830 | (improvements IMP-026) Trends at 90 days SHALL take at most 10 ms of Worker computing on the local benchmark `scripts/bench/doses.bench.ts` (10 items x 5 versions x 3 times, America/New_York, warm isolate; run with `npx vitest run --config scripts/bench/vitest.config.ts`), using 002 FR-141; measured 273 ms before, 5.1 ms after (13 ms for the first request in a fresh isolate). The free-plan check on the test app stays open. | should |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

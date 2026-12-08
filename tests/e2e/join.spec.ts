@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 test.describe.configure({ mode: 'serial' });
 let inviteUrl = '';
 
-const ORIGIN = 'http://localhost:8788';
+const ORIGIN = `http://localhost:${process.env.E2E_PORT ?? 8788}`;
 const SETUP_CODE = 'e2e-setup-code'; // scripts/e2e.vars
 const PIN = '482915';
 const NEW_PIN = '135790';
@@ -65,6 +65,14 @@ test('CK-12 setup → invite → join on a second phone → removal signs them o
   expect(await owner.evaluate(() => navigator.clipboard.readText())).toBe(inviteUrl);
   await axe(owner, 'invite');
 
+  // FR-041 (IMP-039): no API request carries the invite token in its address or its Referer.
+  const token = inviteUrl.split('/join/')[1]!;
+  const apiUrls: string[] = [];
+  guest.on('request', (r) => {
+    if (new URL(r.url()).pathname.startsWith('/api/'))
+      apiUrls.push(`${r.url()} ${r.headers()['referer'] ?? ''}`);
+  });
+
   // NFR-001: link → signed in. Screens: PIN, name, Today (3 ≤ 4).
   const started = Date.now();
   await guest.goto(inviteUrl);
@@ -100,6 +108,8 @@ test('CK-12 setup → invite → join on a second phone → removal signs them o
   await expect(guest.getByRole('region', { name: 'How Dad is doing today' })).toBeVisible();
   const joinSeconds = (Date.now() - started) / 1000;
   expect(joinSeconds).toBeLessThan(30);
+  expect(apiUrls.join('\n')).toContain('/api/invite/pin');
+  expect(apiUrls.filter((u) => u.includes(token))).toEqual([]);
   await axe(guest, 'today');
 
   // FR-013: the owner sees Sara in the list.

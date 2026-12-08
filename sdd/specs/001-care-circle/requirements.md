@@ -64,6 +64,8 @@ As an admin I want to remove someone and change the PIN or link so that a depart
 | FR-052 | THE Family screen SHALL link to a Help screen (`/help`) that says in plain words what Given, Skip, Undo, Change time and Snooze do, how alerts reach phones, and who sees what; it SHALL work for every member and end with a button back to Today (improvements IMP-030). | should |
 | FR-053 | WHEN a signed-in member opens an address the app does not know (a mistyped or old link), THE system SHALL show "Page not found" with a "Go to Today" button, not quietly show Today (improvements IMP-055). | should |
 | FR-054 | ON screens 768 px and wider (tablets, computers), THE single column SHALL widen from 480 px to at most 600 px, centred, and the bottom sheets with it; phones keep the 480 px column unchanged. There is still one column (DESIGN.md Layout; improvements IMP-029). | could |
+| FR-040 | Taking admin rights from a member, or removing an admin, SHALL be one conditional database write that only succeeds while another active admin remains. IF two admins demote or remove each other at the same moment THEN exactly one SHALL succeed and the other SHALL be refused with `last_admin` (FR-020). (improvements IMP-038) | must |
+| FR-041 | THE invite token SHALL NOT appear in any API request address: the join screen SHALL send it in the JSON body of `POST /api/invite/lookup`, `/api/invite/pin` and `/api/invite/join`. The `/api/invite/:token…` paths are removed in the same deploy (client and server ship together; the service worker caches nothing). The page address `/join/<token>` stays: it is served by static assets without running the Worker (`run_worker_first` is `/api/*` only), and every page and API response sends `Referrer-Policy: no-referrer`, so the token is not passed on in a Referer header. (improvements IMP-039) | must |
 
 ## 5. Non-functional requirements
 
@@ -88,9 +90,9 @@ As an admin I want to remove someone and change the PIN or link so that a depart
 ```
 GET  /api/setup/status          -> {setupNeeded}   (added during build, for FR-001)
 POST /api/setup                 {setupCode, recipientName, timeZone, adminName, pin}
-GET  /api/invite/:token         -> {recipientName}
-POST /api/invite/:token/pin     {pin} -> {members:[{id,name}], joinTicket}   (ticket valid 10 min)
-POST /api/invite/:token/join    {joinTicket, memberId | newName} -> session cookie
+POST /api/invite/lookup         {token} -> {recipientName}                                   (FR-041)
+POST /api/invite/pin            {token, pin} -> {members:[{id,name}], joinTicket}   (ticket valid 10 min)
+POST /api/invite/join           {token, joinTicket, memberId | newName} -> session cookie
 GET  /api/me                    -> {member, circle:{recipientName,timeZone}}
 GET  /api/members               -> [{id,name,isAdmin,lastSeenAt}]
 PATCH /api/members/:id          {name?} (self) | {isAdmin?} (admin)

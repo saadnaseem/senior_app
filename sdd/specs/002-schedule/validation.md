@@ -28,6 +28,8 @@
 | FR-111 | concurrent edit refused | TG-13, TG-14 | CK-24 | automated | ✅ | schedule.test.ts: stale + simultaneous edits; e2e stale form refreshed |
 | FR-112 | viewer's time alongside | TG-11, TG-14 | CK-21, CK-27 | automated | ✅ | tz.test.ts viewerTime; e2e New York phone shows "you 10:00 PM day before" |
 | FR-113 | DST gap / overlap | TG-11 | CK-21 | automated | ✅ | tz.test.ts: gap → 03:00, overlap → first, NY and London |
+| FR-140 | spring-forward gap times stay distinct | TG-11 | CK-21 | automated | ✅ | tz-gap.test.ts: NY 2027-03-14 all 60 gap minutes distinct and ordered between 01:59 and 03:00, real 03:15 unchanged, Lord Howe 30-min gap, midnight gap stays on its date; normal and fall-back days unchanged |
+| FR-141 | dose maths cached, same answers | TG-11, TG-12 | CK-21, CK-22 | automated + measured | ✅ | schedule-fast.test.ts: localToUtc = old search for every day of 2027 x 4 zones (≈ 45,000 cases); dosesOn = old loop on 60 random multi-version schedules over March 2027; benchmark numbers in 008 FR-730, 009 FR-830, 010 FR-930 |
 | FR-114 | 30-item cap | TG-13 | CK-23 | automated | ✅ | schedule.test.ts: 31st refused |
 | FR-115 | empty state | TG-14 | CK-27 | automated | ✅ | e2e empty state + axe |
 | FR-116 | session required | TG-13 | CK-26 | automated | ✅ | schedule.test.ts CK-26: all five routes 401 |

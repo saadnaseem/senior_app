@@ -1,5 +1,5 @@
 // Pure schedule rules shared by the Worker, the web app and (later) feature 003's Today screen.
-import { careDate, localToUtc } from './tz';
+import { careDate, dayClock, localToUtc } from './tz';
 
 export const ITEM_KINDS = ['insulin', 'medicine', 'bp', 'custom'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
@@ -69,6 +69,17 @@ export function versionAt(versions: ItemVersion[], instant: number): ItemVersion
   return best && best.change !== 'stop' ? best : null;
 }
 
+const parsedFrom = new WeakMap<ItemVersion, number>();
+/** A version's effective-from as ms, parsed once per loaded version (FR-141). */
+function effectiveMs(v: ItemVersion): number {
+  let ms = parsedFrom.get(v);
+  if (ms === undefined) {
+    ms = Date.parse(v.effectiveFrom);
+    parsedFrom.set(v, ms);
+  }
+  return ms;
+}
+
 export interface Dose {
   hhmm: string;
   at: number;
@@ -89,11 +100,32 @@ export function dosesOn(
 ): Dose[] {
   const doses: Dose[] = [];
   const seen = new Set<string>();
+  // FR-141: each effective-from parsed once; each time's instant worked out once a day.
+  const day = dayClock(date, zone);
+  const instant = (hhmm: string) => day.dose(hhmm); // FR-140
+  const inForceAt = (at: number) => {
+    let best: ItemVersion | null = null;
+    for (const v of versions) {
+      if (effectiveMs(v) > at) continue;
+      if (!best || v.version > best.version) best = v;
+    }
+    return best && best.change !== 'stop' ? best : null;
+  };
+  // Every dose of the day lies in [dayStart, dayEnd). A version can be in force then only if it
+  // starts before dayEnd and no later version had already started when it, or the day, began.
+  const dayStart = day.start;
+  const dayEnd = day.end;
+  const couldBeInForce = (v: ItemVersion) => {
+    const start = Math.max(effectiveMs(v), dayStart);
+    if (start >= dayEnd) return false;
+    return !versions.some((w) => w.version > v.version && effectiveMs(w) <= start);
+  };
   for (const v of versions) {
+    if (!v.times.length || !couldBeInForce(v)) continue;
     for (const hhmm of v.times) {
       if (seen.has(hhmm)) continue;
-      const at = localToUtc(date, hhmm, zone);
-      const inForce = versionAt(versions, at);
+      const at = instant(hhmm);
+      const inForce = inForceAt(at);
       if (inForce && inForce.version === v.version) {
         doses.push({ hhmm, at, version: v });
         seen.add(hhmm);
@@ -102,12 +134,12 @@ export function dosesOn(
   }
   // FR-117: newest version first, so the kept dose shows the latest name it was scheduled under.
   for (const v of [...versions].sort((a, b) => b.version - a.version)) {
-    if (v.change === 'stop') continue;
+    if (v.change === 'stop' || effectiveMs(v) >= dayEnd) continue;
     for (const hhmm of v.times) {
       if (seen.has(hhmm)) continue;
-      const at = localToUtc(date, hhmm, zone);
+      const at = instant(hhmm);
       // Only a time this version could have scheduled: on or after it took effect.
-      if (at < Date.parse(v.effectiveFrom) || !recorded(at)) continue;
+      if (at < effectiveMs(v) || !recorded(at)) continue;
       doses.push({ hhmm, at, version: v });
       seen.add(hhmm);
     }

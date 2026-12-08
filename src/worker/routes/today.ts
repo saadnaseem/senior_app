@@ -10,7 +10,7 @@ import { isUniqueViolation } from '../lib/db';
 import { notify } from '../lib/hub';
 import { AppError, readBody } from '../lib/http';
 import { requireSession, type AppEnv } from '../lib/session';
-import { doseTaken, dosesFor, findDose } from '../lib/today';
+import { doseAfterWrite, doseTaken, dosesFor, findDose } from '../lib/today';
 import { checkEditable } from '../lib/history';
 import { dayMeasurements } from './measurements';
 import { snoozesSince } from '../lib/alerts';
@@ -116,8 +116,7 @@ today.post('/doses', async (c) => {
     throw await doseTaken(c.env.DB, circle, dose.itemId, dose.at);
   }
   await notify(c.env, circle.id);
-  const { dose: updated } = await findDose(c.env.DB, circle, dose.itemId, dose.at, t);
-  return c.json(updated, 201);
+  return c.json(await doseAfterWrite(c.env.DB, circle, dose.itemId, dose.at, date, t), 201);
 });
 
 // FR-205
@@ -150,8 +149,10 @@ today.post('/doses/:id/undo', async (c) => {
   ]);
   if (!res!.meta.changes) throw new AppError('record_gone');
   await notify(c.env, circle.id);
-  const { dose } = await findDose(c.env.DB, circle, rec.item_id, rec.scheduled_at, t);
-  return c.json(dose);
+  // FR-240: the undo is saved; never answer dose_unknown now.
+  return c.json(
+    await doseAfterWrite(c.env.DB, circle, rec.item_id, rec.scheduled_at, rec.care_date, t),
+  );
 });
 
 // FR-216: change the time of a given dose in one step.
@@ -220,6 +221,5 @@ today.post('/doses/:id/time', async (c) => {
   ]);
   if (!res!.meta.changes) throw new AppError('record_gone');
   await notify(c.env, circle.id);
-  const { dose } = await findDose(db, circle, rec.item_id, rec.scheduled_at, t);
-  return c.json(dose);
+  return c.json(await doseAfterWrite(db, circle, rec.item_id, rec.scheduled_at, rec.care_date, t));
 });

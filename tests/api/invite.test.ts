@@ -5,7 +5,7 @@ import { MIN, PIN, Phone, enterPin, freezeClock, joinAs, setupCircle } from './h
 describe('CK-05 invite link and PIN', () => {
   it('FR-005: a valid link shows only the recipient name', async () => {
     const { token } = await setupCircle();
-    const r = await new Phone().req('GET', `/api/invite/${token}`);
+    const r = await new Phone().req('POST', '/api/invite/lookup', { token: token });
     expect(r.status).toBe(200);
     expect(r.body).toEqual({ recipientName: 'Dad' });
     expect(r.text).not.toContain('Omar');
@@ -27,11 +27,15 @@ describe('CK-05 invite link and PIN', () => {
   });
 
   it('FR-023: unknown token and no-circle-yet both say the link no longer works, with no circle data', async () => {
-    const before = await new Phone().req('GET', '/api/invite/abcdefghijklmnopqrstuvwxyz012345');
+    const before = await new Phone().req('POST', '/api/invite/lookup', {
+      token: 'abcdefghijklmnopqrstuvwxyz012345',
+    });
     expect(before.status).toBe(404);
     expect(before.body.error.code).toBe('invite_invalid');
     await setupCircle();
-    const after = await new Phone().req('GET', '/api/invite/abcdefghijklmnopqrstuvwxyz012345');
+    const after = await new Phone().req('POST', '/api/invite/lookup', {
+      token: 'abcdefghijklmnopqrstuvwxyz012345',
+    });
     expect(after.status).toBe(404);
     expect(after.text).not.toContain('Dad');
     expect((await enterPin(new Phone(), 'short', PIN)).body.error.code).toBe('invite_invalid');
@@ -87,11 +91,13 @@ describe('CK-06 joining', () => {
     const b = new Phone();
     const [ta, tb] = await Promise.all([enterPin(a, token), enterPin(b, token)]);
     const results = await Promise.all([
-      a.req('POST', `/api/invite/${token}/join`, {
+      a.req('POST', '/api/invite/join', {
+        token: token,
         joinTicket: ta.body.joinTicket,
         newName: 'Sara',
       }),
-      b.req('POST', `/api/invite/${token}/join`, {
+      b.req('POST', '/api/invite/join', {
+        token: token,
         joinTicket: tb.body.joinTicket,
         newName: 'sara',
       }),
@@ -110,8 +116,8 @@ describe('CK-06 joining', () => {
     const p = new Phone();
     const t = await enterPin(p, token);
     const body = { joinTicket: t.body.joinTicket, newName: 'Mom' };
-    const first = await p.req('POST', `/api/invite/${token}/join`, body);
-    const second = await p.req('POST', `/api/invite/${token}/join`, body);
+    const first = await p.req('POST', '/api/invite/join', { token: token, ...body });
+    const second = await p.req('POST', '/api/invite/join', { token: token, ...body });
     expect(first.status).toBe(201);
     expect(second.status).toBe(409);
     const n = await env.DB.prepare(
@@ -128,7 +134,8 @@ describe('CK-06 joining', () => {
     const p = new Phone();
     const t = await enterPin(p, token);
     advance(11 * MIN);
-    const r = await p.req('POST', `/api/invite/${token}/join`, {
+    const r = await p.req('POST', '/api/invite/join', {
+      token: token,
       joinTicket: t.body.joinTicket,
       newName: 'Late',
     });
@@ -138,7 +145,8 @@ describe('CK-06 joining', () => {
 
   it('a forged join ticket is refused', async () => {
     const { token } = await setupCircle();
-    const r = await new Phone().req('POST', `/api/invite/${token}/join`, {
+    const r = await new Phone().req('POST', '/api/invite/join', {
+      token: token,
       joinTicket: `${Date.parse('2030-01-01')}.${'0'.repeat(64)}`,
       newName: 'Eve',
     });
@@ -243,5 +251,29 @@ describe('FR-026 lockout cannot be raced or side-stepped', () => {
     const r = await enterPin(new Phone('198.51.100.200'), token);
     expect(r.status).toBe(429);
     expect(r.body.error.code).toBe('pin_locked');
+  });
+});
+
+describe('FR-041 the invite token is never in an API address', () => {
+  it('FR-041: lookup, PIN and join take the token in the body; the old token paths are gone', async () => {
+    const { token } = await setupCircle();
+    const p = new Phone('203.0.113.70');
+    expect((await p.req('POST', '/api/invite/lookup', { token })).body).toEqual({
+      recipientName: 'Dad',
+    });
+    expect((await joinAs(p, token, { newName: 'Sara' })).status).toBe(201);
+
+    const q = new Phone('203.0.113.71');
+    for (const [method, path] of [
+      ['GET', `/api/invite/${token}`],
+      ['POST', `/api/invite/${token}/pin`],
+      ['POST', `/api/invite/${token}/join`],
+    ] as const) {
+      const r = await q.req(method, path, { pin: PIN });
+      expect(r.status).toBe(404);
+      expect(r.body.error.code).toBe('not_found');
+      expect(r.text).not.toContain('Dad');
+    }
+    expect((await q.req('POST', '/api/invite/lookup', {})).body.error.code).toBe('invalid_input');
   });
 });

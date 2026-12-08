@@ -48,4 +48,6 @@
 | FR-250 | CK-181 | ✅ | batch8.spec.ts: Add item with errors → focus on the first; BP sheet → focus on Systolic |
 | FR-251 | CK-181 | ✅ | batch8.spec.ts: each chip has its own icon and word, light and dark, axe |
 | FR-252 | CK-180, CK-181 | ✅ | prefs.test.ts introVisible; batch8.spec.ts: card shown, Got it hides it after reload, axe |
+| FR-240 | CK-32 | ✅ | today.test.ts FR-240: given early, item stopped, undo → 200 with the dose built from its versions (404 `dose_unknown` on the old code); mark and retime use the same fallback |
+| FR-241 | CK-32 | ✅ | dst-gap.test.ts: 02:15 / 02:45 / 03:00 / 03:15 on NY 2027-03-14 are four doses; marking 02:15 and snoozing 02:45 touch only those |
 

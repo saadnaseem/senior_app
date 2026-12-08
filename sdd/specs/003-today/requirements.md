@@ -39,6 +39,8 @@ JTBD 1–2; principle "I can see in one second if Dad is OK"; D-005, D-014, D-01
 | FR-250 | WHEN a form is submitted and a field shows an error, THE system SHALL move focus to the first field with an error (top to bottom), so the person and their screen reader land on what to fix. Applies to Add/Edit item, the reading sheets, Change your name, Setup and Join (improvements IMP-045). | should |
 | FR-251 | EACH dose status chip SHALL differ by icon and word, not only colour: Given (check), Due now (bell), Overdue / Not marked (warning circle), Later (clock), Skipped (crossed-out circle) (improvements IMP-057). | should |
 | FR-252 | WHILE a member has not dismissed it, and for their first 5 visits to Today on this phone, Today SHALL show a short "How this works" card (tap Given, Skip or Undo; everyone sees the change; Help is on the Family screen) with a "Got it" button that hides it for good on this phone (improvements IMP-030). | could |
+| FR-240 | WHEN an undo has been saved, THE system SHALL answer with success and the dose as it now stands, even if the dose is no longer on the schedule (its item was stopped, or its time edited away, after it was marked: FR-117 kept it only while it had a record). The dose is then built from the record and the item's versions. A write that succeeded SHALL never be reported as `dose_unknown`. Snooze looks the dose up before it writes, so it already answers without a second lookup. (improvements IMP-037) | must |
+| FR-241 | On a spring-forward day each time inside the skipped hour SHALL be its own dose on Today (002 FR-140): marking, snoozing or alerting one SHALL leave the others as they were. (improvements IMP-034) | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |
