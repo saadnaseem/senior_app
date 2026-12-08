@@ -247,9 +247,10 @@ export function Today() {
       {alertsOff && (
         <Message>
           Alerts are off on this phone.{' '}
+          {/* IMP-027: a 48px tap target like every other control (DESIGN.md). */}
           <a
             href="/alerts"
-            className="font-bold text-link underline"
+            className="inline-flex min-h-12 items-center font-bold text-link underline"
             onClick={(e) => {
               e.preventDefault();
               navigate('/alerts');
