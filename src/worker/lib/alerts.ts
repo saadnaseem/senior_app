@@ -18,7 +18,7 @@ import type { Env } from '../env';
 import { now } from './clock';
 import { getCircle, type CircleRow } from './db';
 import { sendTelegram } from './telegram';
-import { dosesFor } from './today';
+import { dosesFor, loadItems } from './today';
 import { sendPush, type Vapid } from './webpush';
 
 export function vapidOf(env: Env): Vapid | null {
@@ -84,13 +84,16 @@ export async function sweep(env: Env, t = now().getTime()): Promise<SweepResult>
   const circle = await getCircle(env.DB);
   if (!circle) return result;
   const today = careDate(t, circle.time_zone);
-  const all = [
-    ...(await dosesFor(env.DB, circle, addDays(today, -1), t)),
-    ...(await dosesFor(env.DB, circle, today, t)),
-  ];
   // FR-411: a snooze taken late in the window keeps its dose in the sweep until "snooze over" goes.
   const since = new Date(t - HORIZON_MS - SNOOZE_MIN * MINUTE - SNOOZE_GRACE_MS).toISOString();
-  const snoozes = await snoozesSince(env.DB, circle.id, since);
+  // One round of queries, the items loaded once for both days.
+  const items = loadItems(env.DB, circle.id);
+  const [yesterday, todays, snoozes] = await Promise.all([
+    dosesFor(env.DB, circle, addDays(today, -1), t, items),
+    dosesFor(env.DB, circle, today, t, items),
+    snoozesSince(env.DB, circle.id, since),
+  ]);
+  const all = [...yesterday, ...todays];
   const open = all.filter((d) => {
     const at = Date.parse(d.at);
     if (d.record || at > t) return false;

@@ -351,3 +351,51 @@ describe('CK-85 All activity', () => {
     expect((await new Phone('203.0.113.9').req('GET', '/api/history/activity')).status).toBe(401);
   });
 });
+
+describe('CK-87 All activity filters (IMP-016)', () => {
+  const lines = (body: { entries: { kind: string; action: string; by: string }[] }) =>
+    body.entries.map((x) => `${x.kind} ${x.action} ${x.by}`);
+  const get = async (p: Phone, q: string) => (await p.req('GET', `/api/history/activity${q}`)).body;
+
+  it('FR-722: filter by what, by item and by who; the choices list items and people', async () => {
+    const { owner, item } = await twoDays();
+    const all = await get(owner, '');
+    expect(all.choices.items).toEqual([{ id: item.id, name: 'Insulin' }]);
+    expect(all.choices.people.map((p: { name: string }) => p.name).sort()).toEqual([
+      'Ayesha',
+      'Omar',
+    ]);
+    expect(lines(await get(owner, '?what=doses'))).toEqual(['dose given Omar']);
+    expect(lines(await get(owner, '?what=urine')).sort()).toEqual([
+      'urine added Ayesha',
+      'urine added Omar',
+    ]);
+    expect(lines(await get(owner, '?what=bp'))).toEqual([]);
+    // An item filter keeps that item's lines only: readings have no item.
+    expect(lines(await get(owner, `?item=${item.id}`))).toEqual(['dose given Omar']);
+    const ayeshaId = all.choices.people.find((p: { name: string }) => p.name === 'Ayesha').id;
+    expect(lines(await get(owner, `?who=${ayeshaId}`))).toEqual(['urine added Ayesha']);
+    expect(lines(await get(owner, `?what=doses&who=${ayeshaId}`))).toEqual([]);
+  });
+
+  it('FR-722: pages keep the filter; a bad filter is refused', async () => {
+    freezeClock(START);
+    const { owner } = await setupCircle();
+    for (let i = 0; i < 52; i++) {
+      await owner.req('POST', '/api/measurements', { kind: 'urine', volumeMl: 10 + i });
+    }
+    await owner.req('POST', '/api/measurements', { kind: 'bp', systolic: 120, diastolic: 80 });
+    const first = await get(owner, '?what=urine');
+    expect(first.entries).toHaveLength(50);
+    const second = await get(owner, `?what=urine&before=${encodeURIComponent(first.next)}`);
+    expect(second.entries).toHaveLength(2);
+    expect(
+      [...first.entries, ...second.entries].every((x: { kind: string }) => x.kind === 'urine'),
+    ).toBe(true);
+    for (const q of ['?what=pills', '?item=nope', '?who=1; DROP TABLE member']) {
+      const r = await owner.req('GET', `/api/history/activity${q}`);
+      expect(r.status).toBe(400);
+      expect(r.body.error.code).toBe('invalid_input');
+    }
+  });
+});

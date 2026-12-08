@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PIN_RE } from './pin';
 import { MEMBER_NAME_MAX, RECIPIENT_NAME_MAX, validateName } from './names';
 import {
   DOSE_TEXT_MAX,
@@ -13,7 +14,7 @@ import { isValidHHMM } from './tz';
 import { REASON_MAX } from './today';
 import { NOTE_MAX } from './measurements';
 
-export const PIN_RE = /^\d{6}$/;
+export { PIN_RE };
 
 export function isTimeZone(tz: string): boolean {
   try {

@@ -26,6 +26,7 @@
 | FR-330 | CK-181, CK-44 | ✅ | today.spec.ts and batch8.spec.ts: "Nothing logged yet." before the first urine entry |
 | FR-331 | CK-181, CK-44 | ✅ | today.spec.ts and batch8.spec.ts use getByLabel('Systolic (top)') / ('Diastolic (bottom)'); mmHg in the description |
 | FR-332 | CK-180 | ✅ | measurements.test.ts formatNumber / formatMl |
+| FR-334 | CK-334 | ✅ | measurements.test.ts FR-334: bpUnusual bounds; e2e today: 210/125 asks first, "Yes, save 210/125" saves, 130/80 saves at once |
 
 | Check | Proves | File |
 |---|---|---|

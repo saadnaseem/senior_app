@@ -1,6 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { ZONE } from './zone';
+import { careDate, formatHHMM, viewerTime } from '../../src/shared/tz';
+
+// FR-121: what the owner's New York phone shows beside one of Dad's times today.
+const phoneSees = (hhmm: string) => {
+  const v = viewerTime(careDate(Date.now(), ZONE), hhmm, ZONE, 'America/New_York');
+  const day = v.dayShift === -1 ? 'day before' : v.dayShift === 1 ? 'next day' : '';
+  return `you ${formatHHMM(v.hhmm)}${day}`;
+};
 
 test.describe.configure({ mode: 'serial' });
 
@@ -12,7 +21,8 @@ const circle = () =>
     pin: string;
   };
 
-// Dad is in Asia/Karachi (set up in join.spec.ts). 10:00 there: the 08:00 dose is past, 20:00 ahead.
+// Dad's zone is picked per run (zone.ts) so it is late morning there on the server's real clock:
+// the 08:00 dose is past, 20:00 ahead. The phones' own clocks are pinned for the screens that read them.
 const DAD_10AM = new Date('2026-12-06T10:00:00+05:00');
 
 async function axe(page: Page, screen: string) {
@@ -41,7 +51,7 @@ test('CK-27/CK-28 add, share, edit with warning, conflict, stop, recent changes'
     storageState: OWNER_STATE,
     timezoneId: 'America/New_York',
   });
-  const guestCtx = await browser.newContext({ timezoneId: 'Asia/Karachi' });
+  const guestCtx = await browser.newContext({ timezoneId: ZONE });
   const foreign = [...watchOrigins(ownerCtx), ...watchOrigins(guestCtx)];
   const owner = await ownerCtx.newPage();
   const guest = await guestCtx.newPage();
@@ -77,8 +87,8 @@ test('CK-27/CK-28 add, share, edit with warning, conflict, stop, recent changes'
 
   // FR-101/FR-112: timetable rows with the owner's own time.
   const morning = owner.getByRole('link', { name: /^8:00 AM/ });
-  await expect(morning).toContainText('you 10:00 PMday before');
-  await expect(owner.getByRole('link', { name: /^8:00 PM/ })).toContainText('you 10:00 AM');
+  await expect(morning).toContainText(phoneSees('08:00'));
+  await expect(owner.getByRole('link', { name: /^8:00 PM/ })).toContainText(phoneSees('20:00'));
   await expect(morning).toContainText('10 units · usually Mom');
   expect((Date.now() - started) / 1000).toBeLessThan(30);
   await axe(owner, 'schedule');

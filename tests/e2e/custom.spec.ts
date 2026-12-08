@@ -1,9 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { utcToLocal } from '../../src/shared/tz';
+import { ZONE } from './zone';
 
 const OWNER_STATE = '.wrangler/e2e/owner.json';
-const ZONE = 'Asia/Karachi';
 
 async function axe(page: Page, screen: string) {
   const r = await new AxeBuilder({ page })

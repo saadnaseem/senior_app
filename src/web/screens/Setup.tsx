@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { RECIPIENT_NAME_MAX, nameProblem, validateName } from '../../shared/names';
-import { PIN_RE } from '../../shared/schemas';
+import { PIN_RE } from '../../shared/pin';
 import { ApiFailure, api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';

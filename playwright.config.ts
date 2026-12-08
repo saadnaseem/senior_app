@@ -1,4 +1,8 @@
 import { defineConfig } from '@playwright/test';
+import { pickZone } from './tests/e2e/zone';
+
+// IMP-066: Dad's zone for this run, picked once so every spec and worker uses the same one.
+process.env.E2E_ZONE ??= pickZone();
 
 // E2E_PORT lets two checkouts run the suite at once (default 8788).
 const ORIGIN = `http://localhost:${process.env.E2E_PORT ?? 8788}`;

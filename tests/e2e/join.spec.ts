@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { ZONE } from './zone';
 
 test.describe.configure({ mode: 'serial' });
 let inviteUrl = '';
@@ -49,7 +50,7 @@ test('CK-12 setup → invite → join on a second phone → removal signs them o
 
   await owner.getByLabel('Setup code').fill(SETUP_CODE);
   await owner.getByLabel('Who is being cared for?').fill('Dad');
-  await owner.getByLabel('Their time zone').selectOption('Asia/Karachi');
+  await owner.getByLabel('Their time zone').selectOption(ZONE);
   await owner.getByLabel('Your name').fill('Omar');
   await owner.getByLabel('Choose a 6-digit family PIN').fill(PIN);
   await owner.getByRole('button', { name: 'Create circle' }).click();

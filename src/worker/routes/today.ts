@@ -10,7 +10,7 @@ import { isUniqueViolation } from '../lib/db';
 import { notify } from '../lib/hub';
 import { AppError, readBody } from '../lib/http';
 import { requireSession, type AppEnv } from '../lib/session';
-import { doseAfterWrite, doseTaken, dosesFor, findDose } from '../lib/today';
+import { doseAfterWrite, doseTaken, dosesFor, findDose, loadItems } from '../lib/today';
 import { checkEditable } from '../lib/history';
 import { dayMeasurements } from './measurements';
 import { snoozesSince } from '../lib/alerts';
@@ -26,16 +26,13 @@ today.get('/today', async (c) => {
   const circle = c.get('circle');
   const t = now().getTime();
   const date = careDate(t, circle.time_zone);
-  const [doses, readings, before] = await Promise.all([
-    dosesFor(c.env.DB, circle, date, t),
-    dayMeasurements(c.env.DB, circle, date, t),
-    dosesFor(c.env.DB, circle, addDays(date, -1), t),
-  ]);
-  // FR-217: yesterday's doses still inside the alert window stay on Today (marked or not, so a
-  // tap there shows its result), because their alerts are still going out.
-  const lateOnes = before.filter((d) => t - Date.parse(d.at) <= HORIZON_MS);
   const since = new Date(t - 2 * 86_400_000).toISOString();
-  const [snoozes, mutes] = await Promise.all([
+  // FR-221: every query in one round, and the items loaded once for both days.
+  const items = loadItems(c.env.DB, circle.id);
+  const [doses, readings, before, snoozes, mutes] = await Promise.all([
+    dosesFor(c.env.DB, circle, date, t, items),
+    dayMeasurements(c.env.DB, circle, date, t),
+    dosesFor(c.env.DB, circle, addDays(date, -1), t, items),
     snoozesSince(c.env.DB, circle.id, since),
     c.env.DB.prepare(
       'SELECT item_id, scheduled_at FROM alert_mute WHERE member_id = ? AND scheduled_at >= ?',
@@ -43,6 +40,9 @@ today.get('/today', async (c) => {
       .bind(c.get('member').id, since)
       .all<{ item_id: string; scheduled_at: string }>(),
   ]);
+  // FR-217: yesterday's doses still inside the alert window stay on Today (marked or not, so a
+  // tap there shows its result), because their alerts are still going out.
+  const lateOnes = before.filter((d) => t - Date.parse(d.at) <= HORIZON_MS);
   const muted = new Set(mutes.results.map((m) => `${m.item_id}|${m.scheduled_at}`));
   for (const d of [...lateOnes, ...doses]) {
     const k = `${d.itemId}|${d.at}`;

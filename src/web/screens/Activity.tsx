@@ -1,5 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ActivityBody, ActivityEntry } from '../../shared/history';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  activityQuery,
+  type ActivityBody,
+  type ActivityEntry,
+  type ActivityFilter,
+  type ActivityWhat,
+} from '../../shared/history';
 import { formatHHMM, utcToLocal } from '../../shared/tz';
 import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
@@ -20,10 +26,17 @@ export function Activity() {
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const olderLoaded = useRef(false);
+  // FR-722 (IMP-016): narrow the list; the server applies it, so "Show more" pages it too.
+  const [filter, setFilter] = useState<ActivityFilter>({});
+  const [choices, setChoices] = useState<ActivityBody['choices'] | null>(null);
+  const filterRef = useRef(filter);
+  const filtered = Boolean(filter.what || filter.item || filter.who);
 
   const load = useCallback(async () => {
+    const f = filterRef.current;
     try {
-      const body = await api<ActivityBody>('GET', '/api/history/activity');
+      const body = await api<ActivityBody>('GET', `/api/history/activity${activityQuery(f)}`);
+      if (filterRef.current !== f) return; // the filter changed while this was on its way
       const last = body.entries.at(-1);
       // Refresh the newest page; keep older pages already shown.
       setEntries((prev) => [
@@ -32,6 +45,7 @@ export function Activity() {
       ]);
       if (!olderLoaded.current) setNext(body.next);
       setZone(body.timeZone);
+      setChoices(body.choices);
       setError(null);
     } catch (err) {
       setError(messageOf(err));
@@ -42,6 +56,15 @@ export function Activity() {
   }, [load]);
   useLive(load);
 
+  function change(next: ActivityFilter) {
+    filterRef.current = next;
+    olderLoaded.current = false;
+    setFilter(next);
+    setEntries(null);
+    setNext(undefined);
+    void load();
+  }
+
   async function more() {
     if (!entries?.length || !next) return;
     setLoadingMore(true);
@@ -49,7 +72,7 @@ export function Activity() {
     try {
       const body = await api<ActivityBody>(
         'GET',
-        `/api/history/activity?before=${encodeURIComponent(next)}`,
+        `/api/history/activity${activityQuery(filterRef.current, next)}`,
       );
       setEntries([...entries, ...body.entries]);
       setNext(body.next);
@@ -74,9 +97,25 @@ export function Activity() {
       >
         All activity
       </Heading>
+      {choices && <Filters filter={filter} choices={choices} onChange={change} />}
       {error && <Message tone="error">{error}</Message>}
-      {entries && entries.length === 0 && (
+      {!entries && !error && (
+        <p role="status" className="mt-6 text-title font-bold">
+          Loading…
+        </p>
+      )}
+      {entries && entries.length === 0 && !filtered && (
         <p className="mt-6 text-muted">Nothing has been recorded yet.</p>
+      )}
+      {entries && entries.length === 0 && filtered && (
+        <div className="mt-6">
+          <p role="status" className="text-muted">
+            Nothing matches these filters.
+          </p>
+          <Button variant="ghost" className="mt-2" onClick={() => change({})}>
+            Clear filters
+          </Button>
+        </div>
       )}
       {entries && entries.length > 0 && (
         <ol className="-mx-5 mt-4 border-t border-line" aria-label="All activity">
@@ -98,6 +137,97 @@ export function Activity() {
         </Button>
       )}
     </Screen>
+  );
+}
+
+const WHAT: { value: ActivityWhat | ''; label: string }[] = [
+  { value: '', label: 'Everything' },
+  { value: 'doses', label: 'Doses' },
+  { value: 'bp', label: 'Blood pressure' },
+  { value: 'urine', label: 'Urine' },
+  { value: 'other', label: 'Other readings' },
+];
+
+/** FR-722: three plain labelled lists, one per question. */
+function Filters({
+  filter,
+  choices,
+  onChange,
+}: {
+  filter: ActivityFilter;
+  choices: ActivityBody['choices'];
+  onChange: (f: ActivityFilter) => void;
+}) {
+  // A schedule item is a dose or an Other reading, so "Which item" only applies to those.
+  const itemsApply = !filter.what || filter.what === 'doses' || filter.what === 'other';
+  return (
+    <section aria-label="Filter the list" className="mt-4">
+      <Pick
+        label="Show"
+        value={filter.what ?? ''}
+        options={WHAT}
+        onChange={(v) =>
+          onChange({
+            ...filter,
+            what: (v || undefined) as ActivityWhat | undefined,
+            item: v === 'bp' || v === 'urine' ? undefined : filter.item,
+          })
+        }
+      />
+      {itemsApply && (
+        <Pick
+          label="Which item"
+          value={filter.item ?? ''}
+          options={[
+            { value: '', label: 'All items' },
+            ...choices.items.map((i) => ({ value: i.id, label: i.name })),
+          ]}
+          onChange={(v) => onChange({ ...filter, item: v || undefined })}
+        />
+      )}
+      <Pick
+        label="Done by"
+        value={filter.who ?? ''}
+        options={[
+          { value: '', label: 'Anyone' },
+          ...choices.people.map((p) => ({ value: p.id, label: p.name })),
+        ]}
+        onChange={(v) => onChange({ ...filter, who: v || undefined })}
+      />
+    </section>
+  );
+}
+
+function Pick({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (v: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="mt-4">
+      <label htmlFor={id} className="block font-bold">
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="mt-2 block min-h-14 w-full rounded-xl border-2 border-ink bg-surface px-4 text-button text-ink"
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
 

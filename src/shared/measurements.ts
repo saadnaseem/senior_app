@@ -94,6 +94,34 @@ export function bpProblem(
   return null;
 }
 
+/**
+ * 004 FR-334 (improvements IMP-054): numbers far from usual readings, still allowed, get a
+ * "check you typed it right" step before saving. Only a typo check: it never says what to do.
+ */
+export const BP_USUAL = {
+  sysLow: 80,
+  sysHigh: 200,
+  diaLow: 45,
+  diaHigh: 120,
+  pulseLow: 40,
+  pulseHigh: 150,
+};
+export function bpUnusual(
+  systolic: number | null,
+  diastolic: number | null,
+  pulse: number | null,
+): boolean {
+  if (systolic === null || diastolic === null) return false;
+  const u = BP_USUAL;
+  return (
+    systolic >= u.sysHigh ||
+    systolic <= u.sysLow ||
+    diastolic >= u.diaHigh ||
+    diastolic <= u.diaLow ||
+    (pulse !== null && (pulse >= u.pulseHigh || pulse <= u.pulseLow))
+  );
+}
+
 /** FR-302/FR-308. */
 export function urineProblem(volumeMl: number | null): string | null {
   if (
