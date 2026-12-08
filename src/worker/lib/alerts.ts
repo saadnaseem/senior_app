@@ -6,7 +6,10 @@ import {
   RETRY_MS,
   alertText,
   decideAlert,
+  groupText,
   kindOfKey,
+  type AlertDecision,
+  type AlertKind,
   type AlertText,
 } from '../../shared/alerts';
 import type { Dose } from '../../shared/today';
@@ -121,6 +124,8 @@ export async function sweep(env: Env, t = now().getTime()): Promise<SweepResult>
   }
   const ts = new Date(t).toISOString();
 
+  // FR-412: doses that share a time and reach the same stage now go out as one alert.
+  const groups = new Map<string, { d: Dose; decision: AlertDecision; snoozedBy?: string }[]>();
   for (const d of open) {
     const k = `${d.itemId}|${d.at}`;
     const snooze = snoozes.get(k);
@@ -142,32 +147,63 @@ export async function sweep(env: Env, t = now().getTime()): Promise<SweepResult>
         await retry(env, circle, d, row, snooze?.by, t, result);
       continue;
     }
-    // Claim the alert first: a second sweep running at the same moment sends nothing.
-    const claim = await env.DB.prepare(
-      'INSERT OR IGNORE INTO alert_sent (item_id, scheduled_at, key, sent_at) VALUES (?, ?, ?, ?)',
-    )
-      .bind(d.itemId, d.at, decision.keys[0], ts)
-      .run();
-    if (!claim.meta.changes) continue;
-    for (const key of decision.keys.slice(1)) {
-      // Markers only: the delivery outcome lives on the claim row.
-      await env.DB.prepare(
-        `INSERT OR IGNORE INTO alert_sent (item_id, scheduled_at, key, sent_at, delivered_at)
-         VALUES (?, ?, ?, ?, ?)`,
+    const g = decision.kind === 'snooze-over' ? k : `${d.at}|${decision.keys[0]}`;
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g)!.push({ d, decision, snoozedBy: snooze?.by });
+  }
+
+  for (const members of groups.values()) {
+    const claimed: typeof members = [];
+    for (const m of members) {
+      const { d, decision } = m;
+      // Claim the alert first: a second sweep running at the same moment sends nothing.
+      const claim = await env.DB.prepare(
+        'INSERT OR IGNORE INTO alert_sent (item_id, scheduled_at, key, sent_at) VALUES (?, ?, ?, ?)',
       )
-        .bind(d.itemId, d.at, key, ts, ts)
+        .bind(d.itemId, d.at, decision.keys[0], ts)
         .run();
+      if (!claim.meta.changes) continue;
+      for (const key of decision.keys.slice(1)) {
+        // Markers only: the delivery outcome lives on the claim row.
+        await env.DB.prepare(
+          `INSERT OR IGNORE INTO alert_sent (item_id, scheduled_at, key, sent_at, delivered_at)
+           VALUES (?, ?, ?, ?, ?)`,
+        )
+          .bind(d.itemId, d.at, key, ts, ts)
+          .run();
+      }
+      claimed.push(m);
     }
-    result.sent++;
-    const text = alertText(
-      d,
-      decision.kind,
-      decision.minutesLate,
-      circle.recipient_name,
-      snooze?.by,
-    );
-    const failed = await deliver(env, circle, d, text, t, result);
-    await recordOutcome(env.DB, d, decision.keys[0]!, failed, ts);
+    if (!claimed.length) continue;
+    result.sent += claimed.length;
+    const first = claimed[0]!;
+    const kind = first.decision.kind;
+    const failed =
+      claimed.length === 1 || kind === 'snooze-over'
+        ? await deliver(
+            env,
+            circle,
+            first.d,
+            alertText(
+              first.d,
+              kind,
+              first.decision.minutesLate,
+              circle.recipient_name,
+              first.snoozedBy,
+            ),
+            t,
+            result,
+          )
+        : await deliverGroup(
+            env,
+            circle,
+            claimed.map((m) => m.d),
+            kind,
+            first.decision.minutesLate,
+            t,
+            result,
+          );
+    for (const m of claimed) await recordOutcome(env.DB, m.d, m.decision.keys[0]!, failed, ts);
   }
   console.log(JSON.stringify({ event: 'sweep', ...result }));
   return result;
@@ -240,6 +276,78 @@ async function recordOutcome(
 }
 
 /** A channel a delivery did not reach: `telegram` or `push:<subscription id>`. */
+/**
+ * FR-412: one alert for several doses at one time: one Telegram message, one push per phone.
+ * A phone that ended the alarm for some of the doses is told only about the others.
+ */
+async function deliverGroup(
+  env: Env,
+  circle: CircleRow,
+  doses: Dose[],
+  kind: Exclude<AlertKind, 'snooze-over'>,
+  minutesLate: number,
+  t: number,
+  result: SweepResult,
+): Promise<DeliveryFailure[]> {
+  const dad = circle.recipient_name;
+  const failed = await deliver(
+    env,
+    circle,
+    null,
+    groupText(doses, kind, minutesLate, dad),
+    t,
+    result,
+    undefined,
+    true,
+  );
+  const vapid = vapidOf(env);
+  if (!vapid) return failed;
+  const at = doses[0]!.at;
+  const { results: subs } = await env.DB.prepare(
+    `SELECT p.id, p.member_id, p.endpoint, p.p256dh, p.auth FROM push_subscription p
+     JOIN member m ON m.id = p.member_id AND m.removed_at IS NULL WHERE m.circle_id = ?`,
+  )
+    .bind(circle.id)
+    .all<{ id: string; member_id: string; endpoint: string; p256dh: string; auth: string }>();
+  const { results: mutes } = await env.DB.prepare(
+    'SELECT member_id, item_id FROM alert_mute WHERE scheduled_at = ?',
+  )
+    .bind(at)
+    .all<{ member_id: string; item_id: string }>();
+  const muted = new Set(mutes.map((x) => `${x.member_id}|${x.item_id}`));
+  for (const s of subs) {
+    const mine = doses.filter((d) => !muted.has(`${s.member_id}|${d.itemId}`));
+    if (!mine.length) continue;
+    const text = groupText(mine, kind, minutesLate, dad);
+    const refs = mine.map((d) => ({ itemId: d.itemId, at: d.at }));
+    const payload = {
+      title: text.title,
+      body: text.body,
+      urgent: text.urgent,
+      tag: mine.length === 1 ? `${refs[0]!.itemId}|${at}` : `group|${at}`,
+      dose: mine.length === 1 ? refs[0] : null,
+      doses: refs,
+      url: '/',
+    };
+    // A push payload must stay under 4 KB: past that, the buttons go and the app opens instead.
+    if (JSON.stringify(payload).length > 3000) payload.doses = [];
+    const r = await sendPush(s, payload, vapid, t, text.urgent);
+    if (r === 'ok') {
+      result.push++;
+      await env.DB.prepare('UPDATE push_subscription SET last_ok_at = ? WHERE id = ?')
+        .bind(new Date(t).toISOString(), s.id)
+        .run();
+    } else if (r === 'gone') {
+      result.pushGone++;
+      await env.DB.prepare('DELETE FROM push_subscription WHERE id = ?').bind(s.id).run();
+    } else {
+      result.failures++;
+      failed.push({ target: `push:${s.id}`, error: 'push service error' });
+    }
+  }
+  return failed;
+}
+
 export interface DeliveryFailure {
   target: string;
   error: string;
