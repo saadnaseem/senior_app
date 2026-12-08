@@ -61,6 +61,15 @@ export function History() {
         History
       </Heading>
       <div className="mt-4 grid grid-cols-2 gap-3">
+        {/* FR-712 */}
+        <Button
+          small
+          variant="ghost"
+          className="col-span-2"
+          onClick={() => navigate('/history/activity')}
+        >
+          All activity
+        </Button>
         <Button small variant="ghost" onClick={() => navigate('/trends')}>
           See trends
         </Button>

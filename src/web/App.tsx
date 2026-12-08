@@ -5,6 +5,7 @@ import { Button } from './components/Button';
 import { Message } from './components/Message';
 import { Screen } from './components/Screen';
 import { navigate, useLocation } from './router';
+import { Activity } from './screens/Activity';
 import { Alerts } from './screens/Alerts';
 import { Changes } from './screens/Changes';
 import { Day } from './screens/Day';
@@ -97,6 +98,7 @@ export function App() {
   else if (path === '/invite') screen = <Invite />;
   else if (path === '/alerts') screen = <Alerts />;
   else if (path === '/history') screen = <History />;
+  else if (path === '/history/activity') screen = <Activity />;
   else if (path === '/trends') screen = <Trends />;
   else if (path === '/report') screen = <Report />;
   else if (path === '/export') screen = <Export />;

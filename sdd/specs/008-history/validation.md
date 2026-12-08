@@ -15,13 +15,19 @@
 | FR-708 | CK-82, CK-84 | ✅ | before midnight / future given time refused; days before the chart, future and invalid dates 404 |
 | FR-709 | OS-82 | ✅ | the widened routes are the existing ones, which call `notify` after writes |
 | FR-710 | CK-84 | ✅ | today's row opens Today; Previous day disabled on the first day |
+| FR-711 | CK-85, CK-86 | ✅ | newest first across days, who/when/late/date, edit folded, paging with equal times, bad cursor; e2e line visible |
+| FR-712 | CK-86 | ✅ | e2e: History button opens All activity; Recent changes links to it |
 | NFR-701 | OS-81 | ✅ | `summaries()` runs 3 queries for a page |
-| NFR-702 | CK-84 | ✅ | axe 0 serious on history and day |
+| NFR-702 | CK-84, CK-86 | ✅ | axe 0 serious on history and day (and All activity, CK-86) |
+| NFR-703 | OS-83 | ✅ | `activity()` runs 7 queries a page (items + 2 per table) |
 
 | Check | Proves | File |
 |---|---|---|
 | CK-81 | window, summary counts | tests/unit/history.test.ts |
 | CK-82 | list, day, log, corrections in and out of the window, unknown days, paging | tests/api/history.test.ts |
 | CK-84 | e2e: History tab, today's summary, day view and log, unknown day, axe | tests/e2e/history.spec.ts |
+| CK-85 | All activity: order, paging, who/when, edit folding, cursor | tests/api/history.test.ts |
+| CK-86 | e2e: All activity from History and Recent changes, axe | tests/e2e/history.spec.ts |
 | OS-81 | review: list built from 3 queries | src/worker/lib/history.ts |
 | OS-82 | review: corrections reuse routes that notify | src/worker/routes/{today,measurements}.ts |
+| OS-83 | review: All activity built from 7 queries with LIMIT, no per-day loop | src/worker/lib/activity.ts |
