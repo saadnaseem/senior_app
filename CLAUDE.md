@@ -14,6 +14,7 @@ Node 22 is required (`nvm use`, see `.nvmrc`).
 - `npm run typecheck && npm run lint && npm test` — the pre-merge gate
 - `npm run e2e` — Playwright phone-viewport run against a fresh local database (`scripts/e2e-server.sh`).
   Needs Playwright's Chromium (`npx playwright install chromium`), or `PW_CHANNEL=chrome npm run e2e` to use installed Chrome.
+  Set `E2E_PORT` (default 8788) when another e2e server is already using the port.
 - `npm run deploy:test` — build, migrate and deploy the test app (seniorapp-test); `npm run deploy` does the same for Dad's app and needs the owner's go-ahead
 - `npm run db:migrate` — apply D1 migrations locally
 - Local secrets live in `.dev.vars` (git-ignored); copy `.dev.vars.example`. First run: open http://localhost:8787 and set up with your `SETUP_CODE`.

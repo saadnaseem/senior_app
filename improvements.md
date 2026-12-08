@@ -91,27 +91,27 @@ the live record; update this section when a batch lands.
 |---|---|---|---|---|
 | IMP-011 | Long unbroken text overflows the screen sideways | done | fork-2 (QA session) | B |
 | IMP-012 | Confirm doses marked materially early or late | done (FR-218) | | U9 |
-| IMP-013 | Make incomplete alert coverage unmistakable; test alert | todo | | U10 |
-| IMP-014 | Sign-out keeps sending Dad's alerts to that phone | review | fork-2 (QA session) | C6 |
-| IMP-015 | New item with a time already past today: say it starts tomorrow | todo | | U |
-| IMP-016 | History: date picker, filters, search; make backfilling discoverable | todo | | U |
-| IMP-017 | Roles explained; leave the circle; admin remove visible | todo | | U |
-| IMP-018 | Signed-out screen is a dead end | todo | | U |
+| IMP-013 | Make incomplete alert coverage unmistakable; test alert | done | improvements session | U10 |
+| IMP-014 | Sign-out keeps sending Dad's alerts to that phone | review (server drops the phone on sign-out, FR-609 to 611; needs a real phone to check live) | improvements session | C6 |
+| IMP-015 | New item with a time already past today: say it starts tomorrow | done | improvements session | U |
+| IMP-016 | History: date picker, filters, search; make backfilling discoverable | partly done (go to a day, backfill hint); search and filters not done | improvements session | U |
+| IMP-017 | Roles explained; leave the circle; admin remove visible | done | improvements session | U |
+| IMP-018 | Signed-out screen is a dead end | done | improvements session | U |
 | IMP-019 | Validation errors stay visible after the field is fixed | done (FR-219) | | U |
-| IMP-020 | Report date errors do not say the dates are the problem | todo | | U |
-| IMP-021 | Notes on BP and urine readings | todo | | U |
+| IMP-020 | Report date errors do not say the dates are the problem | done | improvements session | U |
+| IMP-021 | Notes on BP and urine readings | done | improvements session | U |
 | IMP-022 | Late-evening doses vanish from Today at midnight while still alerting | done (FR-217) | | C7 |
 | IMP-023 | "Change time" is undo + re-create, not atomic | done (FR-216) | | C4 |
-| IMP-024 | Alert stage marked sent before delivery; never retried | done for retry (FR-409/410); combined same-time alerts not done | | C8 |
-| IMP-025 | Connecting Telegram pushes the test message to every phone | review | fork-2 (QA session) | C9 |
-| IMP-026 | History/Trends/Report CPU cost on the free plan | todo | | C1 |
+| IMP-024 | Alert stage marked sent before delivery; never retried | done (retry FR-409/410; combined same-time alerts FR-412) | improvements session | C8 |
+| IMP-025 | Connecting Telegram pushes the test message to every phone | review (built and API-tested; needs a Telegram bot on the test app) | improvements session | C9 |
+| IMP-026 | History/Trends/Report CPU cost on the free plan | done in code (bench: 30-90x faster); CPU on the test app still to read from Workers logs | improvements session | C1 |
 | IMP-027 | Secondary text and links larger and darker; separate destructive buttons | done as measured: all text ≥ 18px; one 24px link raised to 48px; no DESIGN.md change | | U |
-| IMP-044 | A normal BP row wraps to three lines at 390 px; "11:59 PM" wraps in the time column | todo | | B |
+| IMP-044 | A normal BP row wraps to three lines at 390 px; "11:59 PM" wraps in the time column | done | improvements session | B |
 | IMP-048 | No `deploy:test` script: the test app went stale (old build, migration 0006 missing) | done (`npm run deploy:test`) | | B |
 | IMP-049 | Check what testing could not see: red overdue state, dark mode on a phone, push and Telegram delivery, print | partly: overdue red band in light and dark checked by e2e (CK-40); real phones, push, Telegram, print still unchecked | | B |
 | IMP-050 | Wrong-PIN message is hidden: the screen keeps saying "The PIN is 6 digits" | done (FR-027) | | Q1 |
-| IMP-051 | "Dad" is hardcoded in skip reasons and a screen-reader label | todo | | Q2 |
-| IMP-052 | Band "Next:" time is sometimes wrong; "All done so far" shown with a dose still to come | todo (recheck after IMP-004) | | Q3 |
+| IMP-051 | "Dad" is hardcoded in skip reasons and a screen-reader label | done | improvements session | Q2 |
+| IMP-052 | Band "Next:" time is sometimes wrong; "All done so far" shown with a dose still to come | done (band bug fixed; one-line wording is the owner's call) | improvements session | Q3 |
 | IMP-054 | Extreme readings (260/160, pulse 220) save with no "are you sure?" | needs decision | | Q |
 | IMP-056 | Sign out has no confirmation and is a small 24 px link | done (FR-028) | | Q |
 
@@ -121,31 +121,31 @@ the live record; update this section when a batch lands.
 
 | ID | Task | Status | Owner | Source |
 |---|---|---|---|---|
-| IMP-028 | Text-size setting; manual light/dark switch | todo | | U |
-| IMP-029 | Use the width on tablets and desktops | todo | | U |
-| IMP-030 | Help / first-time onboarding for new members | todo | | U |
+| IMP-028 | Text-size setting; manual light/dark switch | done | improvements session | U |
+| IMP-029 | Use the width on tablets and desktops | partly done (600 px column from 768 px); two-column tables not done (DESIGN.md single column) | improvements session | U |
+| IMP-030 | Help / first-time onboarding for new members | done | improvements session | U |
 | IMP-031 | Insulin units, injection site, linked glucose | needs decision | | U |
-| IMP-032 | Warn on a duplicate item name | todo | | B |
+| IMP-032 | Warn on a duplicate item name | done | improvements session | B |
 | IMP-033 | Tiny negative custom values show as "-0" | done | fork-2 (QA session) | B |
-| IMP-034 | Spring-forward gap merges times into one dose | todo | | C5 |
-| IMP-035 | Snooze late in the 2-hour window never sends "snooze over" | todo | | C10 |
-| IMP-036 | BP check at 23:30 taken after midnight cannot be linked | todo | | C11 |
-| IMP-037 | Undo/snooze can report 404 after succeeding | todo | | C12 |
-| IMP-038 | Last-admin check is not atomic | todo | | C13 |
-| IMP-039 | Invite token appears in Cloudflare request logs | todo | | C14 |
-| IMP-045 | After a failed form submit, focus stays on the button, not the first error | todo | | B |
-| IMP-046 | Urine total says "from 0 entries" when nothing is logged | todo | | B |
-| IMP-047 | DESIGN.md says three tabs; the app has four | todo | | B |
-| IMP-053 | Numbers formatted inconsistently ("4250 mL" vs "4,250 mL"); large values garble Trends axis labels | todo | | Q, B |
-| IMP-055 | A bad link quietly lands on Today instead of a "not found" page | todo | | Q, B |
-| IMP-057 | Status chips (Given, Later, Skipped) differ mostly by subtle colour | todo | | Q |
+| IMP-034 | Spring-forward gap merges times into one dose | done | improvements session | C5 |
+| IMP-035 | Snooze late in the 2-hour window never sends "snooze over" | done | improvements session | C10 |
+| IMP-036 | BP check at 23:30 taken after midnight cannot be linked | done | improvements session | C11 |
+| IMP-037 | Undo/snooze can report 404 after succeeding | done | improvements session | C12 |
+| IMP-038 | Last-admin check is not atomic | done | improvements session | C13 |
+| IMP-039 | Invite token appears in Cloudflare request logs | done (token moved into request bodies; page URL logging outside the Worker not checked) | improvements session | C14 |
+| IMP-045 | After a failed form submit, focus stays on the button, not the first error | done | improvements session | B |
+| IMP-046 | Urine total says "from 0 entries" when nothing is logged | done | improvements session | B |
+| IMP-047 | DESIGN.md says three tabs; the app has four | done | improvements session | B |
+| IMP-053 | Numbers formatted inconsistently ("4250 mL" vs "4,250 mL"); large values garble Trends axis labels | done | improvements session | Q, B |
+| IMP-055 | A bad link quietly lands on Today instead of a "not found" page | done | improvements session | Q, B |
+| IMP-057 | Status chips (Given, Later, Skipped) differ mostly by subtle colour | done | improvements session | Q |
 | IMP-058 | In-row buttons 48 px → 56 px; bolder amber/red overdue badge | needs decision | | Q |
-| IMP-059 | Add item: unselected type options need real radio circles | todo | | Q |
-| IMP-060 | Relabel BP fields "Systolic (top) / Diastolic (bottom)" | todo | | Q |
+| IMP-059 | Add item: unselected type options need real radio circles | done | improvements session | Q |
+| IMP-060 | Relabel BP fields "Systolic (top) / Diastolic (bottom)" | done | improvements session | Q |
 | IMP-041 | Dark-mode band: white on green was 4.0:1; empty PIN box outline 1.3:1 | done | fork-2 (QA session) | B (axe) |
 | IMP-042 | "No connection" message stays after the phone is back online | done | fork-2 (QA session) | B |
 | IMP-043 | Stop warning lists latest-version times instead of today's | done | fork-2 (QA session) | C |
-| IMP-040 | Small items: join ticket after PIN change; phone clock in Report/ItemForm | in progress | fork-2 (QA session) | C15 |
+| IMP-040 | Small items: join ticket after PIN change; phone clock in Report/ItemForm | done | improvements session | C15 |
 
 ---
 

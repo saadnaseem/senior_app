@@ -131,13 +131,13 @@ test('CK-920 FR-920 report dates: the message is under the date that is wrong', 
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
   const page = await ctx.newPage();
   await page.goto('/report');
-  await page.getByLabel('To').fill(addDays(now().date, 1));
+  await page.getByLabel('To', { exact: true }).fill(addDays(now().date, 1));
   const msg = page.getByText("The To date can't be after today.");
   await expect(msg).toBeVisible();
-  await expect(page.getByLabel('To')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByLabel('To', { exact: true })).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByText('Something in the form needs fixing.')).toHaveCount(0);
   await axe(page, 'report-date-error');
-  await page.getByLabel('To').fill(now().date);
+  await page.getByLabel('To', { exact: true }).fill(now().date);
   await expect(msg).toHaveCount(0);
   await ctx.close();
 });
@@ -170,8 +170,8 @@ test('CK-232 FR-232/FR-320/FR-321 notes on readings; one-line times; pulse on it
   await page.goto('/');
   await page.getByRole('button', { name: 'Add a reading' }).click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByLabel('Top (mmHg)').fill('120');
-  await sheet.getByLabel('Bottom (mmHg)').fill('80');
+  await sheet.getByLabel('Systolic (top)').fill('120');
+  await sheet.getByLabel('Diastolic (bottom)').fill('80');
   await sheet.getByLabel('Pulse (optional)').fill('72');
   await sheet.getByLabel('Note (optional)').fill('left arm');
   await sheet.getByLabel('Time').fill('00:05');
