@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { DaySummary } from '../../shared/history';
 import {
   RANGES,
+  axisLabel,
   bpStats,
   dayShare,
   seriesLine,
@@ -13,7 +14,7 @@ import {
   type TrendsBody,
 } from '../../shared/trends';
 import { addDays, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
-import { entryText } from '../../shared/measurements';
+import { entryText, formatMl } from '../../shared/measurements';
 import { api, messageOf } from '../api';
 import { BarChart, RangeChart, TableView } from '../components/Chart';
 import { Message } from '../components/Message';
@@ -23,7 +24,7 @@ import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 
 const span = ([a, b]: [string, string]) => (b ? `${a} to ${b}` : a);
-const ml = (n: number) => `${n.toLocaleString('en')} mL`;
+const ml = formatMl;
 
 /** FR-801 – FR-808. */
 export function Trends() {
@@ -194,7 +195,7 @@ function UrineSection({ days, xLabels }: { days: DaySummary[]; xLabels: [string,
     <Section id="urine-h" title="Urine per day" line={`Average ${ml(s.averageMl)} a day`}>
       <BarChart
         label={`Urine total per day, ${span(xLabels)}`}
-        format={(v) => v.toLocaleString('en')}
+        format={axisLabel}
         xLabels={xLabels}
         items={days.map((d) => ({
           key: d.date,

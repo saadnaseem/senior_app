@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   REASON_MAX,
   band,
@@ -24,7 +24,7 @@ import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { Loading, Screen } from '../components/Screen';
 import { Sheet } from '../components/Sheet';
-import { AlertIcon, CheckIcon, ClockIcon } from '../components/icons';
+import { AlertIcon, BellIcon, CheckIcon, ClockIcon, SkipIcon } from '../components/icons';
 import { useLive } from '../live';
 import { pushState } from '../push';
 import { BpSheet, Readings, UrineSheet, ValueSheet } from './Readings';
@@ -32,6 +32,7 @@ import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 import { longDate } from '../format';
 import { syncClock } from '../clock';
+import { KEYS, introAfterVisit, introVisible, readPref, writePref } from '../prefs';
 
 const QUICK_REASONS = ['Dad refused', 'Doctor said to hold it', 'Not needed today'];
 
@@ -67,6 +68,15 @@ export function Today() {
   >(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [alertsOff, setAlertsOff] = useState(false);
+  // 003 FR-252: "How this works" for a member's first visits on this phone.
+  const introKey = KEYS.intro(me.member.id);
+  const [intro, setIntro] = useState(() => introVisible(readPref(introKey)));
+  const counted = useRef(false);
+  useEffect(() => {
+    if (counted.current) return;
+    counted.current = true;
+    writePref(introKey, introAfterVisit(readPref(introKey)));
+  }, [introKey]);
   useEffect(() => {
     void (async () => {
       try {
@@ -263,6 +273,16 @@ export function Today() {
         </Message>
       )}
 
+      {intro && (
+        <HowThisWorks
+          dad={dad}
+          onDismiss={() => {
+            writePref(introKey, 'dismissed');
+            setIntro(false);
+          }}
+        />
+      )}
+
       {data && doses.length === 0 && (
         <section className="mt-6 rounded-xl border-2 border-line bg-surface px-5 py-5">
           <h2 className="text-title font-bold">Nothing on the schedule yet</h2>
@@ -411,6 +431,37 @@ export function Today() {
   );
 }
 
+/** 003 FR-252 (improvements IMP-030): a short, dismissible card for new members. */
+function HowThisWorks({ dad, onDismiss }: { dad: string; onDismiss: () => void }) {
+  return (
+    <section
+      aria-labelledby="intro-h"
+      className="mt-6 rounded-xl border-2 border-line bg-surface px-5 py-4"
+    >
+      <h2 id="intro-h" className="text-title font-bold">
+        How this works
+      </h2>
+      {/* Paragraphs, not a list: Today's lists are the doses and readings. */}
+      <p className="mt-2">
+        Tap <span className="font-bold">Given</span> when {dad} has had a dose, or{' '}
+        <span className="font-bold">Skip</span> and say why.
+      </p>
+      <p className="mt-1.5">
+        Tapped the wrong one? <span className="font-bold">Undo</span> opens it again.
+      </p>
+      <p className="mt-1.5">Everyone in the family sees the change at once, with your name.</p>
+      <div className="mt-3 flex flex-wrap gap-3">
+        <Button small variant="ghost" onClick={onDismiss}>
+          Got it
+        </Button>
+        <Button small variant="ghost" onClick={() => navigate('/help')}>
+          Read Help
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 const BAND_STYLE: Record<Band['tone'], string> = {
   overdue: 'bg-over text-white',
   due: 'bg-due text-[#14201b]',
@@ -442,6 +493,10 @@ function StatusBand({ band }: { band: Band }) {
   );
 }
 
+/**
+ * 003 FR-251 (improvements IMP-057): every state has its own icon and word, so the chips differ
+ * without colour: check Given, bell Due now, warning Overdue, clock Later, crossed circle Skipped.
+ */
 export function Chip({ dose, past = false }: { dose: Dose; past?: boolean }) {
   switch (dose.state) {
     case 'given':
@@ -452,8 +507,8 @@ export function Chip({ dose, past = false }: { dose: Dose; past?: boolean }) {
       );
     case 'skipped':
       return (
-        <span className="inline-flex items-center rounded-lg border-2 border-muted px-2 font-bold text-muted">
-          Skipped
+        <span className="inline-flex items-center gap-1.5 rounded-lg border-2 border-muted px-2 font-bold text-muted">
+          <SkipIcon /> Skipped
         </span>
       );
     case 'overdue':
@@ -465,13 +520,13 @@ export function Chip({ dose, past = false }: { dose: Dose; past?: boolean }) {
     case 'due':
       return (
         <span className="inline-flex items-center gap-1.5 rounded-lg bg-due-tint px-2 font-bold text-due-text">
-          <ClockIcon /> Due now
+          <BellIcon /> Due now
         </span>
       );
     default:
       return (
-        <span className="inline-flex items-center rounded-lg border-2 border-line px-2 font-bold text-muted">
-          Later
+        <span className="inline-flex items-center gap-1.5 rounded-lg border-2 border-line px-2 font-bold text-muted">
+          <ClockIcon /> Later
         </span>
       );
   }

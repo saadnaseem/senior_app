@@ -36,6 +36,9 @@ JTBD 1–2; principle "I can see in one second if Dad is OK"; D-005, D-014, D-01
 | FR-218 | WHEN a member taps "Given" 15 or more minutes before a dose's time, THE system SHALL first ask in a sheet ("Evening pills 8:00 PM is not due for 20 minutes" · "Yes, given now" · Cancel); WHEN it is 60 or more minutes after, it SHALL ask "… was due 1 hour 5 minutes ago" with "Given just now", "Pick the time it was given" and Cancel. Closer than that, Given marks at once. (improvements IMP-012) | must |
 | FR-219 | WHEN a person changes a field that shows an error, THE error under it SHALL go away; the next submit shows whatever is still wrong. Applies to every form field (improvements IMP-019). | should |
 | FR-220 | WHILE the phone is offline, or the last request could not reach the server, every screen SHALL show at the top "No connection. Nothing you tap will be saved until it is back.", and SHALL clear it when the phone is back online and a request succeeds. (improvements IMP-063) | must |
+| FR-250 | WHEN a form is submitted and a field shows an error, THE system SHALL move focus to the first field with an error (top to bottom), so the person and their screen reader land on what to fix. Applies to Add/Edit item, the reading sheets, Change your name, Setup and Join (improvements IMP-045). | should |
+| FR-251 | EACH dose status chip SHALL differ by icon and word, not only colour: Given (check), Due now (bell), Overdue / Not marked (warning circle), Later (clock), Skipped (crossed-out circle) (improvements IMP-057). | should |
+| FR-252 | WHILE a member has not dismissed it, and for their first 5 visits to Today on this phone, Today SHALL show a short "How this works" card (tap Given, Skip or Undo; everyone sees the change; Help is on the Family screen) with a "Got it" button that hides it for good on this phone (improvements IMP-030). | could |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

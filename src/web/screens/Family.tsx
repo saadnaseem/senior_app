@@ -4,13 +4,27 @@ import { nameProblem, validateName } from '../../shared/names';
 import type { Member } from '../../shared/types';
 import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
+import { Choice } from '../components/Choice';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { PinInput } from '../components/PinInput';
 import { Heading, Loading, Screen } from '../components/Screen';
 import { currentEndpoint, turnOff } from '../push';
 import { Sheet } from '../components/Sheet';
-import { CheckIcon, PlusIcon } from '../components/icons';
+import { CheckIcon, HelpIcon, PlusIcon } from '../components/icons';
+import { useFocusFirstError } from '../focus';
+import {
+  KEYS,
+  TEXT_SIZES,
+  THEMES,
+  applyPrefs,
+  parseTextSize,
+  parseTheme,
+  readPref,
+  writePref,
+  type TextSize,
+  type Theme,
+} from '../prefs';
 import { lastActive } from '../format';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
@@ -61,6 +75,11 @@ export function Family() {
       <Button variant="ghost" className="mt-3" onClick={() => navigate('/alerts')}>
         Alerts
       </Button>
+      {/* 001 FR-052 (improvements IMP-030). */}
+      <Button variant="ghost" className="mt-3" onClick={() => navigate('/help')}>
+        <HelpIcon />
+        Help: how this works
+      </Button>
       {notice && <Message tone="success">{notice}</Message>}
       {error && <Message tone="error">{error}</Message>}
       <Loading show={!members} error={error} onRetry={() => void load()} />
@@ -104,6 +123,8 @@ export function Family() {
           );
         })}
       </ul>
+
+      <ThisPhone />
 
       {/* 001 FR-028 (improvements IMP-056): a full-size button that asks first. */}
       <Button variant="ghost" className="mt-6" onClick={() => setConfirmOut(true)}>
@@ -168,6 +189,43 @@ export function Family() {
   );
 }
 
+/** 001 FR-050, FR-051 (improvements IMP-028): settings for this phone only. */
+function ThisPhone() {
+  const [size, setSize] = useState<TextSize>(() => parseTextSize(readPref(KEYS.textSize)));
+  const [theme, setTheme] = useState<Theme>(() => parseTheme(readPref(KEYS.theme)));
+  return (
+    <section className="mt-8" aria-labelledby="phone-h">
+      <h2 id="phone-h" className="text-title font-bold">
+        This phone
+      </h2>
+      <p className="mt-1 text-muted">These change only this phone, not anyone else's.</p>
+      <Choice
+        legend="Text size"
+        name="text-size"
+        options={TEXT_SIZES}
+        value={size}
+        onChange={(v) => {
+          setSize(v);
+          writePref(KEYS.textSize, v);
+          applyPrefs();
+        }}
+      />
+      <Choice
+        legend="Light or dark"
+        name="theme"
+        hint="Automatic follows the phone's own setting."
+        options={THEMES}
+        value={theme}
+        onChange={(v) => {
+          setTheme(v);
+          writePref(KEYS.theme, v);
+          applyPrefs();
+        }}
+      />
+    </section>
+  );
+}
+
 function RenameSheet({
   current,
   memberId,
@@ -182,14 +240,16 @@ function RenameSheet({
   const [name, setName] = useState(current);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const { ref, focusError } = useFocusFirstError();
   return (
     <Sheet title="Change your name" onClose={onClose}>
       <form
+        ref={ref}
         noValidate
         onSubmit={async (e) => {
           e.preventDefault();
           const v = validateName(name);
-          if (!v.ok) return setError(nameProblem(v.reason));
+          if (!v.ok) return (setError(nameProblem(v.reason)), focusError());
           setPending(true);
           try {
             await api('PATCH', `/api/members/${memberId}`, { name: v.name });
@@ -197,6 +257,7 @@ function RenameSheet({
           } catch (err) {
             setError(messageOf(err));
             setPending(false);
+            focusError();
           }
         }}
       >

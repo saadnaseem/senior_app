@@ -143,7 +143,10 @@ test('CK-44 urine in 3 taps with a live total; BP reading; remove', async ({ bro
   const other = await otherCtx.newPage();
   await owner.goto('/');
   await other.goto('/');
-  await expect(owner.getByText('0 mL')).toBeVisible();
+  // 004 FR-330: no "0 mL from 0 entries" before the first entry.
+  await expect(
+    owner.getByRole('region', { name: 'Urine today' }).getByText('Nothing logged yet.'),
+  ).toBeVisible();
 
   // NFR-301: Add urine → 200 mL is two taps after opening Today.
   await owner.getByRole('button', { name: 'Add urine' }).click();
@@ -159,14 +162,14 @@ test('CK-44 urine in 3 taps with a live total; BP reading; remove', async ({ bro
 
   // FR-301/FR-308: BP reading with a mistake first.
   await owner.getByRole('button', { name: 'Add a reading' }).click();
-  await owner.getByLabel('Top (mmHg)').fill('120');
-  await owner.getByLabel('Bottom (mmHg)').fill('130');
+  await owner.getByLabel('Systolic (top)').fill('120');
+  await owner.getByLabel('Diastolic (bottom)').fill('130');
   await owner.getByRole('button', { name: 'Save reading' }).click();
   await expect(
     owner.getByText('The top number should be higher than the bottom one.'),
   ).toBeVisible();
-  await owner.getByLabel('Top (mmHg)').fill('132');
-  await owner.getByLabel('Bottom (mmHg)').fill('84');
+  await owner.getByLabel('Systolic (top)').fill('132');
+  await owner.getByLabel('Diastolic (bottom)').fill('84');
   await owner.getByLabel('Pulse (optional)').fill('72');
   await axe(owner, 'bp-sheet');
   await owner.getByRole('button', { name: 'Save reading' }).click();
@@ -196,9 +199,9 @@ test('CK-44 urine in 3 taps with a live total; BP reading; remove', async ({ bro
   // FR-313: Edit opens the entry filled in; saving changes it everywhere.
   await owner.getByRole('button', { name: /^Edit 132\/84 · pulse 72 at/ }).click();
   const edit = owner.getByRole('dialog');
-  await expect(edit.getByLabel('Top (mmHg)')).toHaveValue('132');
+  await expect(edit.getByLabel('Systolic (top)')).toHaveValue('132');
   await axe(owner, 'edit-sheet');
-  await edit.getByLabel('Top (mmHg)').fill('134');
+  await edit.getByLabel('Systolic (top)').fill('134');
   await edit.getByRole('button', { name: 'Save changes' }).click();
   await expect(other.getByText('134/84 · pulse 72')).toBeVisible({ timeout: 3_000 });
   await expect(owner.getByText('132/84 · pulse 72')).toHaveCount(0);

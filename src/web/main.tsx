@@ -5,6 +5,10 @@ import '@fontsource-variable/atkinson-hyperlegible-mono';
 import './styles.css';
 import { App } from './App';
 import { registerWorker } from './push';
+import { applyPrefs } from './prefs';
+
+// 001 FR-050, FR-051: this phone's text size and light/dark, before the first screen draws.
+applyPrefs();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -31,3 +31,17 @@ export function nameProblem(reason: 'empty' | 'too_long' | 'no_letters', max = M
       return 'A name needs at least one letter or number.';
   }
 }
+
+/**
+ * 002 FR-151 (improvements IMP-032): the other item already called this name (case and outer
+ * spaces ignored), for a warning that does not stop the save. Null when there is none.
+ */
+export function duplicateName(
+  name: string,
+  items: { id: string; name: string }[],
+  selfId?: string,
+): string | null {
+  const key = nameKey(name);
+  if (!key) return null;
+  return items.find((i) => i.id !== selfId && nameKey(i.name) === key)?.name ?? null;
+}

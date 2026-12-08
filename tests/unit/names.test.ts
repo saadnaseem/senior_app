@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameKey, validateName } from '../../src/shared/names';
+import { duplicateName, nameKey, validateName } from '../../src/shared/names';
 
 describe('FR-008: member name rules', () => {
   it('FR-008: trims and collapses inner spaces', () => {
@@ -33,5 +33,21 @@ describe('FR-008: member name rules', () => {
   it('FR-002: recipient name allows up to 40 characters', () => {
     expect(validateName('a'.repeat(40), 40).ok).toBe(true);
     expect(validateName('a'.repeat(41), 40).ok).toBe(false);
+  });
+});
+
+describe('CK-180 FR-151: duplicate item names warn', () => {
+  const items = [
+    { id: 'a', name: 'Insulin' },
+    { id: 'b', name: 'Morning pills' },
+  ];
+  it('FR-151: finds another item with the same name, ignoring case and outer spaces', () => {
+    expect(duplicateName('  insulin ', items)).toBe('Insulin');
+    expect(duplicateName('MORNING PILLS', items)).toBe('Morning pills');
+  });
+  it('FR-151: not the item being edited, not a different or empty name', () => {
+    expect(duplicateName('Insulin', items, 'a')).toBeNull();
+    expect(duplicateName('Night pills', items)).toBeNull();
+    expect(duplicateName('   ', items)).toBeNull();
   });
 });

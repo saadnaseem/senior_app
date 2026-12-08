@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DaySummary, HistoryBody } from '../../shared/history';
+import { formatMl } from '../../shared/measurements';
 import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
@@ -120,7 +121,7 @@ function DayRow({ day, today }: { day: DaySummary; today: boolean }) {
       <span className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="text-title font-bold">{today ? 'Today' : shortDate(day.date)}</span>
         <span className="text-muted">
-          Urine <span className="font-mono tabular-nums">{day.urineTotalMl} mL</span> ·{' '}
+          Urine <span className="font-mono tabular-nums">{formatMl(day.urineTotalMl)}</span> ·{' '}
           {day.bpCount} BP
         </span>
       </span>

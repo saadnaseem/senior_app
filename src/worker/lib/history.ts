@@ -7,7 +7,7 @@ import {
   type DaySummary,
   type LogEntry,
 } from '../../shared/history';
-import { entryText, reading } from '../../shared/measurements';
+import { entryText, formatMl, reading } from '../../shared/measurements';
 import { dosesOn, versionAt } from '../../shared/schedule';
 import { addDays, careDate, utcToLocal } from '../../shared/tz';
 import { AppError } from './http';
@@ -238,7 +238,7 @@ export async function dayLog(
     ...ms.results.map((m) => ({
       ...m,
       kind: m.kind,
-      value: m.kind === 'urine' ? `${m.volume_ml} mL` : reading(m),
+      value: m.kind === 'urine' ? formatMl(m.volume_ml ?? 0) : reading(m),
     })),
     ...entries.results.map((e) => {
       const versions = items.find((i) => i.id === e.item_id)?.versions ?? [];

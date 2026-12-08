@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { DaySummary } from '../../src/shared/history';
-import { bpStats, dayShare, doseStats, niceTicks, urineStats } from '../../src/shared/trends';
+import {
+  axisLabel,
+  axisLabels,
+  bpStats,
+  dayShare,
+  doseStats,
+  niceTicks,
+  urineStats,
+} from '../../src/shared/trends';
 
 const day = (date: string, d: Partial<DaySummary>): DaySummary => ({
   date,
@@ -48,5 +56,25 @@ describe('CK-91 trend maths', () => {
     expect(niceTicks(0, 1450, 3)).toEqual([0, 500, 1000, 1500]);
     expect(niceTicks(0, 100, 3)).toEqual([0, 50, 100]);
     expect(niceTicks(70, 154, 4)).toEqual([50, 75, 100, 125, 150, 175]);
+  });
+});
+
+describe('CK-180 FR-840: compact axis labels', () => {
+  it('FR-840: below 10,000 the usual format; from 10,000 shortened', () => {
+    expect(axisLabel(2500)).toBe('2,500');
+    expect(axisLabel(9999)).toBe('9,999');
+    expect(axisLabel(10000)).toBe('10k');
+    expect(axisLabel(12500)).toBe('12.5k');
+    expect(axisLabel(-20000)).toBe('-20k');
+    expect(axisLabel(999_999)).toBe('1M');
+    expect(axisLabel(1_500_000)).toBe('1.5M');
+    expect(axisLabel(0.5)).toBe('0.5');
+  });
+  it('FR-840: an axis never repeats a label', () => {
+    const ticks = niceTicks(950_000, 1_050_000, 4);
+    const labels = axisLabels(ticks);
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(labels.every((l) => l.length <= 7)).toBe(true);
+    expect(axisLabels([0, 25_000, 50_000])).toEqual(['0', '25k', '50k']);
   });
 });

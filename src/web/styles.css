@@ -21,8 +21,10 @@
   color-scheme: light;
 }
 
+/* 001 FR-051: dark follows the phone (Automatic) unless this phone chose Light or Dark.
+   :where() keeps these at the same weight as :root, so the print colours below still win. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:where(:not([data-theme='light'])) {
     --paper: #101613;
     --surface: #18211d;
     --ink: #eef2ee;
@@ -40,6 +42,25 @@
     --over-text: #ffb4ac;
     color-scheme: dark;
   }
+}
+
+:root:where([data-theme='dark']) {
+  --paper: #101613;
+  --surface: #18211d;
+  --ink: #eef2ee;
+  --on-ink: #101613;
+  --muted: #a9b5ae;
+  --line: #33403a;
+  --link: #9cc4f2;
+  --done: #267a50; /* white text on the band needs 4.5:1 (was #2f8f5e, 4.0:1) */
+  --done-tint: #173524;
+  --done-text: #8fd9ae;
+  --due-text: #ffd98a;
+  --due-tint: #3a2c0a;
+  --over: #c8392f;
+  --over-tint: #3f1613;
+  --over-text: #ffb4ac;
+  color-scheme: dark;
 }
 
 @theme inline {

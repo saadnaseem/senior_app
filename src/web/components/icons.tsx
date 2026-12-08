@@ -39,3 +39,24 @@ export const ClockIcon = () => (
     <path d="M12 7v5l3 2" />
   </svg>
 );
+/** 003 FR-251: Due now. */
+export const BellIcon = () => (
+  <svg {...base}>
+    <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" />
+    <path d="M10 20.5a2 2 0 0 0 4 0" />
+  </svg>
+);
+/** 003 FR-251: Skipped, a crossed-out circle. */
+export const SkipIcon = () => (
+  <svg {...base}>
+    <circle cx="12" cy="12" r="9.5" />
+    <path d="M5.3 18.7L18.7 5.3" />
+  </svg>
+);
+/** 001 FR-052: Help. */
+export const HelpIcon = () => (
+  <svg {...base}>
+    <circle cx="12" cy="12" r="9.5" />
+    <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6v.6M12 17h.01" />
+  </svg>
+);

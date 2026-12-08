@@ -23,6 +23,7 @@ charts use ink); D-019. Roadmap Phase 3, feature 009. Needs 004, 008.
 | FR-806 | Each chart SHALL have a "Show as table" view listing the same values. | must |
 | FR-807 | WHEN a range has no data for a chart, it SHALL say so in words instead of drawing an empty chart. | must |
 | FR-808 | THE charts SHALL NOT colour, label or band values as high, low, normal or abnormal. | must |
+| FR-840 | THE chart axis labels SHALL use the 004 FR-332 format, shortened from 10,000 up ("10k", "1.5M", "-20k"), and the chart SHALL leave enough room on the left for its longest label at the phone's text size, so labels never overlap the plot, each other, or the edge (improvements IMP-053). | should |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |
