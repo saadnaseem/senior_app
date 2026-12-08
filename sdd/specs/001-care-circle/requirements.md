@@ -57,6 +57,8 @@ As an admin I want to remove someone and change the PIN or link so that a depart
 | FR-024 | IF the circle already has 20 active members THEN THE system SHALL refuse new members. | could |
 | FR-025 | WHILE a PIN is being typed, THE system SHALL show a dot for each digit, not the digit, unless the person taps "Show PIN"; and SHALL check the PIN only when they tap Continue, not by itself at the sixth digit (improvements IMP-002). | must |
 | FR-026 | THE system SHALL count each PIN try before checking it, atomically, against the phone (FR-010), its network (20 wrong in 15 minutes; IPv6 counted per /64) and the whole circle (30 wrong in 15 minutes), and SHALL refuse further tries while any of them is locked. A correct PIN resets the phone's count. *(Added 2026-12-07 from code review: parallel or cookieless guesses could get past FR-010.)* | must |
+| FR-027 | WHEN a PIN is tried, THE join screen SHALL clear any earlier message and show the server's answer ("That PIN isn't right. 4 tries left."), whatever was shown before; typing clears the message too. (improvements IMP-050) | must |
+| FR-028 | "Sign out on this phone" SHALL be a full-size button and SHALL ask first in a sheet ("Sign out on this phone?", what it means, a red "Sign out" and Cancel); nothing happens until they confirm. (improvements IMP-056) | must |
 
 ## 5. Non-functional requirements
 

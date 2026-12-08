@@ -74,3 +74,19 @@ describe('CK-31 today rules', () => {
     expect(b.headline).toBe('3 overdue: A 8:00 AM, B 8:00 AM and 1 more');
   });
 });
+
+describe('FR-218 early or late marks ask first', () => {
+  const at = Date.parse('2026-12-06T15:00:00Z');
+  const m = 60_000;
+  it('FR-218: thresholds at 15 minutes early and 60 minutes late', async () => {
+    const { markTiming, durationText } = await import('../../src/shared/today');
+    expect(markTiming(at, at - 14 * m)).toBeNull();
+    expect(markTiming(at, at - 15 * m)).toEqual({ kind: 'early', minutes: 15 });
+    expect(markTiming(at, at + 59 * m)).toBeNull();
+    expect(markTiming(at, at + 65 * m)).toEqual({ kind: 'late', minutes: 65 });
+    expect(durationText(20)).toBe('20 minutes');
+    expect(durationText(65)).toBe('1 hour 5 minutes');
+    expect(durationText(120)).toBe('2 hours');
+    expect(durationText(1)).toBe('1 minute');
+  });
+});

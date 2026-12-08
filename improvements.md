@@ -37,8 +37,7 @@ one task at a time, and ship to the test app first and to Dad's app only after t
 
 | Task | Owner | Since |
 |---|---|---|
-| IMP-010 Early-marked dose orphaned | fork-2 (QA session) | 2026-12-07 |
-| IMP-014, IMP-025, IMP-040 (ticket) small fixes, after IMP-010 | fork-2 (QA session) | 2026-12-07 |
+| Nothing claimed. fork-2 (QA session) is archived; its IMP-014, IMP-025 (review) and IMP-040 (in progress) are free to pick up. | | 2026-12-07 |
 
 ## Done and left
 
@@ -74,49 +73,49 @@ the live record; update this section when a batch lands.
 | ID | Task | Status | Owner | Source |
 |---|---|---|---|---|
 | IMP-001 | Trustworthy "who did it": stop anyone picking another member's name | to be decided | | U1 |
-| IMP-002 | Mask the PIN and remove the auto-submit/Continue clash | done (not committed; deployed to test 68801a60) | improvements session | U2 |
-| IMP-003 | Doctor-report range: say when the range was shortened; fix phone overflow | done (not committed) | improvements session | U3, B |
-| IMP-004 | Truthful status band: no green check for empty, skipped or not-yet states | done (not committed) | improvements session | U4 |
-| IMP-005 | Confirm and undo for Remove; edit a reading with history kept | done (not committed; migration 0007 applied to test only) | improvements session | U5 |
-| IMP-006 | A complete, findable activity log (doses and readings, who and when) | todo | | U6 |
-| IMP-007 | Built-in glucose; sane ranges for custom trackers | todo | | U7 |
-| IMP-008 | Loading indicators instead of empty screens | todo | | U8 |
+| IMP-002 | Mask the PIN and remove the auto-submit/Continue clash | done (shipped 2026-12-07) | improvements session | U2 |
+| IMP-003 | Doctor-report range: say when the range was shortened; fix phone overflow | done (shipped 2026-12-07) | improvements session | U3, B |
+| IMP-004 | Truthful status band: no green check for empty, skipped or not-yet states | done (shipped 2026-12-07) | improvements session | U4 |
+| IMP-005 | Confirm and undo for Remove; edit a reading with history kept | done (shipped 2026-12-07) | improvements session | U5 |
+| IMP-006 | A complete, findable activity log (doses and readings, who and when) | done (all activity, FR-711/712) | | U6 |
+| IMP-007 | Built-in glucose; sane ranges for custom trackers | done (limits + Blood sugar shortcut, FR-1112) | | U7 |
+| IMP-008 | Loading indicators instead of empty screens | done (FR-215) | | U8 |
 | IMP-009 | PIN lockout can be bypassed with parallel or cookieless requests | done | fork-2 (QA session) | C2 |
 | IMP-010 | A dose marked early disappears if its time is changed or the item stopped | done | fork-2 (QA session) | C3 |
-| IMP-061 | A phone with stale data taps Given after someone else did: "Not saved" message was wiped by the refresh | done (not committed; test 1ad0ce9c) | improvements session | M1 |
-| IMP-062 | Open Today never refetches if the live socket dies silently, or at Dad's midnight | done (not committed; test 1ad0ce9c) | improvements session | M2, C7 |
+| IMP-061 | A phone with stale data taps Given after someone else did: "Not saved" message was wiped by the refresh | done (shipped 2026-12-07) | improvements session | M1 |
+| IMP-062 | Open Today never refetches if the live socket dies silently, or at Dad's midnight | done (shipped 2026-12-07) | improvements session | M2, C7 |
 
 ### P1 — next
 
 | ID | Task | Status | Owner | Source |
 |---|---|---|---|---|
 | IMP-011 | Long unbroken text overflows the screen sideways | done | fork-2 (QA session) | B |
-| IMP-012 | Confirm doses marked materially early or late | todo | | U9 |
+| IMP-012 | Confirm doses marked materially early or late | done (FR-218) | | U9 |
 | IMP-013 | Make incomplete alert coverage unmistakable; test alert | todo | | U10 |
 | IMP-014 | Sign-out keeps sending Dad's alerts to that phone | review | fork-2 (QA session) | C6 |
 | IMP-015 | New item with a time already past today: say it starts tomorrow | todo | | U |
 | IMP-016 | History: date picker, filters, search; make backfilling discoverable | todo | | U |
 | IMP-017 | Roles explained; leave the circle; admin remove visible | todo | | U |
 | IMP-018 | Signed-out screen is a dead end | todo | | U |
-| IMP-019 | Validation errors stay visible after the field is fixed | todo | | U |
+| IMP-019 | Validation errors stay visible after the field is fixed | done (FR-219) | | U |
 | IMP-020 | Report date errors do not say the dates are the problem | todo | | U |
 | IMP-021 | Notes on BP and urine readings | todo | | U |
-| IMP-022 | Late-evening doses vanish from Today at midnight while still alerting | todo | | C7 |
-| IMP-023 | "Change time" is undo + re-create, not atomic | todo | | C4 |
-| IMP-024 | Alert stage marked sent before delivery; never retried | todo | | C8 |
+| IMP-022 | Late-evening doses vanish from Today at midnight while still alerting | done (FR-217) | | C7 |
+| IMP-023 | "Change time" is undo + re-create, not atomic | done (FR-216) | | C4 |
+| IMP-024 | Alert stage marked sent before delivery; never retried | done for retry (FR-409/410); combined same-time alerts not done | | C8 |
 | IMP-025 | Connecting Telegram pushes the test message to every phone | review | fork-2 (QA session) | C9 |
 | IMP-026 | History/Trends/Report CPU cost on the free plan | todo | | C1 |
-| IMP-027 | Secondary text and links larger and darker; separate destructive buttons | todo | | U |
+| IMP-027 | Secondary text and links larger and darker; separate destructive buttons | done as measured: all text ≥ 18px; one 24px link raised to 48px; no DESIGN.md change | | U |
 | IMP-044 | A normal BP row wraps to three lines at 390 px; "11:59 PM" wraps in the time column | todo | | B |
-| IMP-048 | No `deploy:test` script: the test app went stale (old build, migration 0006 missing) | todo | | B |
-| IMP-049 | Check what testing could not see: red overdue state, dark mode on a phone, push and Telegram delivery, print | todo | | B |
-| IMP-050 | Wrong-PIN message is hidden: the screen keeps saying "The PIN is 6 digits" | todo | | Q1 |
+| IMP-048 | No `deploy:test` script: the test app went stale (old build, migration 0006 missing) | done (`npm run deploy:test`) | | B |
+| IMP-049 | Check what testing could not see: red overdue state, dark mode on a phone, push and Telegram delivery, print | partly: overdue red band in light and dark checked by e2e (CK-40); real phones, push, Telegram, print still unchecked | | B |
+| IMP-050 | Wrong-PIN message is hidden: the screen keeps saying "The PIN is 6 digits" | done (FR-027) | | Q1 |
 | IMP-051 | "Dad" is hardcoded in skip reasons and a screen-reader label | todo | | Q2 |
 | IMP-052 | Band "Next:" time is sometimes wrong; "All done so far" shown with a dose still to come | todo (recheck after IMP-004) | | Q3 |
 | IMP-054 | Extreme readings (260/160, pulse 220) save with no "are you sure?" | needs decision | | Q |
-| IMP-056 | Sign out has no confirmation and is a small 24 px link | todo | | Q |
+| IMP-056 | Sign out has no confirmation and is a small 24 px link | done (FR-028) | | Q |
 
-| IMP-063 | No offline banner: you only learn you're offline after tapping (the tap is refused, never lost) | todo | | M5 |
+| IMP-063 | No offline banner: you only learn you're offline after tapping (the tap is refused, never lost) | done (FR-220) | | M5 |
 
 ### P2 — later
 
@@ -425,3 +424,5 @@ write the numbers here.
 | 2026-12-07 | improvements session | IMP-001, IMP-064 | Owner parked both: marked `to be decided` (new status). Options stay in the task details; no work until the owner brings them back. |
 | 2026-12-07 | improvements session | IMP-005 (part 2) | Built on branch `imp-005-reading-undo-edit`. 004 FR-312: after Remove, the section says "Removed 350 mL at 9:20 PM." with Undo; Undo adds a copy (same values and time, recorded by the undoer), re-gives a BP/Other dose the removal had opened, refuses a second Undo (`measurement_restored`) and refuses if someone gave the dose meanwhile (`dose_taken`, names who). FR-313: Edit button on each entry opens its sheet filled in; Save replaces it in one batch (old kept removed, dose stays given with new numbers), log shows "Changed 121/81 to 131/82". Migration 0007 adds `replaces` (unique) and `replace_kind`. 008 FR-704 wording updated. Gate: 277 unit/API, 16 e2e (axe on undo notice and edit sheet). Not covered: export CSV still shows edits as removed + live rows (no "changed" label). |
 | 2026-12-07 | improvements session | IMP-005 | Deployed to the test app (migration 0007 applied to the test DB). Checked at 390×844: Edit 77 mL opened filled in, saved as 88 mL; Remove → "Removed 88 mL at 10:32 PM." + Undo; Undo put it back (total 4487 → 4575 mL). Day log: added 77 (QA Race B) · changed 77 → 88 · removed 88 · put back 88. Not committed; Dad's app needs migration 0007 before this code ships there. |
+| 2026-12-07 | improvements session | Release | Owner said push and deploy everything. IMP-005 merged to `main` as 7848aad via PR #2 (commit 4222f15). Test app 3a7d4b35; Dad's app 1ca01121 with migration 0007 applied to production. Read-only checks on both: home 200, same bundle (index-DIa4t42K.js) with Undo/Edit strings, new routes answer 401/415 without a session. Did not sign in to Dad's app. |
+| 2026-12-07 | improvements session | Batches 1–4 | Owner asked to build batches 1–4. Built on branch `improvements-batches-1-4`: IMP-008, 007, 006 (subagent), 022, 023, 012, 024 retry (subagent), 050, 019, 056, 063, 027 (measured: text ≥ 18px everywhere at 390 px; only the Today "Turn them on" link was under 48px), 048, part of 049. Migrations 0008 (alert outcome) and 0009 (value range). Gate: 297 unit/API, 21 e2e (`PW_CHANNEL=chrome`). Not done: combined same-time alerts (IMP-024 second half); All activity shows a time change as undo + new mark (the day log folds it into one line); IMP-049 real-device checks. |

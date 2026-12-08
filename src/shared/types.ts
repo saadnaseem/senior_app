@@ -32,6 +32,8 @@ export interface ScheduleItem {
   doseText: string | null;
   usualBy: string | null;
   unit: string | null;
+  /** 012 FR-1112. */
+  range: [number | null, number | null] | null;
   times: string[];
   /** Set when the latest change starts later than now (FR-110 "Start tomorrow"). */
   startsAt: string | null;
@@ -58,6 +60,8 @@ export interface TodayBody {
   timeZone: string;
   now: string;
   doses: Dose[];
+  /** 003 FR-217: yesterday's doses still inside the 2-hour alert window. */
+  yesterday?: { date: string; doses: Dose[] } | null;
   band: Band;
   bp: Measurement[];
   urine: Measurement[];

@@ -1,9 +1,10 @@
 import { Hono } from 'hono';
 import { optionalText } from '../../shared/schedule';
-import { doseBody } from '../../shared/schemas';
+import { doseBody, doseTimeBody } from '../../shared/schemas';
 import { band } from '../../shared/today';
 import type { TodayBody } from '../../shared/types';
-import { careDate, localToUtc } from '../../shared/tz';
+import { HORIZON_MS } from '../../shared/alerts';
+import { addDays, careDate, localToUtc } from '../../shared/tz';
 import { now, nowIso } from '../lib/clock';
 import { isUniqueViolation } from '../lib/db';
 import { notify } from '../lib/hub';
@@ -25,10 +26,14 @@ today.get('/today', async (c) => {
   const circle = c.get('circle');
   const t = now().getTime();
   const date = careDate(t, circle.time_zone);
-  const [doses, readings] = await Promise.all([
+  const [doses, readings, before] = await Promise.all([
     dosesFor(c.env.DB, circle, date, t),
     dayMeasurements(c.env.DB, circle, date, t),
+    dosesFor(c.env.DB, circle, addDays(date, -1), t),
   ]);
+  // FR-217: yesterday's doses still inside the alert window stay on Today (marked or not, so a
+  // tap there shows its result), because their alerts are still going out.
+  const lateOnes = before.filter((d) => t - Date.parse(d.at) <= HORIZON_MS);
   const since = new Date(t - 2 * 86_400_000).toISOString();
   const [snoozes, mutes] = await Promise.all([
     snoozesSince(c.env.DB, circle.id, since),
@@ -39,7 +44,7 @@ today.get('/today', async (c) => {
       .all<{ item_id: string; scheduled_at: string }>(),
   ]);
   const muted = new Set(mutes.results.map((m) => `${m.item_id}|${m.scheduled_at}`));
-  for (const d of doses) {
+  for (const d of [...lateOnes, ...doses]) {
     const k = `${d.itemId}|${d.at}`;
     const s = snoozes.get(k);
     d.snooze = s && Date.parse(s.until) > t && !d.record ? s : null;
@@ -56,7 +61,8 @@ today.get('/today', async (c) => {
     timeZone: circle.time_zone,
     now: new Date(t).toISOString(),
     doses,
-    band: band(doses),
+    yesterday: lateOnes.length ? { date: addDays(date, -1), doses: lateOnes } : null,
+    band: band([...lateOnes, ...doses]),
   };
   return c.json(body);
 });
@@ -145,5 +151,75 @@ today.post('/doses/:id/undo', async (c) => {
   if (!res!.meta.changes) throw new AppError('record_gone');
   await notify(c.env, circle.id);
   const { dose } = await findDose(c.env.DB, circle, rec.item_id, rec.scheduled_at, t);
+  return c.json(dose);
+});
+
+// FR-216: change the time of a given dose in one step.
+today.post('/doses/:id/time', async (c) => {
+  const circle = c.get('circle');
+  const me = c.get('member');
+  const body = await readBody(c, doseTimeBody);
+  const t = now().getTime();
+  const db = c.env.DB;
+  const rec = await db
+    .prepare(
+      `SELECT id, item_id, scheduled_at, care_date, status, given_at, undone_at, measurement_id, entry_id
+       FROM dose_record WHERE id = ? AND circle_id = ?`,
+    )
+    .bind(c.req.param('id'), circle.id)
+    .first<{
+      id: string;
+      item_id: string;
+      scheduled_at: string;
+      care_date: string;
+      status: 'given' | 'skipped';
+      given_at: string | null;
+      undone_at: string | null;
+      measurement_id: string | null;
+      entry_id: string | null;
+    }>();
+  if (!rec || rec.undone_at) throw new AppError('record_gone');
+  if (rec.status !== 'given') throw new AppError('invalid_input', { fields: ['givenAt'] });
+  checkEditable(rec.care_date, circle, t);
+  const g = Date.parse(body.givenAt);
+  const dayStart = localToUtc(rec.care_date, '00:00', circle.time_zone);
+  if (Number.isNaN(g) || g > t + 60_000 || g < dayStart) {
+    throw new AppError('invalid_input', { fields: ['givenAt'] });
+  }
+  const givenAt = new Date(Math.min(g, t)).toISOString();
+  const ts = nowIso();
+  const [res] = await db.batch([
+    db
+      .prepare(
+        'UPDATE dose_record SET undone_at = ?, undone_by = ? WHERE id = ? AND undone_at IS NULL',
+      )
+      .bind(ts, me.id, rec.id),
+    // Only if the line above undid it now (not a parallel undo from another phone).
+    db
+      .prepare(
+        `INSERT INTO dose_record
+          (id, circle_id, item_id, scheduled_at, care_date, status, given_at, recorded_by, recorded_at, measurement_id, entry_id)
+         SELECT ?, ?, ?, ?, ?, 'given', ?, ?, ?, ?, ?
+         WHERE EXISTS (SELECT 1 FROM dose_record WHERE id = ? AND undone_at = ? AND undone_by = ?)`,
+      )
+      .bind(
+        crypto.randomUUID(),
+        circle.id,
+        rec.item_id,
+        rec.scheduled_at,
+        rec.care_date,
+        givenAt,
+        me.id,
+        ts,
+        rec.measurement_id,
+        rec.entry_id,
+        rec.id,
+        ts,
+        me.id,
+      ),
+  ]);
+  if (!res!.meta.changes) throw new AppError('record_gone');
+  await notify(c.env, circle.id);
+  const { dose } = await findDose(db, circle, rec.item_id, rec.scheduled_at, t);
   return c.json(dose);
 });

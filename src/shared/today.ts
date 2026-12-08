@@ -31,6 +31,8 @@ export interface Dose {
   usualBy: string | null;
   /** 012: custom items with a unit ask for a number when marked. */
   unit?: string | null;
+  /** 012 FR-1112. */
+  range?: [number | null, number | null] | null;
   hhmm: string;
   at: string; // scheduled instant, UTC ISO
   state: DoseState;
@@ -114,4 +116,31 @@ export function band(doses: Dose[]): Band {
     headline: next ? 'All done so far today' : 'All done for today',
     detail,
   };
+}
+
+/** 003 FR-218: how early or late counts as "check first". */
+export const EARLY_CONFIRM_MIN = 15;
+export const LATE_CONFIRM_MIN = 60;
+
+/**
+ * FR-218 (improvements IMP-012): marking a dose this far from its time asks first.
+ * Null when it is close enough to just mark.
+ */
+export function markTiming(
+  at: number,
+  now: number,
+): { kind: 'early' | 'late'; minutes: number } | null {
+  const diff = Math.round((now - at) / 60_000);
+  if (diff <= -EARLY_CONFIRM_MIN) return { kind: 'early', minutes: -diff };
+  if (diff >= LATE_CONFIRM_MIN) return { kind: 'late', minutes: diff };
+  return null;
+}
+
+/** "20 minutes", "1 hour 5 minutes", "3 hours". */
+export function durationText(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  const part = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  if (!h) return part(m, 'minute');
+  return m ? `${part(h, 'hour')} ${part(m, 'minute')}` : part(h, 'hour');
 }

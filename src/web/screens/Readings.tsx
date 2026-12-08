@@ -249,7 +249,12 @@ export function ValueSheet({
   onSaved,
 }: {
   title: string;
-  item: { itemId: string; name: string; unit: string | null };
+  item: {
+    itemId: string;
+    name: string;
+    unit: string | null;
+    range?: [number | null, number | null] | null;
+  };
   zone: string;
   date: string;
   now: number;
@@ -280,7 +285,7 @@ export function ValueSheet({
           e.preventDefault();
           setError(null);
           const n = unit ? parsed() : null;
-          const p = valueProblem(n, unit);
+          const p = valueProblem(n, unit, item.range ?? null);
           setProblem(p);
           if (p) return;
           if ([...note.trim()].length > NOTE_MAX)

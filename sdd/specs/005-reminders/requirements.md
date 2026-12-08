@@ -22,6 +22,8 @@ JTBD 3; D-014 (30 min grace), D-015 (Given / Skip / Snooze / End). Roadmap Phase
 | FR-406 | WHEN a member taps Snooze 10 min on a ringing (due or overdue, unmarked) dose, THE system SHALL pause its alerts for everyone for 10 minutes, show "Snoozed by {name} until {time}" on every phone, and send one "still not marked ({name} snoozed it)" alert when the snooze ends. Snooze SHALL be refused before the time (`not_ringing`) and on a marked dose (`dose_closed`). | must |
 | FR-407 | WHEN a member taps End alarm, THE system SHALL stop push alerts for that dose on that member's phones only; the dose stays open, other members and the Telegram group still get alerts, and the row shows "Alarm off on this phone". | must |
 | FR-408 | Due rows SHALL offer Given, Skip, Snooze 10 min and End alarm; Snooze and End appear only while the dose is ringing. | must |
+| FR-409 | IF a stage's delivery fails on a channel (the Telegram group or one phone), THE system SHALL resend that stage at the next sweeps to the failed channels only, up to 3 attempts in all within 10 minutes of the first, and only while the dose is open, not snoozed and no later stage has gone out. A channel that received the stage SHALL never be sent it again (IMP-024). | must |
+| FR-410 | THE system SHALL record each stage's delivery outcome (delivered time, attempts, channels still owed, last error) next to its claim, so a failed alert is visible rather than silently counted as sent. | should |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |
@@ -38,7 +40,7 @@ GET  /api/today          doses[] + snooze?:{until, by} | null, muted?: boolean
 ```
 | Entity | Fields |
 |---|---|
-| alert_sent | (item_id, scheduled_at, key) primary key, sent_at — key `s0`…`s7` per stage, `z<until>` for a snooze end |
+| alert_sent | (item_id, scheduled_at, key) primary key, sent_at — key `s0`…`s7` per stage, `z<until>` for a snooze end; attempts, delivered_at, pending (JSON list of channels still owed: `telegram`, `push:<subscription id>`), last_error (0008, FR-409/FR-410) |
 | dose_snooze | id, circle_id, item_id, scheduled_at, until, snoozed_by, created_at (latest wins) |
 | alert_mute | (member_id, item_id, scheduled_at), created_at |
 
@@ -50,6 +52,9 @@ GET  /api/today          doses[] + snooze?:{until, by} | null, muted?: boolean
 | Two people snooze | the later snooze wins | FR-406 |
 | End, then someone else snoozes | snooze still applies to everyone; End stays for that member | FR-406, FR-407 |
 | Dose undone after Given | alerts resume at the next stage still ahead | FR-404 |
+| Telegram down at 08:00, back at 08:01 | the 08:00 reminder reaches the group at 08:01, phones are not sent it twice | FR-409 |
+| Telegram down for 10 min | 3 attempts, then the stage is given up; the +30 stage still comes | FR-409 |
+| Sweep dies between claim and delivery | the stage is not resent (outcome unknown, a duplicate is avoided) | FR-405, FR-409 |
 
 ## 7. Out of scope
-Per-item alert settings, quiet hours, alerts for readings out of range (roadmap "not now").
+Combining several doses due at the same time into one alert per channel (IMP-024 second half: needs one push per dose for Snooze/End and per-dose mutes; left for later). Per-item alert settings, quiet hours, alerts for readings out of range (roadmap "not now").

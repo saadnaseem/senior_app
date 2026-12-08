@@ -6,7 +6,7 @@ import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { PinInput } from '../components/PinInput';
-import { Heading, Screen } from '../components/Screen';
+import { Heading, Loading, Screen } from '../components/Screen';
 import { ChevronIcon } from '../components/icons';
 import { clockTime } from '../format';
 import { navigate, useTitle } from '../router';
@@ -36,7 +36,12 @@ export function Join({ token, onJoined }: { token: string; onJoined: () => Promi
       });
   }, [token]);
 
-  if (step.kind === 'loading') return <Screen>{null}</Screen>;
+  if (step.kind === 'loading')
+    return (
+      <Screen>
+        <Loading show />
+      </Screen>
+    );
   if (step.kind === 'invalid') return <NoAccess linkInvalid />;
   if (step.kind === 'pin')
     return (
@@ -103,6 +108,8 @@ function PinStep({
       setError('The PIN is 6 digits.');
       return;
     }
+    // 001 FR-027: a new try clears the old message, so the server's answer is always the one shown.
+    setError(null);
     setPending(true);
     try {
       onOk(

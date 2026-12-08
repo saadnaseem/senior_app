@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { REASON_MAX, band, doseState, type Band, type Dose } from '../../shared/today';
+import {
+  REASON_MAX,
+  band,
+  doseState,
+  durationText,
+  markTiming,
+  type Band,
+  type Dose,
+} from '../../shared/today';
 import {
   careDate,
   formatHHMM,
@@ -14,7 +22,7 @@ import { ApiFailure, api, failedMessage, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
-import { Screen } from '../components/Screen';
+import { Loading, Screen } from '../components/Screen';
 import { Sheet } from '../components/Sheet';
 import { AlertIcon, CheckIcon, ClockIcon } from '../components/icons';
 import { useLive } from '../live';
@@ -40,9 +48,20 @@ export function Today() {
   const [sheet, setSheet] = useState<
     | { kind: 'skip'; dose: Dose }
     | { kind: 'time'; dose: Dose }
+    | { kind: 'confirm'; dose: Dose }
+    | { kind: 'given-at'; dose: Dose }
     | { kind: 'bp'; dose?: Dose }
     | { kind: 'urine' }
-    | { kind: 'value'; item: { itemId: string; name: string; unit: string | null }; dose?: Dose }
+    | {
+        kind: 'value';
+        item: {
+          itemId: string;
+          name: string;
+          unit: string | null;
+          range?: [number | null, number | null] | null;
+        };
+        dose?: Dose;
+      }
     | null
   >(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -93,16 +112,20 @@ export function Today() {
 
   const now = Date.now() + offset;
   void tick;
-  const doses = (data?.doses ?? []).map((d) => ({
-    ...d,
-    state: doseState(Date.parse(d.at), d.record, now),
-  }));
-  const status = data ? band(doses) : null;
+  const key = (d: Dose) => `${d.itemId}|${d.at}`;
+  const live = (list: Dose[]) =>
+    list.map((d) => ({ ...d, state: doseState(Date.parse(d.at), d.record, now) }));
+  const doses = live(data?.doses ?? []);
+  // FR-217: still open from yesterday (inside the alert window), counted in the band.
+  const lateDoses = live(data?.yesterday?.doses ?? []);
+  const lateKeys = new Set(lateDoses.map(key));
+  const status = data ? band([...lateDoses, ...doses]) : null;
+  const dateOf = (d: Dose) =>
+    lateKeys.has(key(d)) && data?.yesterday ? data.yesterday.date : data!.date;
   const zone = data?.timeZone ?? me.circle.timeZone;
   const mine = phoneZone();
   const showMine = zonesDiffer(zone, mine, now);
   const dad = me.circle.recipientName;
-  const key = (d: Dose) => `${d.itemId}|${d.at}`;
 
   async function record(dose: Dose, status: 'given' | 'skipped', extra: object = {}) {
     setBusy(key(dose));
@@ -162,13 +185,8 @@ export function Today() {
     setBusy(key(dose));
     setError(null);
     try {
-      await api('POST', `/api/doses/${dose.record.id}/undo`);
-      await api('POST', '/api/doses', {
-        itemId: dose.itemId,
-        at: dose.at,
-        status: 'given',
-        givenAt,
-      });
+      // FR-216: one step on the server, so a failure leaves the dose as it was.
+      await api('POST', `/api/doses/${dose.record.id}/time`, { givenAt });
       setSheet(null);
     } catch (err) {
       setError(messageOf(err));
@@ -177,6 +195,43 @@ export function Today() {
       setBusy(null);
     }
   }
+
+  const row = (d: (typeof doses)[number]) => (
+    <li key={key(d)} className="border-b border-line px-5 py-3">
+      <DoseRow
+        dose={d}
+        zone={zone}
+        mine={showMine ? viewerTime(dateOf(d), d.hhmm, zone, mine) : null}
+        busy={busy === key(d)}
+        now={now}
+        onSnooze={() => void alarm(d, 'snooze')}
+        onEnd={() => void alarm(d, 'end')}
+        onGiven={() =>
+          // FR-218: well early or late asks first.
+          markTiming(Date.parse(d.at), now)
+            ? setSheet({ kind: 'confirm', dose: d })
+            : void record(d, 'given')
+        }
+        onReading={() =>
+          d.kind === 'custom'
+            ? setSheet({
+                kind: 'value',
+                item: {
+                  itemId: d.itemId,
+                  name: d.name,
+                  unit: d.unit ?? null,
+                  range: d.range,
+                },
+                dose: d,
+              })
+            : setSheet({ kind: 'bp', dose: d })
+        }
+        onSkip={() => setSheet({ kind: 'skip', dose: d })}
+        onUndo={() => void undo(d)}
+        onChangeTime={() => setSheet({ kind: 'time', dose: d })}
+      />
+    </li>
+  );
 
   return (
     <Screen tabs="today">
@@ -187,13 +242,15 @@ export function Today() {
       </header>
       {loadError && <Message tone="error">{loadError}</Message>}
       {error && <Message tone="error">{error}</Message>}
+      <Loading show={!data} error={loadError} onRetry={() => void load()} />
       {notice && <Message tone="success">{notice}</Message>}
       {alertsOff && (
         <Message>
           Alerts are off on this phone.{' '}
+          {/* IMP-027: a 48px tap target like every other control (DESIGN.md). */}
           <a
             href="/alerts"
-            className="font-bold text-link underline"
+            className="inline-flex min-h-12 items-center font-bold text-link underline"
             onClick={(e) => {
               e.preventDefault();
               navigate('/alerts');
@@ -217,34 +274,21 @@ export function Today() {
         </section>
       )}
 
+      {lateDoses.length > 0 && (
+        <section className="mt-6" aria-labelledby="late-h">
+          <h2 id="late-h" className="text-title font-bold">
+            Still open from yesterday
+          </h2>
+          <p className="mt-1 text-muted">Marking these records them on yesterday's chart.</p>
+          <ul className="-mx-5 mt-2 border-t border-line" aria-label="Doses from yesterday">
+            {lateDoses.map(row)}
+          </ul>
+        </section>
+      )}
+
       {doses.length > 0 && (
         <ul className="-mx-5 mt-4 border-t border-line" aria-label="Today's doses">
-          {doses.map((d) => (
-            <li key={key(d)} className="border-b border-line px-5 py-3">
-              <DoseRow
-                dose={d}
-                zone={zone}
-                mine={showMine ? viewerTime(data!.date, d.hhmm, zone, mine) : null}
-                busy={busy === key(d)}
-                now={now}
-                onSnooze={() => void alarm(d, 'snooze')}
-                onEnd={() => void alarm(d, 'end')}
-                onGiven={() => void record(d, 'given')}
-                onReading={() =>
-                  d.kind === 'custom'
-                    ? setSheet({
-                        kind: 'value',
-                        item: { itemId: d.itemId, name: d.name, unit: d.unit ?? null },
-                        dose: d,
-                      })
-                    : setSheet({ kind: 'bp', dose: d })
-                }
-                onSkip={() => setSheet({ kind: 'skip', dose: d })}
-                onUndo={() => void undo(d)}
-                onChangeTime={() => setSheet({ kind: 'time', dose: d })}
-              />
-            </li>
-          ))}
+          {doses.map(row)}
         </ul>
       )}
 
@@ -274,9 +318,13 @@ export function Today() {
           }
           item={sheet.item}
           zone={zone}
-          date={data!.date}
+          date={sheet.dose ? dateOf(sheet.dose) : data!.date}
           now={now}
-          dose={sheet.dose ? { itemId: sheet.dose.itemId, at: sheet.dose.at } : undefined}
+          dose={
+            sheet.dose
+              ? { itemId: sheet.dose.itemId, at: sheet.dose.at, hhmm: sheet.dose.hhmm }
+              : undefined
+          }
           onClose={() => setSheet(null)}
           onSaved={async () => {
             setSheet(null);
@@ -289,9 +337,13 @@ export function Today() {
         <BpSheet
           title={sheet.dose ? `${sheet.dose.name} ${formatHHMM(sheet.dose.hhmm)}` : 'Add a reading'}
           zone={zone}
-          date={data!.date}
+          date={sheet.dose ? dateOf(sheet.dose) : data!.date}
           now={now}
-          dose={sheet.dose ? { itemId: sheet.dose.itemId, at: sheet.dose.at } : undefined}
+          dose={
+            sheet.dose
+              ? { itemId: sheet.dose.itemId, at: sheet.dose.at, hhmm: sheet.dose.hhmm }
+              : undefined
+          }
           onClose={() => setSheet(null)}
           onSaved={async () => {
             setSheet(null);
@@ -311,6 +363,28 @@ export function Today() {
           }}
         />
       )}
+      {sheet?.kind === 'confirm' && (
+        <ConfirmGivenSheet
+          dose={sheet.dose}
+          now={now}
+          pending={busy === key(sheet.dose)}
+          onClose={() => setSheet(null)}
+          onGiven={() => void record(sheet.dose, 'given')}
+          onPickTime={() => setSheet({ kind: 'given-at', dose: sheet.dose })}
+        />
+      )}
+      {sheet?.kind === 'given-at' && (
+        <TimeSheet
+          dad={dad}
+          dose={sheet.dose}
+          zone={zone}
+          date={dateOf(sheet.dose)}
+          now={now}
+          pending={busy === key(sheet.dose)}
+          onClose={() => setSheet(null)}
+          onSave={(iso) => void record(sheet.dose, 'given', { givenAt: iso })}
+        />
+      )}
       {sheet?.kind === 'skip' && (
         <SkipSheet
           dose={sheet.dose}
@@ -324,7 +398,7 @@ export function Today() {
           dad={dad}
           dose={sheet.dose}
           zone={zone}
-          date={data!.date}
+          date={dateOf(sheet.dose)}
           now={now}
           pending={busy === key(sheet.dose)}
           onClose={() => setSheet(null)}
@@ -564,6 +638,54 @@ function DoseRow({
         )}
       </div>
     </div>
+  );
+}
+
+/** 003 FR-218: a dose marked well before or after its time. */
+export function ConfirmGivenSheet({
+  dose,
+  now,
+  pending,
+  onClose,
+  onGiven,
+  onPickTime,
+}: {
+  dose: Dose;
+  now: number;
+  pending: boolean;
+  onClose: () => void;
+  onGiven: () => void;
+  onPickTime: () => void;
+}) {
+  const t = markTiming(Date.parse(dose.at), now);
+  const what = `${dose.name} ${formatHHMM(dose.hhmm)}`;
+  const early = t?.kind === 'early';
+  return (
+    <Sheet
+      title={
+        early
+          ? `${what} is not due for ${durationText(t!.minutes)}`
+          : `${what} was due ${durationText(t?.minutes ?? 0)} ago`
+      }
+      onClose={onClose}
+    >
+      <p className="mt-2">
+        {early
+          ? 'Check this is the right dose before you mark it given now.'
+          : 'If it was given earlier, pick the time it was given so the chart is right.'}
+      </p>
+      <Button className="mt-6" onClick={onGiven} pendingLabel={pending && 'Saving…'}>
+        {early ? 'Yes, given now' : 'Given just now'}
+      </Button>
+      {!early && (
+        <Button variant="ghost" className="mt-3" onClick={onPickTime}>
+          Pick the time it was given
+        </Button>
+      )}
+      <Button variant="ghost" className="mt-3" onClick={onClose}>
+        Cancel
+      </Button>
+    </Sheet>
   );
 }
 

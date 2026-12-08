@@ -8,7 +8,18 @@ export const SNOOZE_MIN = 10;
 /** How far back the sweep looks for open doses. */
 export const HORIZON_MS = (STAGES[STAGES.length - 1]! + 5) * MIN;
 
+/** FR-409: a stage whose delivery failed is retried, at most this many attempts in all ... */
+export const RETRY_ATTEMPTS = 3;
+/** ... and only within this long of the first attempt. */
+export const RETRY_MS = 10 * MIN;
+
 export type AlertKind = 'reminder' | 'overdue' | 'still' | 'snooze-over';
+
+/** The kind of alert an alert_sent claim key stands for (FR-409 resends the same words). */
+export function kindOfKey(key: string): AlertKind {
+  if (key.startsWith('z')) return 'snooze-over';
+  return key === 's0' ? 'reminder' : key === 's1' ? 'overdue' : 'still';
+}
 
 export interface AlertDecision {
   /** Keys to mark as sent; the first one decides whether this sweep sends. */

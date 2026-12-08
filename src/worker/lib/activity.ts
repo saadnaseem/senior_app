@@ -1,0 +1,243 @@
+// 008-history FR-711 (IMP-006): every care day's log as one feed, newest first.
+import { ACTIVITY_PAGE, activityCursor, type ActivityEntry } from '../../shared/history';
+import { entryText, reading } from '../../shared/measurements';
+import { dosesOn, versionAt } from '../../shared/schedule';
+import { careDate, utcToLocal } from '../../shared/tz';
+import { startDate } from './history';
+import { loadItems } from './today';
+
+type CircleLike = { id: string; time_zone: string; created_at: string };
+type Cursor = { at: string; key: string };
+
+const PREFIXES = ['dg', 'du', 'ma', 'mr', 'ca', 'cr'] as const;
+const CURSOR_RE = new RegExp(
+  `^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z)~((?:${PREFIXES.join('|')}):[\\w-]+)$`,
+);
+
+/** A cursor made by `activityCursor`, or null if `before` is not one. */
+export function parseActivityCursor(before: string): Cursor | null {
+  const m = before.match(CURSOR_RE);
+  return m && !Number.isNaN(Date.parse(m[1]!)) ? { at: m[1]!, key: m[2]! } : null;
+}
+
+type Row = { id: string; care_date: string; at: string; by_name: string | null };
+
+type DoseRow = Row & {
+  item_id: string;
+  scheduled_at: string;
+  status: 'given' | 'skipped';
+  reason: string | null;
+  given_at: string | null;
+  systolic: number | null;
+  diastolic: number | null;
+  pulse: number | null;
+  entry_id: string | null;
+  e_value: number | null;
+  e_unit: string | null;
+};
+
+type Values = {
+  systolic: number | null;
+  diastolic: number | null;
+  pulse: number | null;
+  volume_ml: number | null;
+};
+
+type MeasureRow = Row &
+  Values & {
+    kind: 'bp' | 'urine';
+    taken_at: string;
+    replace_kind: 'edit' | 'undo' | null;
+    p_id: string | null;
+    p_systolic: number | null;
+    p_diastolic: number | null;
+    p_pulse: number | null;
+    p_volume_ml: number | null;
+  };
+
+type EntryRow = Row & {
+  item_id: string;
+  value: number | null;
+  unit: string | null;
+  note: string | null;
+  taken_at: string;
+  replace_kind: 'edit' | 'undo' | null;
+  p_id: string | null;
+  p_value: number | null;
+  p_note: string | null;
+  p_taken_at: string | null;
+};
+
+/** Rows whose line comes after the cursor, in (time DESC, key DESC) order; key = prefix:id. */
+const after = (ts: string, prefix: string, alias: string) =>
+  `${alias}.circle_id = ? AND ${alias}.care_date >= ? AND ${ts} IS NOT NULL
+   AND (${ts} < ? OR (${ts} = ? AND ('${prefix}:' || ${alias}.id) < ?))
+   ORDER BY ${ts} DESC, ${alias}.id DESC LIMIT ?`;
+
+/** 004 FR-313: an Edit's removal is folded into its "changed" line. */
+const notEdited = (table: string, alias: string) =>
+  `NOT EXISTS (SELECT 1 FROM ${table} y WHERE y.replaces = ${alias}.id AND y.replace_kind = 'edit')`;
+
+const doseSql = (ts: string, who: string, prefix: string) =>
+  `SELECT r.id, r.care_date, ${ts} AS at, m.name AS by_name, r.item_id, r.scheduled_at, r.status,
+          r.reason, r.given_at, x.systolic, x.diastolic, x.pulse,
+          r.entry_id, e.value AS e_value, e.unit AS e_unit
+   FROM dose_record r LEFT JOIN member m ON m.id = ${who}
+   LEFT JOIN measurement x ON x.id = r.measurement_id
+   LEFT JOIN custom_entry e ON e.id = r.entry_id
+   WHERE ${after(ts, prefix, 'r')}`;
+
+const measureSql = (ts: string, who: string, prefix: string, removed: boolean) =>
+  `SELECT x.id, x.care_date, ${ts} AS at, m.name AS by_name, x.kind, x.systolic, x.diastolic,
+          x.pulse, x.volume_ml, x.taken_at, x.replace_kind, p.id AS p_id,
+          p.systolic AS p_systolic, p.diastolic AS p_diastolic, p.pulse AS p_pulse,
+          p.volume_ml AS p_volume_ml
+   FROM measurement x LEFT JOIN member m ON m.id = ${who}
+   LEFT JOIN measurement p ON p.id = x.replaces AND x.replace_kind = 'edit'
+   WHERE ${removed ? `${notEdited('measurement', 'x')} AND ` : ''}${after(ts, prefix, 'x')}`;
+
+// 012: entries that completed a dose show on the dose's line instead (as dayLog).
+const entrySql = (ts: string, who: string, prefix: string, removed: boolean) =>
+  `SELECT e.id, e.care_date, ${ts} AS at, m.name AS by_name, e.item_id, e.value, e.unit, e.note,
+          e.taken_at, e.replace_kind, p.id AS p_id, p.value AS p_value, p.note AS p_note,
+          p.taken_at AS p_taken_at
+   FROM custom_entry e LEFT JOIN member m ON m.id = ${who}
+   LEFT JOIN custom_entry p ON p.id = e.replaces AND e.replace_kind = 'edit'
+   WHERE NOT EXISTS (SELECT 1 FROM dose_record r WHERE r.entry_id = e.id)
+     AND ${removed ? `${notEdited('custom_entry', 'e')} AND ` : ''}${after(ts, prefix, 'e')}`;
+
+const addAction = (k: 'edit' | 'undo' | null) =>
+  k === 'edit' ? ('changed' as const) : k === 'undo' ? ('restored' as const) : ('added' as const);
+
+const measureValue = (kind: 'bp' | 'urine', v: Values) =>
+  kind === 'urine' ? `${v.volume_ml} mL` : reading(v);
+
+/**
+ * FR-711, NFR-703: one page of every care day's log, newest first by when it was done.
+ * Each kind of line (dose marked / undone, reading added / removed, entry added / removed) is one
+ * query ordered by its own time, cut at the cursor and LIMITed, so a page is 7 queries (items + 6)
+ * however many days the chart has: the newest `limit` lines overall are among the newest `limit`
+ * of each kind.
+ */
+export async function activity(
+  db: D1Database,
+  circle: CircleLike,
+  cursor: Cursor | null,
+  limit = ACTIVITY_PAGE,
+): Promise<{ entries: ActivityEntry[]; more: boolean; next?: string }> {
+  const zone = circle.time_zone;
+  const c = cursor ?? { at: '9999', key: '' };
+  const args = [circle.id, startDate(circle), c.at, c.at, c.key, limit + 1];
+  const all = <T>(sql: string) =>
+    db
+      .prepare(sql)
+      .bind(...args)
+      .all<T>()
+      .then((r) => r.results);
+  const [items, given, undone, added, removed, eAdded, eRemoved] = await Promise.all([
+    loadItems(db, circle.id),
+    all<DoseRow>(doseSql('r.recorded_at', 'r.recorded_by', 'dg')),
+    all<DoseRow>(doseSql('r.undone_at', 'r.undone_by', 'du')),
+    all<MeasureRow>(measureSql('x.recorded_at', 'x.recorded_by', 'ma', false)),
+    all<MeasureRow>(measureSql('x.removed_at', 'x.removed_by', 'mr', true)),
+    all<EntryRow>(entrySql('e.recorded_at', 'e.recorded_by', 'ca', false)),
+    all<EntryRow>(entrySql('e.removed_at', 'e.removed_by', 'cr', true)),
+  ]);
+  const versionsOf = (id: string) => items.find((i) => i.id === id)?.versions ?? [];
+
+  // Dose name and time as scheduled on its care day (as dayLog): one schedule pass per day shown.
+  const doseRows = [...given, ...undone];
+  const logged = new Set(doseRows.map((r) => `${r.item_id}|${Date.parse(r.scheduled_at)}`));
+  const labels = new Map<string, { name: string; hhmm: string }>();
+  for (const date of new Set(doseRows.map((r) => r.care_date))) {
+    for (const item of items) {
+      for (const d of dosesOn(item.versions, date, zone, (at) => logged.has(`${item.id}|${at}`))) {
+        labels.set(`${item.id}|${d.at}`, { name: d.version.name, hhmm: d.hhmm });
+      }
+    }
+  }
+
+  const base = (r: Row, prefix: string) => ({
+    at: r.at,
+    by: r.by_name ?? '',
+    // FR-705: done after its care day ended.
+    late: careDate(r.at, zone) > r.care_date,
+    date: r.care_date,
+    key: `${prefix}:${r.id}`,
+  });
+  const doseLine = (r: DoseRow, action: 'given' | 'skipped' | 'undone', prefix: string) => ({
+    kind: 'dose' as const,
+    ...(labels.get(`${r.item_id}|${Date.parse(r.scheduled_at)}`) ?? {
+      name: versionsOf(r.item_id).at(-1)?.name ?? 'Dose',
+      hhmm: utcToLocal(r.scheduled_at, zone).hhmm,
+    }),
+    action,
+    givenAt: r.given_at,
+    reason: r.reason,
+    reading: r.systolic !== null ? reading(r) : r.entry_id ? entryText(r.e_value, r.e_unit) : null,
+    ...base(r, prefix),
+  });
+  const entryValue = (
+    itemId: string,
+    value: number | null,
+    unit: string | null,
+    note: string | null,
+    takenAt: string,
+  ) => {
+    const versions = versionsOf(itemId);
+    const name = (versionAt(versions, Date.parse(takenAt)) ?? versions.at(-1))?.name ?? 'Entry';
+    return `${name}: ${entryText(value, unit)}${note ? ` (“${note}”)` : ''}`;
+  };
+
+  const lines: ActivityEntry[] = [
+    ...given.map((r) => doseLine(r, r.status, 'dg')),
+    ...undone.map((r) => doseLine(r, 'undone', 'du')),
+    ...added.map((r) => ({
+      kind: r.kind,
+      value: measureValue(r.kind, r),
+      takenAt: r.taken_at,
+      action: addAction(r.replace_kind),
+      ...(r.replace_kind === 'edit' && r.p_id
+        ? {
+            was: measureValue(r.kind, {
+              systolic: r.p_systolic,
+              diastolic: r.p_diastolic,
+              pulse: r.p_pulse,
+              volume_ml: r.p_volume_ml,
+            }),
+          }
+        : {}),
+      ...base(r, 'ma'),
+    })),
+    ...removed.map((r) => ({
+      kind: r.kind,
+      value: measureValue(r.kind, r),
+      takenAt: r.taken_at,
+      action: 'removed' as const,
+      ...base(r, 'mr'),
+    })),
+    ...eAdded.map((r) => ({
+      kind: 'custom' as const,
+      value: entryValue(r.item_id, r.value, r.unit, r.note, r.taken_at),
+      takenAt: r.taken_at,
+      action: addAction(r.replace_kind),
+      ...(r.replace_kind === 'edit' && r.p_id
+        ? { was: entryValue(r.item_id, r.p_value, r.unit, r.p_note, r.p_taken_at ?? r.taken_at) }
+        : {}),
+      ...base(r, 'ca'),
+    })),
+    ...eRemoved.map((r) => ({
+      kind: 'custom' as const,
+      value: entryValue(r.item_id, r.value, r.unit, r.note, r.taken_at),
+      takenAt: r.taken_at,
+      action: 'removed' as const,
+      ...base(r, 'cr'),
+    })),
+  ];
+  // The SQL's order: time, then key, both descending (plain code-unit comparison, as SQLite).
+  const cmp = (a: string, b: string) => (a === b ? 0 : a < b ? 1 : -1);
+  lines.sort((a, b) => cmp(a.at, b.at) || cmp(a.key, b.key));
+  const entries = lines.slice(0, limit);
+  const more = lines.length > limit;
+  return { entries, more, ...(more ? { next: activityCursor(entries.at(-1)!) } : {}) };
+}

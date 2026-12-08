@@ -3,7 +3,7 @@ import type { DaySummary, HistoryBody } from '../../shared/history';
 import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
-import { Heading, Screen } from '../components/Screen';
+import { Heading, Loading, Screen } from '../components/Screen';
 import { AlertIcon, CheckIcon } from '../components/icons';
 import { shortDate } from '../format';
 import { useLive } from '../live';
@@ -61,6 +61,15 @@ export function History() {
         History
       </Heading>
       <div className="mt-4 grid grid-cols-2 gap-3">
+        {/* FR-712 */}
+        <Button
+          small
+          variant="ghost"
+          className="col-span-2"
+          onClick={() => navigate('/history/activity')}
+        >
+          All activity
+        </Button>
         <Button small variant="ghost" onClick={() => navigate('/trends')}>
           See trends
         </Button>
@@ -72,6 +81,7 @@ export function History() {
         </Button>
       </div>
       {error && <Message tone="error">{error}</Message>}
+      <Loading show={!days} error={error} onRetry={() => void load()} />
       {days && (
         <ul className="-mx-5 mt-4 border-t border-line" aria-label="Care days">
           {days.map((d, i) => (

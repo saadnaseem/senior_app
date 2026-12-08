@@ -52,3 +52,13 @@ describe('CK-125 Other values', () => {
     for (const word of ['high ', 'low ', 'normal', 'abnormal']) expect(text).not.toContain(word);
   });
 });
+
+describe('FR-1112 valueProblem with limits', () => {
+  it('FR-1112: inside, outside and one-sided', () => {
+    expect(valueProblem(120, 'mg/dL', [20, 600])).toBeNull();
+    expect(valueProblem(-5, 'mg/dL', [20, 600])).toBe('Enter 20 to 600 mg/dL.');
+    expect(valueProblem(-1, 'kg', [0, null])).toBe('Enter 0 kg or more.');
+    expect(valueProblem(9, 'kg', [null, 8])).toBe('Enter up to 8 kg.');
+    expect(valueProblem(-5, 'mg/dL')).toBeNull();
+  });
+});

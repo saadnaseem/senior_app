@@ -6,6 +6,8 @@ import { OVERDUE_AFTER_MS, type Dose } from './today';
 /** D-018: today and the 30 days before can be corrected. */
 export const CORRECTION_DAYS = 30;
 export const HISTORY_PAGE = 30;
+/** FR-711: lines per All activity page. */
+export const ACTIVITY_PAGE = 50;
 
 export const editableFrom = (today: string): string => addDays(today, -CORRECTION_DAYS);
 export const isEditable = (date: string, today: string): boolean =>
@@ -60,7 +62,9 @@ interface LogBase {
 export type LogEntry =
   | (LogBase & {
       kind: 'dose';
-      action: 'given' | 'skipped' | 'undone';
+      /** 003 FR-216: 'retimed' is a time change; `wasGivenAt` is the old time. */
+      action: 'given' | 'skipped' | 'undone' | 'retimed';
+      wasGivenAt?: string | null;
       name: string;
       hhmm: string;
       givenAt: string | null;
@@ -96,3 +100,16 @@ export interface HistoryBody {
   editableFrom: string;
   more: boolean;
 }
+
+/** FR-711: a log line with its care day; `key` is unique per line. */
+export type ActivityEntry = LogEntry & { date: string; key: string };
+
+export interface ActivityBody {
+  entries: ActivityEntry[];
+  timeZone: string;
+  more: boolean;
+  /** Pass as `before` for the next page: `<at>~<key>` of the last line. */
+  next?: string;
+}
+
+export const activityCursor = (e: Pick<ActivityEntry, 'at' | 'key'>): string => `${e.at}~${e.key}`;

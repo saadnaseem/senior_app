@@ -74,6 +74,11 @@ const itemFields = {
   doseText: optional(DOSE_TEXT_MAX),
   usualBy: optional(USUAL_BY_MAX),
   unit: optional(UNIT_MAX),
+  // 012 FR-1112.
+  range: z
+    .tuple([z.number().finite().nullable(), z.number().finite().nullable()])
+    .nullable()
+    .optional(),
   times,
 };
 
@@ -115,6 +120,9 @@ export const measurementBody = z.discriminatedUnion('kind', [
     dose: z.object({ itemId: z.string().min(1).max(64), at: z.string().min(1).max(40) }).optional(),
   }),
 ]);
+
+/** 003 FR-216. */
+export const doseTimeBody = z.object({ givenAt: z.string().min(1).max(40) });
 
 export const doseRefBody = z.object({
   itemId: z.string().min(1).max(64),

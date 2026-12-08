@@ -34,3 +34,13 @@
 | CK-33 | a write notifies the hub | tests/api/today.test.ts |
 | CK-35 | e2e: two phones, Given on one appears on the other ≤ 3 s, Skip with reason, Undo, band colours, axe | tests/e2e/today.spec.ts |
 | CK-36 | Today usable ≤ 2 s throttled | tests/e2e/today.spec.ts |
+
+| ID | Check | Verdict | Evidence |
+|---|---|---|---|
+| FR-215 | CK-39 | ✅ | e2e: Today says Loading… while /api/today is held, then the list |
+| FR-216 | CK-37 | ✅ | dose-time.test.ts: one step, one log line, bad times change nothing |
+| FR-217 | CK-38 | ✅ | today-yesterday.test.ts: 23:30 dose on Today at 00:10, counted, marked on yesterday, gone after 2 h |
+| FR-218 | CK-35, unit | ✅ | today.test.ts thresholds; e2e confirm sheet + axe |
+| FR-219 | CK-128 | ✅ | e2e: error clears when the field changes |
+| FR-220 | CK-39 | ✅ | e2e: banner on setOffline(true), gone when back, axe |
+

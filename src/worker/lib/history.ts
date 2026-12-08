@@ -182,6 +182,24 @@ export async function dayLog(
   }
   const late = (at: string) => careDate(at, zone) > date;
   const log: LogEntry[] = [];
+  // 003 FR-216: a time change undoes a given record and adds one at the same instant, by the
+  // same person. Show that pair as one "retimed" line.
+  const slot = (r: { item_id: string; scheduled_at: string }) =>
+    `${r.item_id}|${Date.parse(r.scheduled_at)}`;
+  const retimedFrom = new Map<(typeof recs.results)[number], (typeof recs.results)[number]>();
+  for (const r of recs.results) {
+    if (r.status !== 'given' || !r.undone_at) continue;
+    const n = recs.results.find(
+      (x) =>
+        x !== r &&
+        x.status === 'given' &&
+        slot(x) === slot(r) &&
+        x.recorded_at === r.undone_at &&
+        x.by_name === r.undone_name,
+    );
+    if (n) retimedFrom.set(n, r);
+  }
+  const folded = new Set(retimedFrom.values());
   for (const r of recs.results) {
     const l = label.get(`${r.item_id}|${Date.parse(r.scheduled_at)}`) ?? {
       name: items.find((i) => i.id === r.item_id)?.versions.at(-1)?.name ?? 'Dose',
@@ -195,14 +213,16 @@ export async function dayLog(
       reading:
         r.systolic !== null ? reading(r) : r.entry_id ? entryText(r.e_value, r.e_unit) : null,
     };
+    const was = retimedFrom.get(r);
     log.push({
       ...base,
-      action: r.status,
+      action: was ? 'retimed' : r.status,
+      ...(was ? { wasGivenAt: was.given_at } : {}),
       at: r.recorded_at,
       by: r.by_name,
       late: late(r.recorded_at),
     });
-    if (r.undone_at) {
+    if (r.undone_at && !folded.has(r)) {
       log.push({
         ...base,
         action: 'undone',

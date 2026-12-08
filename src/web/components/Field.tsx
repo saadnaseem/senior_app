@@ -1,4 +1,11 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from 'react';
 
 interface Props extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -6,8 +13,20 @@ interface Props extends InputHTMLAttributes<HTMLInputElement> {
   error?: string | null;
 }
 
-export function Field({ label, hint, error, className = '', ...input }: Props) {
+export function Field({ label, hint, error: given, className = '', onChange, ...input }: Props) {
   const id = useId();
+  // 003 FR-219 (improvements IMP-019): once the person changes the field, its old error goes
+  // away; the next submit shows whatever is still wrong.
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const form = ref.current?.form;
+    if (!form) return;
+    const reset = () => setDismissed(null);
+    form.addEventListener('submit', reset);
+    return () => form.removeEventListener('submit', reset);
+  }, []);
+  const error = given && given !== dismissed ? given : null;
   const hintId = hint ? `${id}-hint` : undefined;
   const errId = error ? `${id}-err` : undefined;
   return (
@@ -21,7 +40,12 @@ export function Field({ label, hint, error, className = '', ...input }: Props) {
         </p>
       )}
       <input
+        ref={ref}
         id={id}
+        onChange={(e) => {
+          if (given) setDismissed(given);
+          onChange?.(e);
+        }}
         aria-invalid={error ? true : undefined}
         aria-describedby={[hintId, errId].filter(Boolean).join(' ') || undefined}
         className={`mt-2 block min-h-14 w-full rounded-xl border-2 border-ink bg-surface px-4 text-button text-ink placeholder:text-muted ${className}`}

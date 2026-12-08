@@ -5,7 +5,7 @@ import type { ScheduleChange } from '../../shared/types';
 import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
-import { Heading, Screen } from '../components/Screen';
+import { Heading, Loading, Screen } from '../components/Screen';
 import { ago } from '../format';
 import { navigate, useTitle } from '../router';
 
@@ -15,6 +15,7 @@ const FIELD_LABEL: Record<FieldChange['field'], string> = {
   usualBy: 'usually done by',
   times: 'times',
   unit: 'unit',
+  range: 'limits',
 };
 
 function show(v: FieldChange['before']): string {
@@ -45,6 +46,7 @@ export function Changes() {
     <Screen tabs="schedule">
       <Heading sub="The latest 50 changes to the schedule, newest first.">Recent changes</Heading>
       {error && <Message tone="error">{error}</Message>}
+      <Loading show={!changes} error={error} />
       {changes && changes.length === 0 && <p className="mt-6 text-muted">No changes yet.</p>}
       {changes && changes.length > 0 && (
         <ul className="-mx-5 mt-4 border-t border-line">
@@ -58,7 +60,12 @@ export function Changes() {
           ))}
         </ul>
       )}
-      <Button variant="ghost" className="mt-6" onClick={() => navigate('/schedule')}>
+      {/* FR-712 (008): doses and readings are in All activity. */}
+      <p className="mt-6 text-muted">Doses given and readings recorded are in All activity.</p>
+      <Button variant="ghost" className="mt-3" onClick={() => navigate('/history/activity')}>
+        See all activity
+      </Button>
+      <Button variant="ghost" className="mt-3" onClick={() => navigate('/schedule')}>
         Back to the schedule
       </Button>
     </Screen>

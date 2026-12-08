@@ -18,3 +18,7 @@
 - [x] tab, list, day view, corrections
 ### TG-84 — Tests [all]
 - [x] unit, API, e2e; update 003/004 tests for the wider window
+### TG-85 — All activity (IMP-006) [satisfies: FR-711, FR-712, NFR-703]
+- [x] `activity()` in lib/activity.ts: per table one query for "recorded" lines and one for undone/removed lines, each `ORDER BY at DESC, id DESC LIMIT 51` after the cursor, merged in the Worker
+- [x] `GET /api/history/activity` (before `/:date`); `logText` moved to web/format.ts; Activity screen at /history/activity; links from History and Recent changes
+- [x] CK-85 API tests, CK-86 e2e

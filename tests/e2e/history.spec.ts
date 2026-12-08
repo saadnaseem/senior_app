@@ -59,6 +59,38 @@ test('CK-84 History tab: today’s summary, the day view with its log, unknown d
   await ctx.close();
 });
 
+test('CK-86 FR-711/FR-712: All activity from History and Recent changes, axe', async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({ storageState: OWNER_STATE });
+  const page = await ctx.newPage();
+  const today = utcToLocal(Date.now(), ZONE).date;
+  const add = await ctx.request.post('/api/measurements', {
+    data: { kind: 'urine', volumeMl: 135 },
+  });
+  expect(add.status()).toBe(201);
+
+  await page.goto('/history');
+  await page.getByRole('button', { name: 'All activity' }).click();
+  await expect(page).toHaveURL(/\/history\/activity$/);
+  await expect(page.getByRole('heading', { name: 'All activity', exact: true })).toBeVisible();
+  const feed = page.getByRole('list', { name: 'All activity' });
+  const line = feed.getByRole('listitem').filter({ hasText: 'Added urine 135 mL' }).first();
+  await expect(line).toBeVisible();
+  await expect(line).toContainText(/Omar · \w{3} \d{1,2} \w{3}, /);
+  await axe(page, 'activity');
+
+  // Each line opens its care day.
+  await line.getByRole('link', { name: /^Open / }).click();
+  await expect(page).toHaveURL(new RegExp(`/history/${today}$`));
+  await expect(page.getByRole('list', { name: 'Log' })).toContainText('Added urine 135 mL');
+
+  await page.goto('/schedule/changes');
+  await page.getByRole('button', { name: 'See all activity' }).click();
+  await expect(page.getByRole('heading', { name: 'All activity', exact: true })).toBeVisible();
+  await ctx.close();
+});
+
 test('CK-94 Trends: ranges, tap to read, table view, axe', async ({ browser }) => {
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
   const page = await ctx.newPage();

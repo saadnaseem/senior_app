@@ -13,7 +13,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "db:migrate": "wrangler d1 migrations apply DB --local",
-    "deploy": "vite build && wrangler d1 migrations apply DB --remote && wrangler deploy"
+    "deploy": "vite build && wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "deploy:test": "vite build && wrangler d1 migrations apply DB --remote --env test && wrangler deploy --env test"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-mono": "^5.3.1",

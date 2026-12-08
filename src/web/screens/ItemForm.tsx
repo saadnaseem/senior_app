@@ -33,6 +33,9 @@ interface Draft {
   doseText: string;
   usualBy: string;
   unit: string;
+  /** 012 FR-1112: as typed. */
+  min: string;
+  max: string;
 }
 
 const fromItem = (i: ScheduleItem): Draft => ({
@@ -42,7 +45,14 @@ const fromItem = (i: ScheduleItem): Draft => ({
   doseText: i.doseText ?? '',
   usualBy: i.usualBy ?? '',
   unit: i.unit ?? '',
+  min: i.range?.[0] === null || !i.range ? '' : String(i.range[0]),
+  max: i.range?.[1] === null || !i.range ? '' : String(i.range[1]),
 });
+
+const numOrNull = (s: string) => (s.trim() === '' ? null : Number(s.trim().replace(',', '.')));
+
+/** FR-1112: the Blood sugar shortcut. */
+const SUGAR = { name: 'Blood sugar', unit: 'mg/dL', min: '20', max: '600' };
 
 const list = (times: string[]) => times.map(formatHHMM).join(times.length === 2 ? ' and ' : ', ');
 
@@ -59,6 +69,8 @@ export function ItemForm({ id }: { id?: string }) {
     doseText: '',
     usualBy: '',
     unit: '',
+    min: '',
+    max: '',
   });
   const [problems, setProblems] = useState<Partial<Record<keyof Draft, string>>>({});
   const [error, setError] = useState<string | null>(null);
@@ -121,6 +133,13 @@ export function ItemForm({ id }: { id?: string }) {
     if ([...draft.doseText.trim()].length > DOSE_TEXT_MAX)
       p.doseText = `Up to ${DOSE_TEXT_MAX} characters.`;
     if ([...draft.unit.trim()].length > UNIT_MAX) p.unit = `Up to ${UNIT_MAX} characters.`;
+    if (draft.kind === 'custom' && draft.unit.trim()) {
+      const lo = numOrNull(draft.min);
+      const hi = numOrNull(draft.max);
+      if (lo !== null && !Number.isFinite(lo)) p.min = 'Enter a number, or leave it empty.';
+      if (hi !== null && !Number.isFinite(hi)) p.max = 'Enter a number, or leave it empty.';
+      else if (lo !== null && hi !== null && lo >= hi) p.max = 'Make this higher than the lowest.';
+    }
     if ([...draft.usualBy.trim()].length > USUAL_BY_MAX)
       p.usualBy = `Up to ${USUAL_BY_MAX} characters.`;
     setProblems(p);
@@ -148,6 +167,10 @@ export function ItemForm({ id }: { id?: string }) {
       doseText: draft.kind === 'custom' ? '' : draft.doseText,
       usualBy: draft.usualBy,
       unit: draft.kind === 'custom' ? draft.unit : '',
+      range:
+        draft.kind === 'custom' && draft.unit.trim()
+          ? [numOrNull(draft.min), numOrNull(draft.max)]
+          : null,
     };
     try {
       if (item)
@@ -227,6 +250,16 @@ export function ItemForm({ id }: { id?: string }) {
             error={problems.name}
           />
 
+          {draft.kind === 'custom' && !item && draft.name !== SUGAR.name && (
+            <Button
+              variant="ghost"
+              className="mt-5"
+              onClick={() => set({ ...SUGAR, times: draft.times })}
+            >
+              Use Blood sugar (mg/dL, 20 to 600)
+            </Button>
+          )}
+
           {draft.kind === 'custom' && (
             <Field
               label="Unit (optional)"
@@ -236,6 +269,30 @@ export function ItemForm({ id }: { id?: string }) {
               maxLength={40}
               error={problems.unit}
             />
+          )}
+          {draft.kind === 'custom' && draft.unit.trim() && (
+            <div className="grid grid-cols-2 gap-x-3">
+              <Field
+                label="Lowest (optional)"
+                inputMode="decimal"
+                value={draft.min}
+                onChange={(e) => set({ min: e.target.value })}
+                error={problems.min}
+              />
+              <Field
+                label="Highest (optional)"
+                inputMode="decimal"
+                value={draft.max}
+                onChange={(e) => set({ max: e.target.value })}
+                error={problems.max}
+              />
+            </div>
+          )}
+          {draft.kind === 'custom' && draft.unit.trim() && (
+            <p className="mt-2 text-muted">
+              Numbers outside these are refused, to catch typing mistakes. The app never judges a
+              number.
+            </p>
           )}
 
           <Times

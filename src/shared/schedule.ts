@@ -33,7 +33,25 @@ export interface VersionState {
   times: string[];
   /** 012: custom items only; null means entries are just "Done". */
   unit: string | null;
+  /** 012 FR-1112: lowest and highest number accepted (custom items with a unit only). */
+  range?: ValueRange;
 }
+
+/** [lowest, highest]; either may be null. null = no limits of its own. */
+export type ValueRange = [number | null, number | null] | null;
+
+export const rangeText = (r: ValueRange, unit?: string | null): string | null => {
+  if (!r || (r[0] === null && r[1] === null)) return null;
+  const u = unit ? ` ${unit}` : '';
+  if (r[0] !== null && r[1] !== null) return `${r[0]} to ${r[1]}${u}`;
+  return r[0] !== null ? `${r[0]}${u} or more` : `up to ${r[1]}${u}`;
+};
+
+/** Stored form: JSON, or null when there are no limits. */
+export const rangeJson = (r: ValueRange | undefined) =>
+  r && (r[0] !== null || r[1] !== null) ? JSON.stringify(r) : null;
+export const parseRange = (s: string | null | undefined): ValueRange =>
+  s ? (JSON.parse(s) as ValueRange) : null;
 
 export interface ItemVersion extends VersionState {
   version: number;
@@ -128,7 +146,7 @@ export function compareRows(
 }
 
 export interface FieldChange {
-  field: 'name' | 'doseText' | 'usualBy' | 'times' | 'unit';
+  field: 'name' | 'doseText' | 'usualBy' | 'times' | 'unit' | 'range';
   before: string | string[] | null;
   after: string | string[] | null;
 }
@@ -142,6 +160,11 @@ export function diffVersions(prev: VersionState | null, next: VersionState): Fie
     const after = next[field];
     if (JSON.stringify(before) !== JSON.stringify(after)) out.push({ field, before, after });
   }
+  // FR-1112: limits are shown as words ("20 to 600").
+  const before = prev ? rangeText(prev.range ?? null) : null;
+  const after = rangeText(next.range ?? null);
+  if (prev && before !== after) out.push({ field: 'range', before, after });
+  else if (!prev && after) out.push({ field: 'range', before: null, after });
   return out;
 }
 
