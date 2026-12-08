@@ -84,8 +84,8 @@ export function Report() {
               type="button"
               aria-pressed={isQuick(n)}
               onClick={() => quick(n)}
-              className={`min-h-12 rounded-xl border-2 border-ink font-bold ${
-                isQuick(n) ? 'bg-ink text-on-ink' : 'bg-transparent text-ink'
+              className={`min-h-12 rounded-xl border-2 border-accent-text font-bold ${
+                isQuick(n) ? 'bg-accent text-on-accent' : 'bg-transparent text-accent-text'
               }`}
             >
               {n} days

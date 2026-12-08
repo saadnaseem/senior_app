@@ -215,7 +215,7 @@ test('CK-181 FR-050 Largest text and FR-051 Dark on this phone; 390 px still fit
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const paper = () =>
     page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-  expect(await paper()).toBe('rgb(16, 22, 19)');
+  expect(await paper()).toBe('rgb(15, 22, 32)');
   await noSideways(page);
   await axe(page, 'family-largest-dark');
 
@@ -223,7 +223,7 @@ test('CK-181 FR-050 Largest text and FR-051 Dark on this phone; 390 px still fit
   await page.goto('/');
   await expect(page.getByRole('list', { name: "Today's doses" })).toBeVisible();
   expect(await rootPx()).toBe(20);
-  expect(await paper()).toBe('rgb(16, 22, 19)');
+  expect(await paper()).toBe('rgb(15, 22, 32)');
   await noSideways(page);
   await axe(page, 'today-largest-dark');
   // Every main tab still reads in full on one line.
@@ -246,10 +246,10 @@ test('CK-181 FR-050 Largest text and FR-051 Dark on this phone; 390 px still fit
   await page.goto('/family');
   await page.locator('label', { hasText: 'Light' }).click();
   await page.emulateMedia({ colorScheme: 'dark' });
-  expect(await paper()).toBe('rgb(246, 247, 244)');
+  expect(await paper()).toBe('rgb(238, 243, 249)');
   await axe(page, 'family-largest-light');
   await page.locator('label', { hasText: 'Automatic' }).click();
-  expect(await paper()).toBe('rgb(16, 22, 19)');
+  expect(await paper()).toBe('rgb(15, 22, 32)');
   await page.locator('label', { hasText: 'Normal' }).click();
   expect(await rootPx()).toBe(16);
   await ctx.close();

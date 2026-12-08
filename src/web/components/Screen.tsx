@@ -28,7 +28,9 @@ function Tabs({ current }: { current: Tab }) {
         navigate(href);
       }}
       className={`flex min-h-16 items-center justify-center font-bold ${
-        current === key ? 'text-ink shadow-[inset_0_4px_0_var(--ink)]' : 'text-muted'
+        current === key
+          ? 'text-accent-text shadow-[inset_0_4px_0_var(--accent-text)]'
+          : 'text-muted'
       }`}
     >
       {label}
@@ -38,7 +40,7 @@ function Tabs({ current }: { current: Tab }) {
     <nav
       data-print-hide
       aria-label="Main"
-      className="sticky bottom-0 grid grid-cols-4 border-t-2 border-ink bg-surface pb-[env(safe-area-inset-bottom)]"
+      className="sticky bottom-0 grid grid-cols-4 border-t-2 border-accent-text bg-surface pb-[env(safe-area-inset-bottom)]"
     >
       {tab('today', 'Today', '/')}
       {tab('history', 'History', '/history')}

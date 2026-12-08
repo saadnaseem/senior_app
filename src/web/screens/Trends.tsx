@@ -71,8 +71,8 @@ export function Trends() {
             type="button"
             aria-pressed={range === r}
             onClick={() => setRange(r)}
-            className={`min-h-12 rounded-xl border-2 border-ink font-bold ${
-              range === r ? 'bg-ink text-on-ink' : 'bg-transparent text-ink'
+            className={`min-h-12 rounded-xl border-2 border-accent-text font-bold ${
+              range === r ? 'bg-accent text-on-accent' : 'bg-transparent text-accent-text'
             }`}
           >
             {r} days

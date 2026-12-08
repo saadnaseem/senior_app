@@ -3,8 +3,8 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 type Variant = 'primary' | 'ghost' | 'danger' | 'danger-solid';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-ink text-on-ink border-ink',
-  ghost: 'bg-transparent text-ink border-ink',
+  primary: 'bg-accent text-on-accent border-accent',
+  ghost: 'bg-transparent text-accent-text border-accent-text',
   danger: 'bg-transparent text-over-text border-over-text',
   'danger-solid': 'bg-over text-white border-over',
 };

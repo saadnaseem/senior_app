@@ -1,14 +1,18 @@
 @import 'tailwindcss';
 
-/* Tokens from DESIGN.md. Colour means status and nothing else. */
+/* Tokens from DESIGN.md. Green, amber and red mean status and nothing else; blue is the one accent. */
 :root {
-  --paper: #f6f7f4;
+  --paper: #eef3f9;
   --surface: #ffffff;
   --ink: #14201b;
   --on-ink: #ffffff;
-  --muted: #4d5a54;
-  --line: #d5dad4;
+  --muted: #4a5868;
+  --line: #c9d6e6;
   --link: #1d4e89;
+  --accent: #1d4e89;
+  --on-accent: #ffffff;
+  --accent-text: #1d4e89;
+  --later-tint: #e3ecf7;
   --done: #1f6b45;
   --done-tint: #ddf0e4;
   --done-text: #1f6b45;
@@ -25,13 +29,17 @@
    :where() keeps these at the same weight as :root, so the print colours below still win. */
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme='light'])) {
-    --paper: #101613;
-    --surface: #18211d;
-    --ink: #eef2ee;
-    --on-ink: #101613;
-    --muted: #a9b5ae;
-    --line: #33403a;
+    --paper: #0f1620;
+    --surface: #17212e;
+    --ink: #eef2f7;
+    --on-ink: #0f1620;
+    --muted: #a9b6c6;
+    --line: #334256;
     --link: #9cc4f2;
+    --accent: #2a65a8;
+    --on-accent: #ffffff;
+    --accent-text: #9cc4f2;
+    --later-tint: #1a2a40;
     --done: #267a50; /* white text on the band needs 4.5:1 (was #2f8f5e, 4.0:1) */
     --done-tint: #173524;
     --done-text: #8fd9ae;
@@ -45,13 +53,17 @@
 }
 
 :root:where([data-theme='dark']) {
-  --paper: #101613;
-  --surface: #18211d;
-  --ink: #eef2ee;
-  --on-ink: #101613;
-  --muted: #a9b5ae;
-  --line: #33403a;
+  --paper: #0f1620;
+  --surface: #17212e;
+  --ink: #eef2f7;
+  --on-ink: #0f1620;
+  --muted: #a9b6c6;
+  --line: #334256;
   --link: #9cc4f2;
+  --accent: #2a65a8;
+  --on-accent: #ffffff;
+  --accent-text: #9cc4f2;
+  --later-tint: #1a2a40;
   --done: #267a50; /* white text on the band needs 4.5:1 (was #2f8f5e, 4.0:1) */
   --done-tint: #173524;
   --done-text: #8fd9ae;
@@ -71,6 +83,10 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-link: var(--link);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-text: var(--accent-text);
+  --color-later-tint: var(--later-tint);
   --color-done: var(--done);
   --color-done-tint: var(--done-tint);
   --color-done-text: var(--done-text);
@@ -143,6 +159,10 @@ dialog::backdrop {
     --muted: #333333;
     --line: #999999;
     --link: #000000;
+    --accent: #000000;
+    --on-accent: #ffffff;
+    --accent-text: #000000;
+    --later-tint: #ffffff;
     color-scheme: light;
   }
   [data-print-hide] {

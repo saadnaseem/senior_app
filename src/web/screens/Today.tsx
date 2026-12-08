@@ -209,7 +209,10 @@ export function Today() {
   }
 
   const row = (d: (typeof doses)[number]) => (
-    <li key={key(d)} className="border-b border-line px-5 py-3">
+    <li
+      key={key(d)}
+      className={`border-b border-line px-5 py-3 ${d.state === 'later' ? 'bg-later-tint' : 'bg-surface'}`}
+    >
       <DoseRow
         dose={d}
         zone={zone}
@@ -525,7 +528,7 @@ export function Chip({ dose, past = false }: { dose: Dose; past?: boolean }) {
       );
     default:
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-lg border-2 border-line px-2 font-bold text-muted">
+        <span className="inline-flex items-center gap-1.5 rounded-lg border-2 border-accent-text/40 px-2 font-bold text-accent-text">
           <ClockIcon /> Later
         </span>
       );

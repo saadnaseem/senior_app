@@ -68,7 +68,7 @@ export function writePref(key: string, value: string): void {
   }
 }
 
-const PAPER = { light: '#F6F7F4', dark: '#101613' };
+const PAPER = { light: '#EEF3F9', dark: '#0F1620' };
 
 /** Apply both settings to the page; called before the first screen draws and on every change. */
 export function applyPrefs(): void {
