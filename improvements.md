@@ -23,7 +23,7 @@ one task at a time, and ship to the test app first and to Dad's app only after t
 5. **Dad's app is last.** Deploying to the production app (`npm run deploy`) needs the owner's
    go-ahead each time. Record each production deploy in the Work log with the commit hash.
 6. **Statuses:** `todo` · `in progress` · `blocked` (say on what) · `needs decision` (owner must
-   choose; the options are written in the task) · `review` (built, waiting for checks) · `done` · `won't do` (say why).
+   choose; the options are written in the task) · `to be decided` (owner has parked the decision; nobody works on it until they bring it back) · `review` (built, waiting for checks) · `done` · `won't do` (say why).
 7. **Priorities:** **P0** must be fixed before the family relies on it (safety, trust, security);
    **P1** next; **P2** later or nice to have. Fix P0 first, smallest and safest first within a level.
 8. **Keep it honest.** Never mark a task done that was not verified; write what was not checked.
@@ -37,7 +37,6 @@ one task at a time, and ship to the test app first and to Dad's app only after t
 
 | Task | Owner | Since |
 |---|---|---|
-| IMP-005 undo/edit (next) | improvements session | 2026-12-07 |
 | IMP-010 Early-marked dose orphaned | fork-2 (QA session) | 2026-12-07 |
 | IMP-014, IMP-025, IMP-040 (ticket) small fixes, after IMP-010 | fork-2 (QA session) | 2026-12-07 |
 
@@ -46,21 +45,21 @@ one task at a time, and ship to the test app first and to Dad's app only after t
 A snapshot taken 2026-12-07 after the first evening of work. The Status column in the Backlog is
 the live record; update this section when a batch lands.
 
-**Nothing is committed and nothing has gone to Dad's app.** All work so far is uncommitted in the
-working tree and deployed only to the test app.
+**Shipped 2026-12-07:** everything up to IMP-062 is committed (fdeeb90, merged to `main` as 4858db6 via PR #1) and deployed to both the test app and Dad's app. The status rows below are unchanged.
 
 | | Count | Tasks |
 |---|---|---|
 | Done (built, gate green, checked on the test app) | 9 | IMP-003, IMP-004, IMP-009, IMP-010, IMP-011, IMP-033, IMP-041, IMP-042, IMP-043 |
 | In review (built, some checks still to do) | 3 | IMP-002, IMP-014 (needs a real phone with alerts on), IMP-025 (needs a Telegram bot on the test app) |
 | In progress | 2 | IMP-005, IMP-040 (join-ticket part done by fork-2 (QA session); phone-clock part still open and unowned) |
-| Needs the owner's decision | 4 | IMP-001, IMP-031, IMP-054, IMP-058 |
+| Needs the owner's decision | 3 | IMP-031, IMP-054, IMP-058 |
+| To be decided (parked by the owner 2026-12-07) | 2 | IMP-001, IMP-064 |
 | Left to do | 42 | P0: IMP-006 to IMP-008 · P1: IMP-012, 013, 015 to 024, 026, 027, 044, 048 to 052, 056 · P2: IMP-028 to 030, 032, 034 to 039, 045 to 047, 053, 055, 057, 059, 060 |
 
 **Order of work.**
 1. Finish what is in progress and in review, then commit it as one batch (IMP-002, 003, 004, 010, 011, 014, 025, 033, 040, 041, 042, 043).
 2. Add the `deploy:test` script (IMP-048) so the test app cannot go stale again.
-3. Owner decides IMP-001 (who-did-it trust), because it changes the join flow that IMP-002 and IMP-009 also touch.
+3. IMP-001 (who-did-it trust) is parked as to be decided; when the owner brings it back, decide it before other join-flow work, because it changes the flow that IMP-002 and IMP-009 also touch.
 4. The rest of P0: IMP-005, IMP-008, IMP-006, IMP-007.
 5. P1 dose-safety items: IMP-022, IMP-023, IMP-024; measure IMP-026 on the test app before changing code.
 6. Run the checks in IMP-049, then ask the owner before deploying to Dad's app.
@@ -74,11 +73,11 @@ working tree and deployed only to the test app.
 
 | ID | Task | Status | Owner | Source |
 |---|---|---|---|---|
-| IMP-001 | Trustworthy "who did it": stop anyone picking another member's name | needs decision | | U1 |
+| IMP-001 | Trustworthy "who did it": stop anyone picking another member's name | to be decided | | U1 |
 | IMP-002 | Mask the PIN and remove the auto-submit/Continue clash | done (not committed; deployed to test 68801a60) | improvements session | U2 |
 | IMP-003 | Doctor-report range: say when the range was shortened; fix phone overflow | done (not committed) | improvements session | U3, B |
 | IMP-004 | Truthful status band: no green check for empty, skipped or not-yet states | done (not committed) | improvements session | U4 |
-| IMP-005 | Confirm and undo for Remove; edit a reading with history kept | in progress (confirm built; undo + edit left) | improvements session | U5 |
+| IMP-005 | Confirm and undo for Remove; edit a reading with history kept | done (not committed; migration 0007 applied to test only) | improvements session | U5 |
 | IMP-006 | A complete, findable activity log (doses and readings, who and when) | todo | | U6 |
 | IMP-007 | Built-in glucose; sane ranges for custom trackers | todo | | U7 |
 | IMP-008 | Loading indicators instead of empty screens | todo | | U8 |
@@ -181,12 +180,12 @@ off in the paste and is still to be added.
 ### IMP-063 Offline banner — P1
 **Plan.** Show "No connection. Nothing you tap will be saved until it is back." at the top of every screen while `navigator.onLine` is false or the last request failed with no connection; clear it on the next successful request. `src/web/components/Screen.tsx`, a small store in `src/web/api.ts`. Spec 003.
 
-### IMP-064 Invite links never expire — P2 · needs decision
+### IMP-064 Invite links never expire — P2 · to be decided
 Links last until an admin makes a new one (001 FR-018). The matrix asks for "expire or can be revoked": revoking works. Owner chooses: (A) keep as is; (B) links expire after N days and the admin gets a new one from Invite.
 
 ## Task details
 
-### IMP-001 Trustworthy "who did it" — P0 · needs decision
+### IMP-001 Trustworthy "who did it" — P0 · to be decided
 **Problem.** Anyone with the link and the shared PIN can tap an existing member's name and log as
 them. In testing, entries appeared under "QA Tester" that the tester did not make. For insulin,
 "who gave it" must be trustworthy.
@@ -422,3 +421,7 @@ write the numbers here.
 | 2026-12-07 | fork-2 (QA session) | IMP-009, 010, 011, 041 | Re-checked on the combined test build 68801a60 at 390 px. Start-now edit after an early Given refused ("Today's 10:16 PM dose is already marked…"); after stop the Given stays on Today; wrong PIN shows "4 tries left" and the right PIN works; 0 sideways overflow on 12 screens light and dark. The only axe findings are target-size notes for buttons sitting under the sticky tab bar at the scroll position, the same as before and not a real defect. IMP-014 and IMP-025 still can't be checked live (need a real phone with alerts on, and a Telegram bot). |
 | 2026-12-07 | improvements session | release matrix M1–M6 | Ran the owner's matrix on the test app with a second member "QA Race B" joined from `curl` (test PIN). M1 server pass (one record, 409 names who); M1 UI fail → IMP-061. M2 gap → IMP-062. M3 not run in a second-zone browser; known IMP-034, IMP-022. M4 pass (lock at 5 for 15 min, cookieless counted, no PIN in storage/URL/console, HttpOnly cookie); 14 wrong PINs used, under the circle cap; → IMP-064. M5 safe, no banner → IMP-063. M6 dose Undo pass; reading undo/edit still IMP-005. Results are in the matrix section. Test data left on the test app: item "ZZ Race pill" and member "QA Race B" (non-admins cannot remove members). |
 | 2026-12-07 | improvements session | IMP-061, IMP-062 | Done, not committed. Gate green (271 unit/API, 16 e2e). Deployed to the test app, version 1ad0ce9c, announced to fork-2 first. Checked live: froze one tab's data, B marked the dose, A tapped Given → "Not saved: QA Race B already recorded this at 10:04 PM. Check with them before giving ZZ Race pill 10:00 PM again." With no reload and the update missed, the row corrected itself to "Given · QA Race B · 10:04 PM" within a minute (the safety refetch), and the warning stayed. Not checked: the midnight rollover live. |
+| 2026-12-07 | fork-2 (QA session) | Release | Owner said ship everything. Full tree committed as fdeeb90 on `fix/test-app-qa-batch`, PR saadnaseem/senior_app#1 merged to `main` (4858db6). Gate on that tree: typecheck, lint, 271 unit/API tests, 16/16 e2e. Deployed `main`: test app b4edd270, **Dad's app (dads-care-chart) 94fd7a07**, no migrations pending on either. After deploy: both serve bundle index-B7usIfqK.js; Dad's app checked read-only (health 200, signed-out screen, bogus invite message, sw.js and manifest 200, axe 0 in light and dark, no page errors or 5xx); no sign-in on Dad's app, so his data was not touched. Test app checked signed-in: FR-117 refusal and kept record, PIN countdown, 12 screens light and dark with 0 overflow, axe only flags buttons under the sticky tab bar, 200% zoom OK, ~0.8 s per screen. |
+| 2026-12-07 | improvements session | IMP-001, IMP-064 | Owner parked both: marked `to be decided` (new status). Options stay in the task details; no work until the owner brings them back. |
+| 2026-12-07 | improvements session | IMP-005 (part 2) | Built on branch `imp-005-reading-undo-edit`. 004 FR-312: after Remove, the section says "Removed 350 mL at 9:20 PM." with Undo; Undo adds a copy (same values and time, recorded by the undoer), re-gives a BP/Other dose the removal had opened, refuses a second Undo (`measurement_restored`) and refuses if someone gave the dose meanwhile (`dose_taken`, names who). FR-313: Edit button on each entry opens its sheet filled in; Save replaces it in one batch (old kept removed, dose stays given with new numbers), log shows "Changed 121/81 to 131/82". Migration 0007 adds `replaces` (unique) and `replace_kind`. 008 FR-704 wording updated. Gate: 277 unit/API, 16 e2e (axe on undo notice and edit sheet). Not covered: export CSV still shows edits as removed + live rows (no "changed" label). |
+| 2026-12-07 | improvements session | IMP-005 | Deployed to the test app (migration 0007 applied to the test DB). Checked at 390×844: Edit 77 mL opened filled in, saved as 88 mL; Remove → "Removed 88 mL at 10:32 PM." + Undo; Undo put it back (total 4487 → 4575 mL). Day log: added 77 (QA Race B) · changed 77 → 88 · removed 88 · put back 88. Not committed; Dad's app needs migration 0007 before this code ships there. |

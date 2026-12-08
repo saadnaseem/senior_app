@@ -19,6 +19,11 @@ import { Sheet } from '../components/Sheet';
 import { PlusIcon } from '../components/icons';
 
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
+const str = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n));
+
+/** FR-313: an edit replaces the entry; a new one is added. */
+const saveEntry = (edit: Measurement | undefined, body: object) =>
+  edit ? api('PUT', `/api/measurements/${edit.id}`, body) : api('POST', '/api/measurements', body);
 
 /**
  * Time field shared by the two sheets (FR-306): Dad's time on `date`. Default now on today;
@@ -56,6 +61,7 @@ export function BpSheet({
   date,
   now,
   dose,
+  edit,
   onClose,
   onSaved,
 }: {
@@ -64,17 +70,18 @@ export function BpSheet({
   date: string;
   now: number;
   dose?: { itemId: string; at: string; hhmm?: string };
+  edit?: Measurement;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
-  const [sys, setSys] = useState('');
-  const [dia, setDia] = useState('');
-  const [pulse, setPulse] = useState('');
+  const [sys, setSys] = useState(str(edit?.systolic));
+  const [dia, setDia] = useState(str(edit?.diastolic));
+  const [pulse, setPulse] = useState(str(edit?.pulse));
   const [problem, setProblem] = useState<{ field: string; message: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const pastDose = dose?.hhmm && utcToLocal(now, zone).date !== date ? dose.hhmm : undefined;
-  const time = useTakenAt(zone, date, now, pastDose);
+  const time = useTakenAt(zone, date, now, edit ? utcToLocal(edit.takenAt, zone).hhmm : pastDose);
   const err = (f: string) => (problem?.field === f ? problem.message : null);
 
   return (
@@ -91,7 +98,7 @@ export function BpSheet({
           if (t.error !== undefined) return setError(t.error);
           setPending(true);
           try {
-            await api('POST', '/api/measurements', {
+            await saveEntry(edit, {
               kind: 'bp',
               systolic: num(sys),
               diastolic: num(dia),
@@ -132,7 +139,7 @@ export function BpSheet({
         {time.field}
         {error && <Message tone="error">{error}</Message>}
         <Button type="submit" className="mt-6" pendingLabel={pending && 'Saving…'}>
-          Save reading
+          {edit ? 'Save changes' : 'Save reading'}
         </Button>
         <Button variant="ghost" className="mt-4" onClick={onClose}>
           Cancel
@@ -146,19 +153,21 @@ export function UrineSheet({
   zone,
   date,
   now,
+  edit,
   onClose,
   onSaved,
 }: {
   zone: string;
   date: string;
   now: number;
+  edit?: Measurement;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
-  const [custom, setCustom] = useState('');
+  const [custom, setCustom] = useState(str(edit?.volumeMl));
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<number | 'custom' | null>(null);
-  const time = useTakenAt(zone, date, now);
+  const time = useTakenAt(zone, date, now, edit && utcToLocal(edit.takenAt, zone).hhmm);
 
   async function save(volumeMl: number | null, which: number | 'custom') {
     setError(null);
@@ -168,7 +177,7 @@ export function UrineSheet({
     if (t.error !== undefined) return setError(t.error);
     setPending(which);
     try {
-      await api('POST', '/api/measurements', { kind: 'urine', volumeMl, takenAt: t.iso });
+      await saveEntry(edit, { kind: 'urine', volumeMl, takenAt: t.iso });
       await onSaved();
     } catch (e) {
       setError(messageOf(e));
@@ -177,21 +186,25 @@ export function UrineSheet({
   }
 
   return (
-    <Sheet title="Add urine" onClose={onClose}>
-      <p className="mt-2 text-muted">Tap the amount, or type it.</p>
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        {QUICK_VOLUMES.map((v) => (
-          <Button
-            key={v}
-            variant="ghost"
-            onClick={() => void save(v, v)}
-            pendingLabel={pending === v && 'Saving…'}
-            disabled={pending !== null}
-          >
-            <span className="font-mono">{v} mL</span>
-          </Button>
-        ))}
-      </div>
+    <Sheet title={edit ? 'Change urine' : 'Add urine'} onClose={onClose}>
+      {!edit && (
+        <>
+          <p className="mt-2 text-muted">Tap the amount, or type it.</p>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            {QUICK_VOLUMES.map((v) => (
+              <Button
+                key={v}
+                variant="ghost"
+                onClick={() => void save(v, v)}
+                pendingLabel={pending === v && 'Saving…'}
+                disabled={pending !== null}
+              >
+                <span className="font-mono">{v} mL</span>
+              </Button>
+            ))}
+          </div>
+        </>
+      )}
       <form
         noValidate
         onSubmit={(e) => {
@@ -200,7 +213,7 @@ export function UrineSheet({
         }}
       >
         <Field
-          label="Other amount (mL)"
+          label={edit ? 'Amount (mL)' : 'Other amount (mL)'}
           inputMode="numeric"
           value={custom}
           onChange={(e) => setCustom(e.target.value)}
@@ -213,7 +226,7 @@ export function UrineSheet({
           pendingLabel={pending === 'custom' && 'Saving…'}
           disabled={pending !== null && pending !== 'custom'}
         >
-          Add amount
+          {edit ? 'Save changes' : 'Add amount'}
         </Button>
       </form>
       <Button variant="ghost" className="mt-4" onClick={onClose}>
@@ -231,6 +244,7 @@ export function ValueSheet({
   date,
   now,
   dose,
+  edit,
   onClose,
   onSaved,
 }: {
@@ -240,17 +254,19 @@ export function ValueSheet({
   date: string;
   now: number;
   dose?: { itemId: string; at: string; hhmm?: string };
+  edit?: Measurement;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
-  const [value, setValue] = useState('');
-  const [note, setNote] = useState('');
+  const [value, setValue] = useState(str(edit?.value));
+  const [note, setNote] = useState(edit?.note ?? '');
   const [problem, setProblem] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const pastDose = dose?.hhmm && utcToLocal(now, zone).date !== date ? dose.hhmm : undefined;
-  const time = useTakenAt(zone, date, now, pastDose);
-  const unit = item.unit;
+  const time = useTakenAt(zone, date, now, edit ? utcToLocal(edit.takenAt, zone).hhmm : pastDose);
+  // 012 FR-1107: an entry keeps the unit it was saved with.
+  const unit = edit ? (edit.unit ?? null) : item.unit;
   const parsed = (): number | null => {
     const v = value.trim().replace(',', '.');
     return v === '' ? null : Number(v);
@@ -273,7 +289,7 @@ export function ValueSheet({
           if (t.error !== undefined) return setError(t.error);
           setPending(true);
           try {
-            await api('POST', '/api/measurements', {
+            await saveEntry(edit, {
               kind: 'custom',
               itemId: item.itemId,
               value: n,
@@ -306,7 +322,7 @@ export function ValueSheet({
         {time.field}
         {error && <Message tone="error">{error}</Message>}
         <Button type="submit" className="mt-6" pendingLabel={pending && 'Saving…'}>
-          {unit ? 'Save' : 'Mark done'}
+          {edit ? 'Save changes' : unit ? 'Save' : 'Mark done'}
         </Button>
         <Button variant="ghost" className="mt-4" onClick={onClose}>
           Cancel
@@ -322,6 +338,7 @@ function EntryList({
   text,
   label,
   editable,
+  onEdit,
   onRemove,
 }: {
   entries: Measurement[];
@@ -329,6 +346,7 @@ function EntryList({
   text: (m: Measurement) => string;
   label: string;
   editable: boolean;
+  onEdit: (m: Measurement) => void;
   onRemove: (m: Measurement) => void;
 }) {
   return (
@@ -347,14 +365,24 @@ function EntryList({
             <p className="text-muted">{m.by}</p>
           </div>
           {editable && (
-            <Button
-              small
-              variant="ghost"
-              onClick={() => onRemove(m)}
-              aria-label={`Remove ${text(m)} at ${formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}`}
-            >
-              Remove
-            </Button>
+            <div className="flex shrink-0 flex-col gap-2">
+              <Button
+                small
+                variant="ghost"
+                onClick={() => onEdit(m)}
+                aria-label={`Edit ${text(m)} at ${formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}`}
+              >
+                Edit
+              </Button>
+              <Button
+                small
+                variant="ghost"
+                onClick={() => onRemove(m)}
+                aria-label={`Remove ${text(m)} at ${formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}`}
+              >
+                Remove
+              </Button>
+            </div>
           )}
         </li>
       ))}
@@ -369,6 +397,8 @@ export function Readings({
   urineTotalMl,
   logs = [],
   zone,
+  date,
+  now,
   onAddBp,
   onAddUrine,
   onAddCustom,
@@ -384,6 +414,9 @@ export function Readings({
   urineTotalMl: number;
   logs?: LogItem[];
   zone: string;
+  /** Dad's care day shown, and the server's now: for the Edit sheets (FR-313). */
+  date: string;
+  now: number;
   onAddBp: () => void;
   onAddUrine: () => void;
   onAddCustom?: (item: LogItem) => void;
@@ -393,12 +426,27 @@ export function Readings({
   // FR-311: Remove asks first, naming the entry.
   const [confirm, setConfirm] = useState<{ m: Measurement; what: string } | null>(null);
   const [removing, setRemoving] = useState(false);
+  // FR-312: what was just removed, with Undo, shown in its own section.
+  const [removed, setRemoved] = useState<{ m: Measurement; what: string } | null>(null);
+  const [undoing, setUndoing] = useState(false);
+  const [undoError, setUndoError] = useState<string | null>(null);
+  // FR-313.
+  const [editing, setEditing] = useState<{ m: Measurement; item?: LogItem } | null>(null);
+
+  const hhmm = (m: Measurement) => formatHHMM(utcToLocal(m.takenAt, zone).hhmm);
   const ask = (text: (m: Measurement) => string) => (m: Measurement) =>
     setConfirm({ m, what: text(m) });
-  async function remove(m: Measurement) {
+  const edit = (item?: LogItem) => (m: Measurement) => {
+    setRemoved(null);
+    setEditing({ m, item });
+  };
+  async function remove(m: Measurement, what: string) {
     setRemoving(true);
+    setRemoved(null);
+    setUndoError(null);
     try {
       await api('DELETE', `/api/measurements/${m.id}`);
+      setRemoved({ m, what });
     } catch (e) {
       onError(messageOf(e));
     } finally {
@@ -407,13 +455,50 @@ export function Readings({
     }
     await onChanged();
   }
+  async function undo(m: Measurement) {
+    setUndoing(true);
+    setUndoError(null);
+    try {
+      await api('POST', `/api/measurements/${m.id}/restore`);
+      setRemoved(null);
+    } catch (e) {
+      setUndoError(messageOf(e));
+    } finally {
+      setUndoing(false);
+    }
+    await onChanged();
+  }
+  const section = (m: Measurement) => (m.kind === 'custom' ? m.itemId : m.kind);
+  const undoNotice = (key: string | undefined) =>
+    removed && section(removed.m) === key ? (
+      <Message tone="info">
+        <p className="font-bold">
+          Removed {removed.what} at {hhmm(removed.m)}.
+        </p>
+        {undoError && <p className="mt-1 font-bold text-over-text">{undoError}</p>}
+        <Button
+          small
+          variant="ghost"
+          className="mt-2"
+          onClick={() => void undo(removed.m)}
+          pendingLabel={undoing && 'Putting back…'}
+          aria-label={`Undo: put back ${removed.what} at ${hhmm(removed.m)}`}
+        >
+          Undo
+        </Button>
+      </Message>
+    ) : null;
+  const saved = async () => {
+    setEditing(null);
+    await onChanged();
+  };
   const urineText = (m: Measurement) => `${m.volumeMl} mL`;
   const customText = (m: Measurement) => entryText(m.value, m.unit);
   return (
     <>
       {confirm && (
         <Sheet
-          title={`Remove ${confirm.what} at ${formatHHMM(utcToLocal(confirm.m.takenAt, zone).hhmm)}?`}
+          title={`Remove ${confirm.what} at ${hhmm(confirm.m)}?`}
           onClose={() => setConfirm(null)}
         >
           <p className="mt-2">
@@ -423,7 +508,7 @@ export function Readings({
           <Button
             variant="danger-solid"
             className="mt-6"
-            onClick={() => void remove(confirm.m)}
+            onClick={() => void remove(confirm.m, confirm.what)}
             pendingLabel={removing && 'Removing…'}
           >
             Remove {confirm.what}
@@ -432,6 +517,39 @@ export function Readings({
             Cancel
           </Button>
         </Sheet>
+      )}
+      {editing?.m.kind === 'bp' && (
+        <BpSheet
+          title={`Change reading at ${hhmm(editing.m)}`}
+          zone={zone}
+          date={date}
+          now={now}
+          edit={editing.m}
+          onClose={() => setEditing(null)}
+          onSaved={saved}
+        />
+      )}
+      {editing?.m.kind === 'urine' && (
+        <UrineSheet
+          zone={zone}
+          date={date}
+          now={now}
+          edit={editing.m}
+          onClose={() => setEditing(null)}
+          onSaved={saved}
+        />
+      )}
+      {editing?.m.kind === 'custom' && editing.item && (
+        <ValueSheet
+          title={`Change ${editing.item.name} at ${hhmm(editing.m)}`}
+          item={editing.item}
+          zone={zone}
+          date={date}
+          now={now}
+          edit={editing.m}
+          onClose={() => setEditing(null)}
+          onSaved={saved}
+        />
       )}
       <section className="mt-8" aria-labelledby="urine-h">
         <h2 id="urine-h" className="text-title font-bold">
@@ -445,6 +563,7 @@ export function Readings({
             from {urine.length} {urine.length === 1 ? 'entry' : 'entries'}
           </span>
         </p>
+        {undoNotice('urine')}
         {urine.length > 0 && (
           <EntryList
             entries={urine}
@@ -452,11 +571,12 @@ export function Readings({
             label="Urine entries"
             text={urineText}
             editable={editable}
+            onEdit={edit()}
             onRemove={ask(urineText)}
           />
         )}
         {editable && (
-          <Button variant="ghost" className="mt-3" onClick={onAddUrine}>
+          <Button variant="ghost" className="mt-3" onClick={() => (setRemoved(null), onAddUrine())}>
             <PlusIcon />
             Add urine
           </Button>
@@ -467,6 +587,7 @@ export function Readings({
         <h2 id="bp-h" className="text-title font-bold">
           Blood pressure {day}
         </h2>
+        {undoNotice('bp')}
         {bp.length === 0 ? (
           <p className="mt-1 text-muted">No readings yet.</p>
         ) : (
@@ -476,11 +597,12 @@ export function Readings({
             label="Blood pressure readings"
             text={reading}
             editable={editable}
+            onEdit={edit()}
             onRemove={ask(reading)}
           />
         )}
         {editable && (
-          <Button variant="ghost" className="mt-3" onClick={onAddBp}>
+          <Button variant="ghost" className="mt-3" onClick={() => (setRemoved(null), onAddBp())}>
             <PlusIcon />
             Add a reading
           </Button>
@@ -492,6 +614,7 @@ export function Readings({
           <h2 id={`log-${l.itemId}`} className="text-title font-bold break-words">
             {l.name} {day}
           </h2>
+          {undoNotice(l.itemId)}
           {l.entries.length === 0 ? (
             <p className="mt-1 text-muted">Nothing logged yet.</p>
           ) : (
@@ -501,11 +624,16 @@ export function Readings({
               label={`${l.name} entries`}
               text={customText}
               editable={editable}
+              onEdit={edit(l)}
               onRemove={ask(customText)}
             />
           )}
           {editable && onAddCustom && (
-            <Button variant="ghost" className="mt-3" onClick={() => onAddCustom(l)}>
+            <Button
+              variant="ghost"
+              className="mt-3"
+              onClick={() => (setRemoved(null), onAddCustom(l))}
+            >
               <PlusIcon />
               Add {l.name}
             </Button>

@@ -168,6 +168,8 @@ export function Day({ date }: { date: string }) {
           urineTotalMl={data.urineTotalMl}
           logs={data.logs}
           zone={zone}
+          date={date}
+          now={now}
           onAddBp={() => setSheet({ kind: 'bp' })}
           onAddUrine={() => setSheet({ kind: 'urine' })}
           onAddCustom={(l) => setSheet({ kind: 'value', item: l })}
@@ -366,11 +368,13 @@ function logText(e: LogEntry, zone: string): string {
     if (e.action === 'skipped') return `Skipped ${what}${e.reason ? ` (“${e.reason}”)` : ''}`;
     return `Marked ${what} given${e.givenAt ? ` at ${t(e.givenAt)}` : ''}${e.reading ? `: ${e.reading}` : ''}`;
   }
-  if (e.kind === 'custom') {
-    return `${e.action === 'added' ? 'Added' : 'Removed'} ${e.value} at ${t(e.takenAt)}`;
+  const thing = e.kind === 'bp' ? 'BP ' : e.kind === 'urine' ? 'urine ' : '';
+  // 004 FR-312/FR-313.
+  if (e.action === 'changed') {
+    return `Changed ${thing}${e.was ? `${e.was} to ` : 'to '}${e.value} at ${t(e.takenAt)}`;
   }
-  const thing = e.kind === 'bp' ? 'BP' : 'urine';
-  return `${e.action === 'added' ? 'Added' : 'Removed'} ${thing} ${e.value} at ${t(e.takenAt)}`;
+  const verb = { added: 'Added', removed: 'Removed', restored: 'Put back' }[e.action];
+  return `${verb} ${thing}${e.value} at ${t(e.takenAt)}`;
 }
 
 /** FR-704, FR-705. */

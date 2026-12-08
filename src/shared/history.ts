@@ -69,8 +69,10 @@ export type LogEntry =
     })
   | (LogBase & {
       kind: 'bp' | 'urine' | 'custom';
-      action: 'added' | 'removed';
+      /** 004 FR-312/FR-313: 'changed' is an Edit (with `was`), 'restored' an Undo of a Remove. */
+      action: 'added' | 'removed' | 'changed' | 'restored';
       value: string;
+      was?: string;
       takenAt: string;
     });
 

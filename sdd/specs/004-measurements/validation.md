@@ -12,8 +12,12 @@
 | FR-305 | CK-42, CK-44 | ✅ | atomic dose link, duplicate refused and not saved, non-BP refused, removal reopens |
 | FR-306 | CK-42 | ✅ | earlier time kept; future / before midnight refused |
 | FR-307 | CK-42, CK-44 | ✅ | soft remove, kept with who, same day only; e2e live |
+| FR-311 | CK-44 | ✅ | e2e: Cancel keeps it, confirm removes it, axe on the sheet |
+| FR-312 | CK-45, CK-44 | ✅ | entry-replace.test.ts: put back once, by the undoer, log keeps the removal; BP check given again; refused with who if someone gave it meanwhile; e2e Undo updates the other phone, axe |
+| FR-313 | CK-45, CK-44 | ✅ | entry-replace.test.ts: one step, one "changed" line, old kept removed, re-edit / undo refused, bad values and kind change nothing, BP check stays given with new numbers, Other keeps its unit; e2e Edit prefilled, axe |
 | FR-308 | CK-41, CK-42 | ✅ | unit limits + API field messages; e2e 120/130 |
-| FR-309 | OS-41 | ✅ | grep: no high/low/normal wording in src/web |
+| FR-309 | CK-45 | Undo after Remove and Edit (FR-312, FR-313) | tests/api/entry-replace.test.ts |
+| OS-41 | ✅ | grep: no high/low/normal wording in src/web |
 | FR-310 | CK-42 | ✅ | e2e second phone updates ≤ 3 s |
 | NFR-301 | CK-44 | ✅ | e2e: Add urine → 200 mL (2 taps on Today) |
 | NFR-302 | CK-44 | ✅ | axe 0 serious on urine-sheet, bp-sheet, today-readings; inputMode numeric |
