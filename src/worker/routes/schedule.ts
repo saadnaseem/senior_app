@@ -28,7 +28,7 @@ schedule.use('*', requireSession); // FR-116
 // Open Today screens refetch after any successful schedule change (003 FR-208).
 schedule.use('*', async (c, next) => {
   await next();
-  if (c.req.method !== 'GET' && c.res.ok) await notify(c.env, c.get('circle').id);
+  if (c.req.method !== 'GET' && c.res.ok) notify(c, c.get('circle').id);
 });
 
 interface Row {

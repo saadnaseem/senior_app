@@ -199,7 +199,7 @@ measurements.post('/', async (c) => {
         throw err;
       }
     }
-    await notify(c.env, circle.id);
+    notify(c, circle.id);
     return c.json(
       toEntry(
         {
@@ -292,7 +292,7 @@ measurements.post('/', async (c) => {
       }
     }
   }
-  await notify(c.env, circle.id);
+  notify(c, circle.id);
   return c.json(
     toMeasurement({
       id,
@@ -332,7 +332,7 @@ measurements.delete('/:id', async (c) => {
       ).bind(ts, me, c.req.param('id')),
     ]);
     if (!res[0]!.meta.changes) throw new AppError('measurement_gone');
-    await notify(c.env, circle.id);
+    notify(c, circle.id);
     return c.json({ ok: true });
   }
   const row = await c.env.DB.prepare(
@@ -363,7 +363,7 @@ measurements.delete('/:id', async (c) => {
       : []),
   ]);
   if (!res[0]!.meta.changes) throw new AppError('measurement_gone');
-  await notify(c.env, circle.id);
+  notify(c, circle.id);
   return c.json({ ok: true });
 });
 
@@ -610,7 +610,7 @@ measurements.post('/:id/restore', async (c) => {
     if (again || !dose) throw new AppError('measurement_restored');
     throw await doseTaken(db, circle, dose.item_id, dose.scheduled_at);
   }
-  await notify(c.env, circle.id);
+  notify(c, circle.id);
   return c.json(await asMeasurement(db, circle.id, old, v, id, me.name), 201);
 });
 
@@ -703,6 +703,6 @@ measurements.put('/:id', async (c) => {
     throw err;
   }
   if (!res[0]!.meta.changes) throw new AppError('measurement_gone');
-  await notify(c.env, circle.id);
+  notify(c, circle.id);
   return c.json(await asMeasurement(db, circle.id, old, v, id, me.name), 200);
 });

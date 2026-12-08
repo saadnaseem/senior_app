@@ -159,3 +159,20 @@ export function durationText(minutes: number): string {
   if (!h) return part(m, 'minute');
   return m ? `${part(h, 'hour')} ${part(m, 'minute')}` : part(h, 'hour');
 }
+
+/**
+ * 003 FR-221: put a dose the server just returned into Today's data straight away,
+ * in today's list or yesterday's open ones. Returns null when the dose is not on screen
+ * (the background refresh then brings it).
+ */
+export function withDose<T extends { doses: Dose[]; yesterday?: { doses: Dose[] } | null }>(
+  body: T,
+  dose: Dose,
+): T | null {
+  const same = (d: Dose) => d.itemId === dose.itemId && Date.parse(d.at) === Date.parse(dose.at);
+  const swap = (list: Dose[]) => list.map((d) => (same(d) ? { ...d, ...dose } : d));
+  if (body.doses.some(same)) return { ...body, doses: swap(body.doses) };
+  if (body.yesterday?.doses.some(same))
+    return { ...body, yesterday: { ...body.yesterday, doses: swap(body.yesterday.doses) } };
+  return null;
+}

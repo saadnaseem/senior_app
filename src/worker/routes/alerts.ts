@@ -49,7 +49,7 @@ alerts.post('/snooze', async (c) => {
   )
     .bind(crypto.randomUUID(), circle.id, dose.itemId, dose.at, until, c.get('member').id, nowIso())
     .run();
-  await notify(c.env, circle.id);
+  notify(c, circle.id);
   return c.json({ until, by: c.get('member').name });
 });
 

@@ -1,6 +1,36 @@
 import { useEffect, useRef } from 'react';
 
 const POLL_MS = 30_000;
+
+/**
+ * 003 FR-221: this tab's id. It is sent on the live socket and on every write, so the
+ * server does not echo a change back to the tab that made it (that tab already has it).
+ */
+export const LIVE_ID: string =
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+
+/**
+ * 003 FR-221: wrap a loader so that when calls overlap only the newest one's result
+ * is applied; an older reply that lands later is dropped.
+ */
+export function latestOnly<T>(
+  run: () => Promise<T>,
+  apply: (value: T) => void,
+  fail: (err: unknown) => void,
+): () => Promise<void> {
+  let seq = 0;
+  return async () => {
+    const mine = ++seq;
+    try {
+      const value = await run();
+      if (mine === seq) apply(value);
+    } catch (err) {
+      if (mine === seq) fail(err);
+    }
+  };
+}
 const PING_MS = 25_000;
 
 /**
@@ -32,7 +62,7 @@ export function useLive(onChange: () => void): void {
 
     const connect = () => {
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-      ws = new WebSocket(`${proto}://${location.host}/api/live`);
+      ws = new WebSocket(`${proto}://${location.host}/api/live?id=${LIVE_ID}`);
       ws.onopen = () => {
         retry = 1_000;
         stopPoll();

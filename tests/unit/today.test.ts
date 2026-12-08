@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { band, doseState, type Dose } from '../../src/shared/today';
+import { band, doseState, withDose, type Dose } from '../../src/shared/today';
+import { latestOnly } from '../../src/web/live';
 
 const AT = Date.parse('2026-12-06T03:00:00Z'); // 08:00 in Karachi
 const MIN = 60_000;
@@ -144,5 +145,46 @@ describe('FR-218 early or late marks ask first', () => {
     expect(durationText(65)).toBe('1 hour 5 minutes');
     expect(durationText(120)).toBe('2 hours');
     expect(durationText(1)).toBe('1 minute');
+  });
+});
+
+describe('CK-221 tap shows the saved dose at once (IMP-065)', () => {
+  const at = '2026-12-06T03:00:00.000Z';
+  const open = { ...dose('due'), at };
+  const given: Dose = {
+    ...open,
+    state: 'given',
+    record: { id: 'r1', status: 'given', at, by: 'Ayesha', givenAt: null, reason: null },
+  };
+
+  it("FR-221: a returned dose replaces the same dose in today's list", () => {
+    const body = { doses: [open, { ...dose('later', 'Pill', '20:00'), at: 'x' }], yesterday: null };
+    const next = withDose(body, given)!;
+    expect(next.doses[0]!.record).toEqual(given.record);
+    expect(next.doses[1]).toBe(body.doses[1]);
+    expect(body.doses[0]!.record).toBeNull(); // the old data is not changed in place
+  });
+
+  it("FR-221: it also finds yesterday's open dose; null when the dose is not on screen", () => {
+    const body = { doses: [], yesterday: { date: '2026-12-05', doses: [open] } };
+    expect(withDose(body, given)!.yesterday!.doses[0]!.record).toEqual(given.record);
+    expect(withDose({ doses: [], yesterday: null }, given)).toBeNull();
+  });
+
+  it('FR-221: when refreshes overlap, an older reply that lands later is dropped', async () => {
+    const shown: string[] = [];
+    const resolvers: Array<(v: string) => void> = [];
+    const load = latestOnly(
+      () => new Promise<string>((resolve) => resolvers.push(resolve)),
+      (v) => shown.push(v),
+      () => shown.push('error'),
+    );
+    const first = load();
+    const second = load();
+    resolvers[1]!('new');
+    await second;
+    resolvers[0]!('old');
+    await first;
+    expect(shown).toEqual(['new']);
   });
 });

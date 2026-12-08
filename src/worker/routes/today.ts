@@ -115,7 +115,7 @@ today.post('/doses', async (c) => {
     if (!isUniqueViolation(err)) throw err;
     throw await doseTaken(c.env.DB, circle, dose.itemId, dose.at);
   }
-  await notify(c.env, circle.id);
+  notify(c, circle.id);
   return c.json(await doseAfterWrite(c.env.DB, circle, dose.itemId, dose.at, date, t), 201);
 });
 
@@ -148,7 +148,7 @@ today.post('/doses/:id/undo', async (c) => {
     ).bind(ts, me, c.req.param('id')),
   ]);
   if (!res!.meta.changes) throw new AppError('record_gone');
-  await notify(c.env, circle.id);
+  notify(c, circle.id);
   // FR-240: the undo is saved; never answer dose_unknown now.
   return c.json(
     await doseAfterWrite(c.env.DB, circle, rec.item_id, rec.scheduled_at, rec.care_date, t),
@@ -220,6 +220,6 @@ today.post('/doses/:id/time', async (c) => {
       ),
   ]);
   if (!res!.meta.changes) throw new AppError('record_gone');
-  await notify(c.env, circle.id);
+  notify(c, circle.id);
   return c.json(await doseAfterWrite(db, circle, rec.item_id, rec.scheduled_at, rec.care_date, t));
 });

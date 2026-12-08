@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   REASON_MAX,
   band,
@@ -9,6 +9,7 @@ import {
   markTiming,
   type Band,
   type Dose,
+  withDose,
 } from '../../shared/today';
 import {
   careDate,
@@ -27,7 +28,7 @@ import { Message } from '../components/Message';
 import { Loading, Screen } from '../components/Screen';
 import { Sheet } from '../components/Sheet';
 import { AlertIcon, BellIcon, CheckIcon, ClockIcon, SkipIcon } from '../components/icons';
-import { useLive } from '../live';
+import { latestOnly, useLive } from '../live';
 import { pushState } from '../push';
 import { BpSheet, ReadingLines, Readings, TIME_COL, UrineSheet, ValueSheet } from './Readings';
 import { navigate, useTitle } from '../router';
@@ -89,17 +90,26 @@ export function Today() {
     })();
   }, []);
 
-  const load = useCallback(async () => {
-    try {
-      const body = await api<TodayBody>('GET', '/api/today');
-      setOffset(Date.parse(body.now) - Date.now());
-      syncClock(body.now);
-      setData(body);
-      setLoadError(null);
-    } catch (err) {
-      setLoadError(messageOf(err));
-    }
-  }, []);
+  // FR-221: when refreshes overlap, only the newest one is shown.
+  const load = useMemo(
+    () =>
+      latestOnly(
+        () => api<TodayBody>('GET', '/api/today'),
+        (body) => {
+          setOffset(Date.parse(body.now) - Date.now());
+          syncClock(body.now);
+          setData(body);
+          setLoadError(null);
+        },
+        (err) => setLoadError(messageOf(err)),
+      ),
+    [],
+  );
+  /** FR-221: show the saved dose at once; the rest of the screen refreshes in the background. */
+  const show = (dose: Dose | null | undefined) => {
+    if (dose?.itemId && dose.at) setData((prev) => (prev && withDose(prev, dose)) ?? prev);
+    void load();
+  };
   useEffect(() => {
     void load();
   }, [load]);
@@ -144,14 +154,19 @@ export function Today() {
     setNotice(null);
     setError(null);
     try {
-      await api('POST', '/api/doses', { itemId: dose.itemId, at: dose.at, status, ...extra });
+      const saved = await api<Dose>('POST', '/api/doses', {
+        itemId: dose.itemId,
+        at: dose.at,
+        status,
+        ...extra,
+      });
       setSheet(null);
-      await load();
+      show(saved);
     } catch (err) {
       setError(failedMessage(dose, err));
       if (err instanceof ApiFailure && err.code === 'dose_taken') {
         setSheet(null);
-        await load();
+        void load();
       }
     } finally {
       setBusy(null);
@@ -163,12 +178,12 @@ export function Today() {
     setBusy(key(dose));
     setError(null);
     try {
-      await api('POST', `/api/doses/${dose.record.id}/undo`);
+      const saved = await api<Dose>('POST', `/api/doses/${dose.record.id}/undo`);
       setNotice(`${dose.name} ${formatHHMM(dose.hhmm)} is open again.`);
-      await load();
+      show(saved);
     } catch (err) {
       setError(failedMessage(dose, err));
-      await load();
+      void load();
     } finally {
       setBusy(null);
     }
@@ -183,10 +198,10 @@ export function Today() {
       await api('POST', `/api/alerts/${action}`, { itemId: dose.itemId, at: dose.at });
       if (action === 'end')
         setNotice(`Alarm off on this phone for ${dose.name}. It is still open.`);
-      await load();
+      show(null);
     } catch (err) {
       setError(messageOf(err));
-      await load();
+      void load();
     } finally {
       setBusy(null);
     }
@@ -198,12 +213,13 @@ export function Today() {
     setError(null);
     try {
       // FR-216: one step on the server, so a failure leaves the dose as it was.
-      await api('POST', `/api/doses/${dose.record.id}/time`, { givenAt });
+      const saved = await api<Dose>('POST', `/api/doses/${dose.record.id}/time`, { givenAt });
       setSheet(null);
+      show(saved);
     } catch (err) {
       setError(messageOf(err));
+      void load();
     } finally {
-      await load();
       setBusy(null);
     }
   }

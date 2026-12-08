@@ -1,5 +1,6 @@
 import type { ErrorCode } from '../shared/errors';
 import { formatHHMM } from '../shared/tz';
+import { LIVE_ID } from './live';
 
 export class ApiFailure extends Error {
   constructor(
@@ -41,7 +42,8 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
     res = await fetch(path, {
       method,
       credentials: 'same-origin',
-      headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' },
+      // 003 FR-221: X-Live-Id lets the server skip echoing this write back to this tab.
+      headers: method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-Live-Id': LIVE_ID },
       body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
     });
   } catch {

@@ -19,8 +19,8 @@ export class Phone {
   cookies = new Map<string, string>();
   constructor(public ip = '203.0.113.1') {}
 
-  async req(method: string, path: string, body?: unknown) {
-    const headers: Record<string, string> = { 'CF-Connecting-IP': this.ip };
+  async req(method: string, path: string, body?: unknown, extra: Record<string, string> = {}) {
+    const headers: Record<string, string> = { 'CF-Connecting-IP': this.ip, ...extra };
     if (method !== 'GET') headers['Content-Type'] = 'application/json';
     if (this.cookies.size) {
       headers.Cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
