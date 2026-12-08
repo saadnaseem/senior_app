@@ -38,6 +38,10 @@
 | FR-022 | view / copy / share invite | TG-05, TG-06 | CK-10, MV-4 | automated + manual | ⚠ | Copy link: circle.test.ts + e2e clipboard ✅. Share sheet (MV-4) needs a real phone: not yet run |
 | FR-023 | invalid link reveals nothing | TG-04, TG-06 | CK-05 | automated | ✅ | invite.test.ts; e2e made-up link |
 | FR-024 | 20-member cap | TG-04 | CK-06 | automated | ✅ | invite.test.ts (21st refused) |
+| FR-035 | signed-out next steps, paste link | IMP-018 | CK-035 | automated | ✅ | e2e batch6: steps shown, bad paste refused, pasted link opens Join, axe |
+| FR-036 | roles explained | IMP-017 | CK-036 | automated | ✅ | e2e batch6: roles text and "You are an admin" / "You are a member" |
+| FR-037 | leave the circle | IMP-017 | CK-037 | automated | ✅ | members.test.ts: member leaves (all phones out, name kept), last admin refused, admin leaves while another admin exists; e2e batch6 leave sheet |
+| FR-038 | visible Remove for admins | IMP-017 | CK-036 | automated | ✅ | e2e batch6: Remove button on another person's row opens the confirmation |
 | NFR-001 | join ≤ 4 screens, ≤ 30 s | TG-06, TG-07 | CK-12, MV-2 | automated + manual | ✅ | e2e: 3 screens (PIN, name, Today), well under 30 s automated; human timing (MV-2) not yet run |
 | NFR-002 | token ≥ 128 bits | TG-02 | CK-01 | automated | ✅ | crypto.test.ts (192-bit invite token) |
 | NFR-003 | PIN never recoverable / leaked | TG-02 | CK-01, CK-11 | automated | ✅ | crypto.test.ts; leak.test.ts (responses, logs, raw session id) |

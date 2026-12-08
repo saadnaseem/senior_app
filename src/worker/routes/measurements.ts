@@ -27,6 +27,7 @@ interface Row {
   diastolic: number | null;
   pulse: number | null;
   volume_ml: number | null;
+  note: string | null;
   taken_at: string;
   by_name: string;
 }
@@ -40,6 +41,7 @@ const toMeasurement = (r: Row): Measurement => ({
   volumeMl: r.volume_ml,
   takenAt: r.taken_at,
   by: r.by_name,
+  note: r.note, // 004 FR-320
 });
 
 /** FR-303/FR-304: the day's live entries, oldest first; 012: custom items to log any time. */
@@ -53,7 +55,7 @@ export async function dayMeasurements(
   const [{ results }, custom, items] = await Promise.all([
     db
       .prepare(
-        `SELECT x.id, x.kind, x.systolic, x.diastolic, x.pulse, x.volume_ml, x.taken_at, m.name AS by_name
+        `SELECT x.id, x.kind, x.systolic, x.diastolic, x.pulse, x.volume_ml, x.note, x.taken_at, m.name AS by_name
        FROM measurement x JOIN member m ON m.id = x.recorded_by
        WHERE x.circle_id = ? AND x.care_date = ? AND x.removed_at IS NULL
        ORDER BY x.taken_at, x.rowid`,
@@ -205,15 +207,29 @@ measurements.post('/', async (c) => {
   }
   const insert = c.env.DB.prepare(
     `INSERT INTO measurement
-      (id, circle_id, kind, systolic, diastolic, pulse, volume_ml, taken_at, care_date, recorded_by, recorded_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, circle_id, kind, systolic, diastolic, pulse, volume_ml, note, taken_at, care_date, recorded_by, recorded_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
+  const note = optionalText(body.note); // 004 FR-320
 
   if (body.kind === 'urine') {
     const problem = urineProblem(body.volumeMl);
     if (problem) throw new AppError('invalid_input', { fields: ['volumeMl'] }, problem);
     await insert
-      .bind(id, circle.id, 'urine', null, null, null, body.volumeMl, takenAt, today, me.id, ts)
+      .bind(
+        id,
+        circle.id,
+        'urine',
+        null,
+        null,
+        null,
+        body.volumeMl,
+        note,
+        takenAt,
+        today,
+        me.id,
+        ts,
+      )
       .run();
   } else {
     const pulse = body.pulse ?? null;
@@ -227,6 +243,7 @@ measurements.post('/', async (c) => {
       body.diastolic,
       pulse,
       null,
+      note,
       takenAt,
       today,
       me.id,
@@ -272,6 +289,7 @@ measurements.post('/', async (c) => {
       diastolic: body.kind === 'bp' ? body.diastolic : null,
       pulse: body.kind === 'bp' ? (body.pulse ?? null) : null,
       volume_ml: body.kind === 'urine' ? body.volumeMl : null,
+      note,
       taken_at: takenAt,
       by_name: me.name,
     }),
@@ -366,11 +384,11 @@ interface Stored {
 async function loadStored(db: D1Database, circleId: string, id: string): Promise<Stored | null> {
   const m = await db
     .prepare(
-      `SELECT id, kind, systolic, diastolic, pulse, volume_ml, taken_at, care_date, removed_at
+      `SELECT id, kind, systolic, diastolic, pulse, volume_ml, note, taken_at, care_date, removed_at
        FROM measurement WHERE id = ? AND circle_id = ?`,
     )
     .bind(id, circleId)
-    .first<Omit<Stored, 'table' | 'item_id' | 'value' | 'unit' | 'note' | 'dose'>>();
+    .first<Omit<Stored, 'table' | 'item_id' | 'value' | 'unit' | 'dose'>>();
   const e = m
     ? null
     : await db
@@ -400,7 +418,7 @@ async function loadStored(db: D1Database, circleId: string, id: string): Promise
     .first<NonNullable<Stored['dose']>>();
   const blank = { systolic: null, diastolic: null, pulse: null, volume_ml: null };
   return m
-    ? { ...m, table, item_id: null, value: null, unit: null, note: null, dose }
+    ? { ...m, table, item_id: null, value: null, unit: null, dose }
     : { ...e!, ...blank, table, kind: 'custom', dose };
 }
 
@@ -452,8 +470,8 @@ function insertCopy(
   return db
     .prepare(
       `INSERT INTO measurement
-        (id, circle_id, kind, systolic, diastolic, pulse, volume_ml, taken_at, care_date, recorded_by, recorded_at, replaces, replace_kind)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${guard}`,
+        (id, circle_id, kind, systolic, diastolic, pulse, volume_ml, note, taken_at, care_date, recorded_by, recorded_at, replaces, replace_kind)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${guard}`,
     )
     .bind(
       ids.id,
@@ -463,6 +481,7 @@ function insertCopy(
       v.diastolic,
       v.pulse,
       v.volume_ml,
+      v.note,
       v.taken_at,
       v.care_date,
       ids.me,
@@ -538,6 +557,7 @@ async function asMeasurement(
     diastolic: v.diastolic,
     pulse: v.pulse,
     volume_ml: v.volume_ml,
+    note: v.note,
     taken_at: v.taken_at,
     by_name: by,
   });
@@ -638,8 +658,9 @@ measurements.put('/:id', async (c) => {
     const p = valueProblem(body.value, old.unit, old.unit ? range : null);
     if (p) throw new AppError('invalid_input', { fields: ['value'] }, p);
     v.value = old.unit ? body.value : null;
-    v.note = optionalText(body.note);
   }
+  // 004 FR-320 / 012 FR-1105: the note is replaced with what was typed; empty removes it.
+  v.note = optionalText(body.note);
 
   const id = crypto.randomUUID();
   const ts = nowIso();

@@ -27,6 +27,7 @@ logged data). Needs 008.
 | FR-909 | THE report SHALL NOT label values high, low, normal or abnormal. | must |
 | FR-910 | IF a quick choice or a From date reaches before the chart started THEN THE system SHALL say so next to the range, naming the start date and the number of days the report actually covers (improvements IMP-003). | must |
 | FR-911 | THE report SHALL fit a 390 px phone screen without scrolling sideways; long names and reasons wrap. | must |
+| FR-920 | IF the From or To date is not a usable date THEN THE report screen SHALL say which one under that field, in words ("Pick a From date on or before the To date.", "The To date can't be after today.", "A report covers up to 366 days. Pick a later From date."), and SHALL NOT ask the server until both are fixed. (improvements IMP-020) | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

@@ -115,6 +115,34 @@ describe('CK-09 removal and admin rights', () => {
     expect((await ayesha.req('GET', '/api/me')).body.member.isAdmin).toBe(true);
   });
 
+  it('FR-037: a member leaves the circle themself; every phone of theirs is signed out', async () => {
+    const { owner, token, ayesha, ayeshaId } = await circleWithAyesha();
+    const tablet = new Phone('203.0.113.22');
+    await joinAs(tablet, token, { memberId: ayeshaId });
+    const left = await ayesha.req('POST', '/api/members/leave');
+    expect(left.status).toBe(200);
+    expect(ayesha.cookies.has('cc_session')).toBe(false);
+    expect((await ayesha.req('GET', '/api/me')).status).toBe(401);
+    expect((await tablet.req('GET', '/api/me')).status).toBe(401);
+    const list = await owner.req('GET', '/api/members');
+    expect(list.body.map((m: { name: string }) => m.name)).toEqual(['Omar']);
+    // Leaving twice is not possible: the phone is signed out.
+    expect((await ayesha.req('POST', '/api/members/leave')).status).toBe(401);
+  });
+
+  it('FR-037: the last admin cannot leave; an admin can when another admin exists', async () => {
+    const { owner, ayesha, ayeshaId } = await circleWithAyesha();
+    const r = await owner.req('POST', '/api/members/leave');
+    expect(r.status).toBe(409);
+    expect(r.body.error.code).toBe('last_admin');
+    expect((await owner.req('GET', '/api/me')).status).toBe(200);
+    await owner.req('PATCH', `/api/members/${ayeshaId}`, { isAdmin: true });
+    expect((await owner.req('POST', '/api/members/leave')).status).toBe(200);
+    expect((await owner.req('GET', '/api/me')).status).toBe(401);
+    // Now Ayesha is the last admin.
+    expect((await ayesha.req('POST', '/api/members/leave')).body.error.code).toBe('last_admin');
+  });
+
   it('removing someone already removed says they are no longer in the circle', async () => {
     const { owner, ayeshaId } = await circleWithAyesha();
     await owner.req('DELETE', `/api/members/${ayeshaId}`);

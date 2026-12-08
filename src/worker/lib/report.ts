@@ -37,7 +37,7 @@ export async function buildReport(
       }>(),
     db
       .prepare(
-        `SELECT kind, systolic, diastolic, pulse, volume_ml, taken_at, care_date FROM measurement
+        `SELECT kind, systolic, diastolic, pulse, volume_ml, note, taken_at, care_date FROM measurement
          WHERE circle_id = ? AND care_date BETWEEN ? AND ? AND removed_at IS NULL
          ORDER BY taken_at, rowid`,
       )
@@ -48,6 +48,7 @@ export async function buildReport(
         diastolic: number | null;
         pulse: number | null;
         volume_ml: number | null;
+        note: string | null;
         taken_at: string;
         care_date: string;
       }>(),
@@ -120,6 +121,7 @@ export async function buildReport(
         systolic: m.systolic!,
         diastolic: m.diastolic!,
         pulse: m.pulse,
+        ...(m.note ? { note: m.note } : {}), // 004 FR-320
       });
     } else {
       const u = urineByDay.get(m.care_date) ?? { date: m.care_date, totalMl: 0, entries: 0 };

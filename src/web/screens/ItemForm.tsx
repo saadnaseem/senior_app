@@ -10,6 +10,7 @@ import {
   UNIT_MAX,
   USUAL_BY_MAX,
   dropsToday,
+  passedToday,
   todayChange,
   type ItemKind,
 } from '../../shared/schedule';
@@ -301,6 +302,7 @@ export function ItemForm({ id }: { id?: string }) {
             error={problems.times}
             onChange={(times) => set({ times })}
           />
+          {!item && <StartsTomorrow times={draft.times} zone={zone} />}
 
           {draft.kind !== 'custom' && (
             <Field
@@ -460,6 +462,20 @@ function Times({
         </Button>
       )}
     </fieldset>
+  );
+}
+
+/** FR-130 (IMP-015): a new item's times that already passed today count from tomorrow (FR-109). */
+function StartsTomorrow({ times, zone }: { times: string[]; zone: string }) {
+  const { passed, ahead } = passedToday(times, Date.now(), zone);
+  if (!passed.length) return null;
+  const many = (n: number, one: string, more: string) => (n === 1 ? one : more);
+  return (
+    <Message>
+      {list(passed)} {many(passed.length, 'has', 'have')} already passed today, so{' '}
+      {many(passed.length, 'it starts', 'they start')} tomorrow.
+      {ahead.length > 0 && ` ${list(ahead)} ${many(ahead.length, 'is', 'are')} still today.`}
+    </Message>
   );
 }
 

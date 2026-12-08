@@ -31,6 +31,8 @@
 | FR-114 | 30-item cap | TG-13 | CK-23 | automated | ✅ | schedule.test.ts: 31st refused |
 | FR-115 | empty state | TG-14 | CK-27 | automated | ✅ | e2e empty state + axe |
 | FR-116 | session required | TG-13 | CK-26 | automated | ✅ | schedule.test.ts CK-26: all five routes 401 |
+| FR-130 | passed time starts tomorrow | IMP-015 | CK-130 | automated | ✅ | schedule.test.ts (unit) passedToday; e2e batch6 note on the add form |
+| FR-131 | recipient name, not "Dad" | IMP-051 | CK-130 | automated | ✅ | schedule.test.ts (API) schedule_full names the recipient |
 | NFR-101 | add ≤ 30 s, one screen | TG-14, TG-15 | CK-27, MV-11 | automated + manual | ✅ | e2e: one screen, well under 30 s automated; human timing (MV-11) not yet run |
 | NFR-102 | tz case table 100% | TG-11 | CK-21 | automated | ✅ | tz.test.ts: 11-case table + DST cases, 3 zones |
 | NFR-103 | WCAG 2.2 AA | TG-14, TG-15 | CK-28 | automated + manual | ✅ | axe: 0 serious/critical on schedule-empty, item-form, schedule, drop-warning, stop-sheet, changes |

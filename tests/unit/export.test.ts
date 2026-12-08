@@ -105,6 +105,7 @@ const BODY: ExportBody = {
       diastolic: 86,
       pulse: 72,
       volumeMl: null,
+      note: 'after a walk',
       takenAt: '2026-12-06T05:00:00.000Z',
       careDate: '2026-12-06',
       by: 'Omar',
@@ -223,6 +224,13 @@ describe('CK-111 export files', () => {
     });
   });
 
+  it('FR-320: BP and urine notes are in their tables and the audit log', () => {
+    expect(table('blood_pressure.csv')[0]!.note).toBe('after a walk');
+    expect(table('urine.csv')[0]!.note).toBe('');
+    const audit = table('audit_log.csv').find((r) => r.value === '138/86, pulse 72');
+    expect(audit?.reason).toBe('after a walk');
+  });
+
   it('FR-1003: readings and the daily summary leave out removed entries', () => {
     expect(table('blood_pressure.csv')).toEqual([
       {
@@ -231,6 +239,7 @@ describe('CK-111 export files', () => {
         systolic: '138',
         diastolic: '86',
         pulse: '72',
+        note: 'after a walk',
         recorded_by: 'Omar',
         taken_at_utc: '2026-12-06T05:00:00.000Z',
       },

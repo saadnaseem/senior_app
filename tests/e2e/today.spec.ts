@@ -170,7 +170,10 @@ test('CK-44 urine in 3 taps with a live total; BP reading; remove', async ({ bro
   await owner.getByLabel('Pulse (optional)').fill('72');
   await axe(owner, 'bp-sheet');
   await owner.getByRole('button', { name: 'Save reading' }).click();
-  await expect(other.getByText('132/84 · pulse 72')).toBeVisible({ timeout: 3_000 });
+  // 004 FR-321: the pulse is on its own line.
+  const otherBp = other.getByRole('list', { name: 'Blood pressure readings' });
+  await expect(otherBp.getByText('132/84', { exact: true })).toBeVisible({ timeout: 3_000 });
+  await expect(otherBp.getByText('pulse 72', { exact: true })).toBeVisible();
   await axe(owner, 'today-readings');
 
   // FR-311: Remove asks first; Cancel keeps the entry.
@@ -200,8 +203,8 @@ test('CK-44 urine in 3 taps with a live total; BP reading; remove', async ({ bro
   await axe(owner, 'edit-sheet');
   await edit.getByLabel('Top (mmHg)').fill('134');
   await edit.getByRole('button', { name: 'Save changes' }).click();
-  await expect(other.getByText('134/84 · pulse 72')).toBeVisible({ timeout: 3_000 });
-  await expect(owner.getByText('132/84 · pulse 72')).toHaveCount(0);
+  await expect(otherBp.getByText('134/84', { exact: true })).toBeVisible({ timeout: 3_000 });
+  await expect(owner.getByText('132/84', { exact: true })).toHaveCount(0);
 });
 
 test('CK-54 a ringing dose: Snooze for everyone, End on this phone; Alerts screen', async ({

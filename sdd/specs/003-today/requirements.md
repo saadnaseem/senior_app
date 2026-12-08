@@ -36,6 +36,9 @@ JTBD 1–2; principle "I can see in one second if Dad is OK"; D-005, D-014, D-01
 | FR-218 | WHEN a member taps "Given" 15 or more minutes before a dose's time, THE system SHALL first ask in a sheet ("Evening pills 8:00 PM is not due for 20 minutes" · "Yes, given now" · Cancel); WHEN it is 60 or more minutes after, it SHALL ask "… was due 1 hour 5 minutes ago" with "Given just now", "Pick the time it was given" and Cancel. Closer than that, Given marks at once. (improvements IMP-012) | must |
 | FR-219 | WHEN a person changes a field that shows an error, THE error under it SHALL go away; the next submit shows whatever is still wrong. Applies to every form field (improvements IMP-019). | should |
 | FR-220 | WHILE the phone is offline, or the last request could not reach the server, every screen SHALL show at the top "No connection. Nothing you tap will be saved until it is back.", and SHALL clear it when the phone is back online and a request succeeds. (improvements IMP-063) | must |
+| FR-230 | The band (FR-207) SHALL count yesterday's doses (FR-217) only while they are still open (due or overdue); yesterday's given or skipped doses SHALL NOT make today's band green, add to "skipped", or change its sentence. "Next:" SHALL name the earliest dose still to come by its time, whatever order the list arrives in. (improvements IMP-052) | must |
+| FR-231 | The quick skip reasons and the band's screen-reader label SHALL use the circle's recipient name ("Ayesha refused", "How Ayesha is doing today"), never a fixed "Dad". (improvements IMP-051) | must |
+| FR-232 | At 390 px the time column of Today and of a past day SHALL fit any time ("12:59 PM") on one line. A dose row completed with a BP reading SHALL show the pulse on its own line under the top/bottom numbers. (improvements IMP-044) | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

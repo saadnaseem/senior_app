@@ -16,3 +16,20 @@ describe('FR-013: last active wording', () => {
     expect(lastActive(iso, now)).toBe(text);
   });
 });
+
+describe('FR-035: a pasted invite link', () => {
+  const T = 'aB3_-xYz09QwErTy12345a';
+  it.each([
+    [`https://care.example/join/${T}`, T],
+    [`  https://care.example/join/${T}/  `, T],
+    [`care.example/join/${T}?x=1`, T],
+    [`/join/${T}`, T],
+    ['https://care.example/', null],
+    ['hello', null],
+    ['https://care.example/join/', null],
+    [`https://care.example/join/${T}/extra`, null],
+  ])('%s → %s', async (text, token) => {
+    const { inviteTokenFrom } = await import('../../src/web/format');
+    expect(inviteTokenFrom(text)).toBe(token);
+  });
+});

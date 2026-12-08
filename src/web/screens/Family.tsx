@@ -15,7 +15,7 @@ import { lastActive } from '../format';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 
-type Open = { kind: 'manage'; member: Member } | { kind: 'rename' } | null;
+type Open = { kind: 'manage'; member: Member; remove?: boolean } | { kind: 'rename' } | null;
 
 /** FR-013 – FR-016, FR-019. */
 export function Family() {
@@ -27,6 +27,7 @@ export function Family() {
   const [open, setOpen] = useState<Open>(null);
   const [confirmOut, setConfirmOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -71,7 +72,7 @@ export function Family() {
           return (
             <li
               key={m.id}
-              className="flex min-h-[72px] items-center justify-between gap-3 border-b border-line px-5 py-3"
+              className="flex min-h-[72px] flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3"
             >
               <div className="min-w-0">
                 <p className="text-title font-bold break-words">
@@ -90,14 +91,26 @@ export function Family() {
                 </Button>
               ) : (
                 isAdmin && (
-                  <Button
-                    small
-                    variant="ghost"
-                    aria-label={`Manage ${m.name}`}
-                    onClick={() => setOpen({ kind: 'manage', member: m })}
-                  >
-                    Manage
-                  </Button>
+                  // FR-038 (IMP-017): Remove is on the row, not only inside Manage.
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      small
+                      variant="ghost"
+                      aria-label={`Manage ${m.name}`}
+                      onClick={() => setOpen({ kind: 'manage', member: m })}
+                    >
+                      Manage
+                    </Button>
+                    <Button
+                      small
+                      variant="danger"
+                      // Not "Remove <name>": that names the red button in the sheet it opens.
+                      aria-label={`${m.name}: remove`}
+                      onClick={() => setOpen({ kind: 'manage', member: m, remove: true })}
+                    >
+                      Remove
+                    </Button>
+                  </div>
                 )
               )}
             </li>
@@ -105,10 +118,38 @@ export function Family() {
         })}
       </ul>
 
+      {/* FR-036 (IMP-017): the two roles in plain words. */}
+      <section className="mt-6" aria-labelledby="roles-h">
+        <h2 id="roles-h" className="text-title font-bold">
+          Who can do what
+        </h2>
+        <p className="mt-1">
+          Everyone here can see {me.circle.recipientName}'s chart, mark doses given or skipped, and
+          add readings.
+        </p>
+        <p className="mt-2">
+          <span className="font-bold">Admins</span> can also make or remove admins, remove people,
+          change the PIN and make a new invite link.
+        </p>
+        <p className="mt-2 font-bold">{isAdmin ? 'You are an admin.' : 'You are a member.'}</p>
+      </section>
+
       {/* 001 FR-028 (improvements IMP-056): a full-size button that asks first. */}
       <Button variant="ghost" className="mt-6" onClick={() => setConfirmOut(true)}>
         Sign out on this phone
       </Button>
+      {/* FR-037 (IMP-017) */}
+      <Button variant="danger" className="mt-4" onClick={() => setConfirmLeave(true)}>
+        Leave the circle
+      </Button>
+      {confirmLeave && members && (
+        <LeaveSheet
+          name={me.circle.recipientName}
+          lastAdmin={isAdmin && members.filter((m) => m.isAdmin).length <= 1}
+          onClose={() => setConfirmLeave(false)}
+          onLeft={signOut}
+        />
+      )}
       {confirmOut && (
         <Sheet title="Sign out on this phone?" onClose={() => setConfirmOut(false)}>
           <p className="mt-2">
@@ -153,6 +194,7 @@ export function Family() {
       {open?.kind === 'manage' && (
         <ManageSheet
           member={open.member}
+          startRemove={open.remove}
           canDemote={open.member.isAdmin}
           onClose={() => setOpen(null)}
           onDone={async (message) => {
@@ -218,18 +260,77 @@ function RenameSheet({
   );
 }
 
+/** FR-037 (IMP-017): leaving asks first; the last admin is told why they cannot. */
+function LeaveSheet({
+  name,
+  lastAdmin,
+  onClose,
+  onLeft,
+}: {
+  name: string;
+  lastAdmin: boolean;
+  onClose: () => void;
+  onLeft: () => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Sheet title="Leave the circle?" onClose={onClose}>
+      {lastAdmin ? (
+        <p className="mt-2">
+          You are the only admin, so you can&apos;t leave yet. Make someone else an admin first
+          (Manage, then Make admin), then you can leave.
+        </p>
+      ) : (
+        <>
+          <p className="mt-2">
+            You will no longer see {name}&apos;s chart or get alerts, and every phone you use is
+            signed out. Your name stays on what you logged. To come back you will need the invite
+            link and the family PIN.
+          </p>
+          {error && <Message tone="error">{error}</Message>}
+          <Button
+            variant="danger-solid"
+            className="mt-6"
+            pendingLabel={pending && 'Leaving…'}
+            onClick={async () => {
+              setPending(true);
+              setError(null);
+              try {
+                await turnOff().catch(() => {});
+                await api('POST', '/api/members/leave');
+                onLeft();
+              } catch (err) {
+                setError(messageOf(err));
+                setPending(false);
+              }
+            }}
+          >
+            Leave the circle
+          </Button>
+        </>
+      )}
+      <Button variant="ghost" className="mt-3" onClick={onClose}>
+        {lastAdmin ? 'Close' : 'Cancel'}
+      </Button>
+    </Sheet>
+  );
+}
+
 function ManageSheet({
   member,
+  startRemove = false,
   canDemote,
   onClose,
   onDone,
 }: {
   member: Member;
+  startRemove?: boolean;
   canDemote: boolean;
   onClose: () => void;
   onDone: (message: string) => Promise<void>;
 }) {
-  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(startRemove);
   const [changePin, setChangePin] = useState(true);
   const [newPin, setNewPin] = useState('');
   const [error, setError] = useState<string | null>(null);

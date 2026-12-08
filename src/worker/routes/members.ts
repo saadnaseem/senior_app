@@ -5,7 +5,13 @@ import type { Member } from '../../shared/types';
 import { nowIso } from '../lib/clock';
 import { activeMember, activeMembers, adminCount, isUniqueViolation } from '../lib/db';
 import { AppError, readBody } from '../lib/http';
-import { endAllSessions, requireAdmin, requireSession, type AppEnv } from '../lib/session';
+import {
+  endAllSessions,
+  endSession,
+  requireAdmin,
+  requireSession,
+  type AppEnv,
+} from '../lib/session';
 
 export const members = new Hono<AppEnv>();
 members.use('*', requireSession);
@@ -53,6 +59,25 @@ members.patch('/:id', async (c) => {
   await c.env.DB.prepare('UPDATE member SET is_admin = ? WHERE id = ?')
     .bind(makeAdmin ? 1 : 0, target.id)
     .run();
+  return c.json({ ok: true });
+});
+
+// FR-037 (IMP-017): a member leaves the circle themself. The last-admin check is in the UPDATE,
+// so two admins leaving at once cannot leave the circle with none (FR-020).
+members.post('/leave', async (c) => {
+  const me = c.get('member');
+  const circle = c.get('circle');
+  const res = await c.env.DB.prepare(
+    `UPDATE member SET removed_at = ?
+     WHERE id = ? AND circle_id = ? AND removed_at IS NULL
+       AND (is_admin = 0 OR (SELECT COUNT(*) FROM member
+            WHERE circle_id = ? AND is_admin = 1 AND removed_at IS NULL) > 1)`,
+  )
+    .bind(nowIso(), me.id, circle.id, circle.id)
+    .run();
+  if (!res.meta.changes) throw new AppError('last_admin');
+  await endAllSessions(c.env.DB, me.id);
+  await endSession(c, c.get('sessionHash'));
   return c.json({ ok: true });
 });
 

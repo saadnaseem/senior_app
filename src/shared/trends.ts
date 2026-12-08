@@ -10,6 +10,8 @@ export interface BpPoint {
   systolic: number;
   diastolic: number;
   pulse: number | null;
+  /** 004 FR-320: shown in the doctor report. */
+  note?: string | null;
 }
 
 /** 012 FR-1108: the entries of one "Other" item in a range, oldest first. */

@@ -48,6 +48,8 @@ As the owner I want to see recent schedule changes so that a wrong edit can be s
 | FR-114 | IF the circle already has 30 active items THEN THE system SHALL refuse new items. | could |
 | FR-115 | WHILE the schedule is empty, THE system SHALL say so and offer "Add Dad's first item". | should |
 | FR-116 | THE system SHALL refuse every schedule read and write without a valid session (as FR-012). | must |
+| FR-130 | WHILE a new item is being added, IF any of its times has already passed today in Dad's zone THEN THE form SHALL say so under the times before saving, naming them ("8:00 AM has already passed today, so it starts tomorrow"), and SHALL say which times still count today, if any (FR-109 unchanged). (improvements IMP-015) | must |
+| FR-131 | User-facing text SHALL use the circle's recipient name, never a fixed "Dad": the `schedule_full` message says "<name>'s schedule has 30 items, …". (improvements IMP-051) | must |
 
 ## 5. Non-functional requirements
 
@@ -85,7 +87,7 @@ The type of an item cannot change after it is added (stop it and add another), s
 |---|---|---|
 | `schedule_conflict` | 409 | Someone just changed this — here's the latest. |
 | `item_not_found` | 404 | That item has been stopped. |
-| `schedule_full` | 409 | Dad's schedule has 30 items, which is the most it can hold. |
+| `schedule_full` | 409 | <recipient name>'s schedule has 30 items, which is the most it can hold. (FR-131) |
 | `invalid_input` | 400 | (field-specific, e.g. "Add at least one time") |
 
 ## 8. Flows

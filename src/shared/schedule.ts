@@ -133,6 +133,21 @@ export function dropsToday(
   return before.filter((t) => !after.includes(t));
 }
 
+/**
+ * FR-130 (IMP-015): for a new item, which of its times have already passed today (they first
+ * count tomorrow, FR-109) and which are still ahead today. Blank times are ignored.
+ */
+export function passedToday(
+  times: string[],
+  now: number,
+  zone: string,
+): { passed: string[]; ahead: string[] } {
+  const today = careDate(now, zone);
+  const set = normaliseTimes(times.filter(Boolean));
+  const passed = set.filter((t) => localToUtc(today, t, zone) < now);
+  return { passed, ahead: set.filter((t) => !passed.includes(t)) };
+}
+
 const KIND_ORDER: Record<ItemKind, number> = { insulin: 0, medicine: 1, bp: 2, custom: 3 };
 
 /** FR-101: by time of day, then insulin / medicine / BP, then name. */

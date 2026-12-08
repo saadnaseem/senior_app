@@ -62,7 +62,7 @@ today.get('/today', async (c) => {
     now: new Date(t).toISOString(),
     doses,
     yesterday: lateOnes.length ? { date: addDays(date, -1), doses: lateOnes } : null,
-    band: band([...lateOnes, ...doses]),
+    band: band(doses, lateOnes),
   };
   return c.json(body);
 });

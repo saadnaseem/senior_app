@@ -13,6 +13,7 @@
 | FR-907 | CK-104 | ✅ | print media (dark phone theme): nav, range and buttons hidden; heading prints black |
 | FR-908 | CK-102 | ✅ | totals equal History's day summaries for the same days |
 | FR-909 | CK-104 | ✅ | no high/low/normal on the screen |
+| FR-920 | CK-920 | ✅ | report.test.ts (unit) rangeFieldProblems; e2e batch6: To after today shows the message under To |
 | NFR-901 | OS-101 | ✅ | items, records, measurements = 3 queries |
 | NFR-902 | CK-104 | ✅ | axe 0 serious; tables with captions and header cells |
 | NFR-903 | MV-101 | ⏳ | real print preview on a phone, A4 and Letter |

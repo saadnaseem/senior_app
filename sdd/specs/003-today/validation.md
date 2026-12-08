@@ -43,4 +43,7 @@
 | FR-218 | CK-35, unit | ✅ | today.test.ts thresholds; e2e confirm sheet + axe |
 | FR-219 | CK-128 | ✅ | e2e: error clears when the field changes |
 | FR-220 | CK-39 | ✅ | e2e: banner on setOffline(true), gone when back, axe |
+| FR-230 | CK-230 | ✅ | today.test.ts (unit) band with yesterday's marked and open doses, unsorted list |
+| FR-231 | CK-231 | ✅ | e2e batch6: quick reason and band label use the recipient name |
+| FR-232 | CK-232 | ✅ | e2e batch6: at 390 px the time is one line and the BP row is two lines |
 

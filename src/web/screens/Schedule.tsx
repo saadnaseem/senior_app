@@ -144,8 +144,9 @@ function Row({
   const href = `/schedule/${item.id}`;
   return (
     <a href={href} onClick={go(href)} className="flex min-h-[72px] items-start gap-4 px-5 py-3">
-      <div className="w-[6.5rem] shrink-0 pt-0.5">
-        <p className="font-mono text-title font-bold tabular-nums">
+      {/* 003 FR-232: as wide as Today's time column, so "12:59 PM" stays on one line. */}
+      <div className="w-[7.5rem] shrink-0 pt-0.5">
+        <p className="font-mono text-title font-bold whitespace-nowrap tabular-nums">
           {hhmm ? formatHHMM(hhmm) : <span className="font-sans">Anytime</span>}
         </p>
         {mine && (

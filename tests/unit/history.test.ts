@@ -39,3 +39,17 @@ describe('CK-81 history rules', () => {
     });
   });
 });
+
+describe('CK-720 go to a day (IMP-016)', () => {
+  it('FR-720: only chart days open; anything else says why', async () => {
+    const { jumpProblem } = await import('../../src/shared/history');
+    const start = '2026-11-01';
+    const today = '2026-12-07';
+    expect(jumpProblem('2026-11-01', start, today)).toBeNull();
+    expect(jumpProblem('2026-12-07', start, today)).toBeNull();
+    expect(jumpProblem('2026-10-31', start, today)).toBe('before_start');
+    expect(jumpProblem('2026-12-08', start, today)).toBe('future');
+    expect(jumpProblem('', start, today)).toBe('empty');
+    expect(jumpProblem('2026-02-30', start, today)).toBe('empty');
+  });
+});

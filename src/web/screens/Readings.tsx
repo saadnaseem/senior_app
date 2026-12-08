@@ -55,6 +55,36 @@ function useTakenAt(zone: string, date: string, now: number, initial?: string) {
   return { field, iso };
 }
 
+/** 004 FR-320: the note limit, as 012 FR-1105. */
+const noteProblem = (note: string) =>
+  [...note.trim()].length > NOTE_MAX
+    ? { field: 'note' as const, message: `Note: up to ${NOTE_MAX} characters.` }
+    : null;
+
+/** 004 FR-320: an optional note on a BP reading or urine entry. */
+function NoteField({
+  value,
+  hint,
+  onChange,
+  error,
+}: {
+  value: string;
+  hint: string;
+  onChange: (v: string) => void;
+  error?: string | null;
+}) {
+  return (
+    <Field
+      label="Note (optional)"
+      hint={hint}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      maxLength={NOTE_MAX * 2}
+      error={error}
+    />
+  );
+}
+
 export function BpSheet({
   title,
   zone,
@@ -77,6 +107,7 @@ export function BpSheet({
   const [sys, setSys] = useState(str(edit?.systolic));
   const [dia, setDia] = useState(str(edit?.diastolic));
   const [pulse, setPulse] = useState(str(edit?.pulse));
+  const [note, setNote] = useState(edit?.note ?? '');
   const [problem, setProblem] = useState<{ field: string; message: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -91,7 +122,7 @@ export function BpSheet({
         onSubmit={async (e) => {
           e.preventDefault();
           setError(null);
-          const p = bpProblem(num(sys), num(dia), num(pulse));
+          const p = bpProblem(num(sys), num(dia), num(pulse)) ?? noteProblem(note);
           setProblem(p);
           if (p) return;
           const t = time.iso();
@@ -103,6 +134,7 @@ export function BpSheet({
               systolic: num(sys),
               diastolic: num(dia),
               pulse: num(pulse),
+              note: note.trim() || null,
               takenAt: t.iso,
               dose: dose && { itemId: dose.itemId, at: dose.at },
             });
@@ -136,6 +168,12 @@ export function BpSheet({
           onChange={(e) => setPulse(e.target.value)}
           error={err('pulse')}
         />
+        <NoteField
+          value={note}
+          hint='Like "left arm" or "after a walk".'
+          onChange={setNote}
+          error={err('note')}
+        />
         {time.field}
         {error && <Message tone="error">{error}</Message>}
         <Button type="submit" className="mt-6" pendingLabel={pending && 'Saving…'}>
@@ -165,19 +203,24 @@ export function UrineSheet({
   onSaved: () => Promise<void>;
 }) {
   const [custom, setCustom] = useState(str(edit?.volumeMl));
+  const [note, setNote] = useState(edit?.note ?? '');
+  const [noteError, setNoteError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<number | 'custom' | null>(null);
   const time = useTakenAt(zone, date, now, edit && utcToLocal(edit.takenAt, zone).hhmm);
 
   async function save(volumeMl: number | null, which: number | 'custom') {
     setError(null);
+    const n = noteProblem(note);
+    setNoteError(n?.message ?? null);
+    if (n) return;
     const p = urineProblem(volumeMl);
     if (p) return setError(p);
     const t = time.iso();
     if (t.error !== undefined) return setError(t.error);
     setPending(which);
     try {
-      await saveEntry(edit, { kind: 'urine', volumeMl, takenAt: t.iso });
+      await saveEntry(edit, { kind: 'urine', volumeMl, note: note.trim() || null, takenAt: t.iso });
       await onSaved();
     } catch (e) {
       setError(messageOf(e));
@@ -189,7 +232,9 @@ export function UrineSheet({
     <Sheet title={edit ? 'Change urine' : 'Add urine'} onClose={onClose}>
       {!edit && (
         <>
-          <p className="mt-2 text-muted">Tap the amount, or type it.</p>
+          <p className="mt-2 text-muted">
+            Tap the amount, or type it. To change the time or add a note, do that first.
+          </p>
           <div className="mt-4 grid grid-cols-2 gap-3">
             {QUICK_VOLUMES.map((v) => (
               <Button
@@ -219,6 +264,7 @@ export function UrineSheet({
           onChange={(e) => setCustom(e.target.value)}
         />
         {time.field}
+        <NoteField value={note} hint='Like "in the night".' onChange={setNote} error={noteError} />
         {error && <Message tone="error">{error}</Message>}
         <Button
           type="submit"
@@ -337,6 +383,30 @@ export function ValueSheet({
   );
 }
 
+/**
+ * 003 FR-232 / 004 FR-321 (IMP-044): the time column fits "12:59 PM" on one line at 390 px.
+ * Shared by Today, a past day and the reading lists.
+ */
+export const TIME_COL = 'w-[7.5rem] shrink-0';
+
+/**
+ * FR-321: a reading on its rows, the pulse on its own line ("120/80", then "pulse 72"). Only the
+ * row layout changes; `reading()` stays one line for logs and labels.
+ */
+export function ReadingLines({ text }: { text: string }) {
+  const [main, ...rest] = text.split(' · ');
+  return (
+    <>
+      <p className="font-mono text-title font-bold break-words tabular-nums">{main}</p>
+      {rest.map((line) => (
+        <p key={line} className="font-mono font-bold tabular-nums">
+          {line}
+        </p>
+      ))}
+    </>
+  );
+}
+
 function EntryList({
   entries,
   zone,
@@ -361,11 +431,13 @@ function EntryList({
           key={m.id}
           className="flex min-h-[72px] items-center gap-4 border-b border-line px-5 py-2"
         >
-          <span className="w-[6.5rem] shrink-0 font-mono text-title font-bold tabular-nums">
+          <span
+            className={`${TIME_COL} font-mono text-title font-bold whitespace-nowrap tabular-nums`}
+          >
             {formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="font-mono text-title font-bold tabular-nums">{text(m)}</p>
+            <ReadingLines text={text(m)} />
             {m.note && <p className="break-words">“{m.note}”</p>}
             <p className="text-muted">{m.by}</p>
           </div>
