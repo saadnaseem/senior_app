@@ -10,7 +10,7 @@ import {
   type LogItem,
   type Measurement,
 } from '../../shared/measurements';
-import { formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
+import { addDays, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
 import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
@@ -29,12 +29,33 @@ const saveEntry = (edit: Measurement | undefined, body: object) =>
  * Time field shared by the two sheets (FR-306): Dad's time on `date`. Default now on today;
  * on a past day (008) the given time, or empty so the person has to pick.
  */
-function useTakenAt(zone: string, date: string, now: number, initial?: string) {
+/** 004 FR-314: a reading for a check from the day before may be taken up to 2 hours after it. */
+const LINK_AFTER_MS = 2 * 60 * 60_000;
+
+/**
+ * The reading's time field. With `dose` from an earlier day still inside its 2-hour window, the
+ * default is now, and a time earlier than the check's time means after midnight.
+ */
+function useTakenAt(
+  zone: string,
+  date: string,
+  now: number,
+  initial?: string,
+  dose?: { at: string; hhmm?: string },
+) {
   const here = utcToLocal(now, zone);
-  const [hhmm, setHhmm] = useState(initial ?? (here.date === date ? here.hhmm : ''));
+  const late =
+    dose?.hhmm !== undefined &&
+    here.date !== date &&
+    now - Date.parse(dose.at) >= 0 &&
+    now - Date.parse(dose.at) <= LINK_AFTER_MS;
+  const [hhmm, setHhmm] = useState(
+    late && initial === dose?.hhmm ? here.hhmm : (initial ?? (here.date === date ? here.hhmm : '')),
+  );
   const iso = (): { error: string; iso?: undefined } | { iso: string; error?: undefined } => {
     if (!hhmm) return { error: 'Pick a time.' };
-    const t = localToUtc(date, hhmm, zone);
+    const day = late && dose?.hhmm && hhmm < dose.hhmm ? addDays(date, 1) : date;
+    const t = localToUtc(day, hhmm, zone);
     if (t > now + 60_000) return { error: 'That time has not happened yet.' };
     return { iso: new Date(t).toISOString() };
   };
@@ -81,7 +102,13 @@ export function BpSheet({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const pastDose = dose?.hhmm && utcToLocal(now, zone).date !== date ? dose.hhmm : undefined;
-  const time = useTakenAt(zone, date, now, edit ? utcToLocal(edit.takenAt, zone).hhmm : pastDose);
+  const time = useTakenAt(
+    zone,
+    date,
+    now,
+    edit ? utcToLocal(edit.takenAt, zone).hhmm : pastDose,
+    edit ? undefined : dose,
+  );
   const err = (f: string) => (problem?.field === f ? problem.message : null);
 
   return (
@@ -269,7 +296,13 @@ export function ValueSheet({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const pastDose = dose?.hhmm && utcToLocal(now, zone).date !== date ? dose.hhmm : undefined;
-  const time = useTakenAt(zone, date, now, edit ? utcToLocal(edit.takenAt, zone).hhmm : pastDose);
+  const time = useTakenAt(
+    zone,
+    date,
+    now,
+    edit ? utcToLocal(edit.takenAt, zone).hhmm : pastDose,
+    edit ? undefined : dose,
+  );
   // 012 FR-1107: an entry keeps the unit it was saved with.
   const unit = edit ? (edit.unit ?? null) : item.unit;
   const parsed = (): number | null => {

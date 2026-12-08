@@ -101,6 +101,16 @@ export async function dayMeasurements(
   };
 }
 
+/** 004 FR-314: how long after a check's time a reading taken on the next care day still links. */
+const LINK_AFTER_MS = 2 * 60 * 60_000;
+
+/** A reading links to a dose on the same care day, or up to 2 hours after it across midnight. */
+function linkable(doseAt: string, doseDate: string, takenAt: string, takenDate: string): boolean {
+  if (doseDate === takenDate) return true;
+  const gap = Date.parse(takenAt) - Date.parse(doseAt);
+  return gap >= 0 && gap <= LINK_AFTER_MS;
+}
+
 interface EntryRow {
   id: string;
   item_id: string;
@@ -171,7 +181,8 @@ measurements.post('/', async (c) => {
     } else {
       // FR-1104: the entry completes a scheduled dose of this item, atomically.
       const { dose, date } = await findDose(c.env.DB, circle, body.dose.itemId, body.dose.at, t);
-      if (dose.itemId !== item.id || date !== today) throw new AppError('dose_unknown');
+      if (dose.itemId !== item.id || !linkable(dose.at, date, takenAt, today))
+        throw new AppError('dose_unknown');
       try {
         await c.env.DB.batch([
           entry,
@@ -237,7 +248,8 @@ measurements.post('/', async (c) => {
     } else {
       // FR-305: the reading completes a scheduled BP check, atomically.
       const { dose, date } = await findDose(c.env.DB, circle, body.dose.itemId, body.dose.at, t);
-      if (dose.kind !== 'bp' || date !== today) throw new AppError('dose_unknown');
+      if (dose.kind !== 'bp' || !linkable(dose.at, date, takenAt, today))
+        throw new AppError('dose_unknown');
       try {
         await c.env.DB.batch([
           row,

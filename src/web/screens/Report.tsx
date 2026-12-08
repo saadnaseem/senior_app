@@ -16,6 +16,7 @@ import { Loading, Screen } from '../components/Screen';
 import { dateWithYear, shortDate } from '../format';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
+import { serverNow } from '../clock';
 
 const QUICK = [7, 30, 90] as const;
 const ml = (n: number) => `${n.toLocaleString('en')} mL`;
@@ -25,7 +26,7 @@ export function Report() {
   useTitle('Doctor report');
   const { me } = useSession();
   const zone = me.circle.timeZone;
-  const today = careDate(Date.now(), zone);
+  const today = careDate(serverNow(), zone);
   const start = me.circle.startDate;
   const clamp = (d: string) => (d < start ? start : d);
   // FR-910: keep what was asked for, so a range cut at the chart's start can say so.

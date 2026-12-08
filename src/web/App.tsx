@@ -22,6 +22,7 @@ import { Trends } from './screens/Trends';
 import { Export } from './screens/Export';
 import { Report } from './screens/Report';
 import { SessionContext, type Session } from './session';
+import { syncClock } from './clock';
 
 type Boot =
   | { kind: 'loading' }
@@ -41,7 +42,9 @@ export function App() {
 
   const load = useCallback(async () => {
     try {
-      setBoot({ kind: 'in', me: await api<Me>('GET', '/api/me') });
+      const me = await api<Me>('GET', '/api/me');
+      syncClock(me.now);
+      setBoot({ kind: 'in', me });
     } catch (err) {
       if (err instanceof ApiFailure && err.code === 'not_signed_in') {
         try {

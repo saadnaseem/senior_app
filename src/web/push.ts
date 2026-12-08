@@ -65,6 +65,22 @@ export async function turnOn(publicKey: string): Promise<PushState> {
   return 'on';
 }
 
+/** This phone's push endpoint, if it has one (sent with sign-out, 007 FR-609). */
+export async function currentEndpoint(): Promise<string | null> {
+  const reg = await registration();
+  const sub = await reg?.pushManager.getSubscription();
+  return sub?.endpoint ?? null;
+}
+
+/** 007 FR-610: tell the server again about the subscription this browser has (an upsert). */
+export async function resync(): Promise<void> {
+  const reg = await registration();
+  const sub = await reg?.pushManager.getSubscription();
+  if (!sub) return;
+  const json = sub.toJSON();
+  await api('POST', '/api/alerts/push/subscribe', { endpoint: json.endpoint, keys: json.keys });
+}
+
 export async function turnOff(): Promise<PushState> {
   const reg = await registration();
   const sub = await reg?.pushManager.getSubscription();

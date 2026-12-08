@@ -20,6 +20,10 @@ JTBD 3; D-002, D-015. Roadmap Phase 2, feature 007. Needs 005.
 | FR-606 | A dose notification SHALL offer Snooze 10 min and End alarm, which act as on Today without opening the app; tapping the notification opens the app. | must |
 | FR-607 | The app SHALL be installable (manifest, icons, standalone display). | must |
 | FR-608 | WHEN a member signs out on a phone, THE system SHALL first remove that phone's alert subscription, so a signed-out phone receives no more alerts. *(Added 2026-12-07 from code review.)* | must |
+| FR-609 | WHEN a member signs out, THE server SHALL also delete the subscription the phone names in the sign-out request (`POST /api/logout {endpoint?}`), so the phone stops getting alerts even if the phone's own unsubscribe call failed. (improvements IMP-014) | must |
+| FR-610 | WHEN the Alerts screen opens and the browser has a subscription, THE system SHALL send it to the server again (the subscribe call is an upsert), so a phone that says "on" is always on the server's list for the signed-in member. (IMP-014) | must |
+| FR-611 | WHEN the browser replaces a push subscription (`pushsubscriptionchange`), THE service worker SHALL register the new one and drop the old one. (IMP-014) | should |
+| FR-612 | THE Alerts screen SHALL say how many phones in the circle get alerts and whether the Telegram group is connected; IF no phone and no group would get an alert, it SHALL say in a red warning "Nobody will be alerted when a dose is late". An admin SHALL be able to send a test alert to everyone (all phones and the group). (IMP-013) | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

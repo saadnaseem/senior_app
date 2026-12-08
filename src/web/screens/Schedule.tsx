@@ -9,6 +9,7 @@ import { Heading, Loading, Screen } from '../components/Screen';
 import { ChevronIcon, PlusIcon } from '../components/icons';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
+import { serverNow } from '../clock';
 
 /** Loads the schedule, and again whenever the phone comes back to the app. */
 export function useSchedule() {
@@ -49,7 +50,7 @@ export function Schedule() {
 
   const zone = data?.timeZone ?? me.circle.timeZone;
   const mine = phoneZone();
-  const now = Date.now();
+  const now = serverNow();
   const showMine = zonesDiffer(zone, mine, now);
   const today = careDate(now, zone);
 

@@ -17,6 +17,7 @@ logged data). Needs 008.
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-901 | THE report SHALL cover a chosen range: quick choices of the last 7, 30 and 90 days (default 30) or any From / To dates, never before the chart started or after today, at most 366 days. | must |
+| FR-915 | THE report's default range and the schedule form's "today" SHALL use Dad's clock from the server (`/api/me` returns `now`), not the phone's clock, so a phone with a wrong clock or past Dad's midnight still gets a valid default. (IMP-040) | must |
 | FR-902 | THE report SHALL show Dad's name, the range with its number of days, the time zone, and when and by whom it was made. | must |
 | FR-903 | For each care item in the range, THE report SHALL show doses due, given, skipped and not marked, and the share given; plus a total row. | must |
 | FR-904 | THE report SHALL list every skipped dose with date, time, item, reason and who skipped it. | must |

@@ -4,7 +4,7 @@ import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Heading, Loading, Screen } from '../components/Screen';
-import { pushState, turnOff, turnOn, type PushState } from '../push';
+import { pushState, resync, turnOff, turnOn, type PushState } from '../push';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 
@@ -26,6 +26,8 @@ export function Alerts() {
         api<AlertSettings>('GET', '/api/alerts/settings'),
         pushState(),
       ]);
+      // 007 FR-610: a phone that says "on" must be on the server's list too.
+      if (p === 'on') await resync().catch(() => {});
       setSettings(s);
       setPhone(p);
     } catch (err) {
@@ -65,6 +67,34 @@ export function Alerts() {
       {error && <Message tone="error">{error}</Message>}
       <Loading show={!settings || !phone} error={error} onRetry={() => void load()} />
       {notice && <Message tone="success">{notice}</Message>}
+      {settings && (
+        <Coverage
+          dad={dad}
+          coverage={settings.coverage}
+          isAdmin={isAdmin}
+          pending={pending}
+          onTestAll={() =>
+            run('test-all', async () => {
+              const r = await api<{ phones: number; telegram: number; failed: number }>(
+                'POST',
+                '/api/alerts/test-all',
+              );
+              const where = [
+                r.phones > 0 && `${r.phones} ${r.phones === 1 ? 'phone' : 'phones'}`,
+                r.telegram > 0 && 'the Telegram group',
+              ].filter(Boolean);
+              if (where.length) setNotice(`Test alert sent to ${where.join(' and ')}.`);
+              if (r.failed > 0 || !where.length)
+                setError(
+                  r.failed > 0
+                    ? `The test alert did not reach ${r.failed} ${r.failed === 1 ? 'place' : 'places'}.`
+                    : 'There is nowhere to send a test alert yet.',
+                );
+              await load();
+            })
+          }
+        />
+      )}
 
       <section className="mt-6 rounded-xl border-2 border-line bg-surface px-5 py-5">
         <h2 className="text-title font-bold">This phone</h2>
@@ -218,6 +248,54 @@ export function Alerts() {
         </ul>
       </section>
     </Screen>
+  );
+}
+
+/** 007 FR-612: say plainly who would be told, and warn when nobody would. */
+function Coverage({
+  dad,
+  coverage,
+  isAdmin,
+  pending,
+  onTestAll,
+}: {
+  dad: string;
+  coverage: AlertSettings['coverage'];
+  isAdmin: boolean;
+  pending: string | null;
+  onTestAll: () => void;
+}) {
+  const { phones, people, telegram } = coverage;
+  if (phones === 0 && !telegram)
+    return (
+      <Message tone="error">
+        <span className="font-bold">Nobody will be alerted when a dose is late.</span> Turn on
+        alerts on at least one phone below, or ask an admin to connect the family Telegram group.
+      </Message>
+    );
+  const parts = [
+    phones > 0 &&
+      `${phones} ${phones === 1 ? 'phone' : 'phones'} (${people} ${people === 1 ? 'person' : 'people'})`,
+    telegram && 'the family Telegram group',
+  ].filter(Boolean);
+  return (
+    <section className="mt-6 rounded-xl border-2 border-line bg-surface px-5 py-5">
+      <h2 className="text-title font-bold">Who gets alerts</h2>
+      <p className="mt-2">
+        Alerts about {dad}'s doses go to {parts.join(' and ')}.
+      </p>
+      {isAdmin && (
+        <Button
+          small
+          variant="ghost"
+          className="mt-4"
+          onClick={onTestAll}
+          pendingLabel={pending === 'test-all' && 'Sending…'}
+        >
+          Send a test alert to everyone
+        </Button>
+      )}
+    </section>
   );
 }
 

@@ -8,7 +8,7 @@ import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { PinInput } from '../components/PinInput';
 import { Heading, Loading, Screen } from '../components/Screen';
-import { turnOff } from '../push';
+import { currentEndpoint, turnOff } from '../push';
 import { Sheet } from '../components/Sheet';
 import { CheckIcon, PlusIcon } from '../components/icons';
 import { lastActive } from '../format';
@@ -123,8 +123,10 @@ export function Family() {
               setSigningOut(true);
               try {
                 // 007 FR-608: a signed-out phone must stop receiving Dad's alerts.
+                const endpoint = await currentEndpoint().catch(() => null);
                 await turnOff().catch(() => {});
-                await api('POST', '/api/logout');
+                // 007 FR-609: the server drops it too, in case the unsubscribe above failed.
+                await api('POST', '/api/logout', endpoint ? { endpoint } : undefined);
               } finally {
                 signOut();
               }

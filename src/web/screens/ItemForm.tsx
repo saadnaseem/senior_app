@@ -25,6 +25,7 @@ import { CheckIcon, PlusIcon } from '../components/icons';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 import { useSchedule } from './Schedule';
+import { serverNow } from '../clock';
 
 interface Draft {
   kind: ItemKind | null;
@@ -150,7 +151,7 @@ export function ItemForm({ id }: { id?: string }) {
     setError(null);
     if (!check()) return;
     if (item && when === 'ask') {
-      const change = todayChange(item.todayTimes, draft.times, Date.now(), zone);
+      const change = todayChange(item.todayTimes, draft.times, serverNow(), zone);
       if (change) {
         // FR-110: a dose already marked today makes "Start now" risky (it can add a dose).
         const today = await api<TodayBody>('GET', '/api/today').catch(() => null);
@@ -474,7 +475,7 @@ function StopSheet({
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dropped = dropsToday(item.todayTimes, [], Date.now(), zone); // today's times, not a pending "start tomorrow" edit
+  const dropped = dropsToday(item.todayTimes, [], serverNow(), zone); // today's times, not a pending "start tomorrow" edit
   return (
     <Sheet title={`Stop ${item.name}?`} onClose={onClose}>
       <p className="mt-2 text-muted">

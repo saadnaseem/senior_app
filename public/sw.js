@@ -66,3 +66,26 @@ self.addEventListener('notificationclick', (event) => {
     })(),
   );
 });
+
+// 007 FR-611: the browser replaced this phone's subscription; register the new one, drop the old.
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    (async () => {
+      const old = event.oldSubscription || null;
+      let sub = event.newSubscription || null;
+      if (!sub && old) {
+        sub = await self.registration.pushManager.subscribe(old.options).catch(() => null);
+      }
+      if (sub) {
+        const json = sub.toJSON();
+        await post('/api/alerts/push/subscribe', {
+          endpoint: json.endpoint,
+          keys: json.keys,
+        }).catch(() => false);
+      }
+      if (old && (!sub || sub.endpoint !== old.endpoint)) {
+        await post('/api/alerts/push/unsubscribe', { endpoint: old.endpoint }).catch(() => false);
+      }
+    })(),
+  );
+});

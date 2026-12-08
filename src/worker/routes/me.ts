@@ -1,6 +1,8 @@
 import { careDate } from '../../shared/tz';
 import { Hono } from 'hono';
+import { logoutBody } from '../../shared/schemas';
 import type { Me } from '../../shared/types';
+import { nowIso } from '../lib/clock';
 import { endSession, requireSession, type AppEnv } from '../lib/session';
 
 export const me = new Hono<AppEnv>();
@@ -15,12 +17,21 @@ me.get('/me', requireSession, (c) => {
       timeZone: circle.time_zone,
       startDate: careDate(circle.created_at, circle.time_zone),
     },
+    now: nowIso(),
   };
   return c.json(body);
 });
 
 // FR-015: ends only this phone's session.
 me.post('/logout', requireSession, async (c) => {
+  // 007 FR-609: also drop the alert subscription this phone names, in case its own unsubscribe failed.
+  const raw: unknown = await c.req.json().catch(() => null);
+  const parsed = logoutBody.safeParse(raw);
+  if (parsed.success && parsed.data.endpoint) {
+    await c.env.DB.prepare('DELETE FROM push_subscription WHERE endpoint = ? AND member_id = ?')
+      .bind(parsed.data.endpoint, c.get('member').id)
+      .run();
+  }
   await endSession(c, c.get('sessionHash'));
   return c.json({ ok: true });
 });

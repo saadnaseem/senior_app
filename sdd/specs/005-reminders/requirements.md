@@ -24,6 +24,7 @@ JTBD 3; D-014 (30 min grace), D-015 (Given / Skip / Snooze / End). Roadmap Phase
 | FR-408 | Due rows SHALL offer Given, Skip, Snooze 10 min and End alarm; Snooze and End appear only while the dose is ringing. | must |
 | FR-409 | IF a stage's delivery fails on a channel (the Telegram group or one phone), THE system SHALL resend that stage at the next sweeps to the failed channels only, up to 3 attempts in all within 10 minutes of the first, and only while the dose is open, not snoozed and no later stage has gone out. A channel that received the stage SHALL never be sent it again (IMP-024). | must |
 | FR-410 | THE system SHALL record each stage's delivery outcome (delivered time, attempts, channels still owed, last error) next to its claim, so a failed alert is visible rather than silently counted as sent. | should |
+| FR-411 | WHILE a dose has an unexpired snooze, THE sweep SHALL keep looking at it even past the 2-hour window, so a snooze taken late in the window still sends its "snooze over" alert once. (IMP-035) | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

@@ -138,3 +138,6 @@ export const pushSubBody = z.object({
   endpoint: z.string().url().max(1000).startsWith('https://'),
   keys: z.object({ p256dh: z.string().min(80).max(120), auth: z.string().min(16).max(40) }),
 });
+
+/** 007 FR-609: sign-out may name this phone's push endpoint so the server drops it. */
+export const logoutBody = z.object({ endpoint: z.string().max(1000).optional() });

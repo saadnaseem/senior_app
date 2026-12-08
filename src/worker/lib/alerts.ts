@@ -1,6 +1,7 @@
 // The reminder / escalation sweep (005), run every minute by the cron trigger.
 import {
   HORIZON_MS,
+  SNOOZE_MIN,
   RETRY_ATTEMPTS,
   RETRY_MS,
   alertText,
@@ -54,6 +55,10 @@ export async function snoozesSince(db: D1Database, circleId: string, sinceIso: s
   return out;
 }
 
+const MINUTE = 60_000;
+/** FR-411: how long after a late snooze ends the sweep still sends its "snooze over". */
+const SNOOZE_GRACE_MS = 5 * MINUTE;
+
 interface SentRow {
   item_id: string;
   scheduled_at: string;
@@ -80,14 +85,19 @@ export async function sweep(env: Env, t = now().getTime()): Promise<SweepResult>
     ...(await dosesFor(env.DB, circle, addDays(today, -1), t)),
     ...(await dosesFor(env.DB, circle, today, t)),
   ];
+  // FR-411: a snooze taken late in the window keeps its dose in the sweep until "snooze over" goes.
+  const since = new Date(t - HORIZON_MS - SNOOZE_MIN * MINUTE - SNOOZE_GRACE_MS).toISOString();
+  const snoozes = await snoozesSince(env.DB, circle.id, since);
   const open = all.filter((d) => {
     const at = Date.parse(d.at);
-    return !d.record && at <= t && t - at <= HORIZON_MS;
+    if (d.record || at > t) return false;
+    if (t - at <= HORIZON_MS) return true;
+    const z = snoozes.get(`${d.itemId}|${d.at}`);
+    return z !== undefined && t <= Date.parse(z.until) + SNOOZE_GRACE_MS;
   });
   result.open = open.length;
   if (!open.length) return result;
 
-  const since = new Date(t - HORIZON_MS).toISOString();
   const { results: sentRows } = await env.DB.prepare(
     `SELECT item_id, scheduled_at, key, sent_at, attempts, pending
      FROM alert_sent WHERE scheduled_at >= ?`,
@@ -109,7 +119,6 @@ export async function sweep(env: Env, t = now().getTime()): Promise<SweepResult>
     }
     if (r.sent_at === latest.get(k) && r.pending) owed.set(k, r);
   }
-  const snoozes = await snoozesSince(env.DB, circle.id, since);
   const ts = new Date(t).toISOString();
 
   for (const d of open) {

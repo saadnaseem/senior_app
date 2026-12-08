@@ -12,6 +12,7 @@ import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 import { BpSheet, Readings, UrineSheet, ValueSheet } from './Readings';
 import { Chip, SkipSheet, TimeSheet } from './Today';
+import { syncClock } from '../clock';
 
 type Sheet =
   | { kind: 'skip'; dose: Dose }
@@ -48,6 +49,7 @@ export function Day({ date }: { date: string }) {
     try {
       const body = await api<DayBody>('GET', `/api/history/${date}`);
       setOffset(Date.parse(body.now) - Date.now());
+      syncClock(body.now);
       setData(body);
       setLoadError(null);
     } catch (err) {

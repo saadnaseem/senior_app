@@ -31,6 +31,7 @@ import { BpSheet, Readings, UrineSheet, ValueSheet } from './Readings';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 import { longDate } from '../format';
+import { syncClock } from '../clock';
 
 const QUICK_REASONS = ['Dad refused', 'Doctor said to hold it', 'Not needed today'];
 
@@ -82,6 +83,7 @@ export function Today() {
     try {
       const body = await api<TodayBody>('GET', '/api/today');
       setOffset(Date.parse(body.now) - Date.now());
+      syncClock(body.now);
       setData(body);
       setLoadError(null);
     } catch (err) {
