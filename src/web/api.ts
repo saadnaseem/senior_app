@@ -21,6 +21,20 @@ export function onSignedOut(fn: Listener): () => void {
   return () => signedOutListeners.delete(fn);
 }
 
+// 003 FR-220 (improvements IMP-063): whether the last request reached the server.
+let unreachable = false;
+const connectionListeners = new Set<Listener>();
+function setUnreachable(v: boolean) {
+  if (unreachable === v) return;
+  unreachable = v;
+  connectionListeners.forEach((fn) => fn());
+}
+export const isUnreachable = () => unreachable;
+export function onConnectionChange(fn: Listener): () => void {
+  connectionListeners.add(fn);
+  return () => connectionListeners.delete(fn);
+}
+
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -31,8 +45,10 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
       body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
     });
   } catch {
+    setUnreachable(true);
     throw new ApiFailure('offline', 'No connection — try again.', 0, {});
   }
+  setUnreachable(false);
   const data = (await res.json().catch(() => null)) as {
     error?: { code?: ErrorCode; message?: string } & Record<string, unknown>;
   } | null;

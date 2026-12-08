@@ -25,6 +25,7 @@ export function Family() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [open, setOpen] = useState<Open>(null);
+  const [confirmOut, setConfirmOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   const load = useCallback(async () => {
@@ -104,23 +105,38 @@ export function Family() {
         })}
       </ul>
 
-      <button
-        type="button"
-        disabled={signingOut}
-        onClick={async () => {
-          setSigningOut(true);
-          try {
-            // 007 FR-608: a signed-out phone must stop receiving Dad's alerts.
-            await turnOff().catch(() => {});
-            await api('POST', '/api/logout');
-          } finally {
-            signOut();
-          }
-        }}
-        className="mt-6 min-h-12 font-bold text-link underline"
-      >
-        {signingOut ? 'Signing out…' : 'Sign out on this phone'}
-      </button>
+      {/* 001 FR-028 (improvements IMP-056): a full-size button that asks first. */}
+      <Button variant="ghost" className="mt-6" onClick={() => setConfirmOut(true)}>
+        Sign out on this phone
+      </Button>
+      {confirmOut && (
+        <Sheet title="Sign out on this phone?" onClose={() => setConfirmOut(false)}>
+          <p className="mt-2">
+            This phone stops getting {me.circle.recipientName}'s alerts. To come back you will need
+            the invite link and the family PIN.
+          </p>
+          <Button
+            variant="danger-solid"
+            className="mt-6"
+            pendingLabel={signingOut && 'Signing out…'}
+            onClick={async () => {
+              setSigningOut(true);
+              try {
+                // 007 FR-608: a signed-out phone must stop receiving Dad's alerts.
+                await turnOff().catch(() => {});
+                await api('POST', '/api/logout');
+              } finally {
+                signOut();
+              }
+            }}
+          >
+            Sign out
+          </Button>
+          <Button variant="ghost" className="mt-3" onClick={() => setConfirmOut(false)}>
+            Cancel
+          </Button>
+        </Sheet>
+      )}
 
       {open?.kind === 'rename' && (
         <RenameSheet

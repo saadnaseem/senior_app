@@ -73,10 +73,14 @@ test('CK-12 setup → invite → join on a second phone → removal signs them o
   await expect(guest.getByText('Omar')).toHaveCount(0);
   await axe(guest, 'join-pin');
 
+  // FR-027 (IMP-050): Continue with nothing typed, then a wrong PIN: the tries-left message shows.
+  await guest.getByRole('button', { name: 'Continue' }).click();
+  await expect(guest.getByText('The PIN is 6 digits.')).toBeVisible();
   await guest.getByLabel('Enter the family PIN').fill('000000');
 
   await guest.getByRole('button', { name: 'Continue' }).click(); // FR-025
   await expect(guest.getByText("That PIN isn't right. 4 tries left.")).toBeVisible();
+  await expect(guest.getByText('The PIN is 6 digits.')).toHaveCount(0);
   await guest.getByLabel('Enter the family PIN').fill(PIN);
   await guest.getByRole('button', { name: 'Continue' }).click(); // FR-025
 
