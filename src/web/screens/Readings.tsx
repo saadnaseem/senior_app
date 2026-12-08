@@ -3,6 +3,7 @@ import {
   NOTE_MAX,
   QUICK_VOLUMES,
   bpProblem,
+  bpUnusual,
   entryText,
   formatMl,
   reading,
@@ -152,6 +153,10 @@ export function BpSheet({
   );
   const err = (f: string) => (problem?.field === f ? problem.message : null);
   const { ref, focusError } = useFocusFirstError();
+  // FR-334: the reading the person was asked to check; changing any number asks again.
+  const typed = reading({ systolic: num(sys), diastolic: num(dia), pulse: num(pulse) });
+  const [checked, setChecked] = useState<string | null>(null);
+  const asking = checked === typed;
 
   return (
     <Sheet title={title} onClose={onClose}>
@@ -166,6 +171,10 @@ export function BpSheet({
           if (p) return focusError();
           const t = time.iso();
           if (t.error !== undefined) return (setError(t.error), focusError());
+          if (bpUnusual(num(sys), num(dia), num(pulse)) && !asking) {
+            setChecked(typed);
+            return;
+          }
           setPending(true);
           try {
             await saveEntry(edit, {
@@ -217,9 +226,15 @@ export function BpSheet({
           error={err('note')}
         />
         {time.field}
+        {asking && (
+          <Message>
+            <strong>Check the numbers: {typed}.</strong> They are far from most readings. Save them
+            if that is what the meter showed; otherwise change them above.
+          </Message>
+        )}
         {error && <Message tone="error">{error}</Message>}
         <Button type="submit" className="mt-6" pendingLabel={pending && 'Saving…'}>
-          {edit ? 'Save changes' : 'Save reading'}
+          {asking ? `Yes, save ${typed}` : edit ? 'Save changes' : 'Save reading'}
         </Button>
         <Button variant="ghost" className="mt-4" onClick={onClose}>
           Cancel

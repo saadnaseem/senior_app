@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { addDays, utcToLocal } from '../../src/shared/tz';
+import { ZONE } from './zone';
 
 const OWNER_STATE = '.wrangler/e2e/owner.json';
-const ZONE = 'Asia/Karachi';
 
 async function axe(page: Page, screen: string) {
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -80,6 +80,15 @@ test('CK-86 FR-711/FR-712: All activity from History and Recent changes, axe', a
   await expect(line).toContainText(/Omar · \w{3} \d{1,2} \w{3}, /);
   await axe(page, 'activity');
 
+  // FR-722: Show → Doses hides the urine line; Urine brings it back; the item list goes away.
+  await page.getByLabel('Show').selectOption({ label: 'Doses' });
+  await expect(feed.getByText('Added urine 135 mL')).toHaveCount(0);
+  await page.getByLabel('Show').selectOption({ label: 'Urine' });
+  await expect(line).toBeVisible();
+  await expect(page.getByLabel('Which item')).toHaveCount(0);
+  await axe(page, 'activity filtered');
+  await page.getByLabel('Show').selectOption({ label: 'Everything' });
+
   // Each line opens its care day.
   await line.getByRole('link', { name: /^Open / }).click();
   await expect(page).toHaveURL(new RegExp(`/history/${today}$`));
@@ -140,7 +149,9 @@ test('CK-104 Doctor report: renders, prints without navigation or buttons, axe',
 
   const doc = page.getByRole('article', { name: /Care report: Dad/ });
   await expect(doc).toBeVisible();
-  await expect(doc).toContainText(/Times are Dad's local time \(Asia\/Karachi\)\. Made .* by Omar/);
+  await expect(doc).toContainText(
+    new RegExp(`Times are Dad's local time \\(${ZONE}\\)\\. Made .* by Omar`),
+  );
   await expect(doc.getByRole('heading', { name: 'Doses', exact: true })).toBeVisible();
   await expect(doc.getByRole('heading', { name: 'Urine per day' })).toBeVisible();
   await expect(doc.getByRole('table', { name: 'Urine total per day' })).toContainText(/[\d,]+ mL/);

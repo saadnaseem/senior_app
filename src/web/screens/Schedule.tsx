@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIND_LABEL, compareRows } from '../../shared/schedule';
 import { careDate, formatHHMM, phoneZone, viewerTime, zonesDiffer } from '../../shared/tz';
 import type { Schedule as ScheduleData, ScheduleItem } from '../../shared/types';
-import { api, messageOf } from '../api';
+import { api, messageOf, peek } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Heading, Loading, Screen } from '../components/Screen';
@@ -13,7 +13,8 @@ import { serverNow } from '../clock';
 
 /** Loads the schedule, and again whenever the phone comes back to the app. */
 export function useSchedule() {
-  const [data, setData] = useState<ScheduleData | null>(null);
+  // FR-222: draw the last answer at once, then refresh.
+  const [data, setData] = useState<ScheduleData | null>(() => peek<ScheduleData>('/api/schedule'));
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
     try {

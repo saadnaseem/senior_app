@@ -1,5 +1,10 @@
 // 008-history FR-711 (IMP-006): every care day's log as one feed, newest first.
-import { ACTIVITY_PAGE, activityCursor, type ActivityEntry } from '../../shared/history';
+import {
+  ACTIVITY_PAGE,
+  activityCursor,
+  type ActivityEntry,
+  type ActivityFilter,
+} from '../../shared/history';
 import { entryText, formatMl, reading } from '../../shared/measurements';
 import { dosesOn, versionAt } from '../../shared/schedule';
 import { careDate, utcToLocal } from '../../shared/tz';
@@ -70,43 +75,46 @@ type EntryRow = Row & {
   p_taken_at: string | null;
 };
 
-/** Rows whose line comes after the cursor, in (time DESC, key DESC) order; key = prefix:id. */
-const after = (ts: string, prefix: string, alias: string) =>
+/**
+ * Rows whose line comes after the cursor, in (time DESC, key DESC) order; key = prefix:id.
+ * `extra` is the filter's own conditions (FR-722), bound after the cursor and before the limit.
+ */
+const after = (ts: string, prefix: string, alias: string, extra = '') =>
   `${alias}.circle_id = ? AND ${alias}.care_date >= ? AND ${ts} IS NOT NULL
-   AND (${ts} < ? OR (${ts} = ? AND ('${prefix}:' || ${alias}.id) < ?))
+   AND (${ts} < ? OR (${ts} = ? AND ('${prefix}:' || ${alias}.id) < ?))${extra}
    ORDER BY ${ts} DESC, ${alias}.id DESC LIMIT ?`;
 
 /** 004 FR-313: an Edit's removal is folded into its "changed" line. */
 const notEdited = (table: string, alias: string) =>
   `NOT EXISTS (SELECT 1 FROM ${table} y WHERE y.replaces = ${alias}.id AND y.replace_kind = 'edit')`;
 
-const doseSql = (ts: string, who: string, prefix: string) =>
+const doseSql = (ts: string, who: string, prefix: string, extra = '') =>
   `SELECT r.id, r.care_date, ${ts} AS at, m.name AS by_name, r.item_id, r.scheduled_at, r.status,
           r.reason, r.given_at, x.systolic, x.diastolic, x.pulse,
           r.entry_id, e.value AS e_value, e.unit AS e_unit
    FROM dose_record r LEFT JOIN member m ON m.id = ${who}
    LEFT JOIN measurement x ON x.id = r.measurement_id
    LEFT JOIN custom_entry e ON e.id = r.entry_id
-   WHERE ${after(ts, prefix, 'r')}`;
+   WHERE ${after(ts, prefix, 'r', extra)}`;
 
-const measureSql = (ts: string, who: string, prefix: string, removed: boolean) =>
+const measureSql = (ts: string, who: string, prefix: string, removed: boolean, extra = '') =>
   `SELECT x.id, x.care_date, ${ts} AS at, m.name AS by_name, x.kind, x.systolic, x.diastolic,
           x.pulse, x.volume_ml, x.note, x.taken_at, x.replace_kind, p.id AS p_id,
           p.systolic AS p_systolic, p.diastolic AS p_diastolic, p.pulse AS p_pulse,
           p.volume_ml AS p_volume_ml, p.note AS p_note
    FROM measurement x LEFT JOIN member m ON m.id = ${who}
    LEFT JOIN measurement p ON p.id = x.replaces AND x.replace_kind = 'edit'
-   WHERE ${removed ? `${notEdited('measurement', 'x')} AND ` : ''}${after(ts, prefix, 'x')}`;
+   WHERE ${removed ? `${notEdited('measurement', 'x')} AND ` : ''}${after(ts, prefix, 'x', extra)}`;
 
 // 012: entries that completed a dose show on the dose's line instead (as dayLog).
-const entrySql = (ts: string, who: string, prefix: string, removed: boolean) =>
+const entrySql = (ts: string, who: string, prefix: string, removed: boolean, extra = '') =>
   `SELECT e.id, e.care_date, ${ts} AS at, m.name AS by_name, e.item_id, e.value, e.unit, e.note,
           e.taken_at, e.replace_kind, p.id AS p_id, p.value AS p_value, p.note AS p_note,
           p.taken_at AS p_taken_at
    FROM custom_entry e LEFT JOIN member m ON m.id = ${who}
    LEFT JOIN custom_entry p ON p.id = e.replaces AND e.replace_kind = 'edit'
    WHERE NOT EXISTS (SELECT 1 FROM dose_record r WHERE r.entry_id = e.id)
-     AND ${removed ? `${notEdited('custom_entry', 'e')} AND ` : ''}${after(ts, prefix, 'e')}`;
+     AND ${removed ? `${notEdited('custom_entry', 'e')} AND ` : ''}${after(ts, prefix, 'e', extra)}`;
 
 const addAction = (k: 'edit' | 'undo' | null) =>
   k === 'edit' ? ('changed' as const) : k === 'undo' ? ('restored' as const) : ('added' as const);
@@ -127,24 +135,88 @@ export async function activity(
   circle: CircleLike,
   cursor: Cursor | null,
   limit = ACTIVITY_PAGE,
+  filter: ActivityFilter = {},
 ): Promise<{ entries: ActivityEntry[]; more: boolean; next?: string }> {
   const zone = circle.time_zone;
   const c = cursor ?? { at: '9999', key: '' };
-  const args = [circle.id, startDate(circle), c.at, c.at, c.key, limit + 1];
-  const all = <T>(sql: string) =>
-    db
-      .prepare(sql)
-      .bind(...args)
+  const head = [circle.id, startDate(circle), c.at, c.at, c.key];
+  // FR-722: each kind of line runs only if the filter can match it; its conditions are bound.
+  const run = <T>(
+    on: boolean,
+    sql: (extra: string) => string,
+    who: string,
+    item: string | null,
+    kind?: 'bp' | 'urine',
+  ): Promise<T[]> => {
+    if (!on) return Promise.resolve([]);
+    let extra = '';
+    const more: string[] = [];
+    if (filter.who) {
+      extra += ` AND ${who} = ?`;
+      more.push(filter.who);
+    }
+    if (filter.item && item) {
+      extra += ` AND ${item} = ?`;
+      more.push(filter.item);
+    }
+    if (kind) {
+      extra += ` AND x.kind = ?`;
+      more.push(kind);
+    }
+    return db
+      .prepare(sql(extra))
+      .bind(...head, ...more, limit + 1)
       .all<T>()
       .then((r) => r.results);
+  };
+  const w = filter.what;
+  const doses = !w || w === 'doses';
+  // Readings have no item: an item filter keeps doses and that item's Other entries only.
+  const bp = (!w || w === 'bp') && !filter.item;
+  const urine = (!w || w === 'urine') && !filter.item;
+  const other = !w || w === 'other';
+  const mKind = w === 'bp' || w === 'urine' ? w : undefined;
+  const readings = bp || urine;
   const [items, given, undone, added, removed, eAdded, eRemoved] = await Promise.all([
     loadItems(db, circle.id),
-    all<DoseRow>(doseSql('r.recorded_at', 'r.recorded_by', 'dg')),
-    all<DoseRow>(doseSql('r.undone_at', 'r.undone_by', 'du')),
-    all<MeasureRow>(measureSql('x.recorded_at', 'x.recorded_by', 'ma', false)),
-    all<MeasureRow>(measureSql('x.removed_at', 'x.removed_by', 'mr', true)),
-    all<EntryRow>(entrySql('e.recorded_at', 'e.recorded_by', 'ca', false)),
-    all<EntryRow>(entrySql('e.removed_at', 'e.removed_by', 'cr', true)),
+    run<DoseRow>(
+      doses,
+      (x) => doseSql('r.recorded_at', 'r.recorded_by', 'dg', x),
+      'r.recorded_by',
+      'r.item_id',
+    ),
+    run<DoseRow>(
+      doses,
+      (x) => doseSql('r.undone_at', 'r.undone_by', 'du', x),
+      'r.undone_by',
+      'r.item_id',
+    ),
+    run<MeasureRow>(
+      readings,
+      (x) => measureSql('x.recorded_at', 'x.recorded_by', 'ma', false, x),
+      'x.recorded_by',
+      null,
+      mKind,
+    ),
+    run<MeasureRow>(
+      readings,
+      (x) => measureSql('x.removed_at', 'x.removed_by', 'mr', true, x),
+      'x.removed_by',
+      null,
+      mKind,
+    ),
+    run<EntryRow>(
+      other,
+      (x) => entrySql('e.recorded_at', 'e.recorded_by', 'ca', false, x),
+      'e.recorded_by',
+      'e.item_id',
+    ),
+    run<EntryRow>(
+      other,
+      (x) => entrySql('e.removed_at', 'e.removed_by', 'cr', true, x),
+      'e.removed_by',
+      'e.item_id',
+    ),
   ]);
   const versionsOf = (id: string) => items.find((i) => i.id === id)?.versions ?? [];
 

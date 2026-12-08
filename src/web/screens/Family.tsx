@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { PIN_RE } from '../../shared/schemas';
+import { PIN_RE } from '../../shared/pin';
 import { nameProblem, validateName } from '../../shared/names';
 import type { Member } from '../../shared/types';
-import { api, messageOf } from '../api';
+import { api, messageOf, peek } from '../api';
 import { Button } from '../components/Button';
 import { Choice } from '../components/Choice';
 import { Field } from '../components/Field';
@@ -35,7 +35,8 @@ type Open = { kind: 'manage'; member: Member; remove?: boolean } | { kind: 'rena
 export function Family() {
   useTitle('Family');
   const { me, refresh, signOut } = useSession();
-  const [members, setMembers] = useState<Member[] | null>(null);
+  // FR-222: draw the last answer at once, then refresh.
+  const [members, setMembers] = useState<Member[] | null>(() => peek<Member[]>('/api/members'));
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [open, setOpen] = useState<Open>(null);

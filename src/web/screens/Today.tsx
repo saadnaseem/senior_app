@@ -21,7 +21,7 @@ import {
   zonesDiffer,
 } from '../../shared/tz';
 import type { TodayBody } from '../../shared/types';
-import { ApiFailure, api, failedMessage, messageOf } from '../api';
+import { ApiFailure, api, failedMessage, messageOf, peek } from '../api';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
@@ -34,15 +34,16 @@ import { BpSheet, ReadingLines, Readings, TIME_COL, UrineSheet, ValueSheet } fro
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 import { longDate } from '../format';
-import { syncClock } from '../clock';
+import { serverNow, syncClock } from '../clock';
 import { KEYS, introAfterVisit, introVisible, readPref, writePref } from '../prefs';
 
 /** Today's checklist: FR-201 – FR-213. */
 export function Today() {
   useTitle('Today');
   const { me } = useSession();
-  const [data, setData] = useState<TodayBody | null>(null);
-  const [offset, setOffset] = useState(0); // server clock minus phone clock
+  // FR-222: draw the last answer at once (or the one started at launch), then refresh.
+  const [data, setData] = useState<TodayBody | null>(() => peek<TodayBody>('/api/today'));
+  const [offset, setOffset] = useState(() => serverNow() - Date.now()); // server minus phone clock
   // FR-206: an action's error stays until the next action; a refresh only clears its own.
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -111,7 +112,8 @@ export function Today() {
     void load();
   };
   useEffect(() => {
-    void load();
+    // FR-222: the answer fetched at launch, a moment ago, needs no second fetch.
+    if (!peek('/api/today', 3_000)) void load();
   }, [load]);
   useLive(load);
   // Due turns overdue on its own: re-evaluate states every 20 s.

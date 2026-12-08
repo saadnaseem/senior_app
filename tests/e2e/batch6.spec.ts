@@ -3,10 +3,10 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { addDays, utcToLocal } from '../../src/shared/tz';
+import { ZONE } from './zone';
 
 test.describe.configure({ mode: 'serial' });
 const OWNER_STATE = '.wrangler/e2e/owner.json';
-const ZONE = 'Asia/Karachi';
 const circle = () =>
   JSON.parse(readFileSync('.wrangler/e2e/circle.json', 'utf8')) as {
     inviteUrl: string;

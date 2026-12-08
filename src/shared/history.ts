@@ -118,9 +118,30 @@ export interface HistoryBody {
 /** FR-711: a log line with its care day; `key` is unique per line. */
 export type ActivityEntry = LogEntry & { date: string; key: string };
 
+/** 008 FR-722 (IMP-016): narrow All activity by what, which item and who. */
+export const ACTIVITY_WHAT = ['doses', 'bp', 'urine', 'other'] as const;
+export type ActivityWhat = (typeof ACTIVITY_WHAT)[number];
+export interface ActivityFilter {
+  what?: ActivityWhat;
+  item?: string;
+  who?: string;
+}
+/** Query string for a filter (and an optional cursor), e.g. "?what=doses&before=…". */
+export function activityQuery(f: ActivityFilter, before?: string): string {
+  const q = new URLSearchParams();
+  if (f.what) q.set('what', f.what);
+  if (f.item) q.set('item', f.item);
+  if (f.who) q.set('who', f.who);
+  if (before) q.set('before', before);
+  const s = q.toString();
+  return s ? `?${s}` : '';
+}
+
 export interface ActivityBody {
   entries: ActivityEntry[];
   timeZone: string;
+  /** FR-722: the choices for the filters: every item and everyone who has been in the circle. */
+  choices: { items: { id: string; name: string }[]; people: { id: string; name: string }[] };
   more: boolean;
   /** Pass as `before` for the next page: `<at>~<key>` of the last line. */
   next?: string;

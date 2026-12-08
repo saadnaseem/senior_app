@@ -1,8 +1,11 @@
 import { Hono } from 'hono';
 import {
+  ACTIVITY_WHAT,
   editableFrom,
   isEditable,
   type ActivityBody,
+  type ActivityFilter,
+  type ActivityWhat,
   type DayBody,
   type HistoryBody,
 } from '../../shared/history';
@@ -12,7 +15,7 @@ import { now } from '../lib/clock';
 import { checkDay, dayLog, startDate, summaries } from '../lib/history';
 import { AppError } from '../lib/http';
 import { requireSession, type AppEnv } from '../lib/session';
-import { dosesFor } from '../lib/today';
+import { dosesFor, loadItems } from '../lib/today';
 import { dayMeasurements } from './measurements';
 
 export const history = new Hono<AppEnv>();
@@ -47,8 +50,36 @@ history.get('/activity', async (c) => {
   const before = c.req.query('before');
   const cursor = before === undefined ? null : parseActivityCursor(before);
   if (before !== undefined && !cursor) throw new AppError('invalid_input', { fields: ['before'] });
-  const page = await activity(c.env.DB, circle, cursor);
-  const body: ActivityBody = { ...page, timeZone: circle.time_zone };
+  // FR-722: optional filters; anything not one of the choices is refused, not ignored.
+  const what = c.req.query('what');
+  const item = c.req.query('item');
+  const who = c.req.query('who');
+  const ID = /^[0-9a-f-]{36}$/;
+  const bad = [
+    what !== undefined && !ACTIVITY_WHAT.includes(what as ActivityWhat) && 'what',
+    item !== undefined && !ID.test(item) && 'item',
+    who !== undefined && !ID.test(who) && 'who',
+  ].filter((f): f is string => Boolean(f));
+  if (bad.length) throw new AppError('invalid_input', { fields: bad });
+  const filter: ActivityFilter = { what: what as ActivityWhat | undefined, item, who };
+  const [page, items, people] = await Promise.all([
+    activity(c.env.DB, circle, cursor, undefined, filter),
+    loadItems(c.env.DB, circle.id),
+    c.env.DB.prepare('SELECT id, name FROM member WHERE circle_id = ? ORDER BY name_key')
+      .bind(circle.id)
+      .all<{ id: string; name: string }>(),
+  ]);
+  const body: ActivityBody = {
+    ...page,
+    timeZone: circle.time_zone,
+    choices: {
+      items: items
+        .map((i) => ({ id: i.id, name: i.versions.at(-1)?.name ?? '' }))
+        .filter((i) => i.name)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      people: people.results,
+    },
+  };
   return c.json(body);
 });
 

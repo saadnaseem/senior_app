@@ -118,9 +118,11 @@ export async function dosesFor(
   circle: { id: string; time_zone: string },
   date: string,
   now: number,
+  /** Items already being loaded, so two days can share one query (003 FR-221). */
+  itemsLoad?: Promise<ItemHistory[]>,
 ): Promise<Dose[]> {
   const [items, records] = await Promise.all([
-    loadItems(db, circle.id),
+    itemsLoad ?? loadItems(db, circle.id),
     liveRecords(db, circle.id, date),
   ]);
   const recs = new Map(records.map((r) => [doseKey(r.item_id, Date.parse(r.scheduled_at)), r]));

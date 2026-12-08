@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bpProblem,
+  bpUnusual,
   entryText,
   formatMl,
   formatNumber,
@@ -49,5 +50,20 @@ describe('CK-180 FR-332: one number format', () => {
     expect(formatMl(4250)).toBe('4,250 mL');
     expect(formatMl(200)).toBe('200 mL');
     expect(entryText(1200, 'kg')).toBe('1,200 kg');
+  });
+});
+
+describe('CK-334 far-from-usual BP asks to be checked (IMP-054)', () => {
+  it('FR-334: usual readings save at once; far ones ask first', () => {
+    expect(bpUnusual(132, 84, 72)).toBe(false);
+    expect(bpUnusual(199, 119, 149)).toBe(false);
+    expect(bpUnusual(81, 46, 41)).toBe(false);
+    expect(bpUnusual(200, 90, null)).toBe(true);
+    expect(bpUnusual(80, 50, null)).toBe(true);
+    expect(bpUnusual(140, 120, null)).toBe(true);
+    expect(bpUnusual(120, 45, null)).toBe(true);
+    expect(bpUnusual(120, 80, 150)).toBe(true);
+    expect(bpUnusual(120, 80, 40)).toBe(true);
+    expect(bpUnusual(null, 80, null)).toBe(false);
   });
 });

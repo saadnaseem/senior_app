@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { formatHHMM, utcToLocal } from '../../src/shared/tz';
+import { ZONE } from './zone';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -28,7 +29,6 @@ async function axe(page: Page, screen: string) {
 }
 
 // The server's clock is real, so doses are placed around the real time in Dad's zone.
-const ZONE = 'Asia/Karachi';
 const shift = (min: number) => utcToLocal(Date.now() + min * 60_000, ZONE).hhmm;
 const hour = Number(utcToLocal(Date.now(), ZONE).hhmm.slice(0, 2));
 
@@ -168,9 +168,17 @@ test('CK-44 urine in 3 taps with a live total; BP reading; remove', async ({ bro
   await expect(
     owner.getByText('The top number should be higher than the bottom one.'),
   ).toBeVisible();
+  // 004 FR-334 (IMP-054): far-from-usual numbers ask to be checked first; changing them clears it.
+  await owner.getByLabel('Systolic (top)').fill('210');
+  await owner.getByLabel('Diastolic (bottom)').fill('125');
+  await owner.getByLabel('Pulse (optional)').fill('72');
+  await owner.getByRole('button', { name: 'Save reading' }).click();
+  await expect(owner.getByText('Check the numbers: 210/125 · pulse 72.')).toBeVisible();
+  await expect(owner.getByRole('button', { name: 'Yes, save 210/125 · pulse 72' })).toBeVisible();
+  await axe(owner, 'bp-check');
   await owner.getByLabel('Systolic (top)').fill('132');
   await owner.getByLabel('Diastolic (bottom)').fill('84');
-  await owner.getByLabel('Pulse (optional)').fill('72');
+  await expect(owner.getByText(/^Check the numbers/)).toHaveCount(0);
   await axe(owner, 'bp-sheet');
   await owner.getByRole('button', { name: 'Save reading' }).click();
   // 004 FR-321: the pulse is on its own line.

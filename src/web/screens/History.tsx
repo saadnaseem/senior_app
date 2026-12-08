@@ -7,7 +7,7 @@ import {
 } from '../../shared/history';
 import { formatMl } from '../../shared/measurements';
 import { careDate } from '../../shared/tz';
-import { api, messageOf } from '../api';
+import { api, messageOf, peek } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Heading, Loading, Screen } from '../components/Screen';
@@ -21,8 +21,10 @@ import { useSession } from '../session';
 export function History() {
   useTitle('History');
   const { me } = useSession();
-  const [days, setDays] = useState<DaySummary[] | null>(null);
-  const [more, setMore] = useState(false);
+  // FR-222: draw the last answer at once, then refresh.
+  const cached = peek<HistoryBody>('/api/history');
+  const [days, setDays] = useState<DaySummary[] | null>(cached?.days ?? null);
+  const [more, setMore] = useState(cached?.more ?? false);
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
 

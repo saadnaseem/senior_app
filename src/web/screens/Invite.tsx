@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PIN_RE } from '../../shared/schemas';
+import { PIN_RE } from '../../shared/pin';
 import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
