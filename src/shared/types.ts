@@ -60,6 +60,8 @@ export interface TodayBody {
   timeZone: string;
   now: string;
   doses: Dose[];
+  /** 003 FR-217: yesterday's doses still inside the 2-hour alert window. */
+  yesterday?: { date: string; doses: Dose[] } | null;
   band: Band;
   bp: Measurement[];
   urine: Measurement[];

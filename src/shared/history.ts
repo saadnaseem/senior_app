@@ -60,7 +60,9 @@ interface LogBase {
 export type LogEntry =
   | (LogBase & {
       kind: 'dose';
-      action: 'given' | 'skipped' | 'undone';
+      /** 003 FR-216: 'retimed' is a time change; `wasGivenAt` is the old time. */
+      action: 'given' | 'skipped' | 'undone' | 'retimed';
+      wasGivenAt?: string | null;
       name: string;
       hhmm: string;
       givenAt: string | null;

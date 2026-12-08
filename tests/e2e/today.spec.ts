@@ -71,9 +71,19 @@ test('CK-35 two phones: given, skip with reason and undo show on the other withi
   await expect(guest.getByRole('list', { name: "Today's doses" })).toBeVisible();
 
   const label = `Insulin ${formatHHMM(later)}`;
+  // FR-218: this dose is 90 minutes ahead, so Given asks first.
+  const give = async (p: typeof owner) => {
+    await p.getByRole('button', { name: `Given: ${label}` }).click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Yes, given now' }).click();
+  };
   // FR-203 + FR-208/NFR-202: given on the guest's phone appears on the owner's within 3 s.
   const t0 = Date.now();
   await guest.getByRole('button', { name: `Given: ${label}` }).click();
+  await expect(
+    guest.getByRole('dialog').getByRole('heading', { name: /is not due for 1 hour/ }),
+  ).toBeVisible();
+  await axe(guest, 'confirm-given');
+  await guest.getByRole('dialog').getByRole('button', { name: 'Yes, given now' }).click();
   await expect(owner.getByText('Bilal ·')).toBeVisible({ timeout: 3_000 });
   const ms = Date.now() - t0;
   console.log(`live update reached the other phone in ${ms} ms`);
@@ -89,9 +99,9 @@ test('CK-35 two phones: given, skip with reason and undo show on the other withi
   // it is told plainly that its tap was not saved and who gave it, and the warning stays.
   const stale = await (await guest.request.get('/api/today')).json();
   await guest.route('**/api/today', (r) => r.fulfill({ json: stale }));
-  await owner.getByRole('button', { name: `Given: ${label}` }).click();
+  await give(owner);
   await expect(owner.getByRole('button', { name: `Undo ${label}` })).toBeVisible();
-  await guest.getByRole('button', { name: `Given: ${label}` }).click();
+  await give(guest);
   const warning = guest.getByText(/^Not saved: Omar already recorded this at .+ Check with them/);
   await expect(warning).toBeVisible();
   await guest.unroute('**/api/today');
@@ -121,7 +131,7 @@ test('CK-35 two phones: given, skip with reason and undo show on the other withi
     timeout: 3_000,
   });
   await guestCtx.setOffline(true);
-  await owner.getByRole('button', { name: `Given: ${label}` }).click();
+  await give(owner);
   await guestCtx.setOffline(false);
   await expect(guest.getByText('Omar ·')).toBeVisible({ timeout: 10_000 });
 });

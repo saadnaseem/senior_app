@@ -121,6 +121,9 @@ export const measurementBody = z.discriminatedUnion('kind', [
   }),
 ]);
 
+/** 003 FR-216. */
+export const doseTimeBody = z.object({ givenAt: z.string().min(1).max(40) });
+
 export const doseRefBody = z.object({
   itemId: z.string().min(1).max(64),
   at: z.string().min(1).max(40),

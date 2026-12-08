@@ -94,13 +94,15 @@ export function Day({ date }: { date: string }) {
     );
   const changeTime = (dose: Dose, givenAt: string) =>
     act(dose, async () => {
-      if (dose.record) await api('POST', `/api/doses/${dose.record.id}/undo`);
-      await api('POST', '/api/doses', {
-        itemId: dose.itemId,
-        at: dose.at,
-        status: 'given',
-        givenAt,
-      });
+      // FR-216: one step on the server.
+      if (dose.record) await api('POST', `/api/doses/${dose.record.id}/time`, { givenAt });
+      else
+        await api('POST', '/api/doses', {
+          itemId: dose.itemId,
+          at: dose.at,
+          status: 'given',
+          givenAt,
+        });
     });
 
   return (
@@ -375,6 +377,9 @@ function logText(e: LogEntry, zone: string): string {
   if (e.kind === 'dose') {
     const what = `${e.name} ${formatHHMM(e.hhmm)}`;
     if (e.action === 'undone') return `Undid ${what}`;
+    if (e.action === 'retimed') {
+      return `Changed the time of ${what}${e.wasGivenAt ? ` from ${t(e.wasGivenAt)}` : ''} to ${e.givenAt ? t(e.givenAt) : '?'}`;
+    }
     if (e.action === 'skipped') return `Skipped ${what}${e.reason ? ` (“${e.reason}”)` : ''}`;
     return `Marked ${what} given${e.givenAt ? ` at ${t(e.givenAt)}` : ''}${e.reading ? `: ${e.reading}` : ''}`;
   }
