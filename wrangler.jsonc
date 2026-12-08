@@ -23,6 +23,8 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CircleHub"] }],
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true },
+  // IMP-065: run the Worker near the D1 database, so each query is a short hop.
+  "placement": { "mode": "smart" },
   // Test copy for trying changes and edge cases without touching Dad's app.
   // Deploy: npx wrangler deploy --env test · Secrets: npx wrangler secret put NAME --env test
   "env": {

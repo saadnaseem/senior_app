@@ -248,4 +248,42 @@ describe('CK-33 live hub', () => {
     expect(JSON.parse(await got)).toEqual({ type: 'changed' });
     ws.close();
   });
+
+  it('FR-221: the tab that made the change is not told; other tabs are', async () => {
+    const { owner, item, advance } = await circleWithInsulin();
+    advance(65 * MIN);
+    const circleId = (await env.DB.prepare('SELECT id FROM circle').first<{ id: string }>())!.id;
+    const stub = env.HUB.get(env.HUB.idFromName(circleId));
+    const open = async (id: string) => {
+      const res = await stub.fetch(`https://hub/live?id=${id}`, {
+        headers: { Upgrade: 'websocket' },
+      });
+      const ws = res.webSocket!;
+      ws.accept();
+      const heard: string[] = [];
+      ws.addEventListener('message', (e) => {
+        heard.push(String(e.data));
+      });
+      return { ws, heard };
+    };
+    const mine = await open('tab-aaaa-1111');
+    const other = await open('tab-bbbb-2222');
+    const at = (await owner.req('GET', '/api/today')).body.doses[0].at;
+    const r = await owner.req(
+      'POST',
+      '/api/doses',
+      { itemId: item.id, at, status: 'given' },
+      { 'X-Live-Id': 'tab-aaaa-1111' },
+    );
+    expect(r.status).toBe(201);
+    // The reply carries the saved dose, so the tab can show it without a reload.
+    expect(r.body).toMatchObject({ itemId: item.id, record: { status: 'given' } });
+    await expect.poll(() => other.heard.length).toBe(1);
+    // A later message to everyone proves the first one would have reached "mine" by now.
+    await stub.fetch('https://hub/notify', { method: 'POST' });
+    await expect.poll(() => mine.heard.length).toBe(1);
+    expect(other.heard).toHaveLength(2);
+    mine.ws.close();
+    other.ws.close();
+  });
 });

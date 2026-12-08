@@ -1,6 +1,13 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from '../env';
 
+/** 003 FR-221: a tab's own id, sent on its socket and on its writes, so its own echo is skipped. */
+export const LIVE_ID_HEADER = 'X-Live-Id';
+const LIVE_ID = /^[A-Za-z0-9-]{8,64}$/;
+export function liveId(value: string | null | undefined): string | null {
+  return value && LIVE_ID.test(value) ? value : null;
+}
+
 /**
  * One per care circle (D-017). Holds the open Today screens as hibernating WebSockets
  * and tells them "changed" after any write, so they refetch.
@@ -13,10 +20,15 @@ export class CircleHub extends DurableObject<Env> {
   }
 
   override async fetch(req: Request): Promise<Response> {
-    if (new URL(req.url).pathname === '/notify') {
+    const url = new URL(req.url);
+    if (url.pathname === '/notify') {
       const msg = JSON.stringify({ type: 'changed' });
+      const origin = liveId(req.headers.get(LIVE_ID_HEADER));
       let sent = 0;
       for (const ws of this.ctx.getWebSockets()) {
+        // FR-221: the phone that made the change already has it.
+        if (origin && (ws.deserializeAttachment() as { id?: string } | null)?.id === origin)
+          continue;
         try {
           ws.send(msg);
           sent++;
@@ -30,6 +42,8 @@ export class CircleHub extends DurableObject<Env> {
       return new Response('Expected WebSocket', { status: 426 });
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
+    const id = liveId(url.searchParams.get('id'));
+    if (id) server.serializeAttachment({ id });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -46,11 +60,30 @@ export function hubFor(env: Env, circleId: string) {
   return env.HUB.get(env.HUB.idFromName(circleId));
 }
 
-/** FR-208: tell every open screen to refetch. Never blocks or fails a write. */
-export async function notify(env: Env, circleId: string): Promise<void> {
+/**
+ * FR-208: tell every other open screen to refetch. Never blocks or fails a write:
+ * FR-221 runs it after the response is sent, and skips the tab that made the change.
+ */
+interface WriteContext {
+  env: Env;
+  req: { header(name: string): string | undefined };
+  executionCtx: { waitUntil(p: Promise<unknown>): void };
+}
+
+export function notify(c: WriteContext, circleId: string): void {
+  const origin = liveId(c.req.header(LIVE_ID_HEADER));
+  const sent = hubFor(c.env, circleId)
+    .fetch('https://hub/notify', {
+      method: 'POST',
+      headers: origin ? { [LIVE_ID_HEADER]: origin } : {},
+    })
+    .then(() => undefined)
+    .catch((err: unknown) => {
+      console.error(JSON.stringify({ event: 'notify_failed', message: (err as Error).message }));
+    });
   try {
-    await hubFor(env, circleId).fetch('https://hub/notify', { method: 'POST' });
-  } catch (err) {
-    console.error(JSON.stringify({ event: 'notify_failed', message: (err as Error).message }));
+    c.executionCtx.waitUntil(sent);
+  } catch {
+    // No execution context (some tests): the promise still runs.
   }
 }

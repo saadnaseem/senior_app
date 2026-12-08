@@ -50,6 +50,7 @@
 | FR-252 | CK-180, CK-181 | ✅ | prefs.test.ts introVisible; batch8.spec.ts: card shown, Got it hides it after reload, axe |
 | FR-240 | CK-32 | ✅ | today.test.ts FR-240: given early, item stopped, undo → 200 with the dose built from its versions (404 `dose_unknown` on the old code); mark and retime use the same fallback |
 | FR-241 | CK-32 | ✅ | dst-gap.test.ts: 02:15 / 02:45 / 03:00 / 03:15 on NY 2027-03-14 are four doses; marking 02:15 and snoozing 02:45 touch only those |
+| FR-221 | CK-221 | ✅ | today.test.ts FR-221: the hub skips the socket whose live id made the write and tells the others; unit test: a dose reply replaces that dose in today or yesterday, and a stale refresh is dropped |
 | FR-230 | CK-230 | ✅ | today.test.ts (unit) band with yesterday's marked and open doses, unsorted list |
 | FR-231 | CK-231 | ✅ | e2e batch6: quick reason and band label use the recipient name |
 | FR-232 | CK-232 | ✅ | e2e batch6: at 390 px the time is one line and the BP row is two lines |

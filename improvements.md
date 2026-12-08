@@ -37,7 +37,7 @@ one task at a time, and ship to the test app first and to Dad's app only after t
 
 | Task | Owner | Since |
 |---|---|---|
-| Nothing claimed. fork-2 (QA session) is archived; its IMP-014, IMP-025 (review) and IMP-040 (in progress) are free to pick up. | | 2026-12-07 |
+| Nothing claimed. IMP-065 is in review on branch `perf-tap-speed`. | | 2026-12-08 |
 
 ## Done and left
 
@@ -115,6 +115,8 @@ the live record; update this section when a batch lands.
 | IMP-054 | Extreme readings (260/160, pulse 220) save with no "are you sure?" | needs decision | | Q |
 | IMP-056 | Sign out has no confirmation and is a small 24 px link | done (FR-028) | | Q |
 
+| IMP-065 | Taps feel slow: each dose tap waits for the write, a hub call and a full Today reload in a row; the tapping phone reloads twice; app files are re-checked on every launch | review (003 FR-221; on the test app; not yet timed signed-in there) | improvements session | owner |
+| IMP-066 | e2e suite only passes while it is daytime in Karachi: schedule.spec expects 8:00 AM there to have passed, and every later spec depends on it | todo | | improvements session |
 | IMP-063 | No offline banner: you only learn you're offline after tapping (the tap is refused, never lost) | done (FR-220) | | M5 |
 
 ### P2 — later
@@ -427,3 +429,4 @@ write the numbers here.
 | 2026-12-07 | improvements session | Release | Owner said push and deploy everything. IMP-005 merged to `main` as 7848aad via PR #2 (commit 4222f15). Test app 3a7d4b35; Dad's app 1ca01121 with migration 0007 applied to production. Read-only checks on both: home 200, same bundle (index-DIa4t42K.js) with Undo/Edit strings, new routes answer 401/415 without a session. Did not sign in to Dad's app. |
 | 2026-12-07 | improvements session | Batches 1–4 | Owner asked to build batches 1–4. Built on branch `improvements-batches-1-4`: IMP-008, 007, 006 (subagent), 022, 023, 012, 024 retry (subagent), 050, 019, 056, 063, 027 (measured: text ≥ 18px everywhere at 390 px; only the Today "Turn them on" link was under 48px), 048, part of 049. Migrations 0008 (alert outcome) and 0009 (value range). Gate: 297 unit/API, 21 e2e (`PW_CHANNEL=chrome`). Not done: combined same-time alerts (IMP-024 second half); All activity shows a time change as undo + new mark (the day log folds it into one line); IMP-049 real-device checks. |
 | 2026-12-07 | improvements session | Release | Batches 1–4 merged to `main` as 130adbc via PR #3. Test app a276936f (`npm run deploy:test`, migrations 0008, 0009); 19 live API checks and phone-size UI checks passed. Dad's app 828b898b, deployed by the owner from their terminal (the session's deploy was blocked by a permission check); migrations 0008 and 0009 applied. Read-only checks on Dad's app: home 200, same bundle as test (index-ISqiWVtp.js) with the new strings, new routes answer 401 without a session, no migrations pending. Did not sign in to Dad's app. |
+| 2026-12-08 | improvements session | IMP-065 | Owner reported lag. Built on branch `perf-tap-speed`, new 003 FR-221. Today shows the dose the server returns at once and refreshes the rest in the background (Given, Skip, Undo, Change time, Snooze, End); overlapping refreshes keep only the newest. `notify` runs after the reply (`waitUntil`) and the hub skips the tab whose `X-Live-Id` made the write. Session and circle lookups run at once. `/assets/*` served `immutable`; Smart Placement on. Gate: typecheck, lint, 365 unit/API tests. e2e: blocked by IMP-066 (fails the same way on `main` at this hour). Checked on a fresh local server: one tap = one POST (17 ms) + one background GET, no echo reload; a second tab updated live after Undo. Deployed to the test app (6848cdc2): assets answer `max-age=31536000, immutable`. Not checked: a signed-in tap on the test app or a real phone; Dad's app untouched. |

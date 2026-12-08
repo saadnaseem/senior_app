@@ -71,13 +71,17 @@ export const requireSession: MiddlewareHandler<AppEnv> = async (c, next) => {
   const sessionHash = await currentSessionHash(c);
   if (!sessionHash) throw new AppError('not_signed_in');
 
-  const row = await c.env.DB.prepare(
-    `SELECT s.last_used_at AS s_last_used_at, m.*
-       FROM session s JOIN member m ON m.id = s.member_id
-      WHERE s.id_hash = ? AND s.revoked_at IS NULL AND m.removed_at IS NULL`,
-  )
-    .bind(sessionHash)
-    .first<MemberRow & { s_last_used_at: SessionRow['last_used_at'] }>();
+  // 003 FR-221: both lookups at once, not one after the other.
+  const [row, circle] = await Promise.all([
+    c.env.DB.prepare(
+      `SELECT s.last_used_at AS s_last_used_at, m.*
+         FROM session s JOIN member m ON m.id = s.member_id
+        WHERE s.id_hash = ? AND s.revoked_at IS NULL AND m.removed_at IS NULL`,
+    )
+      .bind(sessionHash)
+      .first<MemberRow & { s_last_used_at: SessionRow['last_used_at'] }>(),
+    getCircle(c.env.DB),
+  ]);
   if (!row) {
     deleteCookie(c, SESSION_COOKIE, { path: '/' });
     throw new AppError('not_signed_in');
@@ -90,7 +94,6 @@ export const requireSession: MiddlewareHandler<AppEnv> = async (c, next) => {
     throw new AppError('not_signed_in');
   }
 
-  const circle = await getCircle(c.env.DB);
   if (!circle) throw new AppError('not_signed_in');
 
   // Roll the 90-day window and "last active", at most every 5 minutes.
