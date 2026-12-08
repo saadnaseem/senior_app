@@ -17,6 +17,7 @@ alerts.use('*', requireSession);
 const blank = (): SweepResult => ({
   open: 0,
   sent: 0,
+  retried: 0,
   telegram: 0,
   push: 0,
   pushGone: 0,
