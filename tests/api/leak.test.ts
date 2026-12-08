@@ -24,7 +24,7 @@ describe('CK-11 NFR-003: the PIN never leaves the server', () => {
     }>();
     const p = new Phone('203.0.113.60');
     const bodies = [
-      (await new Phone().req('GET', `/api/invite/${token}`)).text,
+      (await new Phone().req('POST', '/api/invite/lookup', { token: token })).text,
       (await enterPin(p, token, '000000')).text,
       (await enterPin(p, token)).text,
       (await joinAs(new Phone('203.0.113.61'), token, { memberId: ownerId })).text,

@@ -40,10 +40,15 @@ export const setupBody = z.object({
   pin,
 });
 
-export const pinBody = z.object({ pin: z.string().max(20) });
+// 001 FR-041: the invite token travels in the body, never in the request address.
+const inviteToken = z.string().max(100);
+export const inviteLookupBody = z.object({ token: inviteToken });
+
+export const pinBody = z.object({ token: inviteToken, pin: z.string().max(20) });
 
 export const joinBody = z
   .object({
+    token: inviteToken,
     joinTicket: z.string().min(1).max(300),
     memberId: z.string().min(1).max(64).optional(),
     newName: z.string().max(200).optional(),

@@ -47,6 +47,8 @@
 | CON-002 | one circle per deployment | TG-03 | CK-03 | automated | ✅ | setup.test.ts; DB singleton constraint |
 | CON-003 | noindex, no third parties | TG-01, TG-07 | CK-15 | automated | ✅ | headers.test.ts; e2e: noindex header, 0 foreign requests |
 | CON-004 | stack per tech-stack.md | TG-01 | CK-16 | automated | ✅ | typecheck + lint clean |
+| FR-040 | atomic last-admin check | — | CK-09 | automated | ✅ | members.test.ts FR-040: two admins demoting / removing each other at once → one 200, one `last_admin`, one admin left (both fail on the old code) |
+| FR-041 | invite token not in API addresses | — | CK-05, CK-12 | automated | ✅ | invite.test.ts FR-041 (body routes work, old token paths 404); e2e join.spec.ts: no `/api/` request URL or Referer contains the token |
 
 Verdicts: ⬜ not run · ✅ pass · ❌ fail · ⚠ accepted exception (with reason).
 

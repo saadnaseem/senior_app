@@ -15,6 +15,7 @@
 | NFR-801 | OS-92 | ✅ | items, records, measurements (summaries) + BP readings = 4 queries |
 | NFR-802 | CK-94 | ✅ | axe 0 serious; chart text at body size (NFR-004 test); table view |
 | NFR-803 | OS-92 | ✅ | no chart dependency in package.json |
+| FR-830 | bench | ✅ | summaries 90 days 273 ms → 5.1 ms warm, 13 ms first call in a new zone (local, Node). Cloudflare CPU on the test app: not measured |
 
 | Check | Proves | File |
 |---|---|---|

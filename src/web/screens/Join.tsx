@@ -24,7 +24,7 @@ export function Join({ token, onJoined }: { token: string; onJoined: () => Promi
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    api<{ recipientName: string }>('GET', `/api/invite/${encodeURIComponent(token)}`)
+    api<{ recipientName: string }>('POST', '/api/invite/lookup', { token })
       .then((r) => setStep({ kind: 'pin', recipientName: r.recipientName }))
       .catch((err) => {
         if (err instanceof ApiFailure && err.code === 'invite_invalid')
@@ -112,9 +112,7 @@ function PinStep({
     setError(null);
     setPending(true);
     try {
-      onOk(
-        await api<PinOk>('POST', `/api/invite/${encodeURIComponent(token)}/pin`, { pin: value }),
-      );
+      onOk(await api<PinOk>('POST', '/api/invite/pin', { token, pin: value }));
     } catch (err) {
       setPin('');
       if (err instanceof ApiFailure && err.code === 'pin_locked') {
@@ -197,7 +195,7 @@ function NameStep({
     setPending(label);
     setFailure(null);
     try {
-      await api('POST', `/api/invite/${encodeURIComponent(token)}/join`, { joinTicket, ...who });
+      await api('POST', '/api/invite/join', { token, joinTicket, ...who });
       await onJoined();
     } catch (err) {
       setPending(null);

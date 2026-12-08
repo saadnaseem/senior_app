@@ -50,16 +50,6 @@ export function activeMember(db: D1Database, circleId: string, id: string) {
     .first<MemberRow>();
 }
 
-export async function adminCount(db: D1Database, circleId: string): Promise<number> {
-  const row = await db
-    .prepare(
-      'SELECT COUNT(*) AS n FROM member WHERE circle_id = ? AND is_admin = 1 AND removed_at IS NULL',
-    )
-    .bind(circleId)
-    .first<{ n: number }>();
-  return row?.n ?? 0;
-}
-
 export function isUniqueViolation(err: unknown): boolean {
   return err instanceof Error && /UNIQUE constraint failed/i.test(err.message);
 }

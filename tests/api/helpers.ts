@@ -58,7 +58,7 @@ export async function setupCircle() {
 }
 
 export async function enterPin(phone: Phone, token: string, pin = PIN) {
-  return phone.req('POST', `/api/invite/${token}/pin`, { pin });
+  return phone.req('POST', '/api/invite/pin', { token: token, pin });
 }
 
 export async function joinAs(
@@ -68,7 +68,11 @@ export async function joinAs(
 ) {
   const p = await enterPin(phone, token);
   if (p.status !== 200) throw new Error(`pin failed: ${p.text}`);
-  return phone.req('POST', `/api/invite/${token}/join`, { joinTicket: p.body.joinTicket, ...who });
+  return phone.req('POST', '/api/invite/join', {
+    token: token,
+    joinTicket: p.body.joinTicket,
+    ...who,
+  });
 }
 
 /** Pin the clock; returns a function that moves it forward. */

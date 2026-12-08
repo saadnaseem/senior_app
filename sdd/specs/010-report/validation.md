@@ -16,6 +16,7 @@
 | NFR-901 | OS-101 | ✅ | items, records, measurements = 3 queries |
 | NFR-902 | CK-104 | ✅ | axe 0 serious; tables with captions and header cells |
 | NFR-903 | MV-101 | ⏳ | real print preview on a phone, A4 and Letter |
+| FR-930 | bench | ✅ | report 90 days 280 ms → 3.7 ms; 366 days 899 ms → 12.2 ms (local, Node, warm). Cloudflare CPU on the test app: not measured |
 
 | Check | Proves | File |
 |---|---|---|

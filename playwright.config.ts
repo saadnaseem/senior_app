@@ -1,12 +1,15 @@
 import { defineConfig } from '@playwright/test';
 
+// E2E_PORT lets two checkouts run the suite at once (default 8788).
+const ORIGIN = `http://localhost:${process.env.E2E_PORT ?? 8788}`;
+
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 60_000,
   workers: 1,
   reporter: [['list']],
   use: {
-    baseURL: 'http://localhost:8788',
+    baseURL: ORIGIN,
     browserName: 'chromium',
     // PW_CHANNEL=chrome uses the installed Google Chrome instead of Playwright's own build.
     channel: process.env.PW_CHANNEL || undefined,
@@ -26,7 +29,7 @@ export default defineConfig({
   ],
   webServer: {
     command: 'bash scripts/e2e-server.sh',
-    url: 'http://localhost:8788/api/health',
+    url: `${ORIGIN}/api/health`,
     reuseExistingServer: false,
     timeout: 120_000,
   },

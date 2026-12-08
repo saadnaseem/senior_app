@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 import { nameKey, normaliseName, validateName } from '../../shared/names';
-import { joinBody, pinBody } from '../../shared/schemas';
+import { inviteLookupBody, joinBody, pinBody } from '../../shared/schemas';
 import type { PinOk } from '../../shared/types';
 import { now, nowIso } from '../lib/clock';
 import { randomToken, signTicket, verifyPin, verifyTicket } from '../lib/crypto';
@@ -21,8 +21,7 @@ export const invite = new Hono<AppEnv>();
 const DEVICE_COOKIE = 'cc_device';
 const TICKET_MS = 10 * 60_000;
 
-async function circleFor(c: Context<AppEnv>) {
-  const token = c.req.param('token') ?? '';
+async function circleFor(c: Context<AppEnv>, token: string) {
   const circle = token.length >= 16 ? await getCircleByInvite(c.env.DB, token) : null;
   if (!circle) throw new AppError('invite_invalid'); // FR-023
   return circle;
@@ -43,16 +42,17 @@ function deviceId(c: Context<AppEnv>): string {
   return id;
 }
 
-// FR-005: only the recipient's name before the PIN.
-invite.get('/:token', async (c) => {
-  const circle = await circleFor(c);
+// FR-005: only the recipient's name before the PIN. FR-041: the token is in the body.
+invite.post('/lookup', async (c) => {
+  const { token } = await readBody(c, inviteLookupBody);
+  const circle = await circleFor(c, token);
   return c.json({ recipientName: circle.recipient_name });
 });
 
 // FR-006, FR-010
-invite.post('/:token/pin', async (c) => {
-  const circle = await circleFor(c);
-  const { pin } = await readBody(c, pinBody);
+invite.post('/pin', async (c) => {
+  const { token, pin } = await readBody(c, pinBody);
+  const circle = await circleFor(c, token);
   const counters = countersFor(
     `dev:${deviceId(c)}`,
     c.req.header('CF-Connecting-IP') ?? 'unknown',
@@ -93,9 +93,9 @@ const ticketScope = (circle: { invite_token: string; pin_hash: string }) =>
   `${circle.invite_token}:${circle.pin_hash}`;
 
 // FR-007, FR-008, FR-009, FR-024
-invite.post('/:token/join', async (c) => {
-  const circle = await circleFor(c);
+invite.post('/join', async (c) => {
   const body = await readBody(c, joinBody);
+  const circle = await circleFor(c, body.token);
   const ok = await verifyTicket(
     c.env.SESSION_SECRET,
     ticketScope(circle),

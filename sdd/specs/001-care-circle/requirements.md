@@ -59,6 +59,8 @@ As an admin I want to remove someone and change the PIN or link so that a depart
 | FR-026 | THE system SHALL count each PIN try before checking it, atomically, against the phone (FR-010), its network (20 wrong in 15 minutes; IPv6 counted per /64) and the whole circle (30 wrong in 15 minutes), and SHALL refuse further tries while any of them is locked. A correct PIN resets the phone's count. *(Added 2026-12-07 from code review: parallel or cookieless guesses could get past FR-010.)* | must |
 | FR-027 | WHEN a PIN is tried, THE join screen SHALL clear any earlier message and show the server's answer ("That PIN isn't right. 4 tries left."), whatever was shown before; typing clears the message too. (improvements IMP-050) | must |
 | FR-028 | "Sign out on this phone" SHALL be a full-size button and SHALL ask first in a sheet ("Sign out on this phone?", what it means, a red "Sign out" and Cancel); nothing happens until they confirm. (improvements IMP-056) | must |
+| FR-040 | Taking admin rights from a member, or removing an admin, SHALL be one conditional database write that only succeeds while another active admin remains. IF two admins demote or remove each other at the same moment THEN exactly one SHALL succeed and the other SHALL be refused with `last_admin` (FR-020). (improvements IMP-038) | must |
+| FR-041 | THE invite token SHALL NOT appear in any API request address: the join screen SHALL send it in the JSON body of `POST /api/invite/lookup`, `/api/invite/pin` and `/api/invite/join`. The `/api/invite/:token…` paths are removed in the same deploy (client and server ship together; the service worker caches nothing). The page address `/join/<token>` stays: it is served by static assets without running the Worker (`run_worker_first` is `/api/*` only), and every page and API response sends `Referrer-Policy: no-referrer`, so the token is not passed on in a Referer header. (improvements IMP-039) | must |
 
 ## 5. Non-functional requirements
 
@@ -83,9 +85,9 @@ As an admin I want to remove someone and change the PIN or link so that a depart
 ```
 GET  /api/setup/status          -> {setupNeeded}   (added during build, for FR-001)
 POST /api/setup                 {setupCode, recipientName, timeZone, adminName, pin}
-GET  /api/invite/:token         -> {recipientName}
-POST /api/invite/:token/pin     {pin} -> {members:[{id,name}], joinTicket}   (ticket valid 10 min)
-POST /api/invite/:token/join    {joinTicket, memberId | newName} -> session cookie
+POST /api/invite/lookup         {token} -> {recipientName}                                   (FR-041)
+POST /api/invite/pin            {token, pin} -> {members:[{id,name}], joinTicket}   (ticket valid 10 min)
+POST /api/invite/join           {token, joinTicket, memberId | newName} -> session cookie
 GET  /api/me                    -> {member, circle:{recipientName,timeZone}}
 GET  /api/members               -> [{id,name,isAdmin,lastSeenAt}]
 PATCH /api/members/:id          {name?} (self) | {isAdmin?} (admin)

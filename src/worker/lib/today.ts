@@ -1,7 +1,13 @@
-import { dosesOn, parseRange, type ItemKind, type ItemVersion } from '../../shared/schedule';
+import {
+  dosesOn,
+  parseRange,
+  versionAt,
+  type ItemKind,
+  type ItemVersion,
+} from '../../shared/schedule';
 import { entryText, reading } from '../../shared/measurements';
 import { compareDoses, doseState, type Dose, type DoseRecord } from '../../shared/today';
-import { careDate, formatHHMM, utcToLocal } from '../../shared/tz';
+import { careDate, doseInstant, formatHHMM, utcToLocal } from '../../shared/tz';
 import { AppError } from './http';
 
 /** 012: custom items are stored as kind 'medicine' with is_custom = 1 (see migration 0006). */
@@ -154,6 +160,52 @@ export async function findDose(
   const dose = doses.find((d) => d.itemId === itemId && Date.parse(d.at) === at);
   if (!dose) throw new AppError('dose_unknown');
   return { dose, date };
+}
+
+/**
+ * 003 FR-240 (improvements IMP-037): the dose after a write that has already succeeded. If it is
+ * no longer on the schedule (its item was stopped or its time edited away after it was marked,
+ * and the write just took away the record that kept it there), it is built from the record and
+ * the item's versions instead of failing with `dose_unknown`.
+ */
+export async function doseAfterWrite(
+  db: D1Database,
+  circle: { id: string; time_zone: string },
+  itemId: string,
+  atIso: string,
+  careDay: string,
+  t: number,
+): Promise<Dose> {
+  const at = Date.parse(atIso);
+  const doses = await dosesFor(db, circle, careDay, t);
+  const found = doses.find((d) => d.itemId === itemId && Date.parse(d.at) === at);
+  if (found) return found;
+  const item = (await loadItems(db, circle.id)).find((i) => i.id === itemId);
+  const versions = item?.versions ?? [];
+  // The version that scheduled it: the newest one, taking effect by then, that has this time.
+  const byTime = [...versions]
+    .sort((a, b) => b.version - a.version)
+    .flatMap((v) => v.times.map((hhmm) => ({ v, hhmm })))
+    .find(
+      ({ v, hhmm }) =>
+        v.change !== 'stop' &&
+        Date.parse(v.effectiveFrom) <= at &&
+        doseInstant(careDay, hhmm, circle.time_zone) === at,
+    );
+  const v = byTime?.v ?? versionAt(versions, at) ?? versions.at(-1);
+  return {
+    itemId,
+    kind: item?.kind ?? 'medicine',
+    name: v?.name ?? 'Dose',
+    doseText: v?.doseText ?? null,
+    usualBy: v?.usualBy ?? null,
+    unit: v?.unit ?? null,
+    range: v?.range ?? null,
+    hhmm: byTime?.hhmm ?? utcToLocal(at, circle.time_zone).hhmm,
+    at: new Date(at).toISOString(),
+    state: doseState(at, null, t),
+    record: null,
+  };
 }
 
 /** 003 FR-206: the error for a dose someone else already recorded, naming them. */

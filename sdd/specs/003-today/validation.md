@@ -43,4 +43,6 @@
 | FR-218 | CK-35, unit | ✅ | today.test.ts thresholds; e2e confirm sheet + axe |
 | FR-219 | CK-128 | ✅ | e2e: error clears when the field changes |
 | FR-220 | CK-39 | ✅ | e2e: banner on setOffline(true), gone when back, axe |
+| FR-240 | CK-32 | ✅ | today.test.ts FR-240: given early, item stopped, undo → 200 with the dose built from its versions (404 `dose_unknown` on the old code); mark and retime use the same fallback |
+| FR-241 | CK-32 | ✅ | dst-gap.test.ts: 02:15 / 02:45 / 03:00 / 03:15 on NY 2027-03-14 are four doses; marking 02:15 and snoozing 02:45 touch only those |
 
