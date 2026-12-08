@@ -48,6 +48,8 @@ As the owner I want to see recent schedule changes so that a wrong edit can be s
 | FR-114 | IF the circle already has 30 active items THEN THE system SHALL refuse new items. | could |
 | FR-115 | WHILE the schedule is empty, THE system SHALL say so and offer "Add Dad's first item". | should |
 | FR-116 | THE system SHALL refuse every schedule read and write without a valid session (as FR-012). | must |
+| FR-150 | THE "What is it?" type choice in Add an item SHALL draw a visible radio circle in every option, empty when not chosen and filled when chosen, with each option at least 48 px tall (improvements IMP-059). | should |
+| FR-151 | WHEN the name typed in Add or Edit matches another item on the schedule (ignoring case and spaces at the ends), THE form SHALL warn "There is already an item called {name}. You can still save it." without stopping the save (improvements IMP-032). | should |
 
 ## 5. Non-functional requirements
 

@@ -26,6 +26,9 @@ JTBD 4; D-006 (each urine volume, app totals), D-016 (BP fields, midnight day), 
 | FR-308 | THE system SHALL refuse out-of-range or malformed values with a field-specific message. | must |
 | FR-309 | THE system SHALL NOT label readings or totals as high, low, normal or abnormal. | must |
 | FR-310 | WHEN an entry is saved or removed, open Today screens SHALL update (as 003 FR-208). | must |
+| FR-330 | WHILE no urine is logged for the day, THE urine section SHALL say "Nothing logged yet." like the other sections, not "0 mL from 0 entries" (improvements IMP-046). | should |
+| FR-331 | THE BP sheet SHALL label the fields "Systolic (top)" and "Diastolic (bottom)", each with "mmHg" beneath the label (improvements IMP-060). | should |
+| FR-332 | EVERY number shown on screen or in the printed report (urine totals and entries, Other values, averages, log lines) SHALL use one format: a thousands comma, up to 3 decimals, never "-0" ("4,250 mL", "1,200.5 kg"). The CSV export keeps raw numbers (011). (improvements IMP-053) | should |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

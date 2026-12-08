@@ -31,6 +31,8 @@
 | FR-114 | 30-item cap | TG-13 | CK-23 | automated | ✅ | schedule.test.ts: 31st refused |
 | FR-115 | empty state | TG-14 | CK-27 | automated | ✅ | e2e empty state + axe |
 | FR-116 | session required | TG-13 | CK-26 | automated | ✅ | schedule.test.ts CK-26: all five routes 401 |
+| FR-150 | radio circles in the type choice | — | CK-181 | automated | ✅ | batch8.spec.ts: circle visible unchosen and chosen, options ≥ 48 px, axe |
+| FR-151 | duplicate-name warning | — | CK-180, CK-181 | automated | ✅ | names.test.ts duplicateName; batch8.spec.ts: warning shown, save still works |
 | NFR-101 | add ≤ 30 s, one screen | TG-14, TG-15 | CK-27, MV-11 | automated + manual | ✅ | e2e: one screen, well under 30 s automated; human timing (MV-11) not yet run |
 | NFR-102 | tz case table 100% | TG-11 | CK-21 | automated | ✅ | tz.test.ts: 11-case table + DST cases, 3 zones |
 | NFR-103 | WCAG 2.2 AA | TG-14, TG-15 | CK-28 | automated + manual | ✅ | axe: 0 serious/critical on schedule-empty, item-form, schedule, drop-warning, stop-sheet, changes |
@@ -53,6 +55,8 @@ Verdicts: ⬜ not run · ✅ pass · ❌ fail · ⚠ accepted exception (with re
 | CK-27 | e2e: empty state → add insulin 08:00 + 20:00 (pre-filled name) → seen on second phone → edit with drop warning → stop sheet → recent changes; viewer-time column with a different browser zone | `tests/e2e/schedule.spec.ts` | pass |
 | CK-28 | axe: 0 serious/critical on Schedule, form, stop sheet, changes | `tests/e2e/schedule.spec.ts` | pass |
 | CK-29 | Schedule usable ≤ 2 s under CDP 4G throttling; JS < 200 kB gz | `tests/e2e/schedule.spec.ts` | pass |
+| CK-180 | batch 8 logic: text size and theme parsing, intro visits, duplicate names, number format, compact axis labels | `tests/unit/prefs.test.ts`, `names.test.ts`, `measurements.test.ts`, `trends.test.ts` | pass |
+| CK-181 | e2e batch 8 at 390 × 844: focus to first error, chips, not found, Help, intro card, text size Largest, Dark, type radios, duplicate warning, urine empty, Trends axis; axe on each | `tests/e2e/batch8.spec.ts` | pass |
 
 ## 4. Manual verification script
 - MV-11: on a real phone, time how long it takes to add "Insulin 8:00 am and 8:00 pm, 10 units, usually Mom" (target ≤ 30 s).

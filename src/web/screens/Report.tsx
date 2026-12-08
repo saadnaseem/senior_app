@@ -6,7 +6,7 @@ import {
   shortenedRange,
   type ReportBody,
 } from '../../shared/report';
-import { entryText } from '../../shared/measurements';
+import { entryText, formatMl } from '../../shared/measurements';
 import { bpStats, seriesLine } from '../../shared/trends';
 import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
 import { api, messageOf } from '../api';
@@ -18,7 +18,7 @@ import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 
 const QUICK = [7, 30, 90] as const;
-const ml = (n: number) => `${n.toLocaleString('en')} mL`;
+const ml = formatMl;
 
 /** FR-901 – FR-909. */
 export function Report() {

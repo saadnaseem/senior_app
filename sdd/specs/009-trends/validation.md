@@ -15,6 +15,7 @@
 | NFR-801 | OS-92 | ✅ | items, records, measurements (summaries) + BP readings = 4 queries |
 | NFR-802 | CK-94 | ✅ | axe 0 serious; chart text at body size (NFR-004 test); table view |
 | NFR-803 | OS-92 | ✅ | no chart dependency in package.json |
+| FR-840 | CK-180, CK-181 | ✅ | trends.test.ts axisLabel; batch8.spec.ts: a 1,000,000 series shows "1M" labels inside the chart |
 
 | Check | Proves | File |
 |---|---|---|
@@ -22,4 +23,6 @@
 | CK-92 | range clamp, days oldest first, BP points, removed readings left out, bad range refused | tests/api/trends.test.ts |
 | CK-94 | e2e: range buttons, tap readout, table view, no judging words, axe | tests/e2e/history.spec.ts |
 | OS-91 | review: no status colour in charts | src/web/components/Chart.tsx |
+| CK-180 | batch 8 logic: text size and theme parsing, intro visits, duplicate names, number format, compact axis labels | `tests/unit/prefs.test.ts`, `names.test.ts`, `measurements.test.ts`, `trends.test.ts` |
+| CK-181 | e2e batch 8 at 390 × 844: focus to first error, chips, not found, Help, intro card, text size Largest, Dark, type radios, duplicate warning, urine empty, Trends axis; axe on each | `tests/e2e/batch8.spec.ts` |
 | OS-92 | review: query count; no chart dependency | src/worker/routes/trends.ts, package.json |

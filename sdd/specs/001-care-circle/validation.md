@@ -38,6 +38,11 @@
 | FR-022 | view / copy / share invite | TG-05, TG-06 | CK-10, MV-4 | automated + manual | ⚠ | Copy link: circle.test.ts + e2e clipboard ✅. Share sheet (MV-4) needs a real phone: not yet run |
 | FR-023 | invalid link reveals nothing | TG-04, TG-06 | CK-05 | automated | ✅ | invite.test.ts; e2e made-up link |
 | FR-024 | 20-member cap | TG-04 | CK-06 | automated | ✅ | invite.test.ts (21st refused) |
+| FR-050 | text size on this phone | — | CK-180, CK-181 | automated | ✅ | prefs.test.ts; batch8.spec.ts: Largest scales the root, no sideways scroll on Today and a sheet at 390 px, axe |
+| FR-051 | light / dark / automatic | — | CK-180, CK-181 | automated | ✅ | prefs.test.ts; batch8.spec.ts: Dark on a light phone, axe |
+| FR-052 | Help screen | — | CK-181 | automated | ✅ | batch8.spec.ts: Family → Help, axe, Go to Today |
+| FR-053 | Page not found | — | CK-181 | automated | ✅ | batch8.spec.ts: /no-such-page, axe, Go to Today |
+| FR-054 | wider column on tablets only | — | CK-181 | automated | ✅ | batch8.spec.ts: 390 px phone unchanged; 1024 px → 600 px column |
 | NFR-001 | join ≤ 4 screens, ≤ 30 s | TG-06, TG-07 | CK-12, MV-2 | automated + manual | ✅ | e2e: 3 screens (PIN, name, Today), well under 30 s automated; human timing (MV-2) not yet run |
 | NFR-002 | token ≥ 128 bits | TG-02 | CK-01 | automated | ✅ | crypto.test.ts (192-bit invite token) |
 | NFR-003 | PIN never recoverable / leaked | TG-02 | CK-01, CK-11 | automated | ✅ | crypto.test.ts; leak.test.ts (responses, logs, raw session id) |
@@ -71,6 +76,8 @@ Unit and API checks run with `npm test -- <file>`; tests are named `FR-nnn: <beh
 | CK-14 | Join screen editable ≤ 2 s under Lighthouse's mobile throttling (150 ms RTT, 1.6 Mbps, 4× CPU) applied via Playwright CDP; client JS ≤ 200 kB gz | `npm run e2e` | within threshold |
 | CK-15 | every response has `X-Robots-Tag: noindex`; e2e records zero requests to other origins | `tests/api/headers.test.ts`, `npm run e2e` | pass |
 | CK-16 | `npm run typecheck && npm run lint` clean under TS strict | — | exit 0 |
+| CK-180 | batch 8 logic: text size and theme parsing, intro visits, duplicate names, number format, compact axis labels | `tests/unit/prefs.test.ts`, `names.test.ts`, `measurements.test.ts`, `trends.test.ts` | pass |
+| CK-181 | e2e batch 8 at 390 × 844: focus to first error, chips, not found, Help, intro card, text size Largest, Dark, type radios, duplicate warning, urine empty, Trends axis; axe on each | `tests/e2e/batch8.spec.ts` | pass |
 
 ## 4. Manual verification script
 Seed: fresh local database, `SETUP_CODE` set, `npm run dev`, phone-size browser.

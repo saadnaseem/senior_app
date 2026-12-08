@@ -4,6 +4,7 @@ import {
   QUICK_VOLUMES,
   bpProblem,
   entryText,
+  formatMl,
   reading,
   urineProblem,
   valueProblem,
@@ -17,6 +18,7 @@ import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { Sheet } from '../components/Sheet';
 import { PlusIcon } from '../components/icons';
+import { useFocusFirstError } from '../focus';
 
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
 const str = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n));
@@ -32,11 +34,18 @@ const saveEntry = (edit: Measurement | undefined, body: object) =>
 function useTakenAt(zone: string, date: string, now: number, initial?: string) {
   const here = utcToLocal(now, zone);
   const [hhmm, setHhmm] = useState(initial ?? (here.date === date ? here.hhmm : ''));
-  const iso = (): { error: string; iso?: undefined } | { iso: string; error?: undefined } => {
+  // 003 FR-250: a time problem marks the field, so focus can go to it.
+  const [invalid, setInvalid] = useState(false);
+  const check = (): { error: string; iso?: undefined } | { iso: string; error?: undefined } => {
     if (!hhmm) return { error: 'Pick a time.' };
     const t = localToUtc(date, hhmm, zone);
     if (t > now + 60_000) return { error: 'That time has not happened yet.' };
     return { iso: new Date(t).toISOString() };
+  };
+  const iso = () => {
+    const r = check();
+    setInvalid(r.error !== undefined);
+    return r;
   };
   const field = (
     <div className="mt-5">
@@ -47,7 +56,11 @@ function useTakenAt(zone: string, date: string, now: number, initial?: string) {
         id="taken-at"
         type="time"
         value={hhmm}
-        onChange={(e) => setHhmm(e.target.value)}
+        onChange={(e) => {
+          setHhmm(e.target.value);
+          setInvalid(false);
+        }}
+        aria-invalid={invalid || undefined}
         className="mt-2 block min-h-14 w-full rounded-xl border-2 border-ink bg-surface px-4 font-mono text-button text-ink"
       />
     </div>
@@ -83,19 +96,21 @@ export function BpSheet({
   const pastDose = dose?.hhmm && utcToLocal(now, zone).date !== date ? dose.hhmm : undefined;
   const time = useTakenAt(zone, date, now, edit ? utcToLocal(edit.takenAt, zone).hhmm : pastDose);
   const err = (f: string) => (problem?.field === f ? problem.message : null);
+  const { ref, focusError } = useFocusFirstError();
 
   return (
     <Sheet title={title} onClose={onClose}>
       <form
+        ref={ref}
         noValidate
         onSubmit={async (e) => {
           e.preventDefault();
           setError(null);
           const p = bpProblem(num(sys), num(dia), num(pulse));
           setProblem(p);
-          if (p) return;
+          if (p) return focusError();
           const t = time.iso();
-          if (t.error !== undefined) return setError(t.error);
+          if (t.error !== undefined) return (setError(t.error), focusError());
           setPending(true);
           try {
             await saveEntry(edit, {
@@ -114,15 +129,18 @@ export function BpSheet({
         }}
       >
         <div className="grid grid-cols-2 gap-x-3">
+          {/* 004 FR-331 (improvements IMP-060). */}
           <Field
-            label="Top (mmHg)"
+            label="Systolic (top)"
+            hint="mmHg"
             inputMode="numeric"
             value={sys}
             onChange={(e) => setSys(e.target.value)}
             error={err('systolic')}
           />
           <Field
-            label="Bottom (mmHg)"
+            label="Diastolic (bottom)"
+            hint="mmHg"
             inputMode="numeric"
             value={dia}
             onChange={(e) => setDia(e.target.value)}
@@ -166,15 +184,19 @@ export function UrineSheet({
 }) {
   const [custom, setCustom] = useState(str(edit?.volumeMl));
   const [error, setError] = useState<string | null>(null);
+  // 003 FR-250: a typed amount that is refused shows under its field, which gets focus.
+  const [amountError, setAmountError] = useState<string | null>(null);
+  const { ref, focusError } = useFocusFirstError();
   const [pending, setPending] = useState<number | 'custom' | null>(null);
   const time = useTakenAt(zone, date, now, edit && utcToLocal(edit.takenAt, zone).hhmm);
 
   async function save(volumeMl: number | null, which: number | 'custom') {
     setError(null);
+    setAmountError(null);
     const p = urineProblem(volumeMl);
-    if (p) return setError(p);
+    if (p) return which === 'custom' ? (setAmountError(p), focusError()) : setError(p);
     const t = time.iso();
-    if (t.error !== undefined) return setError(t.error);
+    if (t.error !== undefined) return (setError(t.error), focusError());
     setPending(which);
     try {
       await saveEntry(edit, { kind: 'urine', volumeMl, takenAt: t.iso });
@@ -199,13 +221,14 @@ export function UrineSheet({
                 pendingLabel={pending === v && 'Saving…'}
                 disabled={pending !== null}
               >
-                <span className="font-mono">{v} mL</span>
+                <span className="font-mono">{formatMl(v)}</span>
               </Button>
             ))}
           </div>
         </>
       )}
       <form
+        ref={ref}
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -217,6 +240,7 @@ export function UrineSheet({
           inputMode="numeric"
           value={custom}
           onChange={(e) => setCustom(e.target.value)}
+          error={amountError}
         />
         {time.field}
         {error && <Message tone="error">{error}</Message>}
@@ -266,8 +290,10 @@ export function ValueSheet({
   const [value, setValue] = useState(str(edit?.value));
   const [note, setNote] = useState(edit?.note ?? '');
   const [problem, setProblem] = useState<string | null>(null);
+  const [noteError, setNoteError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const { ref, focusError } = useFocusFirstError();
   const pastDose = dose?.hhmm && utcToLocal(now, zone).date !== date ? dose.hhmm : undefined;
   const time = useTakenAt(zone, date, now, edit ? utcToLocal(edit.takenAt, zone).hhmm : pastDose);
   // 012 FR-1107: an entry keeps the unit it was saved with.
@@ -280,6 +306,7 @@ export function ValueSheet({
   return (
     <Sheet title={title} onClose={onClose}>
       <form
+        ref={ref}
         noValidate
         onSubmit={async (e) => {
           e.preventDefault();
@@ -287,11 +314,11 @@ export function ValueSheet({
           const n = unit ? parsed() : null;
           const p = valueProblem(n, unit, item.range ?? null);
           setProblem(p);
-          if (p) return;
-          if ([...note.trim()].length > NOTE_MAX)
-            return setError(`Note: up to ${NOTE_MAX} characters.`);
+          const tooLong = [...note.trim()].length > NOTE_MAX;
+          setNoteError(tooLong ? `Note: up to ${NOTE_MAX} characters.` : null);
+          if (p || tooLong) return focusError();
           const t = time.iso();
-          if (t.error !== undefined) return setError(t.error);
+          if (t.error !== undefined) return (setError(t.error), focusError());
           setPending(true);
           try {
             await saveEntry(edit, {
@@ -323,6 +350,7 @@ export function ValueSheet({
           value={note}
           onChange={(e) => setNote(e.target.value)}
           maxLength={NOTE_MAX * 2}
+          error={noteError}
         />
         {time.field}
         {error && <Message tone="error">{error}</Message>}
@@ -497,7 +525,7 @@ export function Readings({
     setEditing(null);
     await onChanged();
   };
-  const urineText = (m: Measurement) => `${m.volumeMl} mL`;
+  const urineText = (m: Measurement) => formatMl(m.volumeMl ?? 0);
   const customText = (m: Measurement) => entryText(m.value, m.unit);
   return (
     <>
@@ -560,14 +588,19 @@ export function Readings({
         <h2 id="urine-h" className="text-title font-bold">
           Urine {day}
         </h2>
-        <p className="mt-1">
-          <span className="font-mono text-heading font-extrabold tabular-nums">
-            {urineTotalMl} mL
-          </span>
-          <span className="ml-2 text-muted">
-            from {urine.length} {urine.length === 1 ? 'entry' : 'entries'}
-          </span>
-        </p>
+        {/* 004 FR-330 (improvements IMP-046): no "0 mL from 0 entries". */}
+        {urine.length === 0 ? (
+          <p className="mt-1 text-muted">Nothing logged yet.</p>
+        ) : (
+          <p className="mt-1">
+            <span className="font-mono text-heading font-extrabold tabular-nums">
+              {formatMl(urineTotalMl)}
+            </span>
+            <span className="ml-2 text-muted">
+              from {urine.length} {urine.length === 1 ? 'entry' : 'entries'}
+            </span>
+          </p>
+        )}
         {undoNotice('urine')}
         {urine.length > 0 && (
           <EntryList

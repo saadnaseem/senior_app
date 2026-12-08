@@ -1,6 +1,6 @@
 // 008-history FR-711 (IMP-006): every care day's log as one feed, newest first.
 import { ACTIVITY_PAGE, activityCursor, type ActivityEntry } from '../../shared/history';
-import { entryText, reading } from '../../shared/measurements';
+import { entryText, formatMl, reading } from '../../shared/measurements';
 import { dosesOn, versionAt } from '../../shared/schedule';
 import { careDate, utcToLocal } from '../../shared/tz';
 import { startDate } from './history';
@@ -110,7 +110,7 @@ const addAction = (k: 'edit' | 'undo' | null) =>
   k === 'edit' ? ('changed' as const) : k === 'undo' ? ('restored' as const) : ('added' as const);
 
 const measureValue = (kind: 'bp' | 'urine', v: Values) =>
-  kind === 'urine' ? `${v.volume_ml} mL` : reading(v);
+  kind === 'urine' ? formatMl(v.volume_ml ?? 0) : reading(v);
 
 /**
  * FR-711, NFR-703: one page of every care day's log, newest first by when it was done.

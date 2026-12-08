@@ -34,6 +34,8 @@
 | CK-33 | a write notifies the hub | tests/api/today.test.ts |
 | CK-35 | e2e: two phones, Given on one appears on the other ≤ 3 s, Skip with reason, Undo, band colours, axe | tests/e2e/today.spec.ts |
 | CK-36 | Today usable ≤ 2 s throttled | tests/e2e/today.spec.ts |
+| CK-180 | batch 8 logic: text size and theme parsing, intro visits, duplicate names, number format, compact axis labels | `tests/unit/prefs.test.ts`, `names.test.ts`, `measurements.test.ts`, `trends.test.ts` |
+| CK-181 | e2e batch 8 at 390 × 844: focus to first error, chips, not found, Help, intro card, text size Largest, Dark, type radios, duplicate warning, urine empty, Trends axis; axe on each | `tests/e2e/batch8.spec.ts` |
 
 | ID | Check | Verdict | Evidence |
 |---|---|---|---|
@@ -43,4 +45,7 @@
 | FR-218 | CK-35, unit | ✅ | today.test.ts thresholds; e2e confirm sheet + axe |
 | FR-219 | CK-128 | ✅ | e2e: error clears when the field changes |
 | FR-220 | CK-39 | ✅ | e2e: banner on setOffline(true), gone when back, axe |
+| FR-250 | CK-181 | ✅ | batch8.spec.ts: Add item with errors → focus on the first; BP sheet → focus on Systolic |
+| FR-251 | CK-181 | ✅ | batch8.spec.ts: each chip has its own icon and word, light and dark, axe |
+| FR-252 | CK-180, CK-181 | ✅ | prefs.test.ts introVisible; batch8.spec.ts: card shown, Got it hides it after reload, axe |
 

@@ -6,6 +6,7 @@ import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { PinInput } from '../components/PinInput';
+import { useFocusFirstError } from '../focus';
 import { Heading, Screen } from '../components/Screen';
 import { navigate, useTitle } from '../router';
 
@@ -23,6 +24,7 @@ export function Setup({ onDone }: { onDone: () => Promise<void> }) {
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const { ref, focusError } = useFocusFirstError();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -35,7 +37,7 @@ export function Setup({ onDone }: { onDone: () => Promise<void> }) {
     if (!PIN_RE.test(pin)) next.pin = 'The PIN is 6 digits.';
     setErrors(next);
     setFailure(null);
-    if (Object.keys(next).length) return;
+    if (Object.keys(next).length) return focusError();
 
     setPending(true);
     try {
@@ -45,6 +47,7 @@ export function Setup({ onDone }: { onDone: () => Promise<void> }) {
     } catch (err) {
       if (err instanceof ApiFailure && err.code === 'setup_code_wrong') {
         setErrors({ setupCode: err.message });
+        focusError();
       } else {
         setFailure(messageOf(err));
       }
@@ -57,7 +60,7 @@ export function Setup({ onDone }: { onDone: () => Promise<void> }) {
       <Heading sub="You only do this once. Then you invite the family.">
         Set up the care circle
       </Heading>
-      <form onSubmit={submit} noValidate>
+      <form ref={ref} onSubmit={submit} noValidate>
         <Field
           label="Setup code"
           hint="The code chosen when the app was deployed."
@@ -108,6 +111,7 @@ export function Setup({ onDone }: { onDone: () => Promise<void> }) {
           value={pin}
           onChange={setPin}
           describedBy={errors.pin ? 'pin-err' : 'pin-hint'}
+          invalid={Boolean(errors.pin)}
         />
         <p id="pin-hint" className="mt-2 text-muted">
           Everyone uses this PIN once, when they join.

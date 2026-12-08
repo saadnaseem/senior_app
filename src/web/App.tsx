@@ -10,11 +10,13 @@ import { Alerts } from './screens/Alerts';
 import { Changes } from './screens/Changes';
 import { Day } from './screens/Day';
 import { Family } from './screens/Family';
+import { Help } from './screens/Help';
 import { History } from './screens/History';
 import { Invite } from './screens/Invite';
 import { ItemForm } from './screens/ItemForm';
 import { Join } from './screens/Join';
 import { NoAccess } from './screens/NoAccess';
+import { NotFound } from './screens/NotFound';
 import { Schedule } from './screens/Schedule';
 import { Setup } from './screens/Setup';
 import { Today } from './screens/Today';
@@ -97,6 +99,7 @@ export function App() {
   if (path === '/family') screen = <Family />;
   else if (path === '/invite') screen = <Invite />;
   else if (path === '/alerts') screen = <Alerts />;
+  else if (path === '/help') screen = <Help />;
   else if (path === '/history') screen = <History />;
   else if (path === '/history/activity') screen = <Activity />;
   else if (path === '/trends') screen = <Trends />;
@@ -107,7 +110,8 @@ export function App() {
   else if (path === '/schedule/new') screen = <ItemForm key="new" />;
   else if (path === '/schedule/changes') screen = <Changes />;
   else if (itemPath) screen = <ItemForm key={itemPath[1]} id={itemPath[1]} />;
-  else if (path === '/') screen = <Today />;
-  else return <Redirect to="/" />;
+  else if (path === '/' || path === '/index.html') screen = <Today />;
+  // 001 FR-053: an unknown address says so instead of quietly showing Today.
+  else screen = <NotFound />;
   return <SessionContext.Provider value={session}>{screen}</SessionContext.Provider>;
 }

@@ -8,6 +8,8 @@ interface Props {
   describedBy?: string;
   autoFocus?: boolean;
   big?: boolean;
+  /** 003 FR-250: marks the field so focus can go to it after a failed submit. */
+  invalid?: boolean;
 }
 
 /**
@@ -22,6 +24,7 @@ export function PinInput({
   describedBy,
   autoFocus,
   big = true,
+  invalid,
 }: Props) {
   const id = useId();
   const ref = useRef<HTMLInputElement>(null);
@@ -57,6 +60,7 @@ export function PinInput({
           disabled={disabled}
           autoFocus={autoFocus}
           aria-describedby={describedBy}
+          aria-invalid={invalid || undefined}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onChange={(e) => {
