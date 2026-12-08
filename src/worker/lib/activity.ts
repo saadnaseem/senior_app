@@ -3,7 +3,7 @@ import { ACTIVITY_PAGE, activityCursor, type ActivityEntry } from '../../shared/
 import { entryText, formatMl, reading } from '../../shared/measurements';
 import { dosesOn, versionAt } from '../../shared/schedule';
 import { careDate, utcToLocal } from '../../shared/tz';
-import { startDate } from './history';
+import { noted, startDate } from './history';
 import { loadItems } from './today';
 
 type CircleLike = { id: string; time_zone: string; created_at: string };
@@ -41,6 +41,7 @@ type Values = {
   diastolic: number | null;
   pulse: number | null;
   volume_ml: number | null;
+  note: string | null;
 };
 
 type MeasureRow = Row &
@@ -53,6 +54,7 @@ type MeasureRow = Row &
     p_diastolic: number | null;
     p_pulse: number | null;
     p_volume_ml: number | null;
+    p_note: string | null;
   };
 
 type EntryRow = Row & {
@@ -89,9 +91,9 @@ const doseSql = (ts: string, who: string, prefix: string) =>
 
 const measureSql = (ts: string, who: string, prefix: string, removed: boolean) =>
   `SELECT x.id, x.care_date, ${ts} AS at, m.name AS by_name, x.kind, x.systolic, x.diastolic,
-          x.pulse, x.volume_ml, x.taken_at, x.replace_kind, p.id AS p_id,
+          x.pulse, x.volume_ml, x.note, x.taken_at, x.replace_kind, p.id AS p_id,
           p.systolic AS p_systolic, p.diastolic AS p_diastolic, p.pulse AS p_pulse,
-          p.volume_ml AS p_volume_ml
+          p.volume_ml AS p_volume_ml, p.note AS p_note
    FROM measurement x LEFT JOIN member m ON m.id = ${who}
    LEFT JOIN measurement p ON p.id = x.replaces AND x.replace_kind = 'edit'
    WHERE ${removed ? `${notEdited('measurement', 'x')} AND ` : ''}${after(ts, prefix, 'x')}`;
@@ -109,8 +111,9 @@ const entrySql = (ts: string, who: string, prefix: string, removed: boolean) =>
 const addAction = (k: 'edit' | 'undo' | null) =>
   k === 'edit' ? ('changed' as const) : k === 'undo' ? ('restored' as const) : ('added' as const);
 
+// 004 FR-320: with its note, as an Other entry's.
 const measureValue = (kind: 'bp' | 'urine', v: Values) =>
-  kind === 'urine' ? formatMl(v.volume_ml ?? 0) : reading(v);
+  `${kind === 'urine' ? formatMl(v.volume_ml ?? 0) : reading(v)}${noted(v.note)}`;
 
 /**
  * FR-711, NFR-703: one page of every care day's log, newest first by when it was done.
@@ -186,7 +189,7 @@ export async function activity(
   ) => {
     const versions = versionsOf(itemId);
     const name = (versionAt(versions, Date.parse(takenAt)) ?? versions.at(-1))?.name ?? 'Entry';
-    return `${name}: ${entryText(value, unit)}${note ? ` (“${note}”)` : ''}`;
+    return `${name}: ${entryText(value, unit)}${noted(note)}`;
   };
 
   const lines: ActivityEntry[] = [
@@ -204,6 +207,7 @@ export async function activity(
               diastolic: r.p_diastolic,
               pulse: r.p_pulse,
               volume_ml: r.p_volume_ml,
+              note: r.p_note,
             }),
           }
         : {}),

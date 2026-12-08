@@ -19,6 +19,8 @@
 | FR-309 | CK-45 | Undo after Remove and Edit (FR-312, FR-313) | tests/api/entry-replace.test.ts |
 | OS-41 | ✅ | grep: no high/low/normal wording in src/web |
 | FR-310 | CK-42 | ✅ | e2e second phone updates ≤ 3 s |
+| FR-320 | CK-320 | ✅ | measurement-note.test.ts: BP and urine notes saved, listed, on the BP check's row, in the day log, All activity, export and report; Edit replaces/clears, Undo puts back, 81 characters refused; e2e batch6 note typed and shown |
+| FR-321 | CK-232 | ✅ | e2e batch6: at 390 px the BP row is two lines and the time one line |
 | NFR-301 | CK-44 | ✅ | e2e: Add urine → 200 mL (2 taps on Today) |
 | NFR-302 | CK-44 | ✅ | axe 0 serious on urine-sheet, bp-sheet, today-readings; inputMode numeric |
 | FR-330 | CK-181, CK-44 | ✅ | today.spec.ts and batch8.spec.ts: "Nothing logged yet." before the first urine entry |

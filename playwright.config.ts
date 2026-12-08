@@ -26,7 +26,8 @@ export default defineConfig({
     { name: 'history', testMatch: 'history.spec.ts', dependencies: ['today'] },
     { name: 'custom', testMatch: 'custom.spec.ts', dependencies: ['history'] },
     { name: 'improvements', testMatch: 'improvements.spec.ts', dependencies: ['custom'] },
-    { name: 'batch8', testMatch: 'batch8.spec.ts', dependencies: ['custom'] },
+    { name: 'batch6', testMatch: 'batch6.spec.ts', dependencies: ['improvements'] },
+    { name: 'batch8', testMatch: 'batch8.spec.ts', dependencies: ['batch6'] },
   ],
   webServer: {
     command: 'bash scripts/e2e-server.sh',

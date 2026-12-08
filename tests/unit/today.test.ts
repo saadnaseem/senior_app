@@ -75,6 +75,62 @@ describe('CK-31 today rules', () => {
   });
 });
 
+describe('CK-230 band against the dose list (IMP-052)', () => {
+  const at = (iso: string, d: Dose): Dose => ({ ...d, at: iso });
+  const bp = at('2026-12-06T16:40:00Z', dose('later', 'BP check', '21:40'));
+  const insulin = at('2026-12-06T15:00:00Z', dose('later', 'Insulin', '20:00'));
+  const pills = at('2026-12-06T03:00:00Z', dose('given', 'Morning pills', '08:00'));
+
+  it('FR-230: "Next" is the earliest dose still to come, whatever the list order', () => {
+    expect(band([bp, pills, insulin]).detail).toBe('Next: Insulin at 8:00 PM');
+    expect(band([pills, insulin, bp]).detail).toBe('Next: Insulin at 8:00 PM');
+  });
+
+  it('FR-230: "All done so far" always names the dose still to come', () => {
+    expect(band([pills, bp])).toEqual({
+      tone: 'done',
+      headline: 'All done so far today',
+      detail: 'Next: BP check at 9:40 PM',
+    });
+  });
+
+  it("FR-230: yesterday's given or skipped doses do not colour today's band", () => {
+    const lateGiven = at('2026-12-05T18:00:00Z', dose('given', 'Night insulin', '23:00'));
+    const lateSkipped = at('2026-12-05T18:00:00Z', dose('skipped', 'Night pills', '23:00'));
+    expect(band([insulin], [lateGiven])).toEqual({
+      tone: 'neutral',
+      headline: 'Nothing due yet',
+      detail: 'Next: Insulin at 8:00 PM',
+    });
+    expect(band([pills, insulin], [lateSkipped])).toMatchObject({
+      tone: 'done',
+      headline: 'All done so far today',
+    });
+    expect(band([], [lateGiven])).toMatchObject({ headline: 'Nothing scheduled today' });
+  });
+
+  it("FR-230: yesterday's open dose still makes the band overdue", () => {
+    const lateOpen = at('2026-12-05T18:00:00Z', dose('overdue', 'Night insulin', '23:00'));
+    expect(band([insulin], [lateOpen])).toMatchObject({
+      tone: 'overdue',
+      headline: 'Night insulin 11:00 PM is overdue',
+    });
+  });
+});
+
+describe('CK-231 recipient name (IMP-051)', () => {
+  it('FR-231: quick reasons and the band label use the recipient name', async () => {
+    const { quickReasons, bandLabel } = await import('../../src/shared/today');
+    expect(quickReasons('Nani')).toEqual([
+      'Nani refused',
+      'Doctor said to hold it',
+      'Not needed today',
+    ]);
+    expect(bandLabel('Nani')).toBe('How Nani is doing today');
+    expect(quickReasons('Nani').join(' ')).not.toContain('Dad');
+  });
+});
+
 describe('FR-218 early or late marks ask first', () => {
   const at = Date.parse('2026-12-06T15:00:00Z');
   const m = 60_000;

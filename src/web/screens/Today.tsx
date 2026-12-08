@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   REASON_MAX,
   band,
+  bandLabel,
   doseState,
+  quickReasons,
   durationText,
   markTiming,
   type Band,
@@ -27,14 +29,12 @@ import { Sheet } from '../components/Sheet';
 import { AlertIcon, BellIcon, CheckIcon, ClockIcon, SkipIcon } from '../components/icons';
 import { useLive } from '../live';
 import { pushState } from '../push';
-import { BpSheet, Readings, UrineSheet, ValueSheet } from './Readings';
+import { BpSheet, ReadingLines, Readings, TIME_COL, UrineSheet, ValueSheet } from './Readings';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 import { longDate } from '../format';
 import { syncClock } from '../clock';
 import { KEYS, introAfterVisit, introVisible, readPref, writePref } from '../prefs';
-
-const QUICK_REASONS = ['Dad refused', 'Doctor said to hold it', 'Not needed today'];
 
 /** Today's checklist: FR-201 – FR-213. */
 export function Today() {
@@ -131,7 +131,7 @@ export function Today() {
   // FR-217: still open from yesterday (inside the alert window), counted in the band.
   const lateDoses = live(data?.yesterday?.doses ?? []);
   const lateKeys = new Set(lateDoses.map(key));
-  const status = data ? band([...lateDoses, ...doses]) : null;
+  const status = data ? band(doses, lateDoses) : null;
   const dateOf = (d: Dose) =>
     lateKeys.has(key(d)) && data?.yesterday ? data.yesterday.date : data!.date;
   const zone = data?.timeZone ?? me.circle.timeZone;
@@ -247,7 +247,7 @@ export function Today() {
 
   return (
     <Screen tabs="today">
-      {status && <StatusBand band={status} />}
+      {status && <StatusBand band={status} label={bandLabel(dad)} />}
       <header className="mt-6">
         <h1 className="text-heading font-extrabold tracking-tight">{dad}</h1>
         {data && <p className="mt-1 text-muted">{longDate(data.date)}</p>}
@@ -469,11 +469,11 @@ const BAND_STYLE: Record<Band['tone'], string> = {
   neutral: 'bg-surface text-ink border-b-2 border-ink',
 };
 
-function StatusBand({ band }: { band: Band }) {
+function StatusBand({ band, label }: { band: Band; label: string }) {
   return (
     <section
       aria-live="polite"
-      aria-label="How Dad is doing today"
+      aria-label={label}
       className={`-mx-5 -mt-6 flex items-start gap-3 px-5 pt-6 pb-5 transition-colors duration-200 motion-reduce:transition-none ${BAND_STYLE[band.tone]}`}
     >
       <span className="mt-1">
@@ -567,8 +567,10 @@ function DoseRow({
     ringing && dose.snooze && Date.parse(dose.snooze.until) > now ? dose.snooze : null;
   return (
     <div className="flex gap-4">
-      <div className="w-[6.5rem] shrink-0 pt-0.5">
-        <p className="font-mono text-title font-bold tabular-nums">{formatHHMM(dose.hhmm)}</p>
+      <div className={`${TIME_COL} pt-0.5`}>
+        <p className="font-mono text-title font-bold whitespace-nowrap tabular-nums">
+          {formatHHMM(dose.hhmm)}
+        </p>
         {mine && (
           <p className="font-mono text-muted tabular-nums">
             you {formatHHMM(mine.hhmm)}
@@ -601,7 +603,9 @@ function DoseRow({
         )}
         {r?.reason && <p className="mt-1 break-words text-muted">“{r.reason}”</p>}
         {r?.reading && (
-          <p className="mt-1 font-mono text-title font-bold tabular-nums">{r.reading}</p>
+          <div className="mt-1">
+            <ReadingLines text={r.reading} />
+          </div>
         )}
         {r ? (
           <div className="mt-2 flex flex-wrap gap-3">
@@ -758,11 +762,12 @@ export function SkipSheet({
   onSkip: (reason: string) => void;
 }) {
   const [reason, setReason] = useState('');
+  const { me } = useSession();
   return (
     <Sheet title={`Skip ${dose.name} ${formatHHMM(dose.hhmm)}?`} onClose={onClose}>
       <p className="mt-2 text-muted">It will show as not given, with your name and the reason.</p>
       <div className="mt-4 flex flex-wrap gap-2">
-        {QUICK_REASONS.map((q) => (
+        {quickReasons(me.circle.recipientName).map((q) => (
           <Button
             key={q}
             small

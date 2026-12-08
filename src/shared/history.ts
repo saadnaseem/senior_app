@@ -13,6 +13,20 @@ export const editableFrom = (today: string): string => addDays(today, -CORRECTIO
 export const isEditable = (date: string, today: string): boolean =>
   date >= editableFrom(today) && date <= today;
 
+/**
+ * FR-720 (IMP-016): why a "Go to a day" pick cannot open, or null when it is a chart day.
+ */
+export function jumpProblem(
+  date: string,
+  start: string,
+  today: string,
+): 'empty' | 'before_start' | 'future' | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || addDays(date, 0) !== date) return 'empty';
+  if (date < start) return 'before_start';
+  if (date > today) return 'future';
+  return null;
+}
+
 export interface DaySummary {
   date: string;
   total: number;

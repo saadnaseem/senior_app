@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { Phone, freezeClock, joinAs, setupCircle } from './helpers';
+import { Phone, SETUP, freezeClock, joinAs, setupCircle } from './helpers';
 
 const INSULIN = {
   kind: 'insulin',
@@ -94,6 +94,20 @@ describe('CK-23 adding items', () => {
     const r = await owner.req('POST', '/api/schedule', INSULIN);
     expect(r.status).toBe(409);
     expect(r.body.error.code).toBe('schedule_full');
+  });
+
+  it("FR-131: the full-schedule message names the recipient, not 'Dad'", async () => {
+    const owner = new Phone();
+    expect(
+      (await owner.req('POST', '/api/setup', { ...SETUP, recipientName: 'Nani' })).status,
+    ).toBe(201);
+    for (let i = 0; i < 30; i++) {
+      await owner.req('POST', '/api/schedule', { ...INSULIN, name: `Item ${i}` });
+    }
+    const r = await owner.req('POST', '/api/schedule', INSULIN);
+    expect(r.body.error.message).toBe(
+      "Nani's schedule has 30 items, which is the most it can hold.",
+    );
   });
 });
 

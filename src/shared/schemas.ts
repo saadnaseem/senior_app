@@ -112,10 +112,11 @@ export const measurementBody = z.discriminatedUnion('kind', [
     systolic: int,
     diastolic: int,
     pulse: int.nullable().optional(),
+    note: optional(NOTE_MAX), // 004 FR-320
     takenAt,
     dose: z.object({ itemId: z.string().min(1).max(64), at: z.string().min(1).max(40) }).optional(),
   }),
-  z.object({ kind: z.literal('urine'), volumeMl: int, takenAt }),
+  z.object({ kind: z.literal('urine'), volumeMl: int, note: optional(NOTE_MAX), takenAt }),
   z.object({
     kind: z.literal('custom'),
     itemId: z.string().min(1).max(64),

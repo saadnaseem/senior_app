@@ -79,13 +79,15 @@ export interface RecordRow {
   e_value: number | null;
   e_unit: string | null;
   e_note: string | null;
+  /** 004 FR-320: the note on a BP reading that completed the check. */
+  x_note: string | null;
 }
 
 export async function liveRecords(db: D1Database, circleId: string, date: string) {
   const { results } = await db
     .prepare(
       `SELECT r.id, r.item_id, r.scheduled_at, r.status, r.reason, r.given_at, r.recorded_at,
-              m.name AS by_name, x.systolic, x.diastolic, x.pulse,
+              m.name AS by_name, x.systolic, x.diastolic, x.pulse, x.note AS x_note,
               r.entry_id, e.value AS e_value, e.unit AS e_unit, e.note AS e_note
        FROM dose_record r JOIN member m ON m.id = r.recorded_by
        LEFT JOIN measurement x ON x.id = r.measurement_id
@@ -103,8 +105,8 @@ export const toRecord = (r: RecordRow): DoseRecord => ({
   by: r.by_name,
   at: r.recorded_at,
   givenAt: r.given_at,
-  // 012: a custom dose's note shows where a skip reason would.
-  reason: r.reason ?? r.e_note,
+  // 012: a custom dose's note shows where a skip reason would; 004 FR-320: a BP check's too.
+  reason: r.reason ?? r.e_note ?? r.x_note,
   reading: r.systolic !== null ? reading(r) : r.entry_id ? entryText(r.e_value, r.e_unit) : null,
 });
 

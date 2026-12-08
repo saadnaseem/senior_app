@@ -30,6 +30,8 @@ JTBD 4; D-006 (each urine volume, app totals), D-016 (BP fields, midnight day), 
 | FR-330 | WHILE no urine is logged for the day, THE urine section SHALL say "Nothing logged yet." like the other sections, not "0 mL from 0 entries" (improvements IMP-046). | should |
 | FR-331 | THE BP sheet SHALL label the fields "Systolic (top)" and "Diastolic (bottom)", each with "mmHg" beneath the label (improvements IMP-060). | should |
 | FR-332 | EVERY number shown on screen or in the printed report (urine totals and entries, Other values, averages, log lines) SHALL use one format: a thousands comma, up to 3 decimals, never "-0" ("4,250 mL", "1,200.5 kg"). The CSV export keeps raw numbers (011). (improvements IMP-053) | should |
+| FR-320 | A BP reading and a urine entry MAY have an optional note of up to 80 characters (as 012 FR-1105), typed in their sheets. The note SHALL be stored on the entry, shown under it in the lists on Today and a past day (and on a BP check's dose row), in the day log and All activity, in the export (blood_pressure.csv, urine.csv, audit_log.csv, data.json) and next to BP readings in the doctor report. Edit SHALL replace the note with what was typed (empty removes it); Undo after Remove SHALL put the note back. (improvements IMP-021) | must |
+| FR-321 | At 390 px a BP entry row SHALL be two lines: the top/bottom numbers, then the pulse on its own line ("pulse 72"); the time column SHALL fit "12:59 PM" on one line (as 003 FR-232). (improvements IMP-044) | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

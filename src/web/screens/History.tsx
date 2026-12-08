@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DaySummary, HistoryBody } from '../../shared/history';
+import {
+  CORRECTION_DAYS,
+  jumpProblem,
+  type DaySummary,
+  type HistoryBody,
+} from '../../shared/history';
 import { formatMl } from '../../shared/measurements';
+import { careDate } from '../../shared/tz';
 import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Heading, Loading, Screen } from '../components/Screen';
 import { AlertIcon, CheckIcon } from '../components/icons';
-import { shortDate } from '../format';
+import { dateWithYear, shortDate } from '../format';
 import { useLive } from '../live';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
@@ -81,6 +87,15 @@ export function History() {
           Download all data
         </Button>
       </div>
+      {/* FR-721 */}
+      <p className="mt-4">
+        You can add or fix entries on today and the {CORRECTION_DAYS} days before: open the day,
+        then mark a dose or add a reading.
+      </p>
+      <GoToDay
+        start={me.circle.startDate}
+        today={days?.[0]?.date ?? careDate(Date.now(), me.circle.timeZone)}
+      />
       {error && <Message tone="error">{error}</Message>}
       <Loading show={!days} error={error} onRetry={() => void load()} />
       {days && (
@@ -103,6 +118,57 @@ export function History() {
         </Button>
       )}
     </Screen>
+  );
+}
+
+/** FR-720 (IMP-016): open any day of the chart without scrolling. */
+function GoToDay({ start, today }: { start: string; today: string }) {
+  const [date, setDate] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const errId = 'go-day-err';
+  return (
+    <form
+      noValidate
+      className="mt-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const p = jumpProblem(date, start, today);
+        if (p === 'empty') return setError('Pick a day.');
+        if (p === 'before_start')
+          return setError(`The chart started on ${dateWithYear(start)}. Pick that day or later.`);
+        if (p === 'future') return setError('Pick today or a day before.');
+        setError(null);
+        navigate(date === today ? '/' : `/history/${date}`);
+      }}
+    >
+      <label htmlFor="go-day" className="block font-bold">
+        Go to a day
+      </label>
+      <div className="mt-2 flex gap-3">
+        <input
+          id="go-day"
+          type="date"
+          value={date}
+          min={start}
+          max={today}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errId : undefined}
+          onChange={(e) => {
+            setDate(e.target.value);
+            setError(null);
+          }}
+          className="block min-h-14 min-w-0 flex-1 rounded-xl border-2 border-ink bg-surface px-3 font-mono text-ink"
+        />
+        <Button type="submit" small variant="ghost" className="shrink-0">
+          Open day
+        </Button>
+      </div>
+      {error && (
+        <p id={errId} role="alert" className="mt-2 font-bold text-over-text">
+          {error}
+        </p>
+      )}
+    </form>
   );
 }
 

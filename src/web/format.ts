@@ -1,6 +1,15 @@
 import type { LogEntry } from '../shared/history';
 import { formatHHMM, utcToLocal } from '../shared/tz';
 
+/**
+ * 001 FR-035 (IMP-018): the invite token in a pasted link ("https://…/join/<token>", with or
+ * without the site, with spaces or a trailing slash), or null if there is none.
+ */
+export function inviteTokenFrom(text: string): string | null {
+  const m = text.trim().match(/(?:^|\/)join\/([A-Za-z0-9_-]{8,200})\/?(?:[?#].*)?$/);
+  return m ? m[1]! : null;
+}
+
 /** One log line in words, for the day's log (008 FR-704) and All activity (FR-711). */
 export function logText(e: LogEntry, zone: string): string {
   const t = (iso: string) => formatHHMM(utcToLocal(iso, zone).hhmm);
