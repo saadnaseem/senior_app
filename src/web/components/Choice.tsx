@@ -38,8 +38,8 @@ export function Choice<T extends string>({
           return (
             <label
               key={o.value}
-              className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 border-ink px-4 py-2 text-button font-bold ${
-                on ? 'bg-ink text-on-ink' : 'bg-surface text-ink'
+              className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 border-accent-text px-4 py-2 text-button font-bold ${
+                on ? 'bg-accent text-on-accent' : 'bg-surface text-ink'
               } has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-link`}
             >
               <input

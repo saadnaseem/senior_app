@@ -443,7 +443,7 @@ function ManageSheet({
           />
           <span
             aria-hidden="true"
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-ink peer-checked:bg-ink peer-checked:text-on-ink peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-link"
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-ink peer-checked:border-accent peer-checked:bg-accent peer-checked:text-on-accent peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-link"
           >
             {changePin && <CheckIcon />}
           </span>

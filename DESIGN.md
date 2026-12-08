@@ -1,15 +1,18 @@
 ---
 # gstack: design-md-format=spec
 name: Dad's care chart
-description: A plain, legible timetable, like the medication chart on the fridge; colour means status and nothing else.
+description: A plain, legible timetable, like the medication chart on the fridge; green, amber and red mean status and nothing else; one calm blue marks what you can press.
 colors:
-  paper: "#F6F7F4"
+  paper: "#EEF3F9"
   surface: "#FFFFFF"
   ink: "#14201B"
   on-ink: "#FFFFFF"
-  muted: "#4D5A54"
-  line: "#D5DAD4"
+  muted: "#4A5868"
+  line: "#C9D6E6"
   link: "#1D4E89"
+  accent: "#1D4E89"
+  on-accent: "#FFFFFF"
+  later-tint: "#E3ECF7"
   done: "#1F6B45"
   done-tint: "#DDF0E4"
   due: "#F5B93A"
@@ -17,11 +20,14 @@ colors:
   due-tint: "#FFE9B0"
   overdue: "#A4231C"
   overdue-tint: "#FCE0DC"
-  dark-paper: "#101613"
-  dark-surface: "#18211D"
-  dark-ink: "#EEF2EE"
-  dark-muted: "#A9B5AE"
-  dark-line: "#33403A"
+  dark-paper: "#0F1620"
+  dark-surface: "#17212E"
+  dark-ink: "#EEF2F7"
+  dark-muted: "#A9B6C6"
+  dark-line: "#334256"
+  dark-accent: "#2A65A8"
+  dark-accent-text: "#9CC4F2"
+  dark-later-tint: "#1A2A40"
 typography:
   display:
     fontFamily: Atkinson Hyperlegible Next
@@ -56,11 +62,11 @@ spacing:
   2xl: 32px
 components:
   button-primary:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.on-ink}"
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.on-accent}"
     rounded: "{rounded.md}"
   button-ghost:
-    textColor: "{colors.ink}"
+    textColor: "{colors.accent}"
     rounded: "{rounded.md}"
   button-danger:
     textColor: "{colors.overdue}"
@@ -94,15 +100,15 @@ components:
 **Key characteristics:**
 - A full-width status band at the top of Today says the state of the day in one sentence.
 - Rows are a timetable: clock time first, then the item, then who did it and when.
-- No brand colour. Green, amber and red appear only as status.
+- One calm blue accent for buttons, the tab bar and Later rows. Green, amber and red appear only as status.
 - Large type everywhere; nothing under 18px.
 - Words on every control; icons only accompany words.
 
 ## Colors
 
-**Strategy:** Restrained. Ink on paper, plus three status colours that are never used for decoration, so a patch of colour always means something.
+**Strategy:** Restrained. Ink on a soft blue paper, one calm blue accent, plus three status colours that are never used for decoration, so green, amber or red always means something.
 **Light or dark:** Light by default (daytime, indoors). Dark follows the phone's setting, for the night-time insulin in a dim bedroom. Each phone can also pick Light or Dark outright (Family, This phone); Automatic, the default, follows the phone.
-Primary buttons are ink, not coloured. Status is always carried by colour plus an icon plus a word, never colour alone. The band uses solid status colours (white text on green and red, ink text on amber); rows and messages use the tints. Green is earned: it appears only when a dose was given and none was skipped. Nothing scheduled, nothing due yet, or a day with a skip gets the neutral band: surface with ink text, a 2px ink rule beneath, and a clock or info icon, never a check. In dark mode surfaces get lighter as they rise (paper, then surface) and tints are darkened versions of the same hues, not inversions.
+Primary buttons, selected choices and the current tab are the accent blue (white text, 8.4:1); ghost buttons are blue outlines. Rows sit on white; rows still to come (Later) sit on a pale blue tint with a blue Later chip, so the day reads as done, now and later at a glance. Blue never means a status. Status is always carried by colour plus an icon plus a word, never colour alone. The band uses solid status colours (white text on green and red, ink text on amber); rows and messages use the tints. Green is earned: it appears only when a dose was given and none was skipped. Nothing scheduled, nothing due yet, or a day with a skip gets the neutral band: surface with ink text, a 2px ink rule beneath, and a clock or info icon, never a check. In dark mode surfaces get lighter as they rise (paper, then surface) and tints are darkened versions of the same hues, not inversions.
 
 ## Typography
 
@@ -138,7 +144,7 @@ Flat. Depth is expressed with 2px ink borders and hairlines. The only raised lay
 - Do: write buttons as the outcome ("Mark insulin given", "Remove Ayesha").
 - Do: show who and when on every logged item.
 - Don't: use green, amber or red for anything that is not status.
-- Don't: add a brand accent colour, gradients, shadows or illustrations.
+- Don't: add a second accent colour, gradients, shadows or illustrations.
 - Don't: wrap rows in cards or nest containers.
 - Don't: use icon-only buttons or hide actions behind gestures.
 - Don't: shrink text to fit; wrap it.
@@ -162,3 +168,4 @@ Flat. Depth is expressed with 2px ink borders and hairlines. The only raised lay
 | 2026-12-07 | Chips get one icon per state (bell Due now, clock Later, crossed circle Skipped) | IMP-057: Later and Skipped were both grey outlined words; "colour plus an icon plus a word" now holds for every chip |
 | 2026-12-07 | Column widens to 600px from 768px; still one column, phones unchanged | IMP-029: a modest use of tablet width; two-column tables were left out because they break the single column |
 | 2026-12-07 | Choice rows show a real radio circle | IMP-059: unselected type options had no indicator |
+| 2026-12-08 | Calm blue accent: soft blue paper #EEF3F9, blue #1D4E89 buttons and tab bar, Later rows tinted #E3ECF7 | Owner: "Right now it's black and white… make the color so that it's easier to see"; chose option B of three mockups. Status colours unchanged; every new pair is WCAG AA (lowest 5.96:1 text, 3.05:1 dark button edge) |
