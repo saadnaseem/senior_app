@@ -234,29 +234,31 @@ export function TableView({
       <summary className="flex min-h-12 cursor-pointer items-center font-bold text-link underline">
         Show as table
       </summary>
-      <table className="mt-2 w-full text-left">
-        <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr className="border-b-2 border-ink">
-            {head.map((h) => (
-              <th key={h} scope="col" className="py-2 pr-3 font-bold">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i} className="border-b border-line">
-              {r.map((cell, j) => (
-                <td key={j} className={`py-2 pr-3 ${j > 0 ? 'font-mono tabular-nums' : ''}`}>
-                  {cell}
-                </td>
+      <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={caption}>
+        <table className="w-full text-left">
+          <caption className="sr-only">{caption}</caption>
+          <thead>
+            <tr className="border-b-2 border-ink">
+              {head.map((h) => (
+                <th key={h} scope="col" className="py-2 pr-3 font-bold">
+                  {h}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i} className="border-b border-line">
+                {r.map((cell, j) => (
+                  <td key={j} className={`py-2 pr-3 ${j > 0 ? 'font-mono tabular-nums' : ''}`}>
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </details>
   );
 }

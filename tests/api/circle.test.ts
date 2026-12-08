@@ -22,6 +22,20 @@ describe('CK-10 PIN change and new link', () => {
     expect((await sara.req('GET', '/api/me')).status).toBe(200);
   });
 
+  it('FR-017: a join ticket from the old PIN stops working the moment the PIN changes', async () => {
+    const { owner, token } = await setupCircle();
+    const late = new Phone('203.0.113.44');
+    const p = await enterPin(late, token, PIN);
+    expect(p.status).toBe(200);
+    expect((await owner.req('POST', '/api/circle/pin', { newPin: '135790' })).status).toBe(200);
+    const j = await late.req('POST', `/api/invite/${token}/join`, {
+      joinTicket: p.body.joinTicket,
+      newName: 'Late',
+    });
+    expect(j.status).toBe(401);
+    expect(j.body.error.code).toBe('ticket_expired');
+  });
+
   it('FR-017: the new PIN must be 6 digits', async () => {
     const { owner } = await setupCircle();
     expect((await owner.req('POST', '/api/circle/pin', { newPin: '12ab56' })).status).toBe(400);

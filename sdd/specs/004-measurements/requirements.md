@@ -20,6 +20,7 @@ JTBD 4; D-006 (each urine volume, app totals), D-016 (BP fields, midnight day), 
 | FR-305 | WHILE a scheduled BP check is open, its row SHALL offer "Record reading" instead of "Given"; saving the reading SHALL mark that dose given at the reading's time and show the values on the row. | must |
 | FR-306 | WHEN recording, a member MAY set an earlier time today (default now; not in the future; not before Dad's midnight). (008 FR-706 allows times on any day in the 30-day window.) | should |
 | FR-307 | WHEN a member removes an entry recorded today, THE system SHALL hide it and update the total, keeping the entry in history with who removed it. (008 FR-706: any day in the 30-day window.) | must |
+| FR-311 | WHEN a member taps Remove on an entry, THE system SHALL first ask in a sheet that names the entry and its time ("Remove 350 mL at 9:20 PM?"), with a red button naming it and Cancel beneath, and SHALL remove nothing until they confirm (improvements IMP-005; DESIGN.md Sheet). | must |
 | FR-308 | THE system SHALL refuse out-of-range or malformed values with a field-specific message. | must |
 | FR-309 | THE system SHALL NOT label readings or totals as high, low, normal or abnormal. | must |
 | FR-310 | WHEN an entry is saved or removed, open Today screens SHALL update (as 003 FR-208). | must |

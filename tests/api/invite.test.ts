@@ -217,3 +217,31 @@ describe('CK-07 PIN lockout', () => {
     expect((await enterPin(new Phone('192.0.2.51'), token)).status).toBe(200);
   });
 });
+
+describe('FR-026 lockout cannot be raced or side-stepped', () => {
+  it('FR-026: 12 parallel wrong PINs from one phone: at most 5 are checked, then it is locked', async () => {
+    const { token } = await setupCircle();
+    const p = new Phone('203.0.113.60');
+    await enterPin(p, token, '000000'); // sets the device cookie
+    const rs = await Promise.all(Array.from({ length: 12 }, () => enterPin(p, token, '000000')));
+    const wrong = rs.filter((r) => r.status === 401).length;
+    expect(wrong).toBeLessThanOrEqual(3); // 1 before + at most 3 more, the 5th locks
+    expect((await enterPin(p, token)).status).toBe(429);
+  });
+
+  it('FR-026: cookieless guesses from rotating IPv6 addresses in one /64 share a limit', async () => {
+    const { token } = await setupCircle();
+    for (let i = 0; i < 20; i++)
+      await enterPin(new Phone(`2001:db8:1:2::${i + 1}`), token, '000000');
+    expect((await enterPin(new Phone('2001:db8:1:2:ffff::9'), token)).status).toBe(429);
+    expect((await enterPin(new Phone('2001:db8:9:9::1'), token)).status).toBe(200);
+  });
+
+  it('FR-026: 30 wrong PINs across many networks lock joining for the whole circle', async () => {
+    const { token } = await setupCircle();
+    for (let i = 0; i < 30; i++) await enterPin(new Phone(`198.51.100.${i + 1}`), token, '000000');
+    const r = await enterPin(new Phone('198.51.100.200'), token);
+    expect(r.status).toBe(429);
+    expect(r.body.error.code).toBe('pin_locked');
+  });
+});

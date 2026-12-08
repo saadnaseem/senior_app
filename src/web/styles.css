@@ -30,7 +30,7 @@
     --muted: #a9b5ae;
     --line: #33403a;
     --link: #9cc4f2;
-    --done: #2f8f5e;
+    --done: #267a50; /* white text on the band needs 4.5:1 (was #2f8f5e, 4.0:1) */
     --done-tint: #173524;
     --done-text: #8fd9ae;
     --due-text: #ffd98a;
@@ -90,6 +90,9 @@ body {
   font-size: var(--text-body);
   line-height: 1.4;
   margin: 0;
+  /* Names, notes and units are typed by the family: a long unbroken word must wrap, never push
+     the page sideways (NFR-004, no horizontal scroll). */
+  overflow-wrap: anywhere;
 }
 
 :focus-visible {

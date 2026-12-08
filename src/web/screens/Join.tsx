@@ -143,7 +143,6 @@ function PinStep({
             setPin(v);
             if (!lockedUntil) setError(null);
           }}
-          onComplete={(v) => void check(v)}
           disabled={Boolean(lockedUntil)}
           describedBy={error ? 'pin-error' : undefined}
           autoFocus

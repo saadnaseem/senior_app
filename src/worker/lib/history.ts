@@ -67,10 +67,12 @@ export async function summaries(
   const days: DaySummary[] = [];
   for (let date = last; date >= first; date = addDays(date, -1)) {
     const doses = items.flatMap((item) =>
-      dosesOn(item.versions, date, circle.time_zone).map((d) => {
-        const s = status.get(`${item.id}|${d.at}`);
-        return { at: new Date(d.at).toISOString(), record: s ? { status: s } : null };
-      }),
+      dosesOn(item.versions, date, circle.time_zone, (at) => status.has(`${item.id}|${at}`)).map(
+        (d) => {
+          const s = status.get(`${item.id}|${d.at}`);
+          return { at: new Date(d.at).toISOString(), record: s ? { status: s } : null };
+        },
+      ),
     );
     const day = ms.results
       .filter((m) => m.care_date === date)
@@ -165,8 +167,9 @@ export async function dayLog(
 
   // Name and time as scheduled that day (the version in force then).
   const label = new Map<string, { name: string; hhmm: string }>();
+  const logged = new Set(recs.results.map((r) => `${r.item_id}|${Date.parse(r.scheduled_at)}`));
   for (const item of items) {
-    for (const d of dosesOn(item.versions, date, zone)) {
+    for (const d of dosesOn(item.versions, date, zone, (at) => logged.has(`${item.id}|${at}`))) {
       label.set(`${item.id}|${d.at}`, { name: d.version.name, hhmm: d.hhmm });
     }
   }

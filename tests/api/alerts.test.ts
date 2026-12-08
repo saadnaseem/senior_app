@@ -259,6 +259,20 @@ describe('CK-53 alert settings', () => {
     expect(s.body.push.publicKey).toMatch(/^B[A-Za-z0-9_-]{86}$/);
   });
 
+  it("FR-502: the connect test goes to the group only, not to members' phones", async () => {
+    freezeClock();
+    const { owner } = await setupCircle();
+    const calls = standIn();
+    await owner.req('POST', '/api/alerts/push/subscribe', {
+      endpoint: 'https://push.example/sub/1',
+      keys: { p256dh: P256DH, auth: AUTH },
+    });
+    calls.length = 0;
+    await owner.req('POST', '/api/alerts/telegram', { chatId: '-1001234', chatTitle: 'Dad care' });
+    expect(telegram(calls)).toHaveLength(1);
+    expect(pushes(calls)).toEqual([]);
+  });
+
   it('FR-504: only admins connect Telegram', async () => {
     freezeClock();
     const { token } = await setupCircle();

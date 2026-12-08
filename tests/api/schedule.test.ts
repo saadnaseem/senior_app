@@ -258,3 +258,74 @@ describe('CK-26 schedule needs a session', () => {
     }
   });
 });
+
+describe('FR-117 a dose marked early is never orphaned', () => {
+  // Karachi is UTC+5: 14:00Z is 19:00 there, before tonight's 20:00 (15:00Z) dose.
+  const EVENING = { ...INSULIN, times: ['20:00'] };
+  const DOSE_AT = '2026-12-06T15:00:00.000Z';
+
+  async function markedEarly() {
+    const advance = freezeClock(Date.parse('2026-12-06T14:00:00Z'));
+    const c = await setupCircle();
+    const item = (await c.owner.req('POST', '/api/schedule', EVENING)).body;
+    advance(40 * 60_000); // 19:40
+    const g = await c.owner.req('POST', '/api/doses', {
+      itemId: item.id,
+      at: DOSE_AT,
+      status: 'given',
+    });
+    expect(g.status).toBe(201);
+    advance(5 * 60_000); // 19:45
+    return { ...c, item, advance };
+  }
+
+  const tonight = async (phone: Phone) =>
+    (await phone.req('GET', '/api/today')).body.doses.map(
+      (d: { hhmm: string; state: string }) => `${d.hhmm} ${d.state}`,
+    );
+
+  it('FR-117: "Start now" that would drop the marked 20:00 dose is refused; "Start tomorrow" works', async () => {
+    const { owner, item } = await markedEarly();
+    const now = await owner.req('PUT', `/api/schedule/${item.id}`, {
+      ...EVENING,
+      times: ['21:00'],
+      version: 1,
+    });
+    expect(now.status).toBe(409);
+    expect(now.body.error.code).toBe('dose_marked_today');
+    expect(now.body.error.message).toContain('8:00 PM');
+    expect(await tonight(owner)).toEqual(['20:00 given']);
+
+    const later = await owner.req('PUT', `/api/schedule/${item.id}`, {
+      ...EVENING,
+      times: ['21:00'],
+      version: 1,
+      startsTomorrow: true,
+    });
+    expect(later.status).toBe(200);
+    expect(await tonight(owner)).toEqual(['20:00 given']);
+  });
+
+  it('FR-117: adding a time while keeping the marked one is still allowed now', async () => {
+    const { owner, item } = await markedEarly();
+    const r = await owner.req('PUT', `/api/schedule/${item.id}`, {
+      ...EVENING,
+      times: ['20:00', '22:00'],
+      version: 1,
+    });
+    expect(r.status).toBe(200);
+    expect(await tonight(owner)).toEqual(['20:00 given', '22:00 later']);
+  });
+
+  it('FR-117: stopping the item keeps tonight’s Given on Today, History and the report', async () => {
+    const { owner, item, advance } = await markedEarly();
+    const s = await owner.req('DELETE', `/api/schedule/${item.id}`, { version: 1 });
+    expect(s.status).toBe(200);
+    expect(await tonight(owner)).toEqual(['20:00 given']);
+    advance(60 * 60_000); // 20:45, the dose is past
+    const h = await owner.req('GET', '/api/history');
+    expect(h.body.days[0]).toMatchObject({ date: '2026-12-06', total: 1, given: 1 });
+    const rep = await owner.req('GET', '/api/report?from=2026-12-06&to=2026-12-06');
+    expect(rep.body.totals).toMatchObject({ due: 1, given: 1 });
+  });
+});

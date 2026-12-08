@@ -53,7 +53,8 @@ export function doseState(
 }
 
 export interface Band {
-  tone: 'overdue' | 'due' | 'done';
+  /** 'done' (green, check) only when something was given and nothing skipped; else 'neutral'. */
+  tone: 'overdue' | 'due' | 'done' | 'neutral';
   headline: string;
   detail: string | null;
 }
@@ -95,14 +96,22 @@ export function band(doses: Dose[]): Band {
     };
   }
   const next = doses.find((d) => d.state === 'later');
-  if (!doses.length) return { tone: 'done', headline: 'Nothing scheduled today', detail: null };
+  const detail = next ? `Next: ${next.name} at ${formatHHMM(next.hhmm)}` : null;
+  if (!doses.length) return { tone: 'neutral', headline: 'Nothing scheduled today', detail: null };
+  const given = doses.filter((d) => d.state === 'given').length;
+  const skipped = doses.filter((d) => d.state === 'skipped').length;
+  // IMP-004: green means "given", so an empty, not-yet or skipped day is never green.
+  if (skipped) {
+    return {
+      tone: 'neutral',
+      headline: `${next ? 'Done so far' : 'Done for today'} · ${skipped} skipped`,
+      detail,
+    };
+  }
+  if (!given) return { tone: 'neutral', headline: 'Nothing due yet', detail };
   return {
     tone: 'done',
-    headline: next
-      ? doses.some((d) => d.state === 'given' || d.state === 'skipped')
-        ? 'All done so far today'
-        : 'Nothing due yet'
-      : 'All done for today',
-    detail: next ? `Next: ${next.name} at ${formatHHMM(next.hhmm)}` : null,
+    headline: next ? 'All done so far today' : 'All done for today',
+    detail,
   };
 }

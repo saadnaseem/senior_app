@@ -24,6 +24,7 @@
 | FR-108 | recent changes list | TG-13, TG-14 | CK-25, CK-27 | automated | ✅ | schedule.test.ts: newest first, 50 cap, removed member name kept; e2e list |
 | FR-109 | dose follows version in force | TG-12 | CK-22 | automated | ✅ | schedule.test.ts (unit): the §9 timing cases |
 | FR-110 | warn when a dose today is dropped | TG-12, TG-14 | CK-22, CK-27 | automated | ✅ | schedule.test.ts (unit) dropsToday; e2e question "When should this change start?" with Start now first (CK-27), Start tomorrow first once a dose is marked (CK-27b, history.spec.ts) |
+| FR-117 | marked dose never orphaned by an edit or stop | TG-12 | CK-22 | automated | ⬜ | schedule.test.ts (unit) dosesOn keeps recorded doses; schedule.test.ts (API) Start now refused / stop keeps the record |
 | FR-111 | concurrent edit refused | TG-13, TG-14 | CK-24 | automated | ✅ | schedule.test.ts: stale + simultaneous edits; e2e stale form refreshed |
 | FR-112 | viewer's time alongside | TG-11, TG-14 | CK-21, CK-27 | automated | ✅ | tz.test.ts viewerTime; e2e New York phone shows "you 10:00 PM day before" |
 | FR-113 | DST gap / overlap | TG-11 | CK-21 | automated | ✅ | tz.test.ts: gap → 03:00, overlap → first, NY and London |

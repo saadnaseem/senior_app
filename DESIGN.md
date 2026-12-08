@@ -78,6 +78,9 @@ components:
   status-band-done:
     backgroundColor: "{colors.done}"
     textColor: "#FFFFFF"
+  status-band-neutral:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
 ---
 
 # Dad's care chart
@@ -99,7 +102,7 @@ components:
 
 **Strategy:** Restrained. Ink on paper, plus three status colours that are never used for decoration, so a patch of colour always means something.
 **Light or dark:** Light by default (daytime, indoors). Dark follows the phone's setting, for the night-time insulin in a dim bedroom.
-Primary buttons are ink, not coloured. Status is always carried by colour plus an icon plus a word, never colour alone. The band uses solid status colours (white text on green and red, ink text on amber); rows and messages use the tints. In dark mode surfaces get lighter as they rise (paper, then surface) and tints are darkened versions of the same hues, not inversions.
+Primary buttons are ink, not coloured. Status is always carried by colour plus an icon plus a word, never colour alone. The band uses solid status colours (white text on green and red, ink text on amber); rows and messages use the tints. Green is earned: it appears only when a dose was given and none was skipped. Nothing scheduled, nothing due yet, or a day with a skip gets the neutral band: surface with ink text, a 2px ink rule beneath, and a clock or info icon, never a check. In dark mode surfaces get lighter as they rise (paper, then surface) and tints are darkened versions of the same hues, not inversions.
 
 ## Typography
 
@@ -151,3 +154,5 @@ Flat. Depth is expressed with 2px ink borders and hairlines. The only raised lay
 |------|----------|-----------|
 | 2026-12-06 | Initial design system created | /design-consultation, from mission.md, research on four category sites, and the owner's answer "I can see in one second if Dad is OK" |
 | 2026-12-06 | Fonts self-hosted instead of Google Fonts | CON-003: no third-party requests |
+| 2026-12-07 | Neutral status band for empty, not-yet and skipped days | Owner's test report: a green check for "Nothing scheduled" or a skipped dose reads as "Dad is fine"; green now only means doses were given (IMP-004) |
+| 2026-12-07 | Dark-mode band green #2f8f5e → #267a50; empty PIN boxes outlined in muted, not line | Test-app audit: white band text on #2f8f5e was 4.0:1 (needs 4.5:1); #D5DAD4 box outlines were 1.3:1 against paper (needs 3:1 for a control boundary) |

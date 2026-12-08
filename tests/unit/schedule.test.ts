@@ -123,4 +123,18 @@ describe('CK-22 schedule rules', () => {
     });
     expect(todayChange(['08:00', '20:00'], ['07:00', '20:00'], now, Z)).toBeNull();
   });
+
+  it('FR-117: a recorded dose stays under the version that scheduled it after an edit or stop', () => {
+    const add = v(1, '2026-12-06T07:00', ['20:00'], 'add');
+    const moved = [add, v(2, '2026-12-06T19:45', ['21:00'])];
+    const stopped = [add, v(2, '2026-12-06T19:45', [], 'stop')];
+    const recorded = (t: number) => t === at('2026-12-06T20:00');
+    const keep = (vs: ItemVersion[]) =>
+      dosesOn(vs, '2026-12-06', Z, recorded).map((d) => `${d.hhmm} v${d.version.version}`);
+    expect(hhmms(moved, '2026-12-06')).toEqual(['21:00']); // without the record: orphaned
+    expect(keep(moved)).toEqual(['20:00 v1', '21:00 v2']);
+    expect(keep(stopped)).toEqual(['20:00 v1']);
+    // A record never resurrects a time before the item existed.
+    expect(dosesOn([add], '2026-12-05', Z, () => true)).toEqual([]);
+  });
 });

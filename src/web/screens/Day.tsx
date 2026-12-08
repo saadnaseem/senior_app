@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { DayBody, LogEntry } from '../../shared/history';
 import type { Dose } from '../../shared/today';
 import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
-import { ApiFailure, api, messageOf } from '../api';
+import { ApiFailure, api, failedMessage, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Screen } from '../components/Screen';
@@ -28,7 +28,9 @@ export function Day({ date }: { date: string }) {
   const dad = me.circle.recipientName;
   const [data, setData] = useState<DayBody | null>(null);
   const [offset, setOffset] = useState(0);
+  // FR-206: an action's error stays until the next action; a refresh only clears its own.
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -38,9 +40,9 @@ export function Day({ date }: { date: string }) {
       const body = await api<DayBody>('GET', `/api/history/${date}`);
       setOffset(Date.parse(body.now) - Date.now());
       setData(body);
-      setError(null);
+      setLoadError(null);
     } catch (err) {
-      setError(messageOf(err));
+      setLoadError(messageOf(err));
       if (err instanceof ApiFailure && err.code === 'day_unknown') setData(null);
     }
   }, [date]);
@@ -61,12 +63,13 @@ export function Day({ date }: { date: string }) {
   async function act(dose: Dose, fn: () => Promise<unknown>, done?: string) {
     setBusy(key(dose));
     setNotice(null);
+    setError(null);
     try {
       await fn();
       setSheet(null);
       if (done) setNotice(done);
     } catch (err) {
-      setError(messageOf(err));
+      setError(failedMessage(dose, err));
     } finally {
       await load();
       setBusy(null);
@@ -117,6 +120,7 @@ export function Day({ date }: { date: string }) {
           {addDays(date, 1) >= today ? 'Today' : 'Next day'}
         </Button>
       </nav>
+      {loadError && <Message tone="error">{loadError}</Message>}
       {error && <Message tone="error">{error}</Message>}
       {notice && <Message tone="success">{notice}</Message>}
       {data && !data.editable && <Message>Days more than 30 days ago are view only.</Message>}

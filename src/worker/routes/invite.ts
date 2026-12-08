@@ -13,7 +13,7 @@ import {
   MAX_MEMBERS,
 } from '../lib/db';
 import { AppError, readBody } from '../lib/http';
-import { clearDevice, lockedUntil, recordFailure } from '../lib/lockout';
+import { countersFor, reserveAttempt, rightPin, wrongPin } from '../lib/lockout';
 import { currentSessionHash, endSession, startSession, type AppEnv } from '../lib/session';
 
 export const invite = new Hono<AppEnv>();
@@ -53,32 +53,44 @@ invite.get('/:token', async (c) => {
 invite.post('/:token/pin', async (c) => {
   const circle = await circleFor(c);
   const { pin } = await readBody(c, pinBody);
-  const deviceKey = `dev:${deviceId(c)}`;
-  const ipKey = `ip:${c.req.header('CF-Connecting-IP') ?? 'unknown'}`;
+  const counters = countersFor(
+    `dev:${deviceId(c)}`,
+    c.req.header('CF-Connecting-IP') ?? 'unknown',
+    circle.id,
+  );
 
-  const locked = await lockedUntil(c.env.DB, [deviceKey, ipKey]);
-  if (locked) throw new AppError('pin_locked', { retryAt: locked.toISOString() });
+  // FR-010, FR-026: the try is counted before the PIN is checked, so parallel guesses all count.
+  const r = await reserveAttempt(c.env.DB, counters);
+  if (r.locked) throw new AppError('pin_locked', { retryAt: r.until.toISOString() });
 
   if (!(await verifyPin(pin, circle.pin_salt, circle.pin_hash))) {
-    const r = await recordFailure(c.env.DB, deviceKey, ipKey);
-    if (r.lockedUntil) throw new AppError('pin_locked', { retryAt: r.lockedUntil.toISOString() });
-    const left = `${r.triesLeft} ${r.triesLeft === 1 ? 'try' : 'tries'} left.`;
-    throw new AppError('pin_wrong', { triesLeft: r.triesLeft }, `That PIN isn't right. ${left}`);
+    const w = await wrongPin(c.env.DB, counters, r.counts);
+    if (w.lockedUntil) throw new AppError('pin_locked', { retryAt: w.lockedUntil.toISOString() });
+    const left = `${w.triesLeft} ${w.triesLeft === 1 ? 'try' : 'tries'} left.`;
+    throw new AppError('pin_wrong', { triesLeft: w.triesLeft }, `That PIN isn't right. ${left}`);
   }
 
-  await clearDevice(c.env.DB, deviceKey);
+  await rightPin(c.env.DB, counters);
   const members = await activeMembers(c.env.DB, circle.id);
   const body: PinOk = {
     recipientName: circle.recipient_name,
     members: members.map((m) => ({ id: m.id, name: m.name })),
     joinTicket: await signTicket(
       c.env.SESSION_SECRET,
-      circle.invite_token,
+      ticketScope(circle),
       now().getTime() + TICKET_MS,
     ),
   };
   return c.json(body);
 });
+
+/**
+ * What a join ticket is bound to: the invite link and the PIN. Rotating the link or changing the
+ * PIN (FR-017) makes every ticket already handed out stop working at once. The PIN hash stays
+ * inside the HMAC and is never sent anywhere.
+ */
+const ticketScope = (circle: { invite_token: string; pin_hash: string }) =>
+  `${circle.invite_token}:${circle.pin_hash}`;
 
 // FR-007, FR-008, FR-009, FR-024
 invite.post('/:token/join', async (c) => {
@@ -86,7 +98,7 @@ invite.post('/:token/join', async (c) => {
   const body = await readBody(c, joinBody);
   const ok = await verifyTicket(
     c.env.SESSION_SECRET,
-    circle.invite_token,
+    ticketScope(circle),
     body.joinTicket,
     now().getTime(),
   );

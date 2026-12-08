@@ -122,6 +122,7 @@ export async function deliver(
   t: number,
   result: SweepResult,
   onlyMember?: string,
+  telegramOnly = false, // 006 FR-502: the connect test goes to the group, not every phone
 ): Promise<void> {
   const link = circle.app_url ? `\n${circle.app_url}/` : '';
   if (!onlyMember && env.TELEGRAM_BOT_TOKEN && circle.telegram_chat_id) {
@@ -146,6 +147,7 @@ export async function deliver(
     }
   }
 
+  if (telegramOnly) return;
   const vapid = vapidOf(env);
   if (!vapid) return;
   const { results: subs } = await env.DB.prepare(

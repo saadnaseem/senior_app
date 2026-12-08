@@ -4,19 +4,20 @@ interface Props {
   label: string;
   value: string;
   onChange: (pin: string) => void;
-  onComplete?: (pin: string) => void;
   disabled?: boolean;
   describedBy?: string;
   autoFocus?: boolean;
   big?: boolean;
 }
 
-/** One real numeric input drawn as six boxes, so screen readers and autofill see one field. */
+/**
+ * One real numeric input drawn as six boxes, so screen readers and autofill see one field.
+ * FR-025: digits show as dots unless "Show PIN" is on; nothing submits by itself.
+ */
 export function PinInput({
   label,
   value,
   onChange,
-  onComplete,
   disabled,
   describedBy,
   autoFocus,
@@ -25,6 +26,7 @@ export function PinInput({
   const id = useId();
   const ref = useRef<HTMLInputElement>(null);
   const [focused, setFocused] = useState(false);
+  const [shown, setShown] = useState(false);
   const active = Math.min(value.length, 5);
   return (
     <div className="mt-6">
@@ -37,10 +39,10 @@ export function PinInput({
             <div
               key={i}
               className={`flex h-16 items-center justify-center rounded-xl border-2 bg-surface font-mono text-pin font-bold ${
-                i < value.length ? 'border-ink' : 'border-line'
+                i < value.length ? 'border-ink' : 'border-muted'
               } ${focused && i === active ? 'outline-3 outline-offset-2 outline-link' : ''}`}
             >
-              {value[i] ?? ''}
+              {value[i] === undefined ? '' : shown ? value[i] : '•'}
             </div>
           ))}
         </div>
@@ -60,11 +62,18 @@ export function PinInput({
           onChange={(e) => {
             const pin = e.target.value.replace(/\D/g, '').slice(0, 6);
             onChange(pin);
-            if (pin.length === 6) onComplete?.(pin);
           }}
           className="absolute inset-0 h-full w-full cursor-text opacity-0"
         />
       </div>
+      <button
+        type="button"
+        aria-pressed={shown}
+        onClick={() => setShown((v) => !v)}
+        className="mt-2 min-h-12 font-bold text-link underline"
+      >
+        {shown ? 'Hide PIN' : 'Show PIN'}
+      </button>
     </div>
   );
 }

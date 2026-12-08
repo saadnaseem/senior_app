@@ -47,3 +47,24 @@ export interface ReportBody {
 }
 
 export const percent = (given: number, due: number) => (due ? Math.round((given / due) * 100) : 0);
+
+/** Days from `from` to `to`, both included. */
+export function daysInRange(from: string, to: string): number {
+  const ms = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+  return Math.round((ms(to) - ms(from)) / 86_400_000) + 1;
+}
+
+export const dayCount = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+
+/**
+ * FR-910: when the range the person asked for reaches before the chart started, how many days
+ * the report really covers. Null when nothing was cut.
+ */
+export function shortenedRange(
+  wantedFrom: string,
+  to: string,
+  start: string,
+): { start: string; days: number; wanted: number } | null {
+  if (wantedFrom >= start || to < start) return null;
+  return { start, days: daysInRange(start, to), wanted: daysInRange(wantedFrom, to) };
+}

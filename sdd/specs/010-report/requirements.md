@@ -17,7 +17,7 @@ logged data). Needs 008.
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-901 | THE report SHALL cover a chosen range: quick choices of the last 7, 30 and 90 days (default 30) or any From / To dates, never before the chart started or after today, at most 366 days. | must |
-| FR-902 | THE report SHALL show Dad's name, the range, the time zone, and when and by whom it was made. | must |
+| FR-902 | THE report SHALL show Dad's name, the range with its number of days, the time zone, and when and by whom it was made. | must |
 | FR-903 | For each care item in the range, THE report SHALL show doses due, given, skipped and not marked, and the share given; plus a total row. | must |
 | FR-904 | THE report SHALL list every skipped dose with date, time, item, reason and who skipped it. | must |
 | FR-905 | THE report SHALL list every blood pressure reading (date, time, top/bottom, pulse) with the count and average. | must |
@@ -25,6 +25,8 @@ logged data). Needs 008.
 | FR-907 | WHEN a member taps "Print or save as PDF", THE system SHALL open the browser's print dialog; the printed page SHALL hide navigation and buttons and print dark text on white whatever the phone's theme. | must |
 | FR-908 | The report's counts SHALL equal History's for the same days (doses due = given + skipped + not marked, by the 008 rules). | must |
 | FR-909 | THE report SHALL NOT label values high, low, normal or abnormal. | must |
+| FR-910 | IF a quick choice or a From date reaches before the chart started THEN THE system SHALL say so next to the range, naming the start date and the number of days the report actually covers (improvements IMP-003). | must |
+| FR-911 | THE report SHALL fit a 390 px phone screen without scrolling sideways; long names and reasons wrap. | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

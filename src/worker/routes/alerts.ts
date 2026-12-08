@@ -114,6 +114,8 @@ alerts.post('/telegram', requireAdmin, async (c) => {
     },
     now().getTime(),
     { ...r },
+    undefined,
+    true,
   );
   const after = (await getCircle(c.env.DB))!;
   return c.json({ ok: !after.telegram_last_error, error: after.telegram_last_error });

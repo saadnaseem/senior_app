@@ -65,6 +65,7 @@ test('CK-35 two phones: given, skip with reason and undo show on the other withi
   const { inviteUrl, pin } = circle();
   await guest.goto(inviteUrl);
   await guest.getByLabel('Enter the family PIN').fill(pin);
+  await guest.getByRole('button', { name: 'Continue' }).click(); // FR-025
   await guest.getByLabel('Your name').fill('Bilal');
   await guest.getByRole('button', { name: 'Join as a new member' }).click();
   await expect(guest.getByRole('list', { name: "Today's doses" })).toBeVisible();
@@ -76,9 +77,26 @@ test('CK-35 two phones: given, skip with reason and undo show on the other withi
   await expect(owner.getByText('Bilal ·')).toBeVisible({ timeout: 3_000 });
   const ms = Date.now() - t0;
   console.log(`live update reached the other phone in ${ms} ms`);
-  await expect(owner.getByText('All done for today')).toBeVisible();
+  await expect(owner.getByText('All done for today')).toBeVisible(); // FR-207: given → green
 
   // FR-205: undo on the owner's phone reopens it on the guest's.
+  await owner.getByRole('button', { name: `Undo ${label}` }).click();
+  await expect(guest.getByRole('button', { name: `Given: ${label}` })).toBeVisible({
+    timeout: 3_000,
+  });
+
+  // FR-206 (IMP-061): a phone showing stale data taps Given after someone else recorded it:
+  // it is told plainly that its tap was not saved and who gave it, and the warning stays.
+  const stale = await (await guest.request.get('/api/today')).json();
+  await guest.route('**/api/today', (r) => r.fulfill({ json: stale }));
+  await owner.getByRole('button', { name: `Given: ${label}` }).click();
+  await expect(owner.getByRole('button', { name: `Undo ${label}` })).toBeVisible();
+  await guest.getByRole('button', { name: `Given: ${label}` }).click();
+  const warning = guest.getByText(/^Not saved: Omar already recorded this at .+ Check with them/);
+  await expect(warning).toBeVisible();
+  await guest.unroute('**/api/today');
+  await guest.waitForTimeout(1_500); // a live refresh lands; the warning must survive it
+  await expect(warning).toBeVisible();
   await owner.getByRole('button', { name: `Undo ${label}` }).click();
   await expect(guest.getByRole('button', { name: `Given: ${label}` })).toBeVisible({
     timeout: 3_000,
@@ -145,8 +163,16 @@ test('CK-44 urine in 3 taps with a live total; BP reading; remove', async ({ bro
   await expect(other.getByText('132/84 · pulse 72')).toBeVisible({ timeout: 3_000 });
   await axe(owner, 'today-readings');
 
+  // FR-311: Remove asks first; Cancel keeps the entry.
+  await owner.getByRole('button', { name: /^Remove 350 mL at/ }).click();
+  const sheet = owner.getByRole('dialog');
+  await expect(sheet.getByRole('heading', { name: /^Remove 350 mL at .*\?$/ })).toBeVisible();
+  await axe(owner, 'remove-sheet');
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await expect(owner.getByText('from 2 entries')).toBeVisible();
   // FR-307: remove updates the total everywhere.
-  await owner.getByRole('button', { name: /^Remove 350 mL/ }).click();
+  await owner.getByRole('button', { name: /^Remove 350 mL at/ }).click();
+  await owner.getByRole('dialog').getByRole('button', { name: 'Remove 350 mL' }).click();
   await expect(other.getByText('200 mL', { exact: true }).first()).toBeVisible({ timeout: 3_000 });
   await expect(other.getByText('from 1 entry')).toBeVisible();
 });

@@ -116,7 +116,8 @@ export async function dosesFor(
   const recs = new Map(records.map((r) => [doseKey(r.item_id, Date.parse(r.scheduled_at)), r]));
   const doses: Dose[] = [];
   for (const item of items) {
-    for (const d of dosesOn(item.versions, date, circle.time_zone)) {
+    const recorded = (at: number) => recs.has(doseKey(item.id, at));
+    for (const d of dosesOn(item.versions, date, circle.time_zone, recorded)) {
       const r = recs.get(doseKey(item.id, d.at));
       doses.push({
         itemId: item.id,

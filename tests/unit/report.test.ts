@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { percent, rangeProblem } from '../../src/shared/report';
+import {
+  dayCount,
+  daysInRange,
+  percent,
+  rangeProblem,
+  shortenedRange,
+} from '../../src/shared/report';
 
 describe('CK-101 report range', () => {
   const ok = (from: string, to: string) => rangeProblem(from, to, '2026-01-01', '2026-12-06');
@@ -23,5 +29,24 @@ describe('CK-101 report range', () => {
   it('percent of given', () => {
     expect(percent(5, 7)).toBe(71);
     expect(percent(0, 0)).toBe(0);
+  });
+});
+
+describe('IMP-003 report range length', () => {
+  it('FR-902: counts both ends of the range', () => {
+    expect(daysInRange('2026-12-07', '2026-12-07')).toBe(1);
+    expect(daysInRange('2026-11-08', '2026-12-07')).toBe(30);
+    expect(daysInRange('2027-02-27', '2027-03-01')).toBe(3);
+    expect(dayCount(1)).toBe('1 day');
+    expect(dayCount(30)).toBe('30 days');
+  });
+  it('FR-910: says when a range was cut at the chart start', () => {
+    expect(shortenedRange('2026-11-08', '2026-12-07', '2026-12-07')).toEqual({
+      start: '2026-12-07',
+      days: 1,
+      wanted: 30,
+    });
+    expect(shortenedRange('2026-11-08', '2026-12-07', '2026-11-01')).toBeNull();
+    expect(shortenedRange('2026-12-07', '2026-12-07', '2026-12-07')).toBeNull();
   });
 });

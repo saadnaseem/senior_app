@@ -28,6 +28,8 @@ describe('CK-125 Other values', () => {
     expect(entryText(5.6, 'mmol/L')).toBe('5.6 mmol/L');
     expect(entryText(1200, 'mL')).toBe('1,200 mL');
     expect(entryText(null, null)).toBe('Done');
+    expect(entryText(-0.0001, 'kg')).toBe('0 kg');
+    expect(entryText(-0.25, 'kg')).toBe('-0.25 kg');
   });
 
   it('FR-1108/FR-1109: count, average, lowest and highest', () => {

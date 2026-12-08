@@ -1,3 +1,4 @@
+import { networkOf } from '../../src/worker/lib/lockout';
 import { describe, expect, it } from 'vitest';
 import {
   hashPin,
@@ -63,5 +64,14 @@ describe('join ticket', () => {
     expect(await sha256Hex('abc')).toBe(
       'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
     );
+  });
+});
+
+describe('FR-026 network key', () => {
+  it('FR-026: IPv4 per address, IPv6 per /64', () => {
+    expect(networkOf('203.0.113.7')).toBe('203.0.113.7');
+    expect(networkOf('2001:db8:1:2::5')).toBe('2001:db8:1:2::/64');
+    expect(networkOf('2001:0DB8:0001:0002:ffff:0:0:9')).toBe('2001:db8:1:2::/64');
+    expect(networkOf('2001:db8::1')).toBe('2001:db8:0:0::/64');
   });
 });

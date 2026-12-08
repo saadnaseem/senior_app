@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { percent, type ReportBody } from '../../shared/report';
+import {
+  dayCount,
+  daysInRange,
+  percent,
+  shortenedRange,
+  type ReportBody,
+} from '../../shared/report';
 import { entryText } from '../../shared/measurements';
 import { bpStats, seriesLine } from '../../shared/trends';
 import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
@@ -22,7 +28,9 @@ export function Report() {
   const today = careDate(Date.now(), zone);
   const start = me.circle.startDate;
   const clamp = (d: string) => (d < start ? start : d);
-  const [from, setFrom] = useState(clamp(addDays(today, -29)));
+  // FR-910: keep what was asked for, so a range cut at the chart's start can say so.
+  const [wanted, setWanted] = useState(addDays(today, -29));
+  const from = clamp(wanted);
   const [to, setTo] = useState(today);
   const [picked, setPicked] = useState<number | null>(30);
   const [data, setData] = useState<ReportBody | null>(null);
@@ -42,11 +50,12 @@ export function Report() {
   }, [load]);
 
   const quick = (n: number) => {
-    setFrom(clamp(addDays(today, -(n - 1))));
+    setWanted(addDays(today, -(n - 1)));
     setTo(today);
     setPicked(n);
   };
   const isQuick = (n: number) => picked === n;
+  const cut = shortenedRange(wanted, to, start);
 
   return (
     <Screen tabs="history">
@@ -80,7 +89,7 @@ export function Report() {
             min={start}
             max={to}
             onChange={(v) => {
-              setFrom(v);
+              setWanted(v);
               setPicked(null);
             }}
           />
@@ -95,6 +104,12 @@ export function Report() {
             }}
           />
         </div>
+        {cut ? (
+          <Message>
+            {me.circle.recipientName}'s chart started on {dateWithYear(cut.start)}, so this report
+            covers {dayCount(cut.days)}, not {dayCount(cut.wanted)}.
+          </Message>
+        ) : null}
         {error && <Message tone="error">{error}</Message>}
         <Button className="mt-4" disabled={!data} onClick={() => window.print()}>
           Print or save as PDF
@@ -150,46 +165,52 @@ function Table({
   foot?: ReactNode[];
 }) {
   return (
-    <table className="mt-2 w-full text-left">
-      <caption className="sr-only">{caption}</caption>
-      <thead>
-        <tr className="border-b-2 border-ink">
-          {head.map((h, i) => (
-            <th key={h} scope="col" className={`py-2 pr-2 font-bold ${i > 0 ? 'text-right' : ''}`}>
-              {h}
-            </th>
+    <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={caption}>
+      <table className="w-full text-left">
+        <caption className="sr-only">{caption}</caption>
+        <thead>
+          <tr className="border-b-2 border-ink">
+            {head.map((h, i) => (
+              <th
+                key={h}
+                scope="col"
+                className={`py-2 pr-2 font-bold ${i > 0 ? 'text-right' : ''}`}
+              >
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i} className="border-b border-line">
+              {r.map((cell, j) => (
+                <td
+                  key={j}
+                  className={`py-2 pr-2 ${j > 0 ? 'text-right font-mono whitespace-nowrap tabular-nums' : '[overflow-wrap:anywhere]'}`}
+                >
+                  {cell}
+                </td>
+              ))}
+            </tr>
           ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r, i) => (
-          <tr key={i} className="border-b border-line">
-            {r.map((cell, j) => (
-              <td
-                key={j}
-                className={`py-2 pr-2 ${j > 0 ? 'text-right font-mono whitespace-nowrap tabular-nums' : ''}`}
-              >
-                {cell}
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-      {foot && (
-        <tfoot>
-          <tr className="border-t-2 border-ink font-bold">
-            {foot.map((cell, j) => (
-              <td
-                key={j}
-                className={`py-2 pr-2 ${j > 0 ? 'text-right font-mono whitespace-nowrap tabular-nums' : ''}`}
-              >
-                {cell}
-              </td>
-            ))}
-          </tr>
-        </tfoot>
-      )}
-    </table>
+        </tbody>
+        {foot && (
+          <tfoot>
+            <tr className="border-t-2 border-ink font-bold">
+              {foot.map((cell, j) => (
+                <td
+                  key={j}
+                  className={`py-2 pr-2 ${j > 0 ? 'text-right font-mono whitespace-nowrap tabular-nums' : ''}`}
+                >
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        )}
+      </table>
+    </div>
   );
 }
 
@@ -222,7 +243,8 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
           Care report: {data.recipientName}
         </h1>
         <p className="mt-1 font-bold">
-          {dateWithYear(data.from)} to {dateWithYear(data.to)}
+          {dateWithYear(data.from)} to {dateWithYear(data.to)} ·{' '}
+          {dayCount(daysInRange(data.from, data.to))}
         </p>
         <p className="mt-1 text-muted">
           Times are {data.recipientName}'s local time ({zone}). Made {dateWithYear(made.date)},{' '}
@@ -245,9 +267,7 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
               rows={data.items.map((i) => [
                 <>
                   {i.name}
-                  <span className="block whitespace-nowrap text-muted">
-                    {percent(i.given, i.due)}% given
-                  </span>
+                  <span className="block text-muted">{percent(i.given, i.due)}%&nbsp;given</span>
                 </>,
                 i.due,
                 i.given,
@@ -266,7 +286,10 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
         ) : (
           <ul className="mt-2 border-t border-line">
             {data.skips.map((s, i) => (
-              <li key={i} className="break-inside-avoid border-b border-line py-2">
+              <li
+                key={i}
+                className="break-inside-avoid border-b border-line py-2 [overflow-wrap:anywhere]"
+              >
                 <span className="font-bold">
                   {shortDate(s.date)}, {formatHHMM(s.hhmm)} · {s.name}
                 </span>

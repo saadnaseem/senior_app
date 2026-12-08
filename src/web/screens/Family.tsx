@@ -8,6 +8,7 @@ import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { PinInput } from '../components/PinInput';
 import { Heading, Screen } from '../components/Screen';
+import { turnOff } from '../push';
 import { Sheet } from '../components/Sheet';
 import { CheckIcon, PlusIcon } from '../components/icons';
 import { lastActive } from '../format';
@@ -108,6 +109,8 @@ export function Family() {
         onClick={async () => {
           setSigningOut(true);
           try {
+            // 007 FR-608: a signed-out phone must stop receiving Dad's alerts.
+            await turnOff().catch(() => {});
             await api('POST', '/api/logout');
           } finally {
             signOut();

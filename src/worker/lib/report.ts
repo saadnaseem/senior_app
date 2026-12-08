@@ -62,7 +62,8 @@ export async function buildReport(
   const latestName = new Map<string, string>();
   for (let date = from; date <= to; date = addDays(date, 1)) {
     for (const item of items) {
-      for (const d of dosesOn(item.versions, date, zone)) {
+      const recorded = (at: number) => recByDose.has(`${item.id}|${at}`); // FR-117
+      for (const d of dosesOn(item.versions, date, zone, recorded)) {
         const key = `${item.id}|${d.at}`;
         label.set(key, { name: d.version.name, hhmm: d.hhmm });
         latestName.set(item.id, d.version.name); // FR-903: latest name in the range
