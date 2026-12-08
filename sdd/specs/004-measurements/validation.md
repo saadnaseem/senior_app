@@ -19,8 +19,13 @@
 | FR-309 | CK-45 | Undo after Remove and Edit (FR-312, FR-313) | tests/api/entry-replace.test.ts |
 | OS-41 | ✅ | grep: no high/low/normal wording in src/web |
 | FR-310 | CK-42 | ✅ | e2e second phone updates ≤ 3 s |
+| FR-320 | CK-320 | ✅ | measurement-note.test.ts: BP and urine notes saved, listed, on the BP check's row, in the day log, All activity, export and report; Edit replaces/clears, Undo puts back, 81 characters refused; e2e batch6 note typed and shown |
+| FR-321 | CK-232 | ✅ | e2e batch6: at 390 px the BP row is two lines and the time one line |
 | NFR-301 | CK-44 | ✅ | e2e: Add urine → 200 mL (2 taps on Today) |
 | NFR-302 | CK-44 | ✅ | axe 0 serious on urine-sheet, bp-sheet, today-readings; inputMode numeric |
+| FR-330 | CK-181, CK-44 | ✅ | today.spec.ts and batch8.spec.ts: "Nothing logged yet." before the first urine entry |
+| FR-331 | CK-181, CK-44 | ✅ | today.spec.ts and batch8.spec.ts use getByLabel('Systolic (top)') / ('Diastolic (bottom)'); mmHg in the description |
+| FR-332 | CK-180 | ✅ | measurements.test.ts formatNumber / formatMl |
 
 | Check | Proves | File |
 |---|---|---|
@@ -28,3 +33,5 @@
 | CK-42 | record, total by care day, remove (same day only, kept in history), BP dose link atomic, notify | tests/api/measurements.test.ts |
 | CK-44 | e2e: urine in 3 taps, total updates on second phone, BP reading via sheet, remove, axe | tests/e2e/today.spec.ts |
 | OS-41 | review: no high/low/normal wording anywhere in the UI | grep |
+| CK-180 | batch 8 logic: text size and theme parsing, intro visits, duplicate names, number format, compact axis labels | `tests/unit/prefs.test.ts`, `names.test.ts`, `measurements.test.ts`, `trends.test.ts` |
+| CK-181 | e2e batch 8 at 390 × 844: focus to first error, chips, not found, Help, intro card, text size Largest, Dark, type radios, duplicate warning, urine empty, Trends axis; axe on each | `tests/e2e/batch8.spec.ts` |

@@ -3,12 +3,31 @@ import { nameKey, validateName } from '../../shared/names';
 import { patchMemberBody } from '../../shared/schemas';
 import type { Member } from '../../shared/types';
 import { nowIso } from '../lib/clock';
-import { activeMember, activeMembers, adminCount, isUniqueViolation } from '../lib/db';
+import { activeMember, activeMembers, isUniqueViolation } from '../lib/db';
 import { AppError, readBody } from '../lib/http';
-import { endAllSessions, requireAdmin, requireSession, type AppEnv } from '../lib/session';
+import {
+  endAllSessions,
+  endSession,
+  requireAdmin,
+  requireSession,
+  type AppEnv,
+} from '../lib/session';
 
 export const members = new Hono<AppEnv>();
 members.use('*', requireSession);
+
+/** SQL: an active admin other than the bound member exists in the bound circle (FR-040). */
+const ANOTHER_ADMIN = `EXISTS (SELECT 1 FROM member o WHERE o.circle_id = ? AND o.id != ?
+  AND o.is_admin = 1 AND o.removed_at IS NULL)`;
+
+/**
+ * A conditional write changed nothing: either the member was no longer an admin or no longer
+ * active (fine: someone else got there first), or they are the last admin.
+ */
+async function refuseIfLastAdmin(db: D1Database, circleId: string, id: string) {
+  const m = await activeMember(db, circleId, id);
+  if (m?.is_admin === 1) throw new AppError('last_admin');
+}
 
 // FR-013
 members.get('/', async (c) => {
@@ -46,13 +65,39 @@ members.patch('/:id', async (c) => {
   }
 
   if (me.is_admin !== 1) throw new AppError('not_admin');
-  const makeAdmin = body.isAdmin === true;
-  if (!makeAdmin && target.is_admin === 1 && (await adminCount(c.env.DB, circle.id)) <= 1) {
-    throw new AppError('last_admin');
+  if (body.isAdmin === true) {
+    await c.env.DB.prepare('UPDATE member SET is_admin = 1 WHERE id = ? AND removed_at IS NULL')
+      .bind(target.id)
+      .run();
+    return c.json({ ok: true });
   }
-  await c.env.DB.prepare('UPDATE member SET is_admin = ? WHERE id = ?')
-    .bind(makeAdmin ? 1 : 0, target.id)
+  // FR-020, FR-040: one statement, so two admins demoting each other can never leave none.
+  const res = await c.env.DB.prepare(
+    `UPDATE member SET is_admin = 0
+     WHERE id = ? AND is_admin = 1 AND ${ANOTHER_ADMIN}`,
+  )
+    .bind(target.id, circle.id, target.id)
     .run();
+  if (!res.meta.changes) await refuseIfLastAdmin(c.env.DB, circle.id, target.id);
+  return c.json({ ok: true });
+});
+
+// FR-037 (IMP-017): a member leaves the circle themself. The last-admin check is in the UPDATE,
+// so two admins leaving at once cannot leave the circle with none (FR-020).
+members.post('/leave', async (c) => {
+  const me = c.get('member');
+  const circle = c.get('circle');
+  const res = await c.env.DB.prepare(
+    `UPDATE member SET removed_at = ?
+     WHERE id = ? AND circle_id = ? AND removed_at IS NULL
+       AND (is_admin = 0 OR (SELECT COUNT(*) FROM member
+            WHERE circle_id = ? AND is_admin = 1 AND removed_at IS NULL) > 1)`,
+  )
+    .bind(nowIso(), me.id, circle.id, circle.id)
+    .run();
+  if (!res.meta.changes) throw new AppError('last_admin');
+  await endAllSessions(c.env.DB, me.id);
+  await endSession(c, c.get('sessionHash'));
   return c.json({ ok: true });
 });
 
@@ -61,12 +106,14 @@ members.delete('/:id', requireAdmin, async (c) => {
   const circle = c.get('circle');
   const target = await activeMember(c.env.DB, circle.id, c.req.param('id'));
   if (!target) throw new AppError('member_not_found');
-  if (target.is_admin === 1 && (await adminCount(c.env.DB, circle.id)) <= 1) {
-    throw new AppError('last_admin');
-  }
-  await c.env.DB.prepare('UPDATE member SET removed_at = ? WHERE id = ?')
-    .bind(nowIso(), target.id)
+  // FR-020, FR-040: removing an admin only while another admin remains, in one statement.
+  const res = await c.env.DB.prepare(
+    `UPDATE member SET removed_at = ?
+     WHERE id = ? AND removed_at IS NULL AND (is_admin = 0 OR ${ANOTHER_ADMIN})`,
+  )
+    .bind(nowIso(), target.id, circle.id, target.id)
     .run();
+  if (!res.meta.changes) await refuseIfLastAdmin(c.env.DB, circle.id, target.id);
   await endAllSessions(c.env.DB, target.id);
   return c.json({ ok: true });
 });

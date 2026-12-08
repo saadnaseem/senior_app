@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   REASON_MAX,
   band,
+  bandLabel,
   doseState,
+  quickReasons,
   durationText,
   markTiming,
   type Band,
@@ -24,15 +26,15 @@ import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { Loading, Screen } from '../components/Screen';
 import { Sheet } from '../components/Sheet';
-import { AlertIcon, CheckIcon, ClockIcon } from '../components/icons';
+import { AlertIcon, BellIcon, CheckIcon, ClockIcon, SkipIcon } from '../components/icons';
 import { useLive } from '../live';
 import { pushState } from '../push';
-import { BpSheet, Readings, UrineSheet, ValueSheet } from './Readings';
+import { BpSheet, ReadingLines, Readings, TIME_COL, UrineSheet, ValueSheet } from './Readings';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 import { longDate } from '../format';
-
-const QUICK_REASONS = ['Dad refused', 'Doctor said to hold it', 'Not needed today'];
+import { syncClock } from '../clock';
+import { KEYS, introAfterVisit, introVisible, readPref, writePref } from '../prefs';
 
 /** Today's checklist: FR-201 – FR-213. */
 export function Today() {
@@ -66,6 +68,15 @@ export function Today() {
   >(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [alertsOff, setAlertsOff] = useState(false);
+  // 003 FR-252: "How this works" for a member's first visits on this phone.
+  const introKey = KEYS.intro(me.member.id);
+  const [intro, setIntro] = useState(() => introVisible(readPref(introKey)));
+  const counted = useRef(false);
+  useEffect(() => {
+    if (counted.current) return;
+    counted.current = true;
+    writePref(introKey, introAfterVisit(readPref(introKey)));
+  }, [introKey]);
   useEffect(() => {
     void (async () => {
       try {
@@ -82,6 +93,7 @@ export function Today() {
     try {
       const body = await api<TodayBody>('GET', '/api/today');
       setOffset(Date.parse(body.now) - Date.now());
+      syncClock(body.now);
       setData(body);
       setLoadError(null);
     } catch (err) {
@@ -119,7 +131,7 @@ export function Today() {
   // FR-217: still open from yesterday (inside the alert window), counted in the band.
   const lateDoses = live(data?.yesterday?.doses ?? []);
   const lateKeys = new Set(lateDoses.map(key));
-  const status = data ? band([...lateDoses, ...doses]) : null;
+  const status = data ? band(doses, lateDoses) : null;
   const dateOf = (d: Dose) =>
     lateKeys.has(key(d)) && data?.yesterday ? data.yesterday.date : data!.date;
   const zone = data?.timeZone ?? me.circle.timeZone;
@@ -235,7 +247,7 @@ export function Today() {
 
   return (
     <Screen tabs="today">
-      {status && <StatusBand band={status} />}
+      {status && <StatusBand band={status} label={bandLabel(dad)} />}
       <header className="mt-6">
         <h1 className="text-heading font-extrabold tracking-tight">{dad}</h1>
         {data && <p className="mt-1 text-muted">{longDate(data.date)}</p>}
@@ -259,6 +271,16 @@ export function Today() {
             Turn them on
           </a>
         </Message>
+      )}
+
+      {intro && (
+        <HowThisWorks
+          dad={dad}
+          onDismiss={() => {
+            writePref(introKey, 'dismissed');
+            setIntro(false);
+          }}
+        />
       )}
 
       {data && doses.length === 0 && (
@@ -409,6 +431,37 @@ export function Today() {
   );
 }
 
+/** 003 FR-252 (improvements IMP-030): a short, dismissible card for new members. */
+function HowThisWorks({ dad, onDismiss }: { dad: string; onDismiss: () => void }) {
+  return (
+    <section
+      aria-labelledby="intro-h"
+      className="mt-6 rounded-xl border-2 border-line bg-surface px-5 py-4"
+    >
+      <h2 id="intro-h" className="text-title font-bold">
+        How this works
+      </h2>
+      {/* Paragraphs, not a list: Today's lists are the doses and readings. */}
+      <p className="mt-2">
+        Tap <span className="font-bold">Given</span> when {dad} has had a dose, or{' '}
+        <span className="font-bold">Skip</span> and say why.
+      </p>
+      <p className="mt-1.5">
+        Tapped the wrong one? <span className="font-bold">Undo</span> opens it again.
+      </p>
+      <p className="mt-1.5">Everyone in the family sees the change at once, with your name.</p>
+      <div className="mt-3 flex flex-wrap gap-3">
+        <Button small variant="ghost" onClick={onDismiss}>
+          Got it
+        </Button>
+        <Button small variant="ghost" onClick={() => navigate('/help')}>
+          Read Help
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 const BAND_STYLE: Record<Band['tone'], string> = {
   overdue: 'bg-over text-white',
   due: 'bg-due text-[#14201b]',
@@ -416,11 +469,11 @@ const BAND_STYLE: Record<Band['tone'], string> = {
   neutral: 'bg-surface text-ink border-b-2 border-ink',
 };
 
-function StatusBand({ band }: { band: Band }) {
+function StatusBand({ band, label }: { band: Band; label: string }) {
   return (
     <section
       aria-live="polite"
-      aria-label="How Dad is doing today"
+      aria-label={label}
       className={`-mx-5 -mt-6 flex items-start gap-3 px-5 pt-6 pb-5 transition-colors duration-200 motion-reduce:transition-none ${BAND_STYLE[band.tone]}`}
     >
       <span className="mt-1">
@@ -440,6 +493,10 @@ function StatusBand({ band }: { band: Band }) {
   );
 }
 
+/**
+ * 003 FR-251 (improvements IMP-057): every state has its own icon and word, so the chips differ
+ * without colour: check Given, bell Due now, warning Overdue, clock Later, crossed circle Skipped.
+ */
 export function Chip({ dose, past = false }: { dose: Dose; past?: boolean }) {
   switch (dose.state) {
     case 'given':
@@ -450,8 +507,8 @@ export function Chip({ dose, past = false }: { dose: Dose; past?: boolean }) {
       );
     case 'skipped':
       return (
-        <span className="inline-flex items-center rounded-lg border-2 border-muted px-2 font-bold text-muted">
-          Skipped
+        <span className="inline-flex items-center gap-1.5 rounded-lg border-2 border-muted px-2 font-bold text-muted">
+          <SkipIcon /> Skipped
         </span>
       );
     case 'overdue':
@@ -463,13 +520,13 @@ export function Chip({ dose, past = false }: { dose: Dose; past?: boolean }) {
     case 'due':
       return (
         <span className="inline-flex items-center gap-1.5 rounded-lg bg-due-tint px-2 font-bold text-due-text">
-          <ClockIcon /> Due now
+          <BellIcon /> Due now
         </span>
       );
     default:
       return (
-        <span className="inline-flex items-center rounded-lg border-2 border-line px-2 font-bold text-muted">
-          Later
+        <span className="inline-flex items-center gap-1.5 rounded-lg border-2 border-line px-2 font-bold text-muted">
+          <ClockIcon /> Later
         </span>
       );
   }
@@ -510,8 +567,10 @@ function DoseRow({
     ringing && dose.snooze && Date.parse(dose.snooze.until) > now ? dose.snooze : null;
   return (
     <div className="flex gap-4">
-      <div className="w-[6.5rem] shrink-0 pt-0.5">
-        <p className="font-mono text-title font-bold tabular-nums">{formatHHMM(dose.hhmm)}</p>
+      <div className={`${TIME_COL} pt-0.5`}>
+        <p className="font-mono text-title font-bold whitespace-nowrap tabular-nums">
+          {formatHHMM(dose.hhmm)}
+        </p>
         {mine && (
           <p className="font-mono text-muted tabular-nums">
             you {formatHHMM(mine.hhmm)}
@@ -544,7 +603,9 @@ function DoseRow({
         )}
         {r?.reason && <p className="mt-1 break-words text-muted">“{r.reason}”</p>}
         {r?.reading && (
-          <p className="mt-1 font-mono text-title font-bold tabular-nums">{r.reading}</p>
+          <div className="mt-1">
+            <ReadingLines text={r.reading} />
+          </div>
         )}
         {r ? (
           <div className="mt-2 flex flex-wrap gap-3">
@@ -701,11 +762,12 @@ export function SkipSheet({
   onSkip: (reason: string) => void;
 }) {
   const [reason, setReason] = useState('');
+  const { me } = useSession();
   return (
     <Sheet title={`Skip ${dose.name} ${formatHHMM(dose.hhmm)}?`} onClose={onClose}>
       <p className="mt-2 text-muted">It will show as not given, with your name and the reason.</p>
       <div className="mt-4 flex flex-wrap gap-2">
-        {QUICK_REASONS.map((q) => (
+        {quickReasons(me.circle.recipientName).map((q) => (
           <Button
             key={q}
             small

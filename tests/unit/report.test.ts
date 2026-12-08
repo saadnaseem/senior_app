@@ -50,3 +50,32 @@ describe('IMP-003 report range length', () => {
     expect(shortenedRange('2026-12-07', '2026-12-07', '2026-12-07')).toBeNull();
   });
 });
+
+describe('CK-920 date errors name the field (IMP-020)', () => {
+  it('FR-920: each problem is said under the date that has it', async () => {
+    const { rangeFieldProblems } = await import('../../src/shared/report');
+    const today = '2026-12-07';
+    expect(rangeFieldProblems('2026-11-08', today, today)).toEqual({});
+    expect(rangeFieldProblems('2026-11-08', '2026-12-08', today)).toEqual({
+      to: "The To date can't be after today.",
+    });
+    expect(rangeFieldProblems('2026-12-05', '2026-12-01', today)).toEqual({
+      from: 'Pick a From date on or before the To date.',
+    });
+    expect(rangeFieldProblems('2025-01-01', today, today)).toEqual({
+      from: 'A report covers up to 366 days. Pick a later From date.',
+    });
+    expect(rangeFieldProblems('2026-02-30', '', today)).toEqual({
+      from: 'Pick a real From date.',
+      to: 'Pick a real To date.',
+    });
+    // Agrees with the server's check whenever it finds nothing.
+    for (const [f, t] of [
+      ['2026-11-08', today],
+      ['2025-12-07', '2026-12-07'],
+    ] as const) {
+      expect(rangeFieldProblems(f, t, today)).toEqual({});
+      expect(rangeProblem(f, t, '2025-01-01', today)).toBeNull();
+    }
+  });
+});

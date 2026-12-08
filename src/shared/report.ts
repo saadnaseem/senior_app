@@ -20,6 +20,26 @@ export function rangeProblem(
   return null;
 }
 
+/**
+ * FR-920 (IMP-020): what is wrong with each date field, in words, so the screen can say it under
+ * that field instead of a general "Something in the form needs fixing". Empty when both are fine
+ * for the server's FR-901 check (a From before the chart started is cut by FR-910, not refused).
+ */
+export function rangeFieldProblems(
+  from: string,
+  to: string,
+  today: string,
+): { from?: string; to?: string } {
+  const p: { from?: string; to?: string } = {};
+  if (!realDate(to)) p.to = 'Pick a real To date.';
+  else if (to > today) p.to = "The To date can't be after today.";
+  if (!realDate(from)) p.from = 'Pick a real From date.';
+  else if (realDate(to) && from > to) p.from = 'Pick a From date on or before the To date.';
+  else if (realDate(to) && addDays(from, REPORT_MAX_DAYS - 1) < to)
+    p.from = `A report covers up to ${REPORT_MAX_DAYS} days. Pick a later From date.`;
+  return p;
+}
+
 export interface ReportItem {
   itemId: string;
   name: string;

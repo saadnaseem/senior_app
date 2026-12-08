@@ -54,10 +54,18 @@ export function valueProblem(
   return null;
 }
 
-export const formatValue = (v: number) => {
+/**
+ * FR-332 (improvements IMP-053): the one number format on screen and in the printed report.
+ * A thousands comma, up to 3 decimals, never "-0". The CSV export keeps raw numbers (011).
+ */
+export const formatNumber = (v: number) => {
   const r = Math.round(v * 1000) / 1000;
-  return (r === 0 ? 0 : r).toLocaleString('en', { maximumFractionDigits: 3 }); // never "-0"
+  return (r === 0 ? 0 : r).toLocaleString('en', { maximumFractionDigits: 3 });
 };
+export const formatValue = formatNumber;
+
+/** FR-332: "4,250 mL". */
+export const formatMl = (ml: number) => `${formatNumber(ml)} mL`;
 
 /** "120 mg/dL", or "Done" for an item with no unit (FR-1104). FR-1111: never judged. */
 export const entryText = (value: number | null | undefined, unit: string | null | undefined) =>

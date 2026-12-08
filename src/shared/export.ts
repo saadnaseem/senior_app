@@ -34,6 +34,8 @@ export interface ExportBody {
     diastolic: number | null;
     pulse: number | null;
     volumeMl: number | null;
+    /** 004 FR-320; absent in exports made before it. */
+    note?: string | null;
     takenAt: string;
     careDate: string;
     by: string;
@@ -181,7 +183,7 @@ export function exportFiles(body: ExportBody): { name: string; text: string }[] 
         m.kind === 'bp'
           ? `${m.systolic}/${m.diastolic}${m.pulse ? `, pulse ${m.pulse}` : ''}`
           : `${m.volumeMl} mL`,
-        null,
+        m.note ?? null,
         m.by,
         m.recordedAt,
         m.removedAt ? 'removed' : 'live',
@@ -222,8 +224,8 @@ export function exportFiles(body: ExportBody): { name: string; text: string }[] 
     'doses.csv - every dose that came due. outcome is given, skipped or not marked. Doses today',
     '  that are not yet 30 minutes overdue are left out. added_later is yes when it was marked on a',
     '  later day. Undone marks are not here; see audit_log.csv.',
-    'blood_pressure.csv - every reading (systolic/diastolic in mmHg, pulse per minute).',
-    'urine.csv - every urine entry in mL.',
+    'blood_pressure.csv - every reading (systolic/diastolic in mmHg, pulse per minute), with the note.',
+    'urine.csv - every urine entry in mL, with the note.',
     'other.csv - every entry for items added as "Other": the value and the unit the family chose',
     '  (value is empty for a plain "done"), with the note. Scheduled ones also show in doses.csv.',
     'daily_summary.csv - one row per day: doses due, given, skipped, not marked; urine total and',
@@ -263,13 +265,14 @@ export function exportFiles(body: ExportBody): { name: string; text: string }[] 
     {
       name: 'blood_pressure.csv',
       text: csv(
-        ['date', 'time', 'systolic', 'diastolic', 'pulse', 'recorded_by', 'taken_at_utc'],
+        ['date', 'time', 'systolic', 'diastolic', 'pulse', 'note', 'recorded_by', 'taken_at_utc'],
         bp.map((m) => [
           m.careDate,
           local(m.takenAt)!.hhmm,
           m.systolic,
           m.diastolic,
           m.pulse,
+          m.note ?? null,
           m.by,
           m.takenAt,
         ]),
@@ -278,8 +281,15 @@ export function exportFiles(body: ExportBody): { name: string; text: string }[] 
     {
       name: 'urine.csv',
       text: csv(
-        ['date', 'time', 'volume_ml', 'recorded_by', 'taken_at_utc'],
-        urine.map((m) => [m.careDate, local(m.takenAt)!.hhmm, m.volumeMl, m.by, m.takenAt]),
+        ['date', 'time', 'volume_ml', 'note', 'recorded_by', 'taken_at_utc'],
+        urine.map((m) => [
+          m.careDate,
+          local(m.takenAt)!.hhmm,
+          m.volumeMl,
+          m.note ?? null,
+          m.by,
+          m.takenAt,
+        ]),
       ),
     },
     {

@@ -6,5 +6,5 @@ cd "$(dirname "$0")/.."
 rm -rf .wrangler/e2e
 npx vite build >/dev/null
 npx wrangler d1 migrations apply DB --local --persist-to .wrangler/e2e >/dev/null
-exec npx wrangler dev --port 8788 --persist-to .wrangler/e2e \
+exec npx wrangler dev --port "${E2E_PORT:-8788}" --persist-to .wrangler/e2e \
   --env-file scripts/e2e.vars --show-interactive-dev-session=false

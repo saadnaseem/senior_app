@@ -203,7 +203,7 @@ test('CK-114 Export: download one ZIP of CSV files that passes unzip -t, axe', a
     `seniorApp-export-${today}/urine.csv`,
   ]).toString();
   expect(urine.replace(/^﻿/, '').split('\r\n')[0]).toBe(
-    'date,time,volume_ml,recorded_by,taken_at_utc',
+    'date,time,volume_ml,note,recorded_by,taken_at_utc',
   );
   await expect(page.getByRole('status')).toContainText(`Saved seniorApp-export-${today}.zip`);
   await ctx.close();

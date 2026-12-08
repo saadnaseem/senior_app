@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 test.describe.configure({ mode: 'serial' });
 
-const ORIGIN = 'http://localhost:8788';
+const ORIGIN = `http://localhost:${process.env.E2E_PORT ?? 8788}`;
 const OWNER_STATE = '.wrangler/e2e/owner.json'; // written by join.spec.ts
 const circle = () =>
   JSON.parse(readFileSync('.wrangler/e2e/circle.json', 'utf8')) as {

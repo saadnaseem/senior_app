@@ -74,6 +74,13 @@ alerts.get('/settings', async (c) => {
   )
     .bind(c.get('member').id)
     .first<{ n: number }>();
+  // 007 FR-612: how many phones and people in the circle would get an alert.
+  const all = await c.env.DB.prepare(
+    `SELECT COUNT(*) AS phones, COUNT(DISTINCT m.id) AS people FROM push_subscription p
+     JOIN member m ON m.id = p.member_id AND m.removed_at IS NULL WHERE m.circle_id = ?`,
+  )
+    .bind(circle.id)
+    .first<{ phones: number; people: number }>();
   const body: AlertSettings = {
     telegram: {
       botReady: Boolean(c.env.TELEGRAM_BOT_TOKEN),
@@ -81,6 +88,11 @@ alerts.get('/settings', async (c) => {
       lastError: circle.telegram_last_error,
     },
     push: { publicKey: vapid?.publicKey ?? null, myDevices: subs?.n ?? 0 },
+    coverage: {
+      phones: vapid ? (all?.phones ?? 0) : 0,
+      people: vapid ? (all?.people ?? 0) : 0,
+      telegram: Boolean(c.env.TELEGRAM_BOT_TOKEN && circle.telegram_chat_id),
+    },
   };
   return c.json(body);
 });
@@ -153,6 +165,25 @@ alerts.post('/push/unsubscribe', async (c) => {
     .bind(body.endpoint, c.get('member').id)
     .run();
   return c.json({ ok: true });
+});
+
+// 007 FR-612: an admin's test alert to everyone: every phone and the Telegram group.
+alerts.post('/test-all', requireAdmin, async (c) => {
+  const circle = c.get('circle');
+  const r = blank();
+  const failed = await deliver(
+    c.env,
+    circle,
+    null,
+    {
+      title: 'Test alert',
+      body: `Test from ${c.get('member').name}: this is how alerts about ${circle.recipient_name}'s doses arrive.`,
+      urgent: false,
+    },
+    now().getTime(),
+    r,
+  );
+  return c.json({ phones: r.push, telegram: r.telegram, failed: failed.length });
 });
 
 // FR-603: test alert to my own phones.

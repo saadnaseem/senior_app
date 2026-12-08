@@ -97,3 +97,35 @@ export function alertText(
       };
   }
 }
+
+/**
+ * FR-412: one alert for several doses that share a time and stage. A single dose gets the usual
+ * words. Snooze-over alerts are never combined.
+ */
+export function groupText(
+  ds: { name: string; hhmm: string; doseText: string | null; usualBy: string | null }[],
+  kind: Exclude<AlertKind, 'snooze-over'>,
+  minutesLate: number,
+  dad: string,
+): AlertText {
+  if (ds.length === 1) return alertText(ds[0]!, kind, minutesLate, dad);
+  const time = formatHHMM(ds[0]!.hhmm);
+  const names = ds.map((d) => d.name).join(', ');
+  const n = `${ds.length} doses at ${time}`;
+  switch (kind) {
+    case 'reminder':
+      return { title: `${n} are due`, body: `${dad}: ${n} are due now: ${names}.`, urgent: false };
+    case 'overdue':
+      return {
+        title: `${n} are overdue`,
+        body: `${dad}: ${n} are overdue and nobody has marked them: ${names}. Please check and tap Given or Skip.`,
+        urgent: true,
+      };
+    case 'still':
+      return {
+        title: `Still not marked: ${n}`,
+        body: `${dad}: ${n} are ${minutesLate} min late and still not marked: ${names}.`,
+        urgent: true,
+      };
+  }
+}

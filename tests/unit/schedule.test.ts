@@ -138,3 +138,23 @@ describe('CK-22 schedule rules', () => {
     expect(dosesOn([add], '2026-12-05', Z, () => true)).toEqual([]);
   });
 });
+
+describe('CK-130 new item with a time already past (IMP-015)', () => {
+  it('FR-130: times already past today start tomorrow; later ones count today', async () => {
+    const { passedToday } = await import('../../src/shared/schedule');
+    const now = at('2026-12-06T10:00');
+    expect(passedToday(['20:00', '08:00', ''], now, Z)).toEqual({
+      passed: ['08:00'],
+      ahead: ['20:00'],
+    });
+    expect(passedToday(['07:00', '09:59'], now, Z)).toEqual({
+      passed: ['07:00', '09:59'],
+      ahead: [],
+    });
+    expect(passedToday(['10:01'], now, Z)).toEqual({ passed: [], ahead: ['10:01'] });
+    // Matches FR-109: the item added at 10:00 has its 08:00 dose from tomorrow only.
+    const added = [v(1, '2026-12-06T10:00', ['08:00', '20:00'], 'add')];
+    expect(hhmms(added, '2026-12-06')).toEqual(['20:00']);
+    expect(hhmms(added, '2026-12-07')).toEqual(['08:00', '20:00']);
+  });
+});

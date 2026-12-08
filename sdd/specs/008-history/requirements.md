@@ -29,6 +29,9 @@ Replaces the "today only" limits of 003 FR-205 (undo) and 004 FR-306/FR-307 (tim
 | FR-710 | The day view SHALL offer Previous day / Next day, and today's row SHALL open the Today screen. | should |
 | FR-711 | (IMP-006) An "All activity" screen SHALL list everything recorded on every care day of the chart, newest first by when it was done, 50 at a time with "Show more". Each line SHALL use the same words as the day's log (FR-704), with who, the date and time it was done, "added later" (FR-705) and a link to its care day. An Edit is one "changed" line (its removal is folded in, 004 FR-313). | must |
 | FR-712 | (IMP-006) The History screen SHALL show an "All activity" button near the top, and Recent changes (002 FR-108) SHALL link to All activity. | must |
+| FR-730 | (improvements IMP-026) A History page (30 days) SHALL take at most 5 ms of Worker computing on the local benchmark `scripts/bench/doses.bench.ts` (10 items x 5 versions x 3 times, America/New_York, warm isolate; run with `npx vitest run --config scripts/bench/vitest.config.ts`), using 002 FR-141; measured 91 ms before, 2.4 ms after. Whether Cloudflare's free-plan CPU limit holds is checked on the test app (Workers logs CPU time), not here. | should |
+| FR-720 | (IMP-016) The History screen SHALL have a "Go to a day" date field limited to the chart's days (from the day it started to today) with an "Open day" button that opens that day (today opens Today); a date outside those days SHALL get a message under the field and open nothing. | must |
+| FR-721 | (IMP-016) The History screen SHALL say, near the top, that entries can be added or fixed on today and the 30 days before (FR-706), by opening the day. Search and filters are not part of this (IMP-016: not done). | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

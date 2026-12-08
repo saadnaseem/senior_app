@@ -111,6 +111,35 @@ describe('CK-32 today and dose records', () => {
     ).toBe(201);
   });
 
+  it('FR-240: undo after the item was stopped succeeds and returns the dose, not dose_unknown', async () => {
+    const { owner, item, advance } = await circleWithInsulin();
+    advance(50 * MIN); // 07:50 Karachi: the 08:00 dose is given early
+    const at = (await owner.req('GET', '/api/today')).body.doses[0].at;
+    const rec = (await owner.req('POST', '/api/doses', { itemId: item.id, at, status: 'given' }))
+      .body.record;
+    // 07:52: stopped before 08:00. 002 FR-117 keeps the marked dose on the list, but only while
+    // it has a record, so the undo below takes it off the schedule.
+    advance(2 * MIN);
+    const stop = await owner.req('DELETE', `/api/schedule/${item.id}`, { version: item.version });
+    expect(stop.status).toBe(200);
+    const u = await owner.req('POST', `/api/doses/${rec.id}/undo`);
+    expect(u.status).toBe(200);
+    expect(u.body).toMatchObject({
+      itemId: item.id,
+      name: 'Insulin',
+      hhmm: '08:00',
+      at,
+      state: 'later',
+      record: null,
+    });
+    const row = await env.DB.prepare('SELECT undone_at FROM dose_record WHERE id = ?')
+      .bind(rec.id)
+      .first<{ undone_at: string | null }>();
+    expect(row!.undone_at).not.toBeNull();
+    // The dose has left Today with the record that kept it there.
+    expect((await owner.req('GET', '/api/today')).body.doses).toEqual([]);
+  });
+
   it('FR-205 + 008 FR-707: undo works for 30 days, then the day is closed', async () => {
     const { owner, item, advance } = await circleWithInsulin();
     advance(65 * MIN);

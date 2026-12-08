@@ -246,7 +246,14 @@ schedule.post('/', async (c) => {
   )
     .bind(circle.id)
     .first<{ n: number }>();
-  if ((count?.n ?? 0) >= MAX_ITEMS) throw new AppError('schedule_full');
+  if ((count?.n ?? 0) >= MAX_ITEMS) {
+    // 002 FR-131 (IMP-051): the recipient's own name.
+    throw new AppError(
+      'schedule_full',
+      {},
+      `${circle.recipient_name}'s schedule has ${MAX_ITEMS} items, which is the most it can hold.`,
+    );
+  }
 
   const id = crypto.randomUUID();
   const at = nowIso();

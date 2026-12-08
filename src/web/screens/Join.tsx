@@ -6,6 +6,7 @@ import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { PinInput } from '../components/PinInput';
+import { useFocusFirstError } from '../focus';
 import { Heading, Loading, Screen } from '../components/Screen';
 import { ChevronIcon } from '../components/icons';
 import { clockTime } from '../format';
@@ -24,7 +25,7 @@ export function Join({ token, onJoined }: { token: string; onJoined: () => Promi
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    api<{ recipientName: string }>('GET', `/api/invite/${encodeURIComponent(token)}`)
+    api<{ recipientName: string }>('POST', '/api/invite/lookup', { token })
       .then((r) => setStep({ kind: 'pin', recipientName: r.recipientName }))
       .catch((err) => {
         if (err instanceof ApiFailure && err.code === 'invite_invalid')
@@ -88,6 +89,7 @@ function PinStep({
   const [error, setError] = useState<string | null>(notice);
   const [lockedUntil, setLockedUntil] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const { ref, focusError } = useFocusFirstError();
 
   useEffect(() => {
     if (!lockedUntil) return;
@@ -106,15 +108,14 @@ function PinStep({
     if (pending || lockedUntil) return;
     if (value.length !== 6) {
       setError('The PIN is 6 digits.');
+      focusError(); // 003 FR-250
       return;
     }
     // 001 FR-027: a new try clears the old message, so the server's answer is always the one shown.
     setError(null);
     setPending(true);
     try {
-      onOk(
-        await api<PinOk>('POST', `/api/invite/${encodeURIComponent(token)}/pin`, { pin: value }),
-      );
+      onOk(await api<PinOk>('POST', '/api/invite/pin', { token, pin: value }));
     } catch (err) {
       setPin('');
       if (err instanceof ApiFailure && err.code === 'pin_locked') {
@@ -123,6 +124,7 @@ function PinStep({
         setError(`Too many tries. Try again at ${clockTime(retryAt)}.`);
       } else {
         setError(messageOf(err));
+        focusError();
       }
     } finally {
       setPending(false);
@@ -136,6 +138,7 @@ function PinStep({
         {recipientName || 'the family'}
       </h1>
       <form
+        ref={ref}
         onSubmit={(e) => {
           e.preventDefault();
           void check(pin);
@@ -152,6 +155,7 @@ function PinStep({
           }}
           disabled={Boolean(lockedUntil)}
           describedBy={error ? 'pin-error' : undefined}
+          invalid={Boolean(error) && !lockedUntil}
           autoFocus
         />
         {error && (
@@ -192,12 +196,13 @@ function NameStep({
   const [failure, setFailure] = useState<string | null>(null);
   const [taken, setTaken] = useState<{ id: string; name: string } | null>(null);
   const [pending, setPending] = useState<string | null>(null);
+  const { ref, focusError } = useFocusFirstError();
 
   async function join(who: { memberId: string } | { newName: string }, label: string) {
     setPending(label);
     setFailure(null);
     try {
-      await api('POST', `/api/invite/${encodeURIComponent(token)}/join`, { joinTicket, ...who });
+      await api('POST', '/api/invite/join', { token, joinTicket, ...who });
       await onJoined();
     } catch (err) {
       setPending(null);
@@ -215,7 +220,7 @@ function NameStep({
     e.preventDefault();
     setTaken(null);
     const v = validateName(newName);
-    if (!v.ok) return setNameError(nameProblem(v.reason));
+    if (!v.ok) return (setNameError(nameProblem(v.reason)), focusError());
     setNameError(null);
     const existing = members.find(
       (m) => m.name.toLocaleLowerCase('en') === v.name.toLocaleLowerCase('en'),
@@ -245,7 +250,7 @@ function NameStep({
         ))}
       </ul>
 
-      <form onSubmit={addNew} noValidate className="mt-8">
+      <form ref={ref} onSubmit={addNew} noValidate className="mt-8">
         <h2 className="text-title font-bold">I&apos;m new</h2>
         <Field
           label="Your name"

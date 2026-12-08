@@ -63,7 +63,7 @@ exportData.get('/', async (c) => {
       }>(),
     db
       .prepare(
-        `SELECT x.kind, x.systolic, x.diastolic, x.pulse, x.volume_ml, x.taken_at, x.care_date,
+        `SELECT x.kind, x.systolic, x.diastolic, x.pulse, x.volume_ml, x.note, x.taken_at, x.care_date,
                 x.recorded_at, x.removed_at, m.name AS by_name, u.name AS removed_name
          FROM measurement x
          JOIN member m ON m.id = x.recorded_by
@@ -77,6 +77,7 @@ exportData.get('/', async (c) => {
         diastolic: number | null;
         pulse: number | null;
         volume_ml: number | null;
+        note: string | null;
         taken_at: string;
         care_date: string;
         recorded_at: string;
@@ -155,6 +156,7 @@ exportData.get('/', async (c) => {
       diastolic: m.diastolic,
       pulse: m.pulse,
       volumeMl: m.volume_ml,
+      note: m.note,
       takenAt: m.taken_at,
       careDate: m.care_date,
       by: m.by_name,

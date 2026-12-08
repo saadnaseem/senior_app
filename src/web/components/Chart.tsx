@@ -1,13 +1,29 @@
 // 009-trends: a small hand-built SVG chart kit (NFR-803). Ink marks only (D-019).
 import { useState, type ReactNode } from 'react';
-import { niceTicks } from '../../shared/trends';
+import { axisLabels, niceTicks } from '../../shared/trends';
 
 const W = 340;
 const H = 200;
-// Labels use the body size (≥ 18px, NFR-004); the viewBox renders about 1:1 on a phone.
-const PAD = { left: 64, right: 8, top: 12, bottom: 34 };
-const PLOT_W = W - PAD.left - PAD.right;
-const PLOT_H = H - PAD.top - PAD.bottom;
+const RIGHT = 8;
+const TOP = 12;
+
+/**
+ * Labels use the body size (≥ 18px, NFR-004), which grows with the phone's text size (001
+ * FR-050); the viewBox renders about 1:1 on a phone. FR-840: the left margin fits the longest
+ * axis label, so labels never run into the plot or off the edge.
+ */
+function layout(labels: string[]) {
+  const rootPx =
+    typeof document === 'undefined'
+      ? 16
+      : parseFloat(getComputedStyle(document.documentElement).getPropertyValue('font-size')) || 16;
+  const em = 1.125 * rootPx;
+  const chars = Math.max(1, ...labels.map((l) => l.length));
+  const left = Math.ceil(chars * 0.62 * em + 12);
+  const bottom = Math.ceil(em * 1.2 + 12);
+  return { left, bottom, plotW: W - left - RIGHT, plotH: H - TOP - bottom };
+}
+type Layout = ReturnType<typeof layout>;
 
 /** A column with a 4px rounded data end and a square baseline. */
 function barPath(x: number, y: number, w: number, h: number): string {
@@ -19,45 +35,47 @@ function Frame({
   label,
   ticks,
   y,
-  format,
+  labels,
   xLabels,
+  box,
   children,
 }: {
   label: string;
   ticks: number[];
   y: (v: number) => number;
-  format: (v: number) => string;
+  labels: string[];
   xLabels: [string, string];
+  box: Layout;
   children: ReactNode;
 }) {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 block w-full" role="img" aria-label={label}>
-      {ticks.map((t) => (
+      {ticks.map((t, i) => (
         <g key={t}>
           <line
-            x1={PAD.left}
-            x2={W - PAD.right}
+            x1={box.left}
+            x2={W - RIGHT}
             y1={y(t)}
             y2={y(t)}
             className="stroke-line"
             strokeWidth={1}
           />
           <text
-            x={PAD.left - 6}
+            x={box.left - 6}
             y={y(t)}
             dy="0.35em"
             textAnchor="end"
             className="fill-muted font-mono text-body tabular-nums"
           >
-            {format(t)}
+            {labels[i]}
           </text>
         </g>
       ))}
       {children}
-      <text x={PAD.left} y={H - 6} className="fill-muted text-body">
+      <text x={box.left} y={H - 6} className="fill-muted text-body">
         {xLabels[0]}
       </text>
-      <text x={W - PAD.right} y={H - 6} textAnchor="end" className="fill-muted text-body">
+      <text x={W - RIGHT} y={H - 6} textAnchor="end" className="fill-muted text-body">
         {xLabels[1]}
       </text>
     </svg>
@@ -97,20 +115,22 @@ export function BarChart({
   const top = max ?? Math.max(1, ...items.map((i) => i.value ?? 0));
   const ticks = niceTicks(0, top, 3);
   const yMax = ticks.at(-1)!;
-  const y = (v: number) => PAD.top + PLOT_H - (v / yMax) * PLOT_H;
-  const slot = PLOT_W / items.length;
+  const labels = ticks.map(format);
+  const box = layout(labels);
+  const y = (v: number) => TOP + box.plotH - (v / yMax) * box.plotH;
+  const slot = box.plotW / items.length;
   const gap = Math.min(2, slot * 0.3);
   const w = Math.min(24, slot - gap);
   return (
     <>
       <Readout text={sel === null ? null : items[sel]!.words} />
-      <Frame label={label} ticks={ticks} y={y} format={format} xLabels={xLabels}>
+      <Frame label={label} ticks={ticks} y={y} labels={labels} xLabels={xLabels} box={box}>
         {sel !== null && (
           <rect
-            x={PAD.left + sel * slot}
-            y={PAD.top}
+            x={box.left + sel * slot}
+            y={TOP}
             width={slot}
-            height={PLOT_H}
+            height={box.plotH}
             className="fill-line"
             opacity={0.5}
           />
@@ -118,16 +138,16 @@ export function BarChart({
         {items.map((it, i) => {
           const v = it.value;
           if (v === null || v <= 0) return null;
-          const x = PAD.left + i * slot + (slot - w) / 2;
+          const x = box.left + i * slot + (slot - w) / 2;
           return <path key={it.key} d={barPath(x, y(v), w, y(0) - y(v))} className="fill-ink" />;
         })}
         {items.map((it, i) => (
           <rect
             key={`hit-${it.key}`}
-            x={PAD.left + i * slot}
+            x={box.left + i * slot}
             y={0}
             width={slot}
-            height={H - PAD.bottom}
+            height={H - box.bottom}
             fill="transparent"
             onClick={() => setSel(i === sel ? null : i)}
             data-testid="chart-slot"
@@ -169,13 +189,15 @@ export function RangeChart({
   const hi = Math.max(...items.map((i) => i.hi)) + pad;
   const ticks = niceTicks(lo, hi, 4);
   const [t0, t1] = [ticks[0]!, ticks.at(-1)!];
-  const y = (v: number) => PAD.top + PLOT_H - ((v - t0) / (t1 - t0)) * PLOT_H;
-  const x = (at: number) => PAD.left + ((at - from) / (to - from)) * PLOT_W;
-  const hitW = Math.max(16, Math.min(32, PLOT_W / Math.max(1, items.length)));
+  const labels = axisLabels(ticks);
+  const box = layout(labels);
+  const y = (v: number) => TOP + box.plotH - ((v - t0) / (t1 - t0)) * box.plotH;
+  const x = (at: number) => box.left + ((at - from) / (to - from)) * box.plotW;
+  const hitW = Math.max(16, Math.min(32, box.plotW / Math.max(1, items.length)));
   return (
     <>
       <Readout text={sel === null ? null : items[sel]!.words} />
-      <Frame label={label} ticks={ticks} y={y} format={String} xLabels={xLabels}>
+      <Frame label={label} ticks={ticks} y={y} labels={labels} xLabels={xLabels} box={box}>
         {items.map((it, i) => {
           const cx = x(it.at);
           return (
@@ -208,7 +230,7 @@ export function RangeChart({
             x={x(it.at) - hitW / 2}
             y={0}
             width={hitW}
-            height={H - PAD.bottom}
+            height={H - box.bottom}
             fill="transparent"
             onClick={() => setSel(i === sel ? null : i)}
             data-testid="chart-slot"

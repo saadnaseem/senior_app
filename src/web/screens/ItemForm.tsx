@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { nameProblem, validateName } from '../../shared/names';
+import { duplicateName, nameProblem, validateName } from '../../shared/names';
 import {
   DEFAULT_NAME,
   DOSE_TEXT_MAX,
@@ -10,6 +10,7 @@ import {
   UNIT_MAX,
   USUAL_BY_MAX,
   dropsToday,
+  passedToday,
   todayChange,
   type ItemKind,
 } from '../../shared/schedule';
@@ -17,14 +18,17 @@ import { formatHHMM } from '../../shared/tz';
 import type { ScheduleItem, TodayBody } from '../../shared/types';
 import { ApiFailure, api, messageOf } from '../api';
 import { Button } from '../components/Button';
+import { Choice } from '../components/Choice';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { Heading, Screen } from '../components/Screen';
 import { Sheet } from '../components/Sheet';
-import { CheckIcon, PlusIcon } from '../components/icons';
+import { PlusIcon } from '../components/icons';
+import { useFocusFirstError } from '../focus';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 import { useSchedule } from './Schedule';
+import { serverNow } from '../clock';
 
 interface Draft {
   kind: ItemKind | null;
@@ -86,6 +90,7 @@ export function ItemForm({ id }: { id?: string }) {
   }, [warning]);
   const [pending, setPending] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const { ref: formRef, focusError } = useFocusFirstError();
   useTitle(id ? 'Edit item' : 'Add an item');
 
   // Fill the form once the item has loaded.
@@ -143,14 +148,16 @@ export function ItemForm({ id }: { id?: string }) {
     if ([...draft.usualBy.trim()].length > USUAL_BY_MAX)
       p.usualBy = `Up to ${USUAL_BY_MAX} characters.`;
     setProblems(p);
-    return Object.keys(p).length === 0;
+    const ok = Object.keys(p).length === 0;
+    if (!ok) focusError(); // 003 FR-250
+    return ok;
   }
 
   async function save(when: 'ask' | 'now' | 'tomorrow') {
     setError(null);
     if (!check()) return;
     if (item && when === 'ask') {
-      const change = todayChange(item.todayTimes, draft.times, Date.now(), zone);
+      const change = todayChange(item.todayTimes, draft.times, serverNow(), zone);
       if (change) {
         // FR-110: a dose already marked today makes "Start now" risky (it can add a dose).
         const today = await api<TodayBody>('GET', '/api/today').catch(() => null);
@@ -194,6 +201,8 @@ export function ItemForm({ id }: { id?: string }) {
   }
 
   const label = draft.name.trim() || 'this item';
+  // 002 FR-151: a warning, never a refusal.
+  const twin = duplicateName(draft.name, data?.items ?? [], item?.id);
 
   return (
     <Screen>
@@ -205,6 +214,7 @@ export function ItemForm({ id }: { id?: string }) {
 
       {(!id || item) && (
         <form
+          ref={formRef}
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -249,6 +259,9 @@ export function ItemForm({ id }: { id?: string }) {
             maxLength={80}
             error={problems.name}
           />
+          {twin && (
+            <Message>There is already an item called {twin}. You can still save it.</Message>
+          )}
 
           {draft.kind === 'custom' && !item && draft.name !== SUGAR.name && (
             <Button
@@ -301,6 +314,7 @@ export function ItemForm({ id }: { id?: string }) {
             error={problems.times}
             onChange={(times) => set({ times })}
           />
+          {!item && <StartsTomorrow times={draft.times} zone={zone} />}
 
           {draft.kind !== 'custom' && (
             <Field
@@ -354,6 +368,7 @@ export function ItemForm({ id }: { id?: string }) {
   );
 }
 
+/** 002 FR-150 (improvements IMP-059): real radio circles, chosen or not. */
 function KindChoice({
   value,
   error,
@@ -363,39 +378,15 @@ function KindChoice({
   error?: string;
   onChange: (k: ItemKind) => void;
 }) {
-  const errId = useId();
   return (
-    <fieldset className="mt-5" aria-describedby={error ? errId : undefined}>
-      <legend className="font-bold">What is it?</legend>
-      <div className="mt-2 grid gap-3">
-        {ITEM_KINDS.map((k) => (
-          <label
-            key={k}
-            className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 px-4 text-button font-bold ${
-              value === k ? 'border-ink bg-ink text-on-ink' : 'border-ink bg-surface'
-            } has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-link`}
-          >
-            <input
-              type="radio"
-              name="kind"
-              value={k}
-              checked={value === k}
-              onChange={() => onChange(k)}
-              className="sr-only"
-            />
-            <span aria-hidden="true" className="flex size-6 items-center justify-center">
-              {value === k && <CheckIcon />}
-            </span>
-            {KIND_LABEL[k]}
-          </label>
-        ))}
-      </div>
-      {error && (
-        <p id={errId} role="alert" className="mt-2 font-bold text-over-text">
-          {error}
-        </p>
-      )}
-    </fieldset>
+    <Choice
+      legend="What is it?"
+      name="kind"
+      options={ITEM_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+      value={value}
+      onChange={onChange}
+      error={error}
+    />
   );
 }
 
@@ -431,6 +422,8 @@ function Times({
             <input
               type="time"
               aria-label={`Time ${i + 1}`}
+              // 003 FR-250: the empty or repeated time takes focus.
+              aria-invalid={error && (!t || times.indexOf(t) !== i) ? true : undefined}
               value={t}
               onChange={(e) => onChange(times.map((x, j) => (j === i ? e.target.value : x)))}
               className="block min-h-14 flex-1 rounded-xl border-2 border-ink bg-surface px-4 font-mono text-button text-ink"
@@ -463,6 +456,20 @@ function Times({
   );
 }
 
+/** FR-130 (IMP-015): a new item's times that already passed today count from tomorrow (FR-109). */
+function StartsTomorrow({ times, zone }: { times: string[]; zone: string }) {
+  const { passed, ahead } = passedToday(times, Date.now(), zone);
+  if (!passed.length) return null;
+  const many = (n: number, one: string, more: string) => (n === 1 ? one : more);
+  return (
+    <Message>
+      {list(passed)} {many(passed.length, 'has', 'have')} already passed today, so{' '}
+      {many(passed.length, 'it starts', 'they start')} tomorrow.
+      {ahead.length > 0 && ` ${list(ahead)} ${many(ahead.length, 'is', 'are')} still today.`}
+    </Message>
+  );
+}
+
 function StopSheet({
   item,
   zone,
@@ -474,7 +481,7 @@ function StopSheet({
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dropped = dropsToday(item.todayTimes, [], Date.now(), zone); // today's times, not a pending "start tomorrow" edit
+  const dropped = dropsToday(item.todayTimes, [], serverNow(), zone); // today's times, not a pending "start tomorrow" edit
   return (
     <Sheet title={`Stop ${item.name}?`} onClose={onClose}>
       <p className="mt-2 text-muted">

@@ -101,16 +101,16 @@ components:
 ## Colors
 
 **Strategy:** Restrained. Ink on paper, plus three status colours that are never used for decoration, so a patch of colour always means something.
-**Light or dark:** Light by default (daytime, indoors). Dark follows the phone's setting, for the night-time insulin in a dim bedroom.
+**Light or dark:** Light by default (daytime, indoors). Dark follows the phone's setting, for the night-time insulin in a dim bedroom. Each phone can also pick Light or Dark outright (Family, This phone); Automatic, the default, follows the phone.
 Primary buttons are ink, not coloured. Status is always carried by colour plus an icon plus a word, never colour alone. The band uses solid status colours (white text on green and red, ink text on amber); rows and messages use the tints. Green is earned: it appears only when a dose was given and none was skipped. Nothing scheduled, nothing due yet, or a day with a skip gets the neutral band: surface with ink text, a 2px ink rule beneath, and a clock or info icon, never a check. In dark mode surfaces get lighter as they rise (paper, then surface) and tints are darkened versions of the same hues, not inversions.
 
 ## Typography
 
-Atkinson Hyperlegible Next was drawn by the Braille Institute for low-vision readers: open counters and unambiguous 1/l/I and 0/O. It is the only family, used at weight 400 for body, 700 for titles and labels and 800 for screen headings. Atkinson Hyperlegible Mono is used only for clock times in the timetable column, readings and PINs, where digits must align. Both are self-hosted from npm (`@fontsource-variable/*`) so the app makes no third-party requests. Scale: 18 body and secondary, 20 buttons, 22 row titles, 30 headings, 32 band headline. Secondary text is muted in colour, never smaller.
+Atkinson Hyperlegible Next was drawn by the Braille Institute for low-vision readers: open counters and unambiguous 1/l/I and 0/O. It is the only family, used at weight 400 for body, 700 for titles and labels and 800 for screen headings. Atkinson Hyperlegible Mono is used only for clock times in the timetable column, readings and PINs, where digits must align. Both are self-hosted from npm (`@fontsource-variable/*`) so the app makes no third-party requests. Scale: 18 body and secondary, 20 buttons, 22 row titles, 30 headings, 32 band headline. Secondary text is muted in colour, never smaller. Each phone has a text size (Family, This phone): Normal, Larger (112.5%) or Largest (125%) scales the root, so every size and control grows together; every screen must still fit a 390px phone at Largest without sideways scrolling.
 
 ## Layout
 
-One column, full width, 20px side padding, max content width 480px centred on larger screens. Lists are rows separated by hairlines, at least 72px tall, not cards. The bottom tab bar has three text tabs. One primary action per screen, full width, at the natural end of the content.
+One column, full width, 20px side padding, max content width 480px centred on larger screens, widening to 600px on screens 768px and wider (tablets, computers); phones are unchanged and it stays one column. Lists are rows separated by hairlines, at least 72px tall, not cards. The bottom tab bar has four text tabs: Today, History, Schedule, Family. One primary action per screen, full width, at the natural end of the content.
 
 ## Elevation & Depth
 
@@ -127,7 +127,8 @@ Flat. Depth is expressed with 2px ink borders and hairlines. The only raised lay
 - **PIN input:** six 64px boxes, mono digits, numeric keypad.
 - **Message:** tinted block with icon and sentence; error uses the overdue tint, info uses surface with a hairline border.
 - **Row:** time column in mono, title in 22px bold, status line beneath with chip then "who · when".
-- **Chip:** icon + word on a tint (Given/Done), solid red (Overdue), or outlined muted (Later).
+- **Chip:** icon + word, every state with its own icon so chips differ without colour: check Given/Done, bell Due now, warning circle Overdue/Not marked, clock Later, crossed-out circle Skipped. On a tint (Given, Due now), solid red (Overdue), or outlined muted (Later, Skipped).
+- **Choice:** one-of-several as full-width 56px rows with a 2px ink border, each with a visible 24px radio circle: empty when not chosen; chosen rows are ink with an on-ink filled circle.
 - **Sheet:** confirmation for destructive actions; the destructive button is solid red and names the thing ("Remove Ayesha"), with Cancel beneath.
 
 ## Do's and Don'ts
@@ -156,3 +157,8 @@ Flat. Depth is expressed with 2px ink borders and hairlines. The only raised lay
 | 2026-12-06 | Fonts self-hosted instead of Google Fonts | CON-003: no third-party requests |
 | 2026-12-07 | Neutral status band for empty, not-yet and skipped days | Owner's test report: a green check for "Nothing scheduled" or a skipped dose reads as "Dad is fine"; green now only means doses were given (IMP-004) |
 | 2026-12-07 | Dark-mode band green #2f8f5e → #267a50; empty PIN boxes outlined in muted, not line | Test-app audit: white band text on #2f8f5e was 4.0:1 (needs 4.5:1); #D5DAD4 box outlines were 1.3:1 against paper (needs 3:1 for a control boundary) |
+| 2026-12-07 | Bottom tab bar has four tabs (Today, History, Schedule, Family), not three | IMP-047: the doc said three; the app has had four since History landed |
+| 2026-12-07 | Per-phone text size (Normal, Larger 112.5%, Largest 125%) and a Light / Dark / Automatic choice | IMP-028: testers asked for larger text and a manual dark switch; both palettes already exist, Automatic stays the default |
+| 2026-12-07 | Chips get one icon per state (bell Due now, clock Later, crossed circle Skipped) | IMP-057: Later and Skipped were both grey outlined words; "colour plus an icon plus a word" now holds for every chip |
+| 2026-12-07 | Column widens to 600px from 768px; still one column, phones unchanged | IMP-029: a modest use of tablet width; two-column tables were left out because they break the single column |
+| 2026-12-07 | Choice rows show a real radio circle | IMP-059: unselected type options had no indicator |

@@ -3,10 +3,11 @@ import {
   dayCount,
   daysInRange,
   percent,
+  rangeFieldProblems,
   shortenedRange,
   type ReportBody,
 } from '../../shared/report';
-import { entryText } from '../../shared/measurements';
+import { entryText, formatMl } from '../../shared/measurements';
 import { bpStats, seriesLine } from '../../shared/trends';
 import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
 import { api, messageOf } from '../api';
@@ -16,16 +17,17 @@ import { Loading, Screen } from '../components/Screen';
 import { dateWithYear, shortDate } from '../format';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
+import { serverNow } from '../clock';
 
 const QUICK = [7, 30, 90] as const;
-const ml = (n: number) => `${n.toLocaleString('en')} mL`;
+const ml = formatMl;
 
 /** FR-901 – FR-909. */
 export function Report() {
   useTitle('Doctor report');
   const { me } = useSession();
   const zone = me.circle.timeZone;
-  const today = careDate(Date.now(), zone);
+  const today = careDate(serverNow(), zone);
   const start = me.circle.startDate;
   const clamp = (d: string) => (d < start ? start : d);
   // FR-910: keep what was asked for, so a range cut at the chart's start can say so.
@@ -35,8 +37,16 @@ export function Report() {
   const [picked, setPicked] = useState<number | null>(30);
   const [data, setData] = useState<ReportBody | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // FR-920: say which date is wrong, under it, and do not ask the server until it is fixed.
+  const problems = rangeFieldProblems(from, to, today);
+  const bad = Boolean(problems.from || problems.to);
 
   const load = useCallback(async () => {
+    if (bad) {
+      setData(null);
+      setError(null);
+      return;
+    }
     try {
       setData(await api<ReportBody>('GET', `/api/report?from=${from}&to=${to}`));
       setError(null);
@@ -44,7 +54,7 @@ export function Report() {
       setData(null);
       setError(messageOf(err));
     }
-  }, [from, to]);
+  }, [from, to, bad]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -88,6 +98,7 @@ export function Report() {
             value={from}
             min={start}
             max={to}
+            error={problems.from}
             onChange={(v) => {
               setWanted(v);
               setPicked(null);
@@ -98,6 +109,7 @@ export function Report() {
             value={to}
             min={from}
             max={today}
+            error={problems.to}
             onChange={(v) => {
               setTo(v);
               setPicked(null);
@@ -111,7 +123,7 @@ export function Report() {
           </Message>
         ) : null}
         {error && <Message tone="error">{error}</Message>}
-        <Loading show={!data} error={error} onRetry={() => void load()} />
+        <Loading show={!data && !bad} error={error} onRetry={() => void load()} />
         <Button className="mt-4" disabled={!data} onClick={() => window.print()}>
           Print or save as PDF
         </Button>
@@ -127,12 +139,14 @@ function DateField({
   value,
   min,
   max,
+  error,
   onChange,
 }: {
   label: string;
   value: string;
   min: string;
   max: string;
+  error?: string;
   onChange: (v: string) => void;
 }) {
   const id = `report-${label.toLowerCase()}`;
@@ -147,9 +161,17 @@ function DateField({
         value={value}
         min={min}
         max={max}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-err` : undefined}
         onChange={(e) => e.target.value && onChange(e.target.value)}
         className="mt-2 block min-h-14 w-full rounded-xl border-2 border-ink bg-surface px-3 font-mono text-ink"
       />
+      {/* FR-920 */}
+      {error && (
+        <p id={`${id}-err`} role="alert" className="mt-2 font-bold text-over-text">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -316,7 +338,10 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
               caption="Blood pressure readings"
               head={['When', 'Top/bottom', 'Pulse']}
               rows={data.bp.map((p) => [
-                at(p.takenAt),
+                <>
+                  {at(p.takenAt)}
+                  {p.note && <span className="block break-words text-muted">“{p.note}”</span>}
+                </>,
                 `${p.systolic}/${p.diastolic}`,
                 p.pulse ?? '–',
               ])}

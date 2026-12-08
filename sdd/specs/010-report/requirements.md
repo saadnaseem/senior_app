@@ -17,6 +17,7 @@ logged data). Needs 008.
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-901 | THE report SHALL cover a chosen range: quick choices of the last 7, 30 and 90 days (default 30) or any From / To dates, never before the chart started or after today, at most 366 days. | must |
+| FR-915 | THE report's default range and the schedule form's "today" SHALL use Dad's clock from the server (`/api/me` returns `now`), not the phone's clock, so a phone with a wrong clock or past Dad's midnight still gets a valid default. (IMP-040) | must |
 | FR-902 | THE report SHALL show Dad's name, the range with its number of days, the time zone, and when and by whom it was made. | must |
 | FR-903 | For each care item in the range, THE report SHALL show doses due, given, skipped and not marked, and the share given; plus a total row. | must |
 | FR-904 | THE report SHALL list every skipped dose with date, time, item, reason and who skipped it. | must |
@@ -27,6 +28,8 @@ logged data). Needs 008.
 | FR-909 | THE report SHALL NOT label values high, low, normal or abnormal. | must |
 | FR-910 | IF a quick choice or a From date reaches before the chart started THEN THE system SHALL say so next to the range, naming the start date and the number of days the report actually covers (improvements IMP-003). | must |
 | FR-911 | THE report SHALL fit a 390 px phone screen without scrolling sideways; long names and reasons wrap. | must |
+| FR-930 | (improvements IMP-026) The report SHALL take at most 10 ms of Worker computing for 90 days and 25 ms for 366 days on the local benchmark `scripts/bench/doses.bench.ts` (10 items x 5 versions x 3 times, America/New_York, warm isolate; run with `npx vitest run --config scripts/bench/vitest.config.ts`), using 002 FR-141; measured 280 ms and 899 ms before, 3.7 ms and 12.2 ms after. The free-plan check on the test app stays open. | should |
+| FR-920 | IF the From or To date is not a usable date THEN THE report screen SHALL say which one under that field, in words ("Pick a From date on or before the To date.", "The To date can't be after today.", "A report covers up to 366 days. Pick a later From date."), and SHALL NOT ask the server until both are fixed. (improvements IMP-020) | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

@@ -40,10 +40,15 @@ export const setupBody = z.object({
   pin,
 });
 
-export const pinBody = z.object({ pin: z.string().max(20) });
+// 001 FR-041: the invite token travels in the body, never in the request address.
+const inviteToken = z.string().max(100);
+export const inviteLookupBody = z.object({ token: inviteToken });
+
+export const pinBody = z.object({ token: inviteToken, pin: z.string().max(20) });
 
 export const joinBody = z
   .object({
+    token: inviteToken,
     joinTicket: z.string().min(1).max(300),
     memberId: z.string().min(1).max(64).optional(),
     newName: z.string().max(200).optional(),
@@ -107,10 +112,11 @@ export const measurementBody = z.discriminatedUnion('kind', [
     systolic: int,
     diastolic: int,
     pulse: int.nullable().optional(),
+    note: optional(NOTE_MAX), // 004 FR-320
     takenAt,
     dose: z.object({ itemId: z.string().min(1).max(64), at: z.string().min(1).max(40) }).optional(),
   }),
-  z.object({ kind: z.literal('urine'), volumeMl: int, takenAt }),
+  z.object({ kind: z.literal('urine'), volumeMl: int, note: optional(NOTE_MAX), takenAt }),
   z.object({
     kind: z.literal('custom'),
     itemId: z.string().min(1).max(64),
@@ -138,3 +144,6 @@ export const pushSubBody = z.object({
   endpoint: z.string().url().max(1000).startsWith('https://'),
   keys: z.object({ p256dh: z.string().min(80).max(120), auth: z.string().min(16).max(40) }),
 });
+
+/** 007 FR-609: sign-out may name this phone's push endpoint so the server drops it. */
+export const logoutBody = z.object({ endpoint: z.string().max(1000).optional() });

@@ -59,6 +59,17 @@ As an admin I want to remove someone and change the PIN or link so that a depart
 | FR-026 | THE system SHALL count each PIN try before checking it, atomically, against the phone (FR-010), its network (20 wrong in 15 minutes; IPv6 counted per /64) and the whole circle (30 wrong in 15 minutes), and SHALL refuse further tries while any of them is locked. A correct PIN resets the phone's count. *(Added 2026-12-07 from code review: parallel or cookieless guesses could get past FR-010.)* | must |
 | FR-027 | WHEN a PIN is tried, THE join screen SHALL clear any earlier message and show the server's answer ("That PIN isn't right. 4 tries left."), whatever was shown before; typing clears the message too. (improvements IMP-050) | must |
 | FR-028 | "Sign out on this phone" SHALL be a full-size button and SHALL ask first in a sheet ("Sign out on this phone?", what it means, a red "Sign out" and Cancel); nothing happens until they confirm. (improvements IMP-056) | must |
+| FR-050 | THE Family screen SHALL have a "This phone" section with a text-size choice (Normal, Larger, Largest). The choice SHALL be kept on this phone only (not sent to the server), applied before the first screen draws, and SHALL scale every text size and the controls with it (Larger 112.5%, Largest 125% of Normal) without sideways scrolling at 390 px (improvements IMP-028). | should |
+| FR-051 | THE "This phone" section SHALL also offer Light, Dark or Automatic (default), kept on this phone only. Automatic follows the phone's setting (as before); Light and Dark use DESIGN.md's palettes whatever the phone says (improvements IMP-028). | should |
+| FR-052 | THE Family screen SHALL link to a Help screen (`/help`) that says in plain words what Given, Skip, Undo, Change time and Snooze do, how alerts reach phones, and who sees what; it SHALL work for every member and end with a button back to Today (improvements IMP-030). | should |
+| FR-053 | WHEN a signed-in member opens an address the app does not know (a mistyped or old link), THE system SHALL show "Page not found" with a "Go to Today" button, not quietly show Today (improvements IMP-055). | should |
+| FR-054 | ON screens 768 px and wider (tablets, computers), THE single column SHALL widen from 480 px to at most 600 px, centred, and the bottom sheets with it; phones keep the 480 px column unchanged. There is still one column (DESIGN.md Layout; improvements IMP-029). | could |
+| FR-040 | Taking admin rights from a member, or removing an admin, SHALL be one conditional database write that only succeeds while another active admin remains. IF two admins demote or remove each other at the same moment THEN exactly one SHALL succeed and the other SHALL be refused with `last_admin` (FR-020). (improvements IMP-038) | must |
+| FR-041 | THE invite token SHALL NOT appear in any API request address: the join screen SHALL send it in the JSON body of `POST /api/invite/lookup`, `/api/invite/pin` and `/api/invite/join`. The `/api/invite/:token…` paths are removed in the same deploy (client and server ship together; the service worker caches nothing). The page address `/join/<token>` stays: it is served by static assets without running the Worker (`run_worker_first` is `/api/*` only), and every page and API response sends `Referrer-Policy: no-referrer`, so the token is not passed on in a Referer header. (improvements IMP-039) | must |
+| FR-035 | WHEN a phone is not signed in, THE screen SHALL give the next steps in plain words: ask someone in the family for the invite link (from Family → Invite someone), open it on this phone and enter the family PIN; and SHALL offer a field to paste an invite link and a button that opens it in the app. A pasted text that holds no `/join/<token>` SHALL get a message under the field, and nothing is opened. (improvements IMP-018) | must |
+| FR-036 | THE Family screen SHALL explain the two roles in plain words: everyone can see the chart, mark doses and add readings; admins can also make or remove admins, remove people, change the PIN and make a new invite link. It SHALL say which role the viewer has. (improvements IMP-017) | must |
+| FR-037 | WHEN a member taps "Leave the circle" on the Family screen and confirms in a sheet, THE system SHALL remove them (as FR-016: name kept on what they logged, every one of their phones signed out) and show the signed-out screen. IF they are the last admin THEN THE system SHALL refuse with `last_admin` and leave them in; the check and the change are one statement. (improvements IMP-017) | must |
+| FR-038 | WHILE the viewer is an admin, each other person's row on the Family screen SHALL show a visible "Remove" button (naming the person to screen readers) next to "Manage"; it opens the remove confirmation (FR-016) directly. (improvements IMP-017) | must |
 
 ## 5. Non-functional requirements
 
@@ -83,9 +94,9 @@ As an admin I want to remove someone and change the PIN or link so that a depart
 ```
 GET  /api/setup/status          -> {setupNeeded}   (added during build, for FR-001)
 POST /api/setup                 {setupCode, recipientName, timeZone, adminName, pin}
-GET  /api/invite/:token         -> {recipientName}
-POST /api/invite/:token/pin     {pin} -> {members:[{id,name}], joinTicket}   (ticket valid 10 min)
-POST /api/invite/:token/join    {joinTicket, memberId | newName} -> session cookie
+POST /api/invite/lookup         {token} -> {recipientName}                                   (FR-041)
+POST /api/invite/pin            {token, pin} -> {members:[{id,name}], joinTicket}   (ticket valid 10 min)
+POST /api/invite/join           {token, joinTicket, memberId | newName} -> session cookie
 GET  /api/me                    -> {member, circle:{recipientName,timeZone}}
 GET  /api/members               -> [{id,name,isAdmin,lastSeenAt}]
 PATCH /api/members/:id          {name?} (self) | {isAdmin?} (admin)

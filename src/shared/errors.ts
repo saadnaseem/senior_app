@@ -16,7 +16,7 @@ export const ERRORS = {
   setup_code_wrong: [401, "That setup code isn't right."],
   schedule_conflict: [409, "Someone just changed this — here's the latest."],
   item_not_found: [404, 'That item has been stopped.'],
-  schedule_full: [409, "Dad's schedule has 30 items, which is the most it can hold."],
+  schedule_full: [409, 'The schedule has 30 items, which is the most it can hold.'], // 002 FR-131: the route names the recipient
   dose_taken: [409, 'Someone already recorded this dose.'],
   dose_unknown: [404, 'That dose is not on the schedule.'],
   record_gone: [409, 'That was already undone.'],

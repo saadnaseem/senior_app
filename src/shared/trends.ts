@@ -1,6 +1,6 @@
 // 009-trends: the numbers behind the charts. Numbers only, no judgement (FR-808).
 import type { DaySummary } from './history';
-import { entryText } from './measurements';
+import { entryText, formatNumber } from './measurements';
 
 export const RANGES = [7, 30, 90] as const;
 export type Range = (typeof RANGES)[number];
@@ -10,6 +10,8 @@ export interface BpPoint {
   systolic: number;
   diastolic: number;
   pulse: number | null;
+  /** 004 FR-320: shown in the doctor report. */
+  note?: string | null;
 }
 
 /** 012 FR-1108: the entries of one "Other" item in a range, oldest first. */
@@ -102,6 +104,27 @@ export const dayShare = (d: DaySummary): number | null => {
 };
 
 /** Clean axis ticks covering [lo, hi]: steps of 1, 2, 2.5 or 5 × 10^n, about `count` of them. */
+/**
+ * 009 FR-840 (improvements IMP-053): an axis label in the FR-332 format, shortened from 10,000
+ * up ("10k", "1.5M") so it fits beside the chart.
+ */
+export function axisLabel(v: number, digits = 1): string {
+  const a = Math.abs(v);
+  if (a < 10_000) return formatNumber(v);
+  const [unit, suffix] = a >= 999_950 ? [1_000_000, 'M'] : [1_000, 'k'];
+  const f = 10 ** digits;
+  return `${formatNumber(Math.round((v / unit) * f) / f)}${suffix}`;
+}
+
+/** FR-840: labels for a whole axis, with as few decimals as keep every tick distinct. */
+export function axisLabels(ticks: number[]): string[] {
+  for (const digits of [1, 2, 3]) {
+    const labels = ticks.map((t) => axisLabel(t, digits));
+    if (new Set(labels).size === labels.length) return labels;
+  }
+  return ticks.map(formatNumber);
+}
+
 export function niceTicks(lo: number, hi: number, count = 4): number[] {
   if (hi <= lo) hi = lo + 1;
   const raw = (hi - lo) / count;

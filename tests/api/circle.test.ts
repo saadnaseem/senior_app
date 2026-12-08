@@ -28,7 +28,8 @@ describe('CK-10 PIN change and new link', () => {
     const p = await enterPin(late, token, PIN);
     expect(p.status).toBe(200);
     expect((await owner.req('POST', '/api/circle/pin', { newPin: '135790' })).status).toBe(200);
-    const j = await late.req('POST', `/api/invite/${token}/join`, {
+    const j = await late.req('POST', '/api/invite/join', {
+      token: token,
       joinTicket: p.body.joinTicket,
       newName: 'Late',
     });
@@ -48,8 +49,12 @@ describe('CK-10 PIN change and new link', () => {
     const r = await owner.req('POST', '/api/circle/invite/rotate', {});
     const fresh = String(r.body.inviteUrl).split('/join/')[1]!;
     expect(fresh).not.toBe(token);
-    expect((await new Phone().req('GET', `/api/invite/${token}`)).status).toBe(404);
-    expect((await new Phone().req('GET', `/api/invite/${fresh}`)).status).toBe(200);
+    expect((await new Phone().req('POST', '/api/invite/lookup', { token: token })).status).toBe(
+      404,
+    );
+    expect((await new Phone().req('POST', '/api/invite/lookup', { token: fresh })).status).toBe(
+      200,
+    );
     expect((await sara.req('GET', '/api/me')).status).toBe(200);
   });
 
@@ -59,7 +64,8 @@ describe('CK-10 PIN change and new link', () => {
     const t = await enterPin(p, token);
     const r = await owner.req('POST', '/api/circle/invite/rotate', {});
     const fresh = String(r.body.inviteUrl).split('/join/')[1]!;
-    const join = await p.req('POST', `/api/invite/${fresh}/join`, {
+    const join = await p.req('POST', '/api/invite/join', {
+      token: fresh,
       joinTicket: t.body.joinTicket,
       newName: 'Sneaky',
     });

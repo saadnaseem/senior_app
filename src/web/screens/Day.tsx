@@ -10,8 +10,9 @@ import { logText, longDate, shortDate } from '../format';
 import { useLive } from '../live';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
-import { BpSheet, Readings, UrineSheet, ValueSheet } from './Readings';
+import { BpSheet, ReadingLines, Readings, TIME_COL, UrineSheet, ValueSheet } from './Readings';
 import { Chip, SkipSheet, TimeSheet } from './Today';
+import { syncClock } from '../clock';
 
 type Sheet =
   | { kind: 'skip'; dose: Dose }
@@ -48,6 +49,7 @@ export function Day({ date }: { date: string }) {
     try {
       const body = await api<DayBody>('GET', `/api/history/${date}`);
       setOffset(Date.parse(body.now) - Date.now());
+      syncClock(body.now);
       setData(body);
       setLoadError(null);
     } catch (err) {
@@ -302,7 +304,9 @@ function PastDoseRow({
   const open = !r && Date.parse(dose.at) <= now;
   return (
     <div className="flex gap-4">
-      <p className="w-[6.5rem] shrink-0 pt-0.5 font-mono text-title font-bold tabular-nums">
+      <p
+        className={`${TIME_COL} pt-0.5 font-mono text-title font-bold whitespace-nowrap tabular-nums`}
+      >
         {formatHHMM(dose.hhmm)}
       </p>
       <div className="min-w-0 flex-1">
@@ -319,7 +323,9 @@ function PastDoseRow({
         </p>
         {r?.reason && <p className="mt-1 break-words text-muted">“{r.reason}”</p>}
         {r?.reading && (
-          <p className="mt-1 font-mono text-title font-bold tabular-nums">{r.reading}</p>
+          <div className="mt-1">
+            <ReadingLines text={r.reading} />
+          </div>
         )}
         {editable && r && (
           <div className="mt-2 flex flex-wrap gap-3">

@@ -11,7 +11,10 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { title: 'seniorApp', body: event.data ? event.data.text() : '' };
   }
-  const actions = data.dose
+  // 005 FR-412: a combined alert carries every dose in it; Snooze and End act on all of them.
+  const doses =
+    Array.isArray(data.doses) && data.doses.length ? data.doses : data.dose ? [data.dose] : [];
+  const actions = doses.length
     ? [
         { action: 'snooze', title: 'Snooze 10 min' },
         { action: 'end', title: 'End alarm' },
@@ -25,7 +28,7 @@ self.addEventListener('push', (event) => {
       requireInteraction: Boolean(data.urgent),
       icon: '/icon-192.png',
       badge: '/icon-192.png',
-      data: { url: data.url || '/', dose: data.dose || null },
+      data: { url: data.url || '/', doses },
       actions,
     }),
   );
@@ -53,16 +56,42 @@ async function openApp(url) {
 }
 
 self.addEventListener('notificationclick', (event) => {
-  const { url, dose } = event.notification.data || {};
+  const { url, doses, dose } = event.notification.data || {};
+  const list = Array.isArray(doses) ? doses : dose ? [dose] : [];
   event.notification.close();
   event.waitUntil(
     (async () => {
-      if (dose && (event.action === 'snooze' || event.action === 'end')) {
-        const ok = await post(`/api/alerts/${event.action}`, dose).catch(() => false);
-        if (ok) return;
+      if (list.length && (event.action === 'snooze' || event.action === 'end')) {
+        const results = await Promise.all(
+          list.map((d) => post(`/api/alerts/${event.action}`, d).catch(() => false)),
+        );
+        if (results.every(Boolean)) return;
         // Signed out or offline: open the app so the person can act there.
       }
       await openApp(url || '/');
+    })(),
+  );
+});
+
+// 007 FR-611: the browser replaced this phone's subscription; register the new one, drop the old.
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    (async () => {
+      const old = event.oldSubscription || null;
+      let sub = event.newSubscription || null;
+      if (!sub && old) {
+        sub = await self.registration.pushManager.subscribe(old.options).catch(() => null);
+      }
+      if (sub) {
+        const json = sub.toJSON();
+        await post('/api/alerts/push/subscribe', {
+          endpoint: json.endpoint,
+          keys: json.keys,
+        }).catch(() => false);
+      }
+      if (old && (!sub || sub.endpoint !== old.endpoint)) {
+        await post('/api/alerts/push/unsubscribe', { endpoint: old.endpoint }).catch(() => false);
+      }
     })(),
   );
 });

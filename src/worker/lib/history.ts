@@ -7,11 +7,14 @@ import {
   type DaySummary,
   type LogEntry,
 } from '../../shared/history';
-import { entryText, reading } from '../../shared/measurements';
+import { entryText, formatMl, reading } from '../../shared/measurements';
 import { dosesOn, versionAt } from '../../shared/schedule';
 import { addDays, careDate, utcToLocal } from '../../shared/tz';
 import { AppError } from './http';
 import { loadItems } from './today';
+
+/** A note after a value in a log line: ' (“…”)'. */
+export const noted = (note: string | null | undefined) => (note ? ` (“${note}”)` : '');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -123,7 +126,7 @@ export async function dayLog(
     db
       .prepare(
         `SELECT x.id, x.replaces, x.replace_kind, x.kind, x.systolic, x.diastolic, x.pulse,
-                x.volume_ml, x.taken_at, x.recorded_at,
+                x.volume_ml, x.note, x.taken_at, x.recorded_at,
                 x.removed_at, a.name AS by_name, u.name AS removed_name
          FROM measurement x JOIN member a ON a.id = x.recorded_by
          LEFT JOIN member u ON u.id = x.removed_by
@@ -139,6 +142,7 @@ export async function dayLog(
         diastolic: number | null;
         pulse: number | null;
         volume_ml: number | null;
+        note: string | null;
         taken_at: string;
         recorded_at: string;
         removed_at: string | null;
@@ -238,7 +242,8 @@ export async function dayLog(
     ...ms.results.map((m) => ({
       ...m,
       kind: m.kind,
-      value: m.kind === 'urine' ? `${m.volume_ml} mL` : reading(m),
+      // 004 FR-320: a note shows as it does on an Other entry.
+      value: `${m.kind === 'urine' ? formatMl(m.volume_ml ?? 0) : reading(m)}${noted(m.note)}`,
     })),
     ...entries.results.map((e) => {
       const versions = items.find((i) => i.id === e.item_id)?.versions ?? [];
@@ -247,7 +252,7 @@ export async function dayLog(
       return {
         ...e,
         kind: 'custom' as const,
-        value: `${name}: ${entryText(e.value, e.unit)}${e.note ? ` (“${e.note}”)` : ''}`,
+        value: `${name}: ${entryText(e.value, e.unit)}${noted(e.note)}`,
       };
     }),
   ];

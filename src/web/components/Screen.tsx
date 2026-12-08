@@ -5,7 +5,10 @@ import { Button } from './Button';
 
 export function Screen({ children, tabs }: { children: ReactNode; tabs?: Tab }) {
   return (
-    <div data-screen className="mx-auto flex min-h-dvh max-w-[480px] flex-col bg-paper">
+    <div
+      data-screen
+      className="mx-auto flex min-h-dvh max-w-[480px] flex-col md:max-w-[600px] bg-paper"
+    >
       <OfflineBanner />
       <main className="flex-1 px-5 pt-6 pb-8">{children}</main>
       {tabs && <Tabs current={tabs} />}

@@ -76,8 +76,13 @@ const named = (ds: Dose[]) => {
     : `${parts.slice(0, 2).join(', ')} and ${parts.length - 2} more`;
 };
 
-/** FR-207: one sentence that says whether Dad is OK. */
-export function band(doses: Dose[]): Band {
+/**
+ * FR-207: one sentence that says whether the person cared for is OK. FR-230: `yesterday`'s doses
+ * (FR-217) count only while still open; "Next" is the earliest dose to come, in any input order.
+ */
+export function band(today: Dose[], yesterday: Dose[] = []): Band {
+  const open = yesterday.filter((d) => d.state === 'due' || d.state === 'overdue');
+  const doses = [...open, ...today];
   const overdue = doses.filter((d) => d.state === 'overdue');
   if (overdue.length) {
     return {
@@ -97,11 +102,11 @@ export function band(doses: Dose[]): Band {
       detail: null,
     };
   }
-  const next = doses.find((d) => d.state === 'later');
+  const next = today.filter((d) => d.state === 'later').sort(compareDoses)[0];
   const detail = next ? `Next: ${next.name} at ${formatHHMM(next.hhmm)}` : null;
-  if (!doses.length) return { tone: 'neutral', headline: 'Nothing scheduled today', detail: null };
-  const given = doses.filter((d) => d.state === 'given').length;
-  const skipped = doses.filter((d) => d.state === 'skipped').length;
+  if (!today.length) return { tone: 'neutral', headline: 'Nothing scheduled today', detail: null };
+  const given = today.filter((d) => d.state === 'given').length;
+  const skipped = today.filter((d) => d.state === 'skipped').length;
   // IMP-004: green means "given", so an empty, not-yet or skipped day is never green.
   if (skipped) {
     return {
@@ -117,6 +122,16 @@ export function band(doses: Dose[]): Band {
     detail,
   };
 }
+
+/** FR-231 (IMP-051): the quick skip reasons, with the circle's recipient name. */
+export const quickReasons = (name: string) => [
+  `${name} refused`,
+  'Doctor said to hold it',
+  'Not needed today',
+];
+
+/** FR-231: the band's screen-reader label. */
+export const bandLabel = (name: string) => `How ${name} is doing today`;
 
 /** 003 FR-218: how early or late counts as "check first". */
 export const EARLY_CONFIRM_MIN = 15;

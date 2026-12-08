@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { bpProblem, reading, urineProblem } from '../../src/shared/measurements';
+import {
+  bpProblem,
+  entryText,
+  formatMl,
+  formatNumber,
+  reading,
+  urineProblem,
+} from '../../src/shared/measurements';
 
 describe('CK-41 measurement limits', () => {
   it('FR-301/FR-308: BP ranges, top above bottom, pulse optional', () => {
@@ -26,5 +33,21 @@ describe('CK-41 measurement limits', () => {
   it('reading text', () => {
     expect(reading({ systolic: 132, diastolic: 84, pulse: 72 })).toBe('132/84 · pulse 72');
     expect(reading({ systolic: 132, diastolic: 84, pulse: null })).toBe('132/84');
+  });
+});
+
+describe('CK-180 FR-332: one number format', () => {
+  it('FR-332: thousands comma, up to 3 decimals, never -0', () => {
+    expect(formatNumber(4250)).toBe('4,250');
+    expect(formatNumber(999999.999)).toBe('999,999.999');
+    expect(formatNumber(1200.5)).toBe('1,200.5');
+    expect(formatNumber(0.12345)).toBe('0.123');
+    expect(formatNumber(-0.0001)).toBe('0');
+    expect(formatNumber(-12000)).toBe('-12,000');
+  });
+  it('FR-332: mL totals and Other values use it', () => {
+    expect(formatMl(4250)).toBe('4,250 mL');
+    expect(formatMl(200)).toBe('200 mL');
+    expect(entryText(1200, 'kg')).toBe('1,200 kg');
   });
 });

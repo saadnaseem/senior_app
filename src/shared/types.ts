@@ -16,6 +16,8 @@ export interface Me {
   member: { id: string; name: string; isAdmin: boolean };
   /** startDate: the care date the chart started (010 report range). */
   circle: { recipientName: string; timeZone: string; startDate: string };
+  /** Server time when this was sent (010 FR-915: screens use Dad's clock, not the phone's). */
+  now: string;
 }
 
 export interface PinOk {
@@ -73,4 +75,6 @@ export interface TodayBody {
 export interface AlertSettings {
   telegram: { botReady: boolean; chatTitle: string | null; lastError: string | null };
   push: { publicKey: string | null; myDevices: number };
+  /** 007 FR-612: who would get an alert right now. */
+  coverage: { phones: number; people: number; telegram: boolean };
 }
