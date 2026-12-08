@@ -12,7 +12,7 @@ import {
 } from '../../shared/schedule';
 import { editItemBody, newItemBody, stopItemBody } from '../../shared/schemas';
 import type { Schedule, ScheduleChange, ScheduleItem } from '../../shared/types';
-import { addDays, careDate, localToUtc } from '../../shared/tz';
+import { addDays, careDate, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
 import { now, nowIso } from '../lib/clock';
 import { KIND_SQL, loadItems } from '../lib/today';
 import { isUniqueViolation } from '../lib/db';
@@ -247,6 +247,7 @@ schedule.put('/:id', async (c) => {
   if (body.version !== item.version) throw new AppError('schedule_conflict', { item });
   const s = state(body, item.kind);
   if (diffVersions(item, s).length === 0) return c.json(item);
+  if (!body.startsTomorrow) await refuseIfMarkedDoseDropped(c.env.DB, circle, item.id, s.times);
   try {
     await insertVersion(
       c.env.DB,
@@ -275,6 +276,38 @@ schedule.put('/:id', async (c) => {
   }
   return c.json(await current(c.env.DB, circle.id, item.id));
 });
+
+/**
+ * FR-117: a "Start now" edit may not take away a dose of this item that is already marked
+ * (given or skipped early) and still ahead of now, or its new time would start alerting for a
+ * dose that was already given.
+ */
+async function refuseIfMarkedDoseDropped(
+  db: D1Database,
+  circle: { id: string; time_zone: string },
+  itemId: string,
+  newTimes: string[],
+) {
+  const t = now().getTime();
+  const { results } = await db
+    .prepare(
+      `SELECT scheduled_at FROM dose_record
+       WHERE circle_id = ? AND item_id = ? AND care_date = ? AND scheduled_at > ?
+         AND undone_at IS NULL ORDER BY scheduled_at`,
+    )
+    .bind(circle.id, itemId, careDate(t, circle.time_zone), new Date(t).toISOString())
+    .all<{ scheduled_at: string }>();
+  for (const r of results) {
+    const hhmm = utcToLocal(r.scheduled_at, circle.time_zone).hhmm;
+    if (!newTimes.includes(hhmm)) {
+      throw new AppError(
+        'dose_marked_today',
+        {},
+        `Today's ${formatHHMM(hhmm)} dose is already marked. Choose Start tomorrow, or undo it first.`,
+      );
+    }
+  }
+}
 
 // FR-106, FR-107
 schedule.delete('/:id', async (c) => {

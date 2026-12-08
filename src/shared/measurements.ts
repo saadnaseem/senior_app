@@ -40,7 +40,10 @@ export function valueProblem(value: number | null, unit: string | null): string 
   return null;
 }
 
-export const formatValue = (v: number) => v.toLocaleString('en', { maximumFractionDigits: 3 });
+export const formatValue = (v: number) => {
+  const r = Math.round(v * 1000) / 1000;
+  return (r === 0 ? 0 : r).toLocaleString('en', { maximumFractionDigits: 3 }); // never "-0"
+};
 
 /** "120 mg/dL", or "Done" for an item with no unit (FR-1104). FR-1111: never judged. */
 export const entryText = (value: number | null | undefined, unit: string | null | undefined) =>

@@ -1,4 +1,5 @@
 import type { ErrorCode } from '../shared/errors';
+import { formatHHMM } from '../shared/tz';
 
 export class ApiFailure extends Error {
   constructor(
@@ -53,4 +54,12 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
 
 export function messageOf(err: unknown): string {
   return err instanceof ApiFailure ? err.message : 'Something went wrong. Please try again.';
+}
+
+/** FR-206: a refused dose says plainly that this tap did not count, and who already did it. */
+export function failedMessage(dose: { name: string; hhmm: string }, err: unknown): string {
+  const what = `${dose.name} ${formatHHMM(dose.hhmm)}`;
+  if (err instanceof ApiFailure && err.code === 'dose_taken')
+    return `Not saved: ${err.message} Check with them before giving ${what} again.`;
+  return `${what}: ${messageOf(err)}`;
 }

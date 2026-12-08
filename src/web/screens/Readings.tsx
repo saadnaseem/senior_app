@@ -390,16 +390,49 @@ export function Readings({
   onChanged: () => Promise<void>;
   onError: (m: string) => void;
 }) {
+  // FR-311: Remove asks first, naming the entry.
+  const [confirm, setConfirm] = useState<{ m: Measurement; what: string } | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const ask = (text: (m: Measurement) => string) => (m: Measurement) =>
+    setConfirm({ m, what: text(m) });
   async function remove(m: Measurement) {
+    setRemoving(true);
     try {
       await api('DELETE', `/api/measurements/${m.id}`);
     } catch (e) {
       onError(messageOf(e));
+    } finally {
+      setRemoving(false);
+      setConfirm(null);
     }
     await onChanged();
   }
+  const urineText = (m: Measurement) => `${m.volumeMl} mL`;
+  const customText = (m: Measurement) => entryText(m.value, m.unit);
   return (
     <>
+      {confirm && (
+        <Sheet
+          title={`Remove ${confirm.what} at ${formatHHMM(utcToLocal(confirm.m.takenAt, zone).hhmm)}?`}
+          onClose={() => setConfirm(null)}
+        >
+          <p className="mt-2">
+            It comes off the chart and out of the totals. History keeps it, with your name as the
+            person who removed it.
+          </p>
+          <Button
+            variant="danger-solid"
+            className="mt-6"
+            onClick={() => void remove(confirm.m)}
+            pendingLabel={removing && 'Removing…'}
+          >
+            Remove {confirm.what}
+          </Button>
+          <Button variant="ghost" className="mt-3" onClick={() => setConfirm(null)}>
+            Cancel
+          </Button>
+        </Sheet>
+      )}
       <section className="mt-8" aria-labelledby="urine-h">
         <h2 id="urine-h" className="text-title font-bold">
           Urine {day}
@@ -417,9 +450,9 @@ export function Readings({
             entries={urine}
             zone={zone}
             label="Urine entries"
-            text={(m) => `${m.volumeMl} mL`}
+            text={urineText}
             editable={editable}
-            onRemove={(m) => void remove(m)}
+            onRemove={ask(urineText)}
           />
         )}
         {editable && (
@@ -443,7 +476,7 @@ export function Readings({
             label="Blood pressure readings"
             text={reading}
             editable={editable}
-            onRemove={(m) => void remove(m)}
+            onRemove={ask(reading)}
           />
         )}
         {editable && (
@@ -466,9 +499,9 @@ export function Readings({
               entries={l.entries}
               zone={zone}
               label={`${l.name} entries`}
-              text={(m) => entryText(m.value, m.unit)}
+              text={customText}
               editable={editable}
-              onRemove={(m) => void remove(m)}
+              onRemove={ask(customText)}
             />
           )}
           {editable && onAddCustom && (

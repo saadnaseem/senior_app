@@ -21,14 +21,15 @@ JTBD 1–2; principle "I can see in one second if Dad is OK"; D-005, D-014, D-01
 | FR-203 | WHEN a member taps "Given" on an open dose, THE system SHALL record it as given by that member at that moment and show "Given · {name} · {time}". | must |
 | FR-204 | WHEN a member taps "Skip", THE system SHALL ask for an optional reason (≤ 80 chars) and record the dose as skipped with who, when and why. | must |
 | FR-205 | WHEN a member taps "Undo" on a given or skipped dose recorded today, THE system SHALL reopen the dose, keeping the undone record for history. (008 FR-706 widens this to the 30-day window.) | must |
-| FR-206 | IF a dose was already recorded by someone else THEN THE system SHALL refuse a second record and show who recorded it. | must |
-| FR-207 | THE system SHALL show a full-width status band: red naming the overdue dose(s); else amber naming the due dose(s); else green "All done so far today" with the next dose. | must |
+| FR-206 | IF a dose was already recorded by someone else THEN THE system SHALL refuse a second record and show who recorded it and when, in a message that says the tap was not saved and stays on screen after the list refreshes (improvements IMP-061). | must |
+| FR-207 | THE system SHALL show a full-width status band: red naming the overdue dose(s); else amber naming the due dose(s); else green with a check ("All done so far today" with the next dose, or "All done for today") only when at least one dose was given and none was skipped; otherwise a neutral band with no check: "Nothing scheduled today", "Nothing due yet" with the next dose, or "Done so far · N skipped" / "Done for today · N skipped" (improvements IMP-004). | must |
 | FR-208 | WHEN any member records or undoes a dose, every open Today screen SHALL show the change within 3 seconds without a reload. | must |
-| FR-209 | IF the live connection drops THEN THE system SHALL refetch every 30 seconds until it reconnects, and refetch on reconnect and when the app returns to the foreground. | must |
+| FR-209 | IF the live connection drops THEN THE system SHALL refetch every 30 seconds until it reconnects, and refetch on reconnect, when the app returns to the foreground and when the phone comes back online. | must |
 | FR-210 | WHILE the viewer's zone differs from Dad's, THE system SHALL show the viewer's time next to each dose time. | should |
 | FR-211 | WHEN a member taps "Given", THE system SHALL let them adjust the time it was given (default now, not in the future, not before the care day). | should |
 | FR-212 | THE system SHALL refuse records for doses that are not on that day's schedule. | must |
 | FR-213 | WHILE the schedule is empty, Today SHALL say so and link to the Schedule. | should |
+| FR-214 | WHILE Today is open and visible, THE system SHALL refetch it at least once a minute even when the live connection looks up, and at once when Dad's care day changes, so a silently dropped connection or midnight never leaves an old list on screen (improvements IMP-062). | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

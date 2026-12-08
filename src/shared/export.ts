@@ -105,7 +105,8 @@ export function exportFiles(body: ExportBody): { name: string; text: string }[] 
     day.set(date, tally);
     const due: { item: (typeof body.items)[number]; d: ReturnType<typeof dosesOn>[number] }[] = [];
     for (const item of body.items) {
-      for (const d of dosesOn(item.versions, date, zone)) due.push({ item, d });
+      const recorded = (at: number) => live.has(`${item.id}|${at}`); // 002 FR-117
+      for (const d of dosesOn(item.versions, date, zone, recorded)) due.push({ item, d });
     }
     due.sort((a, b) => a.d.at - b.d.at);
     for (const { item, d } of due) {

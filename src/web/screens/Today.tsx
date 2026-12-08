@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { REASON_MAX, band, doseState, type Band, type Dose } from '../../shared/today';
 import {
+  careDate,
   formatHHMM,
   localToUtc,
   phoneZone,
@@ -9,7 +10,7 @@ import {
   zonesDiffer,
 } from '../../shared/tz';
 import type { TodayBody } from '../../shared/types';
-import { ApiFailure, api, messageOf } from '../api';
+import { ApiFailure, api, failedMessage, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
@@ -31,7 +32,9 @@ export function Today() {
   const { me } = useSession();
   const [data, setData] = useState<TodayBody | null>(null);
   const [offset, setOffset] = useState(0); // server clock minus phone clock
+  // FR-206: an action's error stays until the next action; a refresh only clears its own.
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const [sheet, setSheet] = useState<
@@ -61,9 +64,9 @@ export function Today() {
       const body = await api<TodayBody>('GET', '/api/today');
       setOffset(Date.parse(body.now) - Date.now());
       setData(body);
-      setError(null);
+      setLoadError(null);
     } catch (err) {
-      setError(messageOf(err));
+      setLoadError(messageOf(err));
     }
   }, []);
   useEffect(() => {
@@ -75,6 +78,18 @@ export function Today() {
     const t = window.setInterval(() => setTick((n) => n + 1), 20_000);
     return () => window.clearInterval(t);
   }, []);
+  // FR-214: a safety refetch every minute while visible (a live socket can die without notice),
+  // and straight away when Dad's care day rolls over.
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void load();
+    }, 60_000);
+    return () => window.clearInterval(t);
+  }, [load]);
+  const careDay = careDate(Date.now() + offset, me.circle.timeZone);
+  useEffect(() => {
+    if (data && data.date !== careDay) void load();
+  }, [data, careDay, load]);
 
   const now = Date.now() + offset;
   void tick;
@@ -92,12 +107,13 @@ export function Today() {
   async function record(dose: Dose, status: 'given' | 'skipped', extra: object = {}) {
     setBusy(key(dose));
     setNotice(null);
+    setError(null);
     try {
       await api('POST', '/api/doses', { itemId: dose.itemId, at: dose.at, status, ...extra });
       setSheet(null);
       await load();
     } catch (err) {
-      setError(messageOf(err));
+      setError(failedMessage(dose, err));
       if (err instanceof ApiFailure && err.code === 'dose_taken') {
         setSheet(null);
         await load();
@@ -110,12 +126,13 @@ export function Today() {
   async function undo(dose: Dose) {
     if (!dose.record) return;
     setBusy(key(dose));
+    setError(null);
     try {
       await api('POST', `/api/doses/${dose.record.id}/undo`);
       setNotice(`${dose.name} ${formatHHMM(dose.hhmm)} is open again.`);
       await load();
     } catch (err) {
-      setError(messageOf(err));
+      setError(failedMessage(dose, err));
       await load();
     } finally {
       setBusy(null);
@@ -126,6 +143,7 @@ export function Today() {
   async function alarm(dose: Dose, action: 'snooze' | 'end') {
     setBusy(key(dose));
     setNotice(null);
+    setError(null);
     try {
       await api('POST', `/api/alerts/${action}`, { itemId: dose.itemId, at: dose.at });
       if (action === 'end')
@@ -142,6 +160,7 @@ export function Today() {
   async function changeTime(dose: Dose, givenAt: string) {
     if (!dose.record) return;
     setBusy(key(dose));
+    setError(null);
     try {
       await api('POST', `/api/doses/${dose.record.id}/undo`);
       await api('POST', '/api/doses', {
@@ -166,6 +185,7 @@ export function Today() {
         <h1 className="text-heading font-extrabold tracking-tight">{dad}</h1>
         {data && <p className="mt-1 text-muted">{longDate(data.date)}</p>}
       </header>
+      {loadError && <Message tone="error">{loadError}</Message>}
       {error && <Message tone="error">{error}</Message>}
       {notice && <Message tone="success">{notice}</Message>}
       {alertsOff && (
@@ -317,6 +337,7 @@ const BAND_STYLE: Record<Band['tone'], string> = {
   overdue: 'bg-over text-white',
   due: 'bg-due text-[#14201b]',
   done: 'bg-done text-white',
+  neutral: 'bg-surface text-ink border-b-2 border-ink',
 };
 
 function StatusBand({ band }: { band: Band }) {
@@ -327,7 +348,13 @@ function StatusBand({ band }: { band: Band }) {
       className={`-mx-5 -mt-6 flex items-start gap-3 px-5 pt-6 pb-5 transition-colors duration-200 motion-reduce:transition-none ${BAND_STYLE[band.tone]}`}
     >
       <span className="mt-1">
-        {band.tone === 'done' ? <CheckIcon /> : band.tone === 'due' ? <ClockIcon /> : <AlertIcon />}
+        {band.tone === 'done' ? (
+          <CheckIcon />
+        ) : band.tone === 'due' || band.tone === 'neutral' ? (
+          <ClockIcon />
+        ) : (
+          <AlertIcon />
+        )}
       </span>
       <div className="min-w-0">
         <p className="text-band font-extrabold break-words">{band.headline}</p>

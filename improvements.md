@@ -1,0 +1,424 @@
+# Improvements tracker
+
+The working list of fixes and improvements for seniorApp, found by testing the **test app**
+(https://seniorapp-test.saad455.workers.dev) on 2026-12-07. We work through it in priority order,
+one task at a time, and ship to the test app first and to Dad's app only after the owner says so.
+
+## Rules for using this file
+
+1. **One owner, one task in progress.** Before editing any code for a task, set its Status to
+   `in progress`, write your name in Owner (a person, or the Claude session's name) and the date,
+   and add a line to the Work log. Two sessions never hold the same task, and never edit the same
+   files at the same time. If a task's files overlap a task someone else holds, wait or pick another.
+2. **Say how before you start.** Fill in the task's *Plan* (the approach, the files, the spec
+   requirement IDs it touches) before writing code. If the plan changes, update it.
+3. **Spec first.** `sdd/` is the source of truth (CLAUDE.md). A change in behaviour goes into the
+   feature's `requirements.md` (and `DESIGN.md` for visual rules) before the code. Tests are named
+   after requirement IDs.
+4. **Definition of done.** A task is `done` only when all of these are true, and the Work log says so:
+   - the acceptance criteria are met;
+   - `npm run typecheck && npm run lint && npm test` passes;
+   - it was deployed to the test app (`npx wrangler deploy --env test`) and checked there in a phone-sized browser;
+   - the commit is made (only when the owner asked for commits).
+5. **Dad's app is last.** Deploying to the production app (`npm run deploy`) needs the owner's
+   go-ahead each time. Record each production deploy in the Work log with the commit hash.
+6. **Statuses:** `todo` · `in progress` · `blocked` (say on what) · `needs decision` (owner must
+   choose; the options are written in the task) · `review` (built, waiting for checks) · `done` · `won't do` (say why).
+7. **Priorities:** **P0** must be fixed before the family relies on it (safety, trust, security);
+   **P1** next; **P2** later or nice to have. Fix P0 first, smallest and safest first within a level.
+8. **Keep it honest.** Never mark a task done that was not verified; write what was not checked.
+   Append to the Work log, never rewrite it. New findings go in as new tasks with a source.
+
+**Sources:** `U` = owner's test report (2026-12-07) · `B` = browser testing of the test app ·
+`C` = code review (read-only bug hunt) · `Q` = second tester's full pass on the test app
+(2026-12-07, pasted in by the owner; numbered Q1 to Q4 for its "fix first" bugs).
+
+## Now working on
+
+| Task | Owner | Since |
+|---|---|---|
+| IMP-005 undo/edit (next) | improvements session | 2026-12-07 |
+| IMP-010 Early-marked dose orphaned | fork-2 (QA session) | 2026-12-07 |
+| IMP-014, IMP-025, IMP-040 (ticket) small fixes, after IMP-010 | fork-2 (QA session) | 2026-12-07 |
+
+## Done and left
+
+A snapshot taken 2026-12-07 after the first evening of work. The Status column in the Backlog is
+the live record; update this section when a batch lands.
+
+**Nothing is committed and nothing has gone to Dad's app.** All work so far is uncommitted in the
+working tree and deployed only to the test app.
+
+| | Count | Tasks |
+|---|---|---|
+| Done (built, gate green, checked on the test app) | 9 | IMP-003, IMP-004, IMP-009, IMP-010, IMP-011, IMP-033, IMP-041, IMP-042, IMP-043 |
+| In review (built, some checks still to do) | 3 | IMP-002, IMP-014 (needs a real phone with alerts on), IMP-025 (needs a Telegram bot on the test app) |
+| In progress | 2 | IMP-005, IMP-040 (join-ticket part done by fork-2 (QA session); phone-clock part still open and unowned) |
+| Needs the owner's decision | 4 | IMP-001, IMP-031, IMP-054, IMP-058 |
+| Left to do | 42 | P0: IMP-006 to IMP-008 · P1: IMP-012, 013, 015 to 024, 026, 027, 044, 048 to 052, 056 · P2: IMP-028 to 030, 032, 034 to 039, 045 to 047, 053, 055, 057, 059, 060 |
+
+**Order of work.**
+1. Finish what is in progress and in review, then commit it as one batch (IMP-002, 003, 004, 010, 011, 014, 025, 033, 040, 041, 042, 043).
+2. Add the `deploy:test` script (IMP-048) so the test app cannot go stale again.
+3. Owner decides IMP-001 (who-did-it trust), because it changes the join flow that IMP-002 and IMP-009 also touch.
+4. The rest of P0: IMP-005, IMP-008, IMP-006, IMP-007.
+5. P1 dose-safety items: IMP-022, IMP-023, IMP-024; measure IMP-026 on the test app before changing code.
+6. Run the checks in IMP-049, then ask the owner before deploying to Dad's app.
+7. P1 usability, then P2.
+
+---
+
+## Backlog
+
+### P0 — before real use
+
+| ID | Task | Status | Owner | Source |
+|---|---|---|---|---|
+| IMP-001 | Trustworthy "who did it": stop anyone picking another member's name | needs decision | | U1 |
+| IMP-002 | Mask the PIN and remove the auto-submit/Continue clash | done (not committed; deployed to test 68801a60) | improvements session | U2 |
+| IMP-003 | Doctor-report range: say when the range was shortened; fix phone overflow | done (not committed) | improvements session | U3, B |
+| IMP-004 | Truthful status band: no green check for empty, skipped or not-yet states | done (not committed) | improvements session | U4 |
+| IMP-005 | Confirm and undo for Remove; edit a reading with history kept | in progress (confirm built; undo + edit left) | improvements session | U5 |
+| IMP-006 | A complete, findable activity log (doses and readings, who and when) | todo | | U6 |
+| IMP-007 | Built-in glucose; sane ranges for custom trackers | todo | | U7 |
+| IMP-008 | Loading indicators instead of empty screens | todo | | U8 |
+| IMP-009 | PIN lockout can be bypassed with parallel or cookieless requests | done | fork-2 (QA session) | C2 |
+| IMP-010 | A dose marked early disappears if its time is changed or the item stopped | done | fork-2 (QA session) | C3 |
+| IMP-061 | A phone with stale data taps Given after someone else did: "Not saved" message was wiped by the refresh | done (not committed; test 1ad0ce9c) | improvements session | M1 |
+| IMP-062 | Open Today never refetches if the live socket dies silently, or at Dad's midnight | done (not committed; test 1ad0ce9c) | improvements session | M2, C7 |
+
+### P1 — next
+
+| ID | Task | Status | Owner | Source |
+|---|---|---|---|---|
+| IMP-011 | Long unbroken text overflows the screen sideways | done | fork-2 (QA session) | B |
+| IMP-012 | Confirm doses marked materially early or late | todo | | U9 |
+| IMP-013 | Make incomplete alert coverage unmistakable; test alert | todo | | U10 |
+| IMP-014 | Sign-out keeps sending Dad's alerts to that phone | review | fork-2 (QA session) | C6 |
+| IMP-015 | New item with a time already past today: say it starts tomorrow | todo | | U |
+| IMP-016 | History: date picker, filters, search; make backfilling discoverable | todo | | U |
+| IMP-017 | Roles explained; leave the circle; admin remove visible | todo | | U |
+| IMP-018 | Signed-out screen is a dead end | todo | | U |
+| IMP-019 | Validation errors stay visible after the field is fixed | todo | | U |
+| IMP-020 | Report date errors do not say the dates are the problem | todo | | U |
+| IMP-021 | Notes on BP and urine readings | todo | | U |
+| IMP-022 | Late-evening doses vanish from Today at midnight while still alerting | todo | | C7 |
+| IMP-023 | "Change time" is undo + re-create, not atomic | todo | | C4 |
+| IMP-024 | Alert stage marked sent before delivery; never retried | todo | | C8 |
+| IMP-025 | Connecting Telegram pushes the test message to every phone | review | fork-2 (QA session) | C9 |
+| IMP-026 | History/Trends/Report CPU cost on the free plan | todo | | C1 |
+| IMP-027 | Secondary text and links larger and darker; separate destructive buttons | todo | | U |
+| IMP-044 | A normal BP row wraps to three lines at 390 px; "11:59 PM" wraps in the time column | todo | | B |
+| IMP-048 | No `deploy:test` script: the test app went stale (old build, migration 0006 missing) | todo | | B |
+| IMP-049 | Check what testing could not see: red overdue state, dark mode on a phone, push and Telegram delivery, print | todo | | B |
+| IMP-050 | Wrong-PIN message is hidden: the screen keeps saying "The PIN is 6 digits" | todo | | Q1 |
+| IMP-051 | "Dad" is hardcoded in skip reasons and a screen-reader label | todo | | Q2 |
+| IMP-052 | Band "Next:" time is sometimes wrong; "All done so far" shown with a dose still to come | todo (recheck after IMP-004) | | Q3 |
+| IMP-054 | Extreme readings (260/160, pulse 220) save with no "are you sure?" | needs decision | | Q |
+| IMP-056 | Sign out has no confirmation and is a small 24 px link | todo | | Q |
+
+| IMP-063 | No offline banner: you only learn you're offline after tapping (the tap is refused, never lost) | todo | | M5 |
+
+### P2 — later
+
+| ID | Task | Status | Owner | Source |
+|---|---|---|---|---|
+| IMP-028 | Text-size setting; manual light/dark switch | todo | | U |
+| IMP-029 | Use the width on tablets and desktops | todo | | U |
+| IMP-030 | Help / first-time onboarding for new members | todo | | U |
+| IMP-031 | Insulin units, injection site, linked glucose | needs decision | | U |
+| IMP-032 | Warn on a duplicate item name | todo | | B |
+| IMP-033 | Tiny negative custom values show as "-0" | done | fork-2 (QA session) | B |
+| IMP-034 | Spring-forward gap merges times into one dose | todo | | C5 |
+| IMP-035 | Snooze late in the 2-hour window never sends "snooze over" | todo | | C10 |
+| IMP-036 | BP check at 23:30 taken after midnight cannot be linked | todo | | C11 |
+| IMP-037 | Undo/snooze can report 404 after succeeding | todo | | C12 |
+| IMP-038 | Last-admin check is not atomic | todo | | C13 |
+| IMP-039 | Invite token appears in Cloudflare request logs | todo | | C14 |
+| IMP-045 | After a failed form submit, focus stays on the button, not the first error | todo | | B |
+| IMP-046 | Urine total says "from 0 entries" when nothing is logged | todo | | B |
+| IMP-047 | DESIGN.md says three tabs; the app has four | todo | | B |
+| IMP-053 | Numbers formatted inconsistently ("4250 mL" vs "4,250 mL"); large values garble Trends axis labels | todo | | Q, B |
+| IMP-055 | A bad link quietly lands on Today instead of a "not found" page | todo | | Q, B |
+| IMP-057 | Status chips (Given, Later, Skipped) differ mostly by subtle colour | todo | | Q |
+| IMP-058 | In-row buttons 48 px → 56 px; bolder amber/red overdue badge | needs decision | | Q |
+| IMP-059 | Add item: unselected type options need real radio circles | todo | | Q |
+| IMP-060 | Relabel BP fields "Systolic (top) / Diastolic (bottom)" | todo | | Q |
+| IMP-041 | Dark-mode band: white on green was 4.0:1; empty PIN box outline 1.3:1 | done | fork-2 (QA session) | B (axe) |
+| IMP-042 | "No connection" message stays after the phone is back online | done | fork-2 (QA session) | B |
+| IMP-043 | Stop warning lists latest-version times instead of today's | done | fork-2 (QA session) | C |
+| IMP-040 | Small items: join ticket after PIN change; phone clock in Report/ItemForm | in progress | fork-2 (QA session) | C15 |
+
+---
+
+---
+
+## Release test matrix (run before every release)
+
+Run each row against the **test app**, after the deploy that will go to Dad's app and before
+`npm run deploy`. Use two members (two browsers, or the browser plus `curl` with its own cookie
+jar), and write the date, build version and result in the Work log. A row that fails gets a task;
+it must be fixed or explicitly accepted by the owner before production. Source: the owner's
+matrix (source `M`, 2026-12-07). Its section 2, the interactive accessibility checklist, was cut
+off in the paste and is still to be added.
+
+| # | Area | Scenario | Expected safe behaviour | How to run it | Last result (2026-12-07) |
+|---|---|---|---|---|---|
+| M1 | Double-dose race | Two members tap Given on the same dose within 2 s; also one phone with a stale screen taps after the other already did | One record only; the slower phone is told who gave it and when, and that its tap was not saved | `Promise.all` / parallel `curl` from two sessions; for the stale case freeze `/api/today` in one tab (e2e CK-35 does this) | **Server pass**: 1 record, 409 "QA Race B already recorded this at 9:57 PM". **UI fail → IMP-061**: the message was cleared by the refresh a moment later. Fixed; e2e green |
+| M2 | Stale tab | Tab open for hours while another member logs | Screen catches up without a reload; never shows an old "Due now" | Write from `curl`, watch the open tab; background then foreground the tab | Live update in 344 ms; refresh on return to the tab exists. **Gap → IMP-062**: a silently dead socket or Dad's midnight left an old list. Fixed (refetch every minute while visible, and on day change) |
+| M3 | Time zone and DST | Viewer in another zone; DST changes; midnight | Times follow Dad's zone; no dose dropped or doubled | Unit tests in `tests/unit/tz*`; a viewer zone via Playwright `timezoneId`; dates 2027-03-14 and 2027-11-07 in America/Los_Angeles | Times anchor to Dad's zone (checked in code, and the API returns Dad's zone and UTC instants). **Not run**: a viewer in another zone in a real browser. **Known fails**: two times inside the spring-forward hour merge into one dose (IMP-034); late-evening doses leave Today at midnight while still alerting (IMP-022). Fall-back hour is fine |
+| M4 | PIN and invite | 10+ wrong PINs fast, with and without the device cookie; made-up link; PIN in storage, URL or console | Lock after 5; parallel and cookieless guesses still counted; link can be revoked; PIN never stored or logged client-side | `curl` loop with a cookie jar, then parallel cookieless; inspect `localStorage`, `sessionStorage`, `document.cookie`, console | **Pass**: locked at the 5th wrong try for 15 min, right PIN refused while locked; cookieless guesses each counted (network cap, IMP-009); bad link reveals nothing; no PIN in storage, URL, console; session cookie is HttpOnly. Open question → IMP-064 (links never expire) |
+| M5 | Offline | Tap Given / Add with no connection | Clear warning; the action is refused with a retry prompt or queued visibly, never lost silently | Make `fetch` fail in the page, or Playwright `setOffline` (e2e join test does this) | **Pass on safety**: "No connection — try again.", dose stays open, nothing saved. **Gap → IMP-063**: no banner before the tap |
+| M6 | Accidental tap | Wrong dose marked; wrong reading saved | Undo right there; a way to fix it later from History | Mark then Undo on Today; History day page Undo; Remove a reading | Dose Undo on the row and on any day page for 30 days: **pass**. Readings: Remove now asks first (IMP-005 part 1); undo and edit of a reading still missing (IMP-005) |
+
+### IMP-061 Refused dose: "Not saved" warning wiped — P0 · done
+**Problem.** Phone A shows a dose as open (stale screen, or the two taps cross). B records it. A taps Given: the server refuses (409, names B), Today shows the message, then reloads, and the successful reload cleared it a moment later. The day page cleared every action error the same way.
+**Fix.** Load errors and action errors are separate: a refresh only clears its own error; an action's error stays until the next action. The refused message is now "Not saved: B already recorded this at 9:57 PM. Check with them before giving Insulin 8:00 PM again." (`failedMessage` in `src/web/api.ts`). Spec 003 FR-206. Unit test `tests/unit/dose-failure.test.ts`; e2e CK-35 freezes the guest's data, has the owner mark, taps on the guest, and checks the warning survives a live refresh.
+
+### IMP-062 Safety refetch on Today — P1 · done
+**Fix.** Spec 003 FR-214: while visible, Today refetches once a minute even when the socket looks up, and immediately when Dad's care date changes (checked every 20 s tick). One small request a minute per open phone. Does not change IMP-022's other half (the sweep still alerts for yesterday's open doses after midnight).
+
+### IMP-063 Offline banner — P1
+**Plan.** Show "No connection. Nothing you tap will be saved until it is back." at the top of every screen while `navigator.onLine` is false or the last request failed with no connection; clear it on the next successful request. `src/web/components/Screen.tsx`, a small store in `src/web/api.ts`. Spec 003.
+
+### IMP-064 Invite links never expire — P2 · needs decision
+Links last until an admin makes a new one (001 FR-018). The matrix asks for "expire or can be revoked": revoking works. Owner chooses: (A) keep as is; (B) links expire after N days and the admin gets a new one from Invite.
+
+## Task details
+
+### IMP-001 Trustworthy "who did it" — P0 · needs decision
+**Problem.** Anyone with the link and the shared PIN can tap an existing member's name and log as
+them. In testing, entries appeared under "QA Tester" that the tester did not make. For insulin,
+"who gave it" must be trustworthy.
+**Options (owner to choose):**
+- A. *Personal PIN per member.* Joining as an existing name asks for that person's own 4–6 digit PIN, set when they first join. Strongest; one more thing to remember.
+- B. *Claim once.* An existing name can only be picked on a phone that already belonged to that person; anyone else must "Join as a new member" or ask an admin to approve. Less to remember, weaker.
+- C. *Admin approval.* New phones choosing an existing name wait until an admin taps Approve.
+**Acceptance.** A second phone cannot log under an existing member's name without that member's credential (or approval); 001 spec updated.
+**Note.** 001 `requirements.md` currently lists "per-member PINs or passwords" under *Not in scope*, so any option here is a change to an approved spec.
+
+### IMP-002 Mask the PIN — P0
+**Problem.** The PIN digits show while typing; the screen submits by itself at six digits while still showing Continue.
+**Plan.** Draw dots in the six boxes (the real input stays numeric, one field); add a "Show PIN" toggle. Remove the auto-submit on Join so Continue is the one way forward. Files: `src/web/components/PinInput.tsx`, `src/web/screens/Join.tsx`; spec 001.
+**Acceptance.** Digits never visible unless "Show PIN" is on; nothing submits until Continue.
+
+### IMP-003 Doctor-report range — P0 · done
+**Problem.** "30 days" looked selected but From/To both said 7 December. Cause: the chart started on
+7 December, so every preset is clamped to the start date without saying so. A family could send a
+one-day report thinking it covers a month. Also on a phone the report is wider than the screen
+(table columns and long skip reasons), so it scrolls sideways.
+**Plan.** When a preset or date is clamped to the chart start, show a plain message ("The chart
+started on 7 Dec, so this report covers 1 day.") and print the number of days in the report heading.
+Make the doses table fit 390 px (wrap the header, let names wrap) and break long words in reasons.
+Files: `src/web/screens/Report.tsx`; spec 010 FR-901/FR-902.
+**Acceptance.** Picking 30 days on a 1-day-old chart says it covers 1 day; heading states the day count; no sideways scroll at 390 px.
+
+### IMP-004 Truthful status band — P0
+**Problem.** Green check for "Nothing scheduled today", "Nothing due yet" and "All done for today" when the only dose was skipped.
+**Plan.** Add a neutral band tone (surface, ink text, info icon, no check). Green with a check only when at least one dose was given and nothing was skipped or left open. Wording: "Nothing scheduled today", "Nothing due yet", "Done for today · 1 skipped". Files: `src/shared/today.ts`, `src/web/screens/Today.tsx`; spec 003 FR-207; DESIGN.md band component.
+**Acceptance.** Unit tests per wording; empty / only-later / any-skipped never green.
+
+### IMP-005 Remove needs confirm + undo; edit readings — P0
+**Problem.** BP, urine and custom readings vanish on one tap of Remove; no edit.
+**Plan.** Confirmation sheet naming the reading ("Remove 121/81 at 9:15 PM?"), then an Undo message for a few seconds; Edit = remove + add in one request, both kept in the log. Spec 004/008.
+
+### IMP-006 Complete activity log — P0
+**Note.** Each day's page already has "Everything recorded this day" (given, undo, skip, readings added and removed, with who and when). Gaps: it is at the bottom of the day page and easy to miss; there is no cross-day feed.
+**Plan.** Add an "All activity" list (newest first, paged) reachable from History, and a link to it from Recent changes. Spec 008.
+
+### IMP-007 Glucose and custom ranges — P0
+**Problem.** A custom glucose tracker accepted −5 mg/dL; no built-in glucose.
+**Plan.** Built-in "Blood sugar" kind (mg/dL, 20–600, integer); custom items get optional min/max set by the person who adds them. Spec 004/012; migration.
+
+### IMP-008 Loading indicators — P0
+**Problem.** Screens show headings and an empty body while loading, which can read as "nothing due".
+**Plan.** One shared "Loading…" message (text, not just a spinner) in `Screen` while data is null; an error with Retry if loading fails.
+
+### IMP-009 PIN lockout bypass — P0 (security)
+**Problem.** Lock check, verify and failure count are separate D1 calls; parallel requests all pass, and increments are lost. A client that sends no device cookie gets a new device each time, leaving only the per-IP limit.
+**Plan.** Count attempts atomically (`UPDATE … SET failures = failures + 1 … RETURNING`) before verifying; add a per-circle cap (e.g. 50 wrong PINs per hour locks joining for the circle and tells admins). Prune old attempt rows. Spec 001 FR-010.
+
+### IMP-010 Early-marked dose orphaned — P0 (medication safety)
+**Problem.** Insulin 20:00 marked Given at 19:40; at 19:45 the time is changed to 21:00 ("Start now") or the item is stopped. The record drops out of Today, History counts, the report and doses.csv, and a new open 21:00 dose starts alerting, inviting a second injection.
+**Plan.** When an edit or stop would drop a dose that already has a record today, keep that dose for today (the change applies to the remaining open times only), and say so in the change question. Server-side, not just in the form. Spec 002/003.
+
+### IMP-011 Sideways overflow — P1
+Long words (names, units, notes, reasons with no spaces) push Today, a day page, Trends tables and the report wider than the screen. Add `break-words`/`overflow-wrap:anywhere` to text cells and make tables scroll inside their own box.
+
+### IMP-012 to IMP-040
+Short descriptions are in the backlog table; each gets a Plan section here when it is picked up.
+Code-review details (file and line) are in the session notes of 2026-12-07 and are copied in when the task starts.
+
+The sections below copy those code-review and browser-test notes in now, so they are not lost with
+the session. File and line numbers are as of commit b118623. "Not reproduced" means found by
+reading the code, not seen on the test app.
+
+### IMP-014 Sign-out keeps the phone's alerts — P1
+**Problem.** Logout never removes the phone's push subscription (`src/web/screens/Family.tsx:108-115`, `src/worker/routes/me.ts:23-26`). The phone keeps getting Dad's dose alerts. If someone else then joins on it, pushes are still attributed to the previous member, so End alarm does not silence it. `pushState()` in `src/web/push.ts:29-41` says "on" whenever the browser holds a subscription, whatever the server has. Not reproduced.
+**Plan.** Sign-out unsubscribes first (spec 007 FR-608). Then make the Alerts screen compare the browser's subscription with the server's list, and handle `pushsubscriptionchange` in `public/sw.js`.
+**Acceptance.** After sign-out the `push_subscription` row is gone; Alerts shows "off" when the server has no matching subscription.
+
+### IMP-022 Late-evening doses vanish at midnight — P1
+**Problem.** Today is strictly the current care date (`src/worker/routes/today.ts:24-31`), but the alert sweep also covers yesterday (`src/worker/lib/alerts.ts:52-55`). An unmarked 22:30 insulin leaves Today at 00:00, the band can go green, and "still not marked" alerts continue until 00:30 and open a screen where the dose is not listed. An open Today screen also never refetches at rollover (`src/web/screens/Today.tsx:73-77`). This matches 003 FR-201 as written, so it is a spec gap. Not reproduced.
+**Plan.** Spec 003 first: Today also lists yesterday's doses that are still open and inside the 2-hour alert window, under a "Still open from yesterday" heading, and the band counts them. Refetch when the care date changes.
+**Acceptance.** An unmarked 23:30 dose is on Today, red, at 00:10; marking it there records it on yesterday's date.
+
+### IMP-023 "Change time" is not atomic — P1
+**Problem.** The client undoes the record, then posts a new one (`src/web/screens/Today.tsx:142-160`, `src/web/screens/Day.tsx:83-92`). If the second request fails, a given dose is left open and alerts resume. Not reproduced.
+**Plan.** One server route that changes `givenAt` on the live record in a single D1 batch, logging the old and new time. Spec 003/008.
+**Acceptance.** A failed change leaves the original record untouched; the day log shows one "changed time" line.
+
+### IMP-024 Alert marked sent before delivery — P1
+**Problem.** The `alert_sent` claim is written before `deliver` (`src/worker/lib/alerts.ts:87-110`). If Telegram or push fails, that stage is never retried; the 08:00 reminder is simply lost until the 08:30 overdue stage. Alerts also go one per dose with fresh crypto per phone, so many doses at one time could hit CPU or subrequest limits. Not reproduced.
+**Plan.** Keep the claim (it stops duplicates) but record the outcome, and let the next sweep retry a stage whose delivery failed, up to a few minutes. Send one combined alert when several doses share a time. Spec 005.
+**Acceptance.** With Telegram failing once then recovering, the reminder arrives within two sweeps and only once.
+
+### IMP-025 Telegram test goes to every phone — P1
+**Problem.** `src/worker/routes/alerts.ts:106-117` calls `deliver` without limiting it, so picking a group pushes "seniorApp is connected" to all subscribed phones. Spec 006 FR-502 says the test goes to the group. Not reproduced.
+**Plan.** Send the test to Telegram only.
+
+### IMP-026 CPU cost of History, Trends, Report — P1
+**Problem.** Every day x item x version x time calls `localToUtc` (`src/shared/tz.ts:79-103`), which runs `Intl.formatToParts` at least four times; superseded versions are recomputed for every day (`src/shared/schedule.ts:61-76`, callers in `src/worker/lib/history.ts:68-79` and `src/worker/lib/report.ts:63-90`). Measured on the Mac, not on Cloudflare: 10 items x 5 versions x 3 times over 90 days took 260 ms; over 366 days, 1,024 ms. The free plan allows about 10 ms of CPU. No failure has been seen on Cloudflare.
+**Plan.** First measure on the test app with a schedule that has many versions (Workers logs show CPU time). If it is a problem: compute each day's UTC offset once and reuse it for every time that day, and skip versions that cannot be in force on the day.
+**Acceptance.** Trends at 90 days with 10 items x 5 versions stays inside the plan's limit on the test app.
+
+### IMP-034 Spring-forward gap merges times — P2
+**Problem.** Times inside the skipped hour map to the same instant (`src/shared/tz.ts:93-102`); on 2027-03-14 in America/New_York, 02:15, 02:45 and 03:00 all become 07:00Z. Marking one marks all, and only one alert is sent. Confirmed with a probe script. One day a year, DST zones only.
+**Plan.** Keep each time distinct on that day (shift a gap time by its minutes past the hour) and key doses by item + date + hhmm rather than the instant.
+
+### IMP-035 to IMP-040
+- **IMP-035** `src/worker/lib/alerts.ts:56-59`: the sweep stops looking at a dose 125 minutes after its time, so a snooze taken at +116 minutes or later never sends its "snooze over" alert. Plan: keep a dose in the sweep while it has an unexpired snooze.
+- **IMP-036** `src/worker/routes/measurements.ts:173` and `:239` refuse a linked reading whose date is not the dose's date. A 23:30 BP check taken at 00:10 can only be saved as 23:59 or unlinked. Plan: allow a linked reading up to 2 hours after the dose time, across midnight.
+- **IMP-037** `src/worker/routes/today.ts:147` looks the dose up again after the commit and throws `dose_unknown` if it is no longer scheduled. Largely removed by IMP-010; check after that lands.
+- **IMP-038** `src/worker/routes/members.ts:50-55` and `:64-69`: the "last admin" count and the change are separate calls, so two admins acting at once can leave none. Plan: one conditional `UPDATE … WHERE (SELECT COUNT(*) …) > 1`.
+- **IMP-039** The invite token is in the API path (`src/worker/routes/invite.ts:47-84`) and Workers observability logs request URLs. Whether the token is actually captured is not confirmed. Plan: check the logs on the test app first; if it is there, send the token in the request body.
+- **IMP-040** A join ticket stays valid for 10 minutes after a PIN change (`src/worker/lib/crypto.ts:66-83`). `Report.tsx:22` and `ItemForm.tsx:134`, `:420` use the phone's clock, so a phone past Dad's midnight makes the default report fail with `day_unknown`.
+
+### IMP-044 BP row and time column wrap — P1
+**Problem.** At 390 px a normal reading, "120/80 · pulse 72", wraps to three lines in the mono column next to Remove, and "11:59 PM" wraps in the time column of Today.
+**Plan.** Put the pulse on its own second line by design ("120/80" then "pulse 72"); give the time column a fixed width that fits "12:59 PM" on one line. Files: `src/web/screens/Readings.tsx`, `src/web/screens/Today.tsx`, `src/web/screens/Day.tsx`.
+**Acceptance.** At 390 px a BP row is two lines and every time is one line.
+
+### IMP-045 to IMP-047
+- **IMP-045** After "Add to the schedule" fails validation, focus stays on the button. Plan: move focus to the first field with an error (`src/web/screens/ItemForm.tsx` and the reading sheets).
+- **IMP-046** Hide the "from 0 entries" line when the urine total is 0.
+- **IMP-047** DESIGN.md Layout says "three text tabs"; the app has Today, History, Schedule, Family. Plan: correct DESIGN.md (or ask the owner if three was the intent).
+
+### IMP-048 `deploy:test` script — P1
+**Problem.** `npm run deploy` builds, migrates and deploys Dad's app in one step, but the test app has no equivalent. On 2026-12-07 it was found running an old build without the "Other" item type and without migration 0006.
+**Plan.** Add `"deploy:test": "vite build && wrangler d1 migrations apply DB --remote --env test && wrangler deploy --env test"` to `package.json`, commit the `env.test` block in `wrangler.jsonc`, and name the script in CLAUDE.md and rule 4 above.
+
+### IMP-049 What testing did not cover — P1
+The 2026-12-07 run did not see these; each needs a check before Dad's app is updated:
+- the red overdue band and chip, and the 15-minute repeat (no dose stayed open for 30 minutes during the run);
+- dark mode on a real phone (contrast was calculated from the palette, and fork-2 ran axe in dark; nobody looked at it on a device);
+- push alerts arriving on an iPhone and an Android phone, including after sign-out (IMP-014);
+- Telegram delivery (the bot token is not set on the test app);
+- the printed Doctor report (print preview and PDF).
+
+### Second test report (source Q) — where each point went
+The owner pasted in a second tester's full pass on 2026-12-07. It found 13 issues and no crashes.
+It confirmed: no script injection, double taps make no duplicates, inline errors are clear, the
+audit log is good. Another person was editing the same data during that pass, so some items came
+and went.
+
+| Point in the report | Where it is tracked |
+|---|---|
+| Q1 Wrong-PIN message hidden | new IMP-050 |
+| Q2 "Dad" hardcoded | new IMP-051 |
+| Q3 Band contradicts the list; "Next:" sometimes wrong | green check part: IMP-004 (done); the rest: new IMP-052 |
+| Q4 Doctor report overflows sideways | IMP-003 (done), IMP-011 (review) |
+| Long text overflows on Today at high zoom | IMP-011; recheck at 200% zoom before closing it |
+| Stop-item dialog warns about a dose already given | IMP-043 (review); confirm this exact case there |
+| Inconsistent number format; Trends axis labels garbled | new IMP-053 |
+| Extreme readings save without confirmation | new IMP-054 |
+| Given 20+ minutes early with no confirmation | IMP-012 |
+| Bad links land on Today | new IMP-055 |
+| Sign out: no confirmation, 24 px link | new IMP-056 |
+| Light grey helper text at about 13 px; raise base font to 18 px; darken secondary text | IMP-027 (see the measurement note there below), IMP-028 |
+| Status chips differ mostly by colour | new IMP-057 |
+| Buttons 56 px or taller; bold overdue badge | new IMP-058 |
+| Narrow 480 px column on desktop; larger-text setting | IMP-029, IMP-028 |
+| Loading indicator (2–3 s blank first load) | IMP-008 |
+| Add item needs real radio circles | new IMP-059 |
+| BP labels "Systolic (top) / Diastolic (bottom)" | new IMP-060 |
+| Not tested by Q: PIN lockout, Download all data, a single History day, alerts | lockout: IMP-009 (review); export payload and the day page were checked in source B; alerts: IMP-049 |
+
+**Measurement note for IMP-027 (the two test runs disagree).** Q reports helper text at about
+13 px in light grey and buttons at 48 px. The source-B audit measured every screen at 390 px and
+found no text under 18 px, no control under 44 px, and secondary text (`--muted`) at 6.7:1 on
+paper. Q may have been at desktop width, at a browser zoom, or on the stale build. Before changing
+anything for IMP-027, measure again on the current test build at phone and desktop widths and
+write the numbers here.
+
+### IMP-050 Wrong-PIN message hidden — P1
+**Problem.** On the join screen, tap Continue with empty boxes, then type a wrong PIN: the screen keeps showing "The PIN is 6 digits" (`src/web/screens/Join.tsx:103`) and never shows the server's "That PIN isn't right. 4 tries left." (`src/worker/routes/invite.ts:70`). The person cannot tell they are using up tries.
+**Plan.** Clear the local length error when the PIN changes or a request starts, and always show the server's message when it answers. IMP-002 rewrote this screen (no auto-submit), so reproduce on the current build first. Spec 001; e2e test: empty Continue, then wrong PIN, expect the tries-left message.
+**Acceptance.** After any wrong PIN the tries-left message is on screen, whatever happened before.
+
+### IMP-051 "Dad" hardcoded — P1
+**Problem.** Skip reasons offer "Dad refused" and the band's screen-reader label is "How Dad is doing today" (`src/web/screens/Today.tsx:26` and `:327`), even when the person cared for is named otherwise ("test" here).
+**Plan.** Build both from the circle's `recipientName` ("test refused", "How test is doing today"). Search `src/` for any other literal "Dad" in user-facing text, including alert wording in `src/shared/alerts.ts` and `src/worker/lib/telegram.ts`.
+**Acceptance.** No user-facing string contains "Dad" unless that is the recipient's name; a unit test with another name.
+
+### IMP-052 Band "Next:" and "All done so far" — P1 · recheck
+**Problem.** Q saw a green "All done so far today" while a 9:40 PM BP check was still to come, and a "Next:" time that was sometimes wrong. IMP-004 already removed the green check for empty, skipped and not-yet days. Two things are left: (a) "All done so far" with doses still to come is the intended wording (FR-207), and may still read as "finished"; (b) the wrong "Next:" time was not reproduced, and other people were editing the schedule during both test runs, which alone can explain it.
+**Plan.** On the current build, with nobody else editing: add items at known times, mark some, and check "Next:" against the list after each change, including after a time edit with "Start now". If it is ever wrong, write the steps here and fix `band()` in `src/shared/today.ts`. Ask the owner whether "All done so far today · next 9:40 PM" on one line would be clearer.
+
+### IMP-053 Number formatting and Trends axis — P2
+**Problem.** The urine total shows "4250 mL" while other values use a thousands comma ("999,999.999"); very large custom values garble the Trends axis labels.
+**Plan.** One `formatNumber` used for every reading and total; abbreviate axis ticks above 9,999 ("10k", "1M") in `src/web/components/Chart.tsx`.
+
+### IMP-054 Confirm extreme readings — P1 · needs decision
+**Problem.** 260/160 with pulse 220 saves at once. A slip of the finger (1200 for 120 is already refused, but 210 for 120 is not) goes into the doctor report.
+**Decision needed.** The roadmap lists "Out-of-range reading warnings" under *Not now*, with the rule "Record, don't advise". A confirmation is not advice if it only asks "Save 260/160? That is unusually high — check you typed it right" without saying what to do. Owner chooses: (A) add that typo check for values far outside usual ranges; (B) leave as is.
+
+### IMP-055 "Not found" page — P2
+**Problem.** Any unknown address (`/history/trends`, a mistyped link) silently shows Today (`src/web/App.tsx`).
+**Plan.** A small "That page does not exist" screen with a "Go to Today" button.
+
+### IMP-056 Sign out — P1
+**Problem.** "Sign out on this phone" acts on one tap, and Q measured it as a 24 px link. A caretaker who taps it by accident needs the link and PIN again.
+**Plan.** Confirmation sheet ("Sign out on this phone? You will need the invite link and PIN to come back."), and make it a full-height ghost button. Measure the control first: the source-B audit found no control under 44 px on Family. `src/web/screens/Family.tsx`; do together with IMP-014, which changes the same handler.
+
+### IMP-057 to IMP-060 — P2
+- **IMP-057** Chips: Given has a check icon and green tint, but Later and Skipped are both outlined grey words. Plan: give each its own icon (clock for Later, a slashed circle for Skipped) so they differ without colour, per DESIGN.md "colour plus an icon plus a word".
+- **IMP-058** *Needs decision.* DESIGN.md sets full buttons at 60 px and the in-row variant at 48 px. Q asks for 56 px or more everywhere and a bolder overdue badge. Taller in-row buttons make each dose row longer. Owner chooses; DESIGN.md changes first.
+- **IMP-059** Add item: the four type options are boxes with a hidden radio input; unselected ones show no circle. Plan: draw a visible radio circle in each (`src/web/screens/ItemForm.tsx`).
+- **IMP-060** BP sheet labels: "Systolic (top)" and "Diastolic (bottom)" (`src/web/screens/Readings.tsx`); the errors already say "top number" and "bottom one".
+
+### What already works (checked 2026-12-07, no task needed)
+- **Validation.** About 35 bad inputs through the API were all refused with clear errors: empty and over-long names, duplicate and invalid times, more than six times, out-of-range BP and urine, decimals, future and garbage dates, reversed and over-long report ranges.
+- **Two phones at once.** Marking the same dose from two requests gives one winner and "QA Tester already recorded this at 9:33 PM" for the other; double undo is safe.
+- **Permissions and privacy.** A non-admin cannot rotate the invite link or change the PIN. The export holds no PINs, hashes, session ids or tokens.
+- **Live sync.** A reading saved elsewhere appeared on an open Today screen in about 0.3 s; the band turned amber "Due now" by itself within 30 s of the dose time.
+- **Rendering.** HTML in a name shows as text. No text under 18 px and no tap target under 44 px on any screen.
+- **Colours.** Every text pairing in both palettes passes WCAG AA by calculation (after IMP-041).
+- **Schedule changes.** The "Start now / Start tomorrow" question explains what today will look like before saving.
+
+---
+
+## Work log
+
+| Date | Who | Task | What happened |
+|---|---|---|---|
+| 2026-12-07 | improvements session | — | Tested the test app in a 390 px browser and through the API; read the code. Deployed the then-current `main` (b118623) to the test app and applied migration 0006 there so it matches the latest code. Created this tracker. |
+| 2026-12-07 | improvements session | IMP-003 | Started. |
+| 2026-12-07 | fork-2 (QA session) | IMP-011, IMP-033, IMP-041, IMP-042 | Built before this tracker existed. `body { overflow-wrap:anywhere }`; report and trends tables scroll in their own focusable box (Report.tsx `Table`, Chart.tsx); `formatValue` never returns "-0" (012 edge case + test); dark `--done` #267a50 (5.3:1) and empty PIN boxes `border-muted` (DESIGN.md log); `useLive` refreshes on `online` (003 FR-209). Gate green; first three deployed to the test app and re-audited: 0 overflow and 0 axe issues on 12 screens light and dark. Not yet deployed: the online refresh and focusable table box. |
+| 2026-12-07 | improvements session | IMP-003 | Done, not committed. Spec 010 FR-902 (day count), new FR-910 (say when the range was cut at the chart start) and FR-911 (fits 390 px). `shortenedRange`/`daysInRange` in `src/shared/report.ts` with tests; `Report.tsx` keeps the requested start, shows the notice and the day count, wraps names and reasons. Gate green (258 tests). Deployed to the test app and checked at 390 px: "test's chart started on 7 December 2026, so this report covers 1 day, not 7 days", heading "· 1 day", sideways overflow 0 (was 1,266 px). That deploy built the whole working tree, so fork-2's online refresh and focusable table box are on the test app too. Not checked: print preview. |
+| 2026-12-07 | improvements session | IMP-004 | Done, not committed. Spec 003 FR-207 rewritten; DESIGN.md neutral band (surface, ink, 2px ink rule, clock icon) + decision log. `band()` gets tone `neutral`: green only when a dose was given and none skipped. 5 wording cases tested; gate green (259 tests). Deployed to the test app; skipped my two due test doses and saw "Done so far · 4 skipped" with the clock icon and no green. Not checked: dark mode for the neutral band. |
+| 2026-12-07 | improvements session | IMP-002 | Started. Plan: `PinInput` shows dots, with a "Show PIN" button; Join drops auto-submit so Continue is the one way on; e2e join flows click Continue; spec 001 new FR-025. |
+| 2026-12-07 | fork-2 (QA session) | IMP-010 | Started. Plan: occurrence generation keeps a dose that already has a record, so an edit/stop after marking never orphans it (server-side, in `dosesOn` callers); spec 002/003. |
+| 2026-12-07 | main session (testApp) | — | Tracker only, no code. Added the "Done and left" snapshot and order of work; new tasks IMP-044 to IMP-049 from the browser run; copied the code-review notes (files, lines, plans) into the detail sections for IMP-014, 022 to 026, 034 to 040; added "What already works". |
+| 2026-12-07 | fork-2 (QA session) | IMP-010 | Built. New 002 FR-117 (+2 edge cases, validation row). `dosesOn` takes `recorded(at)` and keeps a recorded dose under the version that scheduled it; Today, History (summary + day log), report and export pass their records. `PUT /api/schedule/:id` refuses a Start-now edit that would drop an already-marked dose still ahead (`dose_marked_today`, names the time); Start tomorrow and adding times still work; stop keeps the record. Unit + 3 API tests. Not yet deployed. |
+| 2026-12-07 | fork-2 (QA session) | IMP-025, IMP-014, IMP-040 (ticket), IMP-043 | Built. 006 FR-502 test goes to the group only (`deliver(..., telegramOnly)`) + API test. 007 FR-608: Sign out calls `turnOff()` first (Family.tsx; client-only, not unit-tested). 001 FR-017: join ticket HMAC covers invite token + PIN hash, so a PIN change voids outstanding tickets + API test. StopSheet uses `todayTimes`. Gate: 265 tests green. Not yet deployed (waiting for the improvements session to say its in-progress files are OK to ship). |
+| 2026-12-07 | fork-2 (QA session) | IMP-009 | Built. New 001 FR-026. `lockout.ts` rewritten: each try is counted before the PIN check with one atomic UPSERT…RETURNING per counter (phone 5, network 20 with IPv6 per /64, circle 30, all per 15 min); racing past a limit locks; a correct PIN clears the phone and gives back the shared try. Existing FR-010 tests unchanged and green; 3 new API tests (parallel, IPv6 rotation, circle cap) + unit test for /64 keys. Note: the circle cap means someone with the link can block new joins for 15 minutes; rotating the link stops it. Not yet deployed. |
+| 2026-12-07 | improvements session | IMP-002 | Built. `PinInput` shows "•" per digit and a "Show PIN" / "Hide PIN" button (`aria-pressed`); `onComplete` removed, so Join checks the PIN only on Continue; 001 FR-025; 7 e2e PIN steps now click Continue. Checked on a fresh local server at 390 px: boxes read "••••••", and "482916" after Show PIN. All 16 e2e green (PW_CHANNEL=chrome; the project's Playwright Chromium is not downloaded). |
+| 2026-12-07 | improvements session | IMP-005 (part 1) | Built. 004 FR-311: Remove opens a sheet "Remove 350 mL at 9:20 PM?" with a red "Remove 350 mL" and Cancel; nothing is removed until confirmed. BP, urine and Other entries, Today and day pages. e2e CK-44 covers Cancel (entry stays) then confirm, with axe on the sheet. Left in IMP-005: Undo after removing, and Edit a reading (needs a server change). |
+| 2026-12-07 | fork-2 (QA session) | IMP-009, 010, 011, 014, 025, 033, 040 (ticket), 041, 042, 043 | Deployed to the test app (version e3017a1f) from a clean copy of b118623 plus only these tasks' files, so the improvements session's in-progress Report/Today/PIN work was NOT shipped. Checked live at 390 px: Start-now edit after an early Given refused with "Today's 10:12 PM dose is already marked…"; after stop the Given stays on Today; wrong PIN counts down (4 tries left), right PIN works; 0 sideways overflow on 12 screens light and dark; axe clean apart from "partly covered by the tab bar" notes at the scroll position (not a real defect). Not checked live: Telegram (no bot token on test), sign-out push (needs a real phone with alerts on). Not committed. |
+| 2026-12-07 | main session (testApp) | — | Tracker only, no code. Added the second tester's report (source Q): new tasks IMP-050 to IMP-060 (IMP-054 and IMP-058 need the owner's decision), a table mapping every point of that report to a task, and a note that Q and B disagree on text size and button height (IMP-027). Refreshed the Done and left snapshot from the Backlog as it stood (60 tasks). |
+| 2026-12-07 | fork-2 (QA session) | IMP-009, 010, 011, 033, 041, 042, 043 | Marked done: built, gate green (269 tests), deployed to the test app and checked live (see the entry above). IMP-014 and IMP-025 stay in review: built and tested, but they need a real phone with alerts on and a Telegram bot to check live. IMP-040: the join-ticket part is done; the phone-clock part is left for whoever picks it up. Updated "Done and left". |
+| 2026-12-07 | improvements session | deploy (test) | Deployed the combined working tree to the test app, version 68801a60. Before it: typecheck, lint, 269 unit/API tests and all 16 e2e green; no pending migrations. On the test app at 390 px: the Remove sheet ("Remove 2000 mL at 9:35 PM?") opens, and Cancel keeps all 5 entries. The live bundle has the new PIN, band, report and remove text. Not checked on the test app: the join screen itself (this browser is signed in, so /join goes to Today; covered by e2e and the local check). fork-2's IMP-009, 010, 014, 025, 040 and 043 shipped in the same deploy and still need their own checks there. Nothing committed; Dad's app untouched. |
+| 2026-12-07 | fork-2 (QA session) | IMP-009, 010, 011, 041 | Re-checked on the combined test build 68801a60 at 390 px. Start-now edit after an early Given refused ("Today's 10:16 PM dose is already marked…"); after stop the Given stays on Today; wrong PIN shows "4 tries left" and the right PIN works; 0 sideways overflow on 12 screens light and dark. The only axe findings are target-size notes for buttons sitting under the sticky tab bar at the scroll position, the same as before and not a real defect. IMP-014 and IMP-025 still can't be checked live (need a real phone with alerts on, and a Telegram bot). |
+| 2026-12-07 | improvements session | release matrix M1–M6 | Ran the owner's matrix on the test app with a second member "QA Race B" joined from `curl` (test PIN). M1 server pass (one record, 409 names who); M1 UI fail → IMP-061. M2 gap → IMP-062. M3 not run in a second-zone browser; known IMP-034, IMP-022. M4 pass (lock at 5 for 15 min, cookieless counted, no PIN in storage/URL/console, HttpOnly cookie); 14 wrong PINs used, under the circle cap; → IMP-064. M5 safe, no banner → IMP-063. M6 dose Undo pass; reading undo/edit still IMP-005. Results are in the matrix section. Test data left on the test app: item "ZZ Race pill" and member "QA Race B" (non-admins cannot remove members). |
+| 2026-12-07 | improvements session | IMP-061, IMP-062 | Done, not committed. Gate green (271 unit/API, 16 e2e). Deployed to the test app, version 1ad0ce9c, announced to fork-2 first. Checked live: froze one tab's data, B marked the dose, A tapped Given → "Not saved: QA Race B already recorded this at 10:04 PM. Check with them before giving ZZ Race pill 10:00 PM again." With no reload and the update missed, the row corrected itself to "Given · QA Race B · 10:04 PM" within a minute (the safety refetch), and the warning stayed. Not checked: the midnight rollover live. |

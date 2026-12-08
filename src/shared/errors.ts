@@ -24,6 +24,10 @@ export const ERRORS = {
   too_old: [409, 'Days more than 30 days ago can no longer be changed.'],
   day_unknown: [404, 'That day is not in the care chart.'],
   dose_closed: [409, 'That dose is already marked.'],
+  dose_marked_today: [
+    409,
+    "Today's dose is already marked. Choose Start tomorrow, or undo it first.",
+  ], // 002 FR-117
   not_ringing: [409, 'That dose is not due yet.'],
   telegram_not_ready: [409, 'The Telegram bot is not set up on the server yet.'],
   push_not_ready: [409, 'Phone alerts are not set up on the server yet.'],

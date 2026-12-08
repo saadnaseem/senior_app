@@ -87,6 +87,7 @@ test('CK-27/CK-28 add, share, edit with warning, conflict, stop, recent changes'
   const { inviteUrl, pin } = circle();
   await guest.goto(inviteUrl);
   await guest.getByLabel('Enter the family PIN').fill(pin);
+  await guest.getByRole('button', { name: 'Continue' }).click(); // FR-025
   await guest.getByLabel('Your name').fill('Ayesha');
   await guest.getByRole('button', { name: 'Join as a new member' }).click();
   await guest.getByRole('link', { name: 'Schedule' }).click();

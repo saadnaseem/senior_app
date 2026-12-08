@@ -74,8 +74,11 @@ test('CK-12 setup → invite → join on a second phone → removal signs them o
   await axe(guest, 'join-pin');
 
   await guest.getByLabel('Enter the family PIN').fill('000000');
+
+  await guest.getByRole('button', { name: 'Continue' }).click(); // FR-025
   await expect(guest.getByText("That PIN isn't right. 4 tries left.")).toBeVisible();
   await guest.getByLabel('Enter the family PIN').fill(PIN);
+  await guest.getByRole('button', { name: 'Continue' }).click(); // FR-025
 
   // FR-006: names after the PIN.
   await expect(guest.getByRole('heading', { name: 'Who are you?' })).toBeVisible();
@@ -125,6 +128,7 @@ test('CK-12 setup → invite → join on a second phone → removal signs them o
   const third = await (await browser.newContext()).newPage();
   await third.goto(inviteUrl);
   await third.getByLabel('Enter the family PIN').fill(PIN);
+  await third.getByRole('button', { name: 'Continue' }).click(); // FR-025
   await expect(third.getByText("That PIN isn't right.")).toBeVisible();
 
   // Hand the signed-in owner and the current link + PIN to schedule.spec.ts.
@@ -150,10 +154,12 @@ test('offline during join: says so, and nothing is saved', async ({ browser }) =
   await expect(page.getByLabel('Enter the family PIN')).toBeVisible();
   await ctx.setOffline(true);
   await page.getByLabel('Enter the family PIN').fill(NEW_PIN);
+  await page.getByRole('button', { name: 'Continue' }).click(); // FR-025
   await expect(page.getByText('No connection — try again.')).toBeVisible();
   await ctx.setOffline(false);
   // Back online, the same phone can carry on with the current PIN.
   await page.getByLabel('Enter the family PIN').fill(NEW_PIN);
+  await page.getByRole('button', { name: 'Continue' }).click(); // FR-025
   await expect(page.getByRole('heading', { name: 'Who are you?' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Omar' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sara' })).toHaveCount(0);

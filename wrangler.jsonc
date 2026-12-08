@@ -22,5 +22,24 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CircleHub"] }],
   "triggers": { "crons": ["* * * * *"] },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Test copy for trying changes and edge cases without touching Dad's app.
+  // Deploy: npx wrangler deploy --env test · Secrets: npx wrangler secret put NAME --env test
+  "env": {
+    "test": {
+      "name": "seniorapp-test",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "seniorapp-test",
+          "database_id": "6dad22c2-2d55-45a2-b1f8-fbaa118e3d8d",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "durable_objects": {
+        "bindings": [{ "name": "HUB", "class_name": "CircleHub" }]
+      },
+      "triggers": { "crons": ["* * * * *"] }
+    }
+  }
 }

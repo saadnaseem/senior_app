@@ -39,13 +39,34 @@ describe('CK-31 today rules', () => {
       headline: 'All done so far today',
       detail: 'Next: Insulin at 8:00 PM',
     });
-    expect(band([dose('later', 'Insulin', '20:00')])).toMatchObject({
+    expect(band([dose('given')])).toMatchObject({ tone: 'done', headline: 'All done for today' });
+  });
+
+  it('FR-207 (IMP-004): empty, not-yet and skipped days are neutral, never green', () => {
+    expect(band([])).toEqual({
+      tone: 'neutral',
+      headline: 'Nothing scheduled today',
+      detail: null,
+    });
+    expect(band([dose('later', 'Insulin', '20:00')])).toEqual({
+      tone: 'neutral',
       headline: 'Nothing due yet',
+      detail: 'Next: Insulin at 8:00 PM',
     });
-    expect(band([dose('given'), dose('skipped')])).toMatchObject({
-      headline: 'All done for today',
+    expect(band([dose('given'), dose('skipped')])).toEqual({
+      tone: 'neutral',
+      headline: 'Done for today · 1 skipped',
+      detail: null,
     });
-    expect(band([])).toMatchObject({ headline: 'Nothing scheduled today' });
+    expect(band([dose('skipped'), dose('skipped')])).toMatchObject({
+      tone: 'neutral',
+      headline: 'Done for today · 2 skipped',
+    });
+    expect(band([dose('skipped'), dose('later', 'Insulin', '20:00')])).toEqual({
+      tone: 'neutral',
+      headline: 'Done so far · 1 skipped',
+      detail: 'Next: Insulin at 8:00 PM',
+    });
   });
 
   it('FR-207: many overdue are counted', () => {

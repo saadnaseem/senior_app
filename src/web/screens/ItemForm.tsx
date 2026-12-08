@@ -417,7 +417,7 @@ function StopSheet({
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dropped = dropsToday(item.times, [], Date.now(), zone);
+  const dropped = dropsToday(item.todayTimes, [], Date.now(), zone); // today's times, not a pending "start tomorrow" edit
   return (
     <Sheet title={`Stop ${item.name}?`} onClose={onClose}>
       <p className="mt-2 text-muted">

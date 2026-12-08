@@ -55,6 +55,8 @@ As an admin I want to remove someone and change the PIN or link so that a depart
 | FR-022 | WHEN a signed-in member opens the invite screen, THE system SHALL show the link with copy and share actions. | must |
 | FR-023 | IF an invite link is invalid or regenerated THEN THE system SHALL show "This link no longer works — ask the family for a new one" and reveal nothing about the circle. | must |
 | FR-024 | IF the circle already has 20 active members THEN THE system SHALL refuse new members. | could |
+| FR-025 | WHILE a PIN is being typed, THE system SHALL show a dot for each digit, not the digit, unless the person taps "Show PIN"; and SHALL check the PIN only when they tap Continue, not by itself at the sixth digit (improvements IMP-002). | must |
+| FR-026 | THE system SHALL count each PIN try before checking it, atomically, against the phone (FR-010), its network (20 wrong in 15 minutes; IPv6 counted per /64) and the whole circle (30 wrong in 15 minutes), and SHALL refuse further tries while any of them is locked. A correct PIN resets the phone's count. *(Added 2026-12-07 from code review: parallel or cookieless guesses could get past FR-010.)* | must |
 
 ## 5. Non-functional requirements
 

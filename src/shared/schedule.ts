@@ -57,8 +57,18 @@ export interface Dose {
   version: ItemVersion;
 }
 
-/** The doses of one item on a care date: each time counts only if its version is in force then. */
-export function dosesOn(versions: ItemVersion[], date: string, zone: string): Dose[] {
+/**
+ * The doses of one item on a care date: each time counts only if its version is in force then
+ * (FR-109). `recorded(at)` says whether a live record exists for the dose at that instant: such a
+ * dose stays on the list under the version that scheduled it, even if a later edit or stop took
+ * its time away (FR-117), so a dose marked early is never orphaned.
+ */
+export function dosesOn(
+  versions: ItemVersion[],
+  date: string,
+  zone: string,
+  recorded: (at: number) => boolean = () => false,
+): Dose[] {
   const doses: Dose[] = [];
   const seen = new Set<string>();
   for (const v of versions) {
@@ -70,6 +80,18 @@ export function dosesOn(versions: ItemVersion[], date: string, zone: string): Do
         doses.push({ hhmm, at, version: v });
         seen.add(hhmm);
       }
+    }
+  }
+  // FR-117: newest version first, so the kept dose shows the latest name it was scheduled under.
+  for (const v of [...versions].sort((a, b) => b.version - a.version)) {
+    if (v.change === 'stop') continue;
+    for (const hhmm of v.times) {
+      if (seen.has(hhmm)) continue;
+      const at = localToUtc(date, hhmm, zone);
+      // Only a time this version could have scheduled: on or after it took effect.
+      if (at < Date.parse(v.effectiveFrom) || !recorded(at)) continue;
+      doses.push({ hhmm, at, version: v });
+      seen.add(hhmm);
     }
   }
   return doses.sort((a, b) => a.at - b.at);

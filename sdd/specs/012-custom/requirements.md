@@ -55,6 +55,7 @@ D-022. Builds on 002 (schedule), 003 (Today), 004 (entries), 005–007 (alerts),
 | Other item saved with no times | listed on Schedule as "Anytime"; no dose rows; no alerts | FR-1101, FR-1103 |
 | Unit changed from mg/dL to mmol/L | old entries keep mg/dL; the change shows in Recent changes | FR-1107 |
 | Value 5.6 | stored and shown as 5.6 | FR-1104 |
+| Value -0.0001 (rounds to zero at 3 decimals) | shown as 0, never "-0" | FR-1104 |
 | Entry added at 23:50 for yesterday (picked time) | counts on yesterday; shown "added later" | FR-1105, FR-1106 |
 | Item with times stopped | no more doses or alerts; its entries stay in History and exports | FR-1102, FR-1106 |
 
