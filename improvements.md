@@ -37,8 +37,7 @@ one task at a time, and ship to the test app first and to Dad's app only after t
 
 | Task | Owner | Since |
 |---|---|---|
-| IMP-010 Early-marked dose orphaned | fork-2 (QA session) | 2026-12-07 |
-| IMP-014, IMP-025, IMP-040 (ticket) small fixes, after IMP-010 | fork-2 (QA session) | 2026-12-07 |
+| Nothing claimed. fork-2 (QA session) is archived; its IMP-014, IMP-025 (review) and IMP-040 (in progress) are free to pick up. | | 2026-12-07 |
 
 ## Done and left
 
@@ -74,17 +73,17 @@ the live record; update this section when a batch lands.
 | ID | Task | Status | Owner | Source |
 |---|---|---|---|---|
 | IMP-001 | Trustworthy "who did it": stop anyone picking another member's name | to be decided | | U1 |
-| IMP-002 | Mask the PIN and remove the auto-submit/Continue clash | done (not committed; deployed to test 68801a60) | improvements session | U2 |
-| IMP-003 | Doctor-report range: say when the range was shortened; fix phone overflow | done (not committed) | improvements session | U3, B |
-| IMP-004 | Truthful status band: no green check for empty, skipped or not-yet states | done (not committed) | improvements session | U4 |
-| IMP-005 | Confirm and undo for Remove; edit a reading with history kept | done (not committed; migration 0007 applied to test only) | improvements session | U5 |
+| IMP-002 | Mask the PIN and remove the auto-submit/Continue clash | done (shipped 2026-12-07) | improvements session | U2 |
+| IMP-003 | Doctor-report range: say when the range was shortened; fix phone overflow | done (shipped 2026-12-07) | improvements session | U3, B |
+| IMP-004 | Truthful status band: no green check for empty, skipped or not-yet states | done (shipped 2026-12-07) | improvements session | U4 |
+| IMP-005 | Confirm and undo for Remove; edit a reading with history kept | done (shipped 2026-12-07) | improvements session | U5 |
 | IMP-006 | A complete, findable activity log (doses and readings, who and when) | todo | | U6 |
 | IMP-007 | Built-in glucose; sane ranges for custom trackers | todo | | U7 |
 | IMP-008 | Loading indicators instead of empty screens | todo | | U8 |
 | IMP-009 | PIN lockout can be bypassed with parallel or cookieless requests | done | fork-2 (QA session) | C2 |
 | IMP-010 | A dose marked early disappears if its time is changed or the item stopped | done | fork-2 (QA session) | C3 |
-| IMP-061 | A phone with stale data taps Given after someone else did: "Not saved" message was wiped by the refresh | done (not committed; test 1ad0ce9c) | improvements session | M1 |
-| IMP-062 | Open Today never refetches if the live socket dies silently, or at Dad's midnight | done (not committed; test 1ad0ce9c) | improvements session | M2, C7 |
+| IMP-061 | A phone with stale data taps Given after someone else did: "Not saved" message was wiped by the refresh | done (shipped 2026-12-07) | improvements session | M1 |
+| IMP-062 | Open Today never refetches if the live socket dies silently, or at Dad's midnight | done (shipped 2026-12-07) | improvements session | M2, C7 |
 
 ### P1 — next
 
@@ -425,3 +424,4 @@ write the numbers here.
 | 2026-12-07 | improvements session | IMP-001, IMP-064 | Owner parked both: marked `to be decided` (new status). Options stay in the task details; no work until the owner brings them back. |
 | 2026-12-07 | improvements session | IMP-005 (part 2) | Built on branch `imp-005-reading-undo-edit`. 004 FR-312: after Remove, the section says "Removed 350 mL at 9:20 PM." with Undo; Undo adds a copy (same values and time, recorded by the undoer), re-gives a BP/Other dose the removal had opened, refuses a second Undo (`measurement_restored`) and refuses if someone gave the dose meanwhile (`dose_taken`, names who). FR-313: Edit button on each entry opens its sheet filled in; Save replaces it in one batch (old kept removed, dose stays given with new numbers), log shows "Changed 121/81 to 131/82". Migration 0007 adds `replaces` (unique) and `replace_kind`. 008 FR-704 wording updated. Gate: 277 unit/API, 16 e2e (axe on undo notice and edit sheet). Not covered: export CSV still shows edits as removed + live rows (no "changed" label). |
 | 2026-12-07 | improvements session | IMP-005 | Deployed to the test app (migration 0007 applied to the test DB). Checked at 390×844: Edit 77 mL opened filled in, saved as 88 mL; Remove → "Removed 88 mL at 10:32 PM." + Undo; Undo put it back (total 4487 → 4575 mL). Day log: added 77 (QA Race B) · changed 77 → 88 · removed 88 · put back 88. Not committed; Dad's app needs migration 0007 before this code ships there. |
+| 2026-12-07 | improvements session | Release | Owner said push and deploy everything. IMP-005 merged to `main` as 7848aad via PR #2 (commit 4222f15). Test app 3a7d4b35; Dad's app 1ca01121 with migration 0007 applied to production. Read-only checks on both: home 200, same bundle (index-DIa4t42K.js) with Undo/Edit strings, new routes answer 401/415 without a session. Did not sign in to Dad's app. |
