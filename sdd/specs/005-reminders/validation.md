@@ -11,6 +11,8 @@
 | FR-405 | CK-52 | ✅ | two sweeps at once send one Telegram message |
 | FR-406 | CK-51, CK-52, CK-54 | ✅ | quiet until the snooze ends, one "Ayesha snoozed it" alert, +30 still follows; refused early / when marked; e2e shows "Snoozed by Omar until" |
 | FR-407 | CK-52, CK-54 | ✅ | after End only the other phone and Telegram get the +30 alert; dose still due; e2e "Alarm off on this phone" |
+| FR-409 | CK-55 | ✅ | Telegram or a phone down for one sweep: the stage arrives at the next sweep, once, on the failed channel only; a success is not repeated; attempts stop at 3 and after 10 min; no retry while snoozed or after the next stage |
+| FR-410 | CK-55 | ✅ | alert_sent row shows attempts, delivered_at, pending and last_error |
 | FR-408 | CK-54 | ✅ | e2e: no Snooze before the time; Snooze appears when due |
 | NFR-401 | CK-52 | ✅ | stage boundaries hit on the minute |
 | NFR-402 | — | ✅ | one cron trigger per minute |
@@ -19,4 +21,5 @@
 |---|---|---|
 | CK-51 | decideAlert stages, catch-up, snooze end; alert words | tests/unit/alerts.test.ts |
 | CK-52 | sweep end to end with stand-in Telegram and push; snooze/end routes | tests/api/alerts.test.ts |
+| CK-55 | sweep retries a failed delivery (IMP-024) | tests/api/alerts.test.ts |
 | CK-54 | e2e: ringing dose shows Snooze / End, status lines, axe | tests/e2e/today.spec.ts |

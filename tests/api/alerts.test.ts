@@ -327,3 +327,155 @@ describe('CK-53 alert settings', () => {
     expect((await owner.req('GET', '/api/alerts/settings')).body.push.myDevices).toBe(0);
   });
 });
+
+/** A stand-in where Telegram and single phones can be taken down and brought back (IMP-024). */
+function flaky() {
+  const down = { telegram: false, push: new Set<string>() };
+  const delivered: string[] = []; // 'telegram: <text>' or the push endpoint, successes only
+  setOutbound(async (url, init) => {
+    if (url.includes('api.telegram.org')) {
+      if (down.telegram) return Response.json({ ok: false }, { status: 500 });
+      delivered.push(`telegram: ${String(init?.body ?? '')}`);
+      return Response.json({ ok: true });
+    }
+    if (down.push.has(url)) return new Response(null, { status: 500 });
+    delivered.push(url);
+    return new Response(null, { status: 201 });
+  });
+  const tg = () => delivered.filter((x) => x.startsWith('telegram: '));
+  const ph = (n: number) => delivered.filter((x) => x === `https://push.example/sub/${n}`);
+  return { down, tg, ph };
+}
+
+async function claimRow(key = 's0') {
+  return env.DB.prepare(
+    'SELECT attempts, delivered_at, pending, last_error FROM alert_sent WHERE key = ?',
+  )
+    .bind(key)
+    .first<{
+      attempts: number;
+      delivered_at: string | null;
+      pending: string | null;
+      last_error: string | null;
+    }>();
+}
+
+describe('CK-55 a failed delivery is retried (IMP-024)', () => {
+  it('FR-409/FR-410: Telegram down at 08:00, back at 08:01: the reminder arrives once, phones are not sent it twice', async () => {
+    const { run, to } = await circle();
+    const f = flaky();
+    f.down.telegram = true;
+    to(60);
+    expect(await run()).toMatchObject({ sent: 1, telegram: 0, push: 2, failures: 1 });
+    const failed = await claimRow();
+    expect(failed).toMatchObject({ attempts: 1, delivered_at: null });
+    expect(JSON.parse(failed!.pending!)).toEqual(['telegram']);
+    expect(failed!.last_error).toContain('telegram: HTTP 500');
+    f.down.telegram = false;
+    to(61);
+    expect(await run()).toMatchObject({ sent: 0, retried: 1, telegram: 1, push: 0 });
+    expect(f.tg()).toHaveLength(1);
+    expect(f.tg()[0]).toContain('Dad: Insulin 8:00 AM is due now.');
+    expect([f.ph(1).length, f.ph(2).length]).toEqual([1, 1]);
+    expect(await claimRow()).toMatchObject({
+      attempts: 2,
+      delivered_at: '2026-12-06T03:01:00.000Z',
+      pending: null,
+      last_error: null,
+    });
+    to(62);
+    expect(await run()).toMatchObject({ sent: 0, retried: 0 });
+    expect(f.tg()).toHaveLength(1);
+  });
+
+  it('FR-409: a phone that failed is retried alone; Telegram and the other phone get it once', async () => {
+    const { run, to } = await circle();
+    const f = flaky();
+    f.down.push.add('https://push.example/sub/2');
+    to(60);
+    expect(await run()).toMatchObject({ telegram: 1, push: 1, failures: 1 });
+    f.down.push.clear();
+    to(61);
+    expect(await run()).toMatchObject({ retried: 1, telegram: 0, push: 1 });
+    expect([f.tg().length, f.ph(1).length, f.ph(2).length]).toEqual([1, 1, 1]);
+  });
+
+  it('FR-409: a delivered stage is never sent again', async () => {
+    const { run, to } = await circle();
+    const f = flaky();
+    to(60);
+    await run();
+    expect(await claimRow()).toMatchObject({ attempts: 1, pending: null });
+    for (let m = 61; m < 90; m++) {
+      to(m);
+      expect(await run()).toMatchObject({ sent: 0, retried: 0 });
+    }
+    expect([f.tg().length, f.ph(1).length, f.ph(2).length]).toEqual([1, 1, 1]);
+  });
+
+  it('FR-409: attempts stop at 3; the next stage still comes', async () => {
+    const { run, to } = await circle();
+    const f = flaky();
+    f.down.telegram = true;
+    const retried: number[] = [];
+    for (let m = 60; m < 90; m++) {
+      to(m);
+      if ((await run()).retried) retried.push(m - 60);
+    }
+    expect(retried).toEqual([1, 2]);
+    expect(await claimRow()).toMatchObject({ attempts: 3, delivered_at: null });
+    f.down.telegram = false;
+    to(90);
+    expect(await run()).toMatchObject({ sent: 1, telegram: 1 });
+    expect(f.tg()).toHaveLength(1);
+    expect(f.tg()[0]).toContain('is overdue');
+  });
+
+  it('FR-409: no retry more than 10 minutes after the first attempt', async () => {
+    const { run, to } = await circle();
+    const f = flaky();
+    f.down.telegram = true;
+    to(60);
+    await run();
+    f.down.telegram = false;
+    to(71); // the Worker was down 08:01-08:10
+    expect(await run()).toMatchObject({ retried: 0, telegram: 0 });
+    expect(f.tg()).toHaveLength(0);
+  });
+
+  it('FR-409: no retry while the dose is snoozed or once it is given', async () => {
+    const { run, to, owner, item, dose } = await circle();
+    const f = flaky();
+    f.down.telegram = true;
+    to(60);
+    await run();
+    f.down.telegram = false;
+    await owner.req('POST', '/api/alerts/snooze', { itemId: item.id, at: (await dose()).at });
+    to(61);
+    expect((await run()).retried).toBe(0);
+    f.down.telegram = true;
+    to(70); // snooze over: one "still not marked" alert, which fails too
+    expect((await run()).sent).toBe(1);
+    f.down.telegram = false;
+    await owner.req('POST', '/api/doses', {
+      itemId: item.id,
+      at: (await dose()).at,
+      status: 'given',
+    });
+    to(71);
+    expect((await run()).retried).toBe(0);
+    expect(f.tg()).toHaveLength(0);
+  });
+
+  it('FR-405/FR-409: two sweeps retrying at once send it once', async () => {
+    const { run, to } = await circle();
+    const f = flaky();
+    f.down.telegram = true;
+    to(60);
+    await run();
+    f.down.telegram = false;
+    to(61);
+    await Promise.all([run(), run()]);
+    expect(f.tg()).toHaveLength(1);
+  });
+});

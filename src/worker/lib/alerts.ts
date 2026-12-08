@@ -1,5 +1,13 @@
 // The reminder / escalation sweep (005), run every minute by the cron trigger.
-import { HORIZON_MS, alertText, decideAlert, type AlertText } from '../../shared/alerts';
+import {
+  HORIZON_MS,
+  RETRY_ATTEMPTS,
+  RETRY_MS,
+  alertText,
+  decideAlert,
+  kindOfKey,
+  type AlertText,
+} from '../../shared/alerts';
 import type { Dose } from '../../shared/today';
 import { addDays, careDate } from '../../shared/tz';
 import type { Env } from '../env';
@@ -22,6 +30,8 @@ export function vapidOf(env: Env): Vapid | null {
 export interface SweepResult {
   open: number;
   sent: number;
+  /** FR-409: stages resent to channels that failed before. */
+  retried: number;
   telegram: number;
   push: number;
   pushGone: number;
@@ -44,8 +54,25 @@ export async function snoozesSince(db: D1Database, circleId: string, sinceIso: s
   return out;
 }
 
+interface SentRow {
+  item_id: string;
+  scheduled_at: string;
+  key: string;
+  sent_at: string;
+  attempts: number;
+  pending: string | null;
+}
+
 export async function sweep(env: Env, t = now().getTime()): Promise<SweepResult> {
-  const result: SweepResult = { open: 0, sent: 0, telegram: 0, push: 0, pushGone: 0, failures: 0 };
+  const result: SweepResult = {
+    open: 0,
+    sent: 0,
+    retried: 0,
+    telegram: 0,
+    push: 0,
+    pushGone: 0,
+    failures: 0,
+  };
   const circle = await getCircle(env.DB);
   if (!circle) return result;
   const today = careDate(t, circle.time_zone);
@@ -62,17 +89,28 @@ export async function sweep(env: Env, t = now().getTime()): Promise<SweepResult>
 
   const since = new Date(t - HORIZON_MS).toISOString();
   const { results: sentRows } = await env.DB.prepare(
-    'SELECT item_id, scheduled_at, key FROM alert_sent WHERE scheduled_at >= ?',
+    `SELECT item_id, scheduled_at, key, sent_at, attempts, pending
+     FROM alert_sent WHERE scheduled_at >= ?`,
   )
     .bind(since)
-    .all<{ item_id: string; scheduled_at: string; key: string }>();
+    .all<SentRow>();
   const sent = new Map<string, Set<string>>();
+  // FR-409: per dose, the stage that went out last, if its delivery still owes some channels.
+  const latest = new Map<string, string>();
+  const owed = new Map<string, SentRow>();
   for (const r of sentRows) {
     const k = `${r.item_id}|${r.scheduled_at}`;
     if (!sent.has(k)) sent.set(k, new Set());
     sent.get(k)!.add(r.key);
+    const prev = latest.get(k);
+    if (!prev || r.sent_at > prev) {
+      latest.set(k, r.sent_at);
+      owed.delete(k);
+    }
+    if (r.sent_at === latest.get(k) && r.pending) owed.set(k, r);
   }
   const snoozes = await snoozesSince(env.DB, circle.id, since);
+  const ts = new Date(t).toISOString();
 
   for (const d of open) {
     const k = `${d.itemId}|${d.at}`;
@@ -83,9 +121,19 @@ export async function sweep(env: Env, t = now().getTime()): Promise<SweepResult>
       snooze ? Date.parse(snooze.until) : null,
       sent.get(k) ?? new Set(),
     );
-    if (!decision) continue;
+    if (!decision) {
+      const row = owed.get(k);
+      const snoozed = snooze !== undefined && t < Date.parse(snooze.until);
+      if (
+        row &&
+        !snoozed &&
+        row.attempts < RETRY_ATTEMPTS &&
+        t - Date.parse(row.sent_at) <= RETRY_MS
+      )
+        await retry(env, circle, d, row, snooze?.by, t, result);
+      continue;
+    }
     // Claim the alert first: a second sweep running at the same moment sends nothing.
-    const ts = new Date(t).toISOString();
     const claim = await env.DB.prepare(
       'INSERT OR IGNORE INTO alert_sent (item_id, scheduled_at, key, sent_at) VALUES (?, ?, ?, ?)',
     )
@@ -93,10 +141,12 @@ export async function sweep(env: Env, t = now().getTime()): Promise<SweepResult>
       .run();
     if (!claim.meta.changes) continue;
     for (const key of decision.keys.slice(1)) {
+      // Markers only: the delivery outcome lives on the claim row.
       await env.DB.prepare(
-        'INSERT OR IGNORE INTO alert_sent (item_id, scheduled_at, key, sent_at) VALUES (?, ?, ?, ?)',
+        `INSERT OR IGNORE INTO alert_sent (item_id, scheduled_at, key, sent_at, delivered_at)
+         VALUES (?, ?, ?, ?, ?)`,
       )
-        .bind(d.itemId, d.at, key, ts)
+        .bind(d.itemId, d.at, key, ts, ts)
         .run();
     }
     result.sent++;
@@ -107,13 +157,89 @@ export async function sweep(env: Env, t = now().getTime()): Promise<SweepResult>
       circle.recipient_name,
       snooze?.by,
     );
-    await deliver(env, circle, d, text, t, result);
+    const failed = await deliver(env, circle, d, text, t, result);
+    await recordOutcome(env.DB, d, decision.keys[0]!, failed, ts);
   }
   console.log(JSON.stringify({ event: 'sweep', ...result }));
   return result;
 }
 
-/** Send one alert on every channel that is set up (006, 007). */
+/** FR-409: resend a stage to the channels its last attempt failed on. */
+async function retry(
+  env: Env,
+  circle: CircleRow,
+  d: Dose,
+  row: SentRow,
+  snoozedBy: string | undefined,
+  t: number,
+  result: SweepResult,
+): Promise<void> {
+  // Reclaim: of two sweeps running at once, only one moves attempts on.
+  const claim = await env.DB.prepare(
+    `UPDATE alert_sent SET attempts = attempts + 1
+     WHERE item_id = ? AND scheduled_at = ? AND key = ? AND attempts = ? AND pending IS NOT NULL`,
+  )
+    .bind(row.item_id, row.scheduled_at, row.key, row.attempts)
+    .run();
+  if (!claim.meta.changes) return;
+  result.retried++;
+  let targets: string[] = [];
+  try {
+    targets = JSON.parse(row.pending!) as string[];
+  } catch {
+    // An unreadable list owes nothing.
+  }
+  // Same words as the first attempt: minutes late are counted from that attempt.
+  const minutesLate = Math.floor((Date.parse(row.sent_at) - Date.parse(d.at)) / 60_000);
+  const text = alertText(d, kindOfKey(row.key), minutesLate, circle.recipient_name, snoozedBy);
+  const failed = await deliver(env, circle, d, text, t, result, undefined, false, new Set(targets));
+  await recordOutcome(env.DB, d, row.key, failed, new Date(t).toISOString());
+}
+
+/** FR-410: what happened to this stage's delivery. */
+async function recordOutcome(
+  db: D1Database,
+  d: Pick<Dose, 'itemId' | 'at'>,
+  key: string,
+  failed: DeliveryFailure[],
+  ts: string,
+): Promise<void> {
+  if (!failed.length) {
+    await db
+      .prepare(
+        `UPDATE alert_sent SET delivered_at = ?, pending = NULL, last_error = NULL
+         WHERE item_id = ? AND scheduled_at = ? AND key = ?`,
+      )
+      .bind(ts, d.itemId, d.at, key)
+      .run();
+    return;
+  }
+  const error = failed.map((f) => `${f.target.split(':')[0]}: ${f.error}`).join('; ');
+  await db
+    .prepare(
+      `UPDATE alert_sent SET pending = ?, last_error = ?
+       WHERE item_id = ? AND scheduled_at = ? AND key = ?`,
+    )
+    .bind(
+      JSON.stringify(failed.map((f) => f.target)),
+      `${ts} ${error}`.slice(0, 300),
+      d.itemId,
+      d.at,
+      key,
+    )
+    .run();
+}
+
+/** A channel a delivery did not reach: `telegram` or `push:<subscription id>`. */
+export interface DeliveryFailure {
+  target: string;
+  error: string;
+}
+
+/**
+ * Send one alert on every channel that is set up (006, 007), or only to `only` (FR-409 retry).
+ * Returns the channels it failed on; a subscription the push service says is gone is not a failure.
+ */
 export async function deliver(
   env: Env,
   circle: CircleRow,
@@ -123,9 +249,16 @@ export async function deliver(
   result: SweepResult,
   onlyMember?: string,
   telegramOnly = false, // 006 FR-502: the connect test goes to the group, not every phone
-): Promise<void> {
+  only?: ReadonlySet<string>,
+): Promise<DeliveryFailure[]> {
+  const failed: DeliveryFailure[] = [];
   const link = circle.app_url ? `\n${circle.app_url}/` : '';
-  if (!onlyMember && env.TELEGRAM_BOT_TOKEN && circle.telegram_chat_id) {
+  if (
+    !onlyMember &&
+    env.TELEGRAM_BOT_TOKEN &&
+    circle.telegram_chat_id &&
+    (!only || only.has('telegram'))
+  ) {
     const r = await sendTelegram(
       env.TELEGRAM_BOT_TOKEN,
       circle.telegram_chat_id,
@@ -140,6 +273,7 @@ export async function deliver(
       }
     } else {
       result.failures++;
+      failed.push({ target: 'telegram', error: r.error });
       console.error(JSON.stringify({ event: 'telegram_failed', error: r.error }));
       await env.DB.prepare('UPDATE circle SET telegram_last_error = ? WHERE id = ?')
         .bind(`${new Date(t).toISOString()} ${r.error}`.slice(0, 300), circle.id)
@@ -147,9 +281,10 @@ export async function deliver(
     }
   }
 
-  if (telegramOnly) return;
+  if (telegramOnly) return failed;
   const vapid = vapidOf(env);
-  if (!vapid) return;
+  if (!vapid) return failed;
+  if (only && ![...only].some((x) => x.startsWith('push:'))) return failed;
   const { results: subs } = await env.DB.prepare(
     `SELECT p.id, p.endpoint, p.p256dh, p.auth FROM push_subscription p
      JOIN member m ON m.id = p.member_id AND m.removed_at IS NULL
@@ -167,6 +302,7 @@ export async function deliver(
     url: '/',
   };
   for (const s of subs) {
+    if (only && !only.has(`push:${s.id}`)) continue;
     const r = await sendPush(s, payload, vapid, t, text.urgent);
     if (r === 'ok') {
       result.push++;
@@ -178,6 +314,8 @@ export async function deliver(
       await env.DB.prepare('DELETE FROM push_subscription WHERE id = ?').bind(s.id).run();
     } else {
       result.failures++;
+      failed.push({ target: `push:${s.id}`, error: 'push service error' });
     }
   }
+  return failed;
 }

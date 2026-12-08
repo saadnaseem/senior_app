@@ -18,3 +18,7 @@
 - [x] buttons and status lines on Today
 ### TG-54 — Tests [all]
 - [x] unit, API, e2e
+### TG-55 — Delivery outcome and retry [satisfies: FR-409, FR-410] (IMP-024)
+- [x] migration 0008 adds attempts, delivered_at, pending, last_error to alert_sent (old rows count as delivered)
+- [x] `deliver()` returns the channels that failed and can send to a subset; the sweep records the outcome
+- [x] the next sweep reclaims a failed stage with `attempts = attempts + 1 WHERE attempts = ?` (one sweep wins) and resends to the owed channels only
