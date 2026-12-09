@@ -15,7 +15,8 @@ export interface ExportBody {
   startDate: string;
   generatedAt: string;
   generatedBy: string;
-  items: { id: string; kind: ItemKind; versions: ExportVersion[] }[];
+  /** 002 FR-136: 'exercise' for an Other item kept as Exercise. */
+  items: { id: string; kind: ItemKind | 'exercise'; versions: ExportVersion[] }[];
   doses: {
     itemId: string;
     scheduledAt: string;

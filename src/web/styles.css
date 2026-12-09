@@ -22,6 +22,13 @@
   --over: #a4231c;
   --over-tint: #fce0dc;
   --over-text: #a4231c;
+  /* D-025: kind tags only, never a status. */
+  --kind-med: #3c3489;
+  --kind-med-tint: #eeedfe;
+  --kind-ins: #72243e;
+  --kind-ins-tint: #fbeaf0;
+  --kind-ex: #0b5f75;
+  --kind-ex-tint: #e0f2f7;
   color-scheme: light;
 }
 
@@ -48,6 +55,12 @@
     --over: #c8392f;
     --over-tint: #3f1613;
     --over-text: #ffb4ac;
+    --kind-med: #cecbf6;
+    --kind-med-tint: #2a2560;
+    --kind-ins: #f4c0d1;
+    --kind-ins-tint: #4b1528;
+    --kind-ex: #9fdceb;
+    --kind-ex-tint: #0b3442;
     color-scheme: dark;
   }
 }
@@ -72,6 +85,12 @@
   --over: #c8392f;
   --over-tint: #3f1613;
   --over-text: #ffb4ac;
+  --kind-med: #cecbf6;
+  --kind-med-tint: #2a2560;
+  --kind-ins: #f4c0d1;
+  --kind-ins-tint: #4b1528;
+  --kind-ex: #9fdceb;
+  --kind-ex-tint: #0b3442;
   color-scheme: dark;
 }
 
@@ -96,6 +115,12 @@
   --color-over: var(--over);
   --color-over-tint: var(--over-tint);
   --color-over-text: var(--over-text);
+  --color-kind-med: var(--kind-med);
+  --color-kind-med-tint: var(--kind-med-tint);
+  --color-kind-ins: var(--kind-ins);
+  --color-kind-ins-tint: var(--kind-ins-tint);
+  --color-kind-ex: var(--kind-ex);
+  --color-kind-ex-tint: var(--kind-ex-tint);
 
   /* IMP-090: Atkinson covers Latin only; names in Arabic, Urdu or other scripts fall back to the
      phone's own fonts, never empty boxes. */

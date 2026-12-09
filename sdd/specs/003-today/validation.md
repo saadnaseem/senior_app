@@ -66,4 +66,5 @@
 | FR-254 | CK-086 | ✅ | review.spec.ts: Log a reading comes before Today's doses, buttons ≥ 56px, Blood pressure opens the Add a reading sheet |
 | FR-255 | CK-255 | ✅ | review.spec.ts: Name shows 0/40, typing 45 stops at 40 and shows 40/40 |
 | FR-256 | CK-256 | ✅ | speed.spec.ts: with the save held 1 s the row shows Saving… 25 ms after the tap and no Undo; a failed save puts Given back and shows the error; a good one shows who and when |
+| FR-257 | CK-257 | ✅ | kinds.spec.ts: tag beside the name, 18px, no status tint; axe clean light and dark. Contrast: Medicine 8.9:1, Insulin 8.9:1, Exercise 6.3:1 (dark 8.8, 9.3, 8.8) |
 

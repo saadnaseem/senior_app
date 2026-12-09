@@ -35,6 +35,7 @@ schedule.use('*', async (c, next) => {
 interface Row {
   id: string;
   kind: ItemKind;
+  is_exercise: number;
   version: number;
   name: string;
   dose_text: string | null;
@@ -46,7 +47,7 @@ interface Row {
 }
 
 const LATEST = `
-  SELECT i.id, ${KIND_SQL} AS kind, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.unit, v.value_range
+  SELECT i.id, ${KIND_SQL} AS kind, i.is_exercise, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.unit, v.value_range
   FROM care_item i
   JOIN care_item_version v ON v.item_id = i.id
    AND v.version = (SELECT MAX(version) FROM care_item_version WHERE item_id = i.id)
@@ -56,6 +57,7 @@ const toItem = (r: Row): ScheduleItem => ({
   id: r.id,
   version: r.version,
   kind: r.kind,
+  exercise: r.is_exercise === 1,
   name: r.name,
   doseText: r.dose_text,
   usualBy: r.usual_by,
@@ -209,12 +211,13 @@ schedule.post('/', async (c) => {
   const at = nowIso();
   await c.env.DB.batch([
     c.env.DB.prepare(
-      'INSERT INTO care_item (id, circle_id, kind, is_custom, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO care_item (id, circle_id, kind, is_custom, is_exercise, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
     ).bind(
       id,
       circle.id,
       body.kind === 'custom' ? 'medicine' : body.kind, // see migration 0006
       body.kind === 'custom' ? 1 : 0,
+      body.kind === 'custom' && body.exercise ? 1 : 0, // 002 FR-136
       at,
       me.id,
     ),

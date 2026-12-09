@@ -37,7 +37,7 @@ test('CK-181 FR-150 radio circles; FR-250 focus to the first error; FR-151 dupli
 
   // FR-150: every type option has a visible empty circle until chosen, and is ≥ 48px tall.
   const options = page.locator('fieldset', { hasText: 'What is it?' }).locator('label');
-  await expect(options).toHaveCount(5); // 012 FR-1113: Blood sugar (mg/dL) is a choice too
+  await expect(options).toHaveCount(6); // 012 FR-1113: Blood sugar (mg/dL); 002 FR-136: Exercise
   for (const o of await options.all()) {
     await expect(o.locator('[data-radio="off"]')).toBeVisible();
     expect((await o.boundingBox())!.height).toBeGreaterThanOrEqual(48);

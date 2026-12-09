@@ -12,10 +12,15 @@ import { AppError } from './http';
 
 /** 012: custom items are stored as kind 'medicine' with is_custom = 1 (see migration 0006). */
 export const KIND_SQL = "CASE WHEN i.is_custom = 1 THEN 'custom' ELSE i.kind END";
+/** 002 FR-136: the kind as people see it, for the export (an Exercise item is an Other one). */
+export const KIND_SHOWN_SQL =
+  "CASE WHEN i.is_exercise = 1 THEN 'exercise' WHEN i.is_custom = 1 THEN 'custom' ELSE i.kind END";
 
 export interface ItemHistory {
   id: string;
   kind: ItemKind;
+  /** 002 FR-136. */
+  exercise: boolean;
   versions: ItemVersion[];
 }
 
@@ -23,7 +28,7 @@ export interface ItemHistory {
 export async function loadItems(db: D1Database, circleId: string): Promise<ItemHistory[]> {
   const { results } = await db
     .prepare(
-      `SELECT i.id, ${KIND_SQL} AS kind, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.change, v.unit, v.value_range
+      `SELECT i.id, ${KIND_SQL} AS kind, i.is_exercise, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.change, v.unit, v.value_range
        FROM care_item i JOIN care_item_version v ON v.item_id = i.id
        WHERE i.circle_id = ? ORDER BY i.created_at, i.rowid, v.version`,
     )
@@ -31,6 +36,7 @@ export async function loadItems(db: D1Database, circleId: string): Promise<ItemH
     .all<{
       id: string;
       kind: ItemKind;
+      is_exercise: number;
       version: number;
       name: string;
       dose_text: string | null;
@@ -45,7 +51,7 @@ export async function loadItems(db: D1Database, circleId: string): Promise<ItemH
   for (const r of results) {
     let item = byId.get(r.id);
     if (!item) {
-      item = { id: r.id, kind: r.kind, versions: [] };
+      item = { id: r.id, kind: r.kind, exercise: r.is_exercise === 1, versions: [] };
       byId.set(r.id, item);
     }
     item.versions.push({
@@ -149,6 +155,7 @@ export function buildDoses(
       doses.push({
         itemId: item.id,
         kind: item.kind,
+        exercise: item.exercise,
         name: d.version.name,
         doseText: d.version.doseText,
         usualBy: d.version.usualBy,
@@ -236,6 +243,7 @@ export function doseFromRows(
   return {
     itemId,
     kind: item?.kind ?? 'medicine',
+    exercise: item?.exercise ?? false,
     name: v?.name ?? 'Dose',
     doseText: v?.doseText ?? null,
     usualBy: v?.usualBy ?? null,

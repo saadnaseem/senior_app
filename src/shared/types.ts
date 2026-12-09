@@ -30,6 +30,8 @@ export interface ScheduleItem {
   id: string;
   version: number;
   kind: ItemKind;
+  /** 002 FR-136. */
+  exercise: boolean;
   name: string;
   doseText: string | null;
   usualBy: string | null;
