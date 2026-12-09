@@ -58,4 +58,8 @@
 | FR-230 | CK-230 | ✅ | today.test.ts (unit) band with yesterday's marked and open doses, unsorted list |
 | FR-231 | CK-231 | ✅ | e2e batch6: quick reason and band label use the recipient name |
 | FR-232 | CK-232 | ✅ | e2e batch6: at 390 px the time is one line and the BP row is two lines |
+| FR-251 (outlined Overdue) | CK-086 | ✅ | review.spec.ts: Overdue chip has a 2px border, white background, #A4231C text; axe clean |
+| FR-253 | CK-253 | ✅ | review.spec.ts: four tabs, one svg each, ≥ 64px, current tab aria-current and filled icon; batch8: labels one line at Largest |
+| FR-254 | CK-086 | ✅ | review.spec.ts: Log a reading comes before Today's doses, buttons ≥ 56px, Blood pressure opens the Add a reading sheet |
+| FR-255 | CK-255 | ✅ | review.spec.ts: Name shows 0/40, typing 45 stops at 40 and shows 40/40 |
 

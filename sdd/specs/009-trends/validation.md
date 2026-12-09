@@ -16,6 +16,7 @@
 | NFR-802 | CK-94 | ✅ | axe 0 serious; chart text at body size (NFR-004 test); table view |
 | NFR-803 | OS-92 | ✅ | no chart dependency in package.json |
 | FR-840 | CK-180, CK-181 | ✅ | trends.test.ts axisLabel; batch8.spec.ts: a 1,000,000 series shows "1M" labels inside the chart |
+| FR-841 | CK-841 | ✅ | review-2026-12-09.test.ts rangeFloor: the test app's −0.0001 and 999,999.999 start at 0 (was −500k); real negatives keep room |
 | FR-830 | bench | ✅ | summaries 90 days 273 ms → 5.1 ms warm, 13 ms first call in a new zone (local, Node). Cloudflare CPU on the test app: not measured |
 
 | Check | Proves | File |

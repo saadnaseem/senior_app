@@ -3,13 +3,14 @@ import {
   ACTIVITY_WHAT,
   editableFrom,
   isEditable,
+  itemChoices,
   type ActivityBody,
   type ActivityFilter,
   type ActivityWhat,
   type DayBody,
   type HistoryBody,
 } from '../../shared/history';
-import { addDays, careDate } from '../../shared/tz';
+import { addDays, careDate, formatHHMM } from '../../shared/tz';
 import { activity, parseActivityCursor } from '../lib/activity';
 import { now } from '../lib/clock';
 import { checkDay, dayLog, startDate, summaries } from '../lib/history';
@@ -73,10 +74,7 @@ history.get('/activity', async (c) => {
     ...page,
     timeZone: circle.time_zone,
     choices: {
-      items: items
-        .map((i) => ({ id: i.id, name: i.versions.at(-1)?.name ?? '' }))
-        .filter((i) => i.name)
-        .sort((a, b) => a.name.localeCompare(b.name)),
+      items: itemChoices(items, formatHHMM), // FR-731
       people: people.results,
     },
   };

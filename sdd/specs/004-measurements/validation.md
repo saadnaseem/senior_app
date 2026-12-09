@@ -27,6 +27,7 @@
 | FR-331 | CK-181, CK-44 | ✅ | today.spec.ts and batch8.spec.ts use getByLabel('Systolic (top)') / ('Diastolic (bottom)'); mmHg in the description |
 | FR-332 | CK-180 | ✅ | measurements.test.ts formatNumber / formatMl |
 | FR-334 | CK-334 | ✅ | measurements.test.ts FR-334: bpUnusual bounds; e2e today: 210/125 asks first, "Yes, save 210/125" saves, 130/80 saves at once |
+| FR-335 | CK-335 | ✅ | review-2026-12-09.test.ts urineUnusual; review.spec.ts: 1,900 asks, a new number asks again, "Yes, save 1,800 mL" saves, 300 never asks |
 
 | Check | Proves | File |
 |---|---|---|

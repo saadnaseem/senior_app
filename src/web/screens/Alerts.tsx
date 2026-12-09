@@ -268,7 +268,7 @@ function Coverage({
   const { phones, people, telegram } = coverage;
   if (phones === 0 && !telegram)
     return (
-      <Message tone="error">
+      <Message tone="warning">
         <span className="font-bold">Nobody will be alerted when a dose is late.</span> Turn on
         alerts on at least one phone below, or ask an admin to connect the family Telegram group.
       </Message>
@@ -350,7 +350,9 @@ function PhonePart({
     case 'off':
       return (
         <>
-          <p className="mt-2 text-muted">Alerts are off on this phone.</p>
+          <Message tone="warning">
+            <span className="font-bold">Alerts are off on this phone.</span>
+          </Message>
           <Button className="mt-4" onClick={onOn} pendingLabel={pending === 'on' && 'Turning on…'}>
             Turn on alerts
           </Button>

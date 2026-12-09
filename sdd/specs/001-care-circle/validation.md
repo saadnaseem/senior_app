@@ -58,6 +58,7 @@
 | CON-004 | stack per tech-stack.md | TG-01 | CK-16 | automated | ✅ | typecheck + lint clean |
 | FR-040 | atomic last-admin check | — | CK-09 | automated | ✅ | members.test.ts FR-040: two admins demoting / removing each other at once → one 200, one `last_admin`, one admin left (both fail on the old code) |
 | FR-041 | invite token not in API addresses | — | CK-05, CK-12 | automated | ✅ | invite.test.ts FR-041 (body routes work, old token paths 404); e2e join.spec.ts: no `/api/` request URL or Referer contains the token |
+| FR-055 | bad invite on a signed-in phone | IMP-080 | CK-055 | automated | ✅ | review.spec.ts CK-055: bogus link says "isn't valid or has expired" with Go to Today, still signed in; the real link opens Today |
 
 Verdicts: ⬜ not run · ✅ pass · ❌ fail · ⚠ accepted exception (with reason).
 

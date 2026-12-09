@@ -37,7 +37,7 @@ test('CK-181 FR-150 radio circles; FR-250 focus to the first error; FR-151 dupli
 
   // FR-150: every type option has a visible empty circle until chosen, and is ≥ 48px tall.
   const options = page.locator('fieldset', { hasText: 'What is it?' }).locator('label');
-  await expect(options).toHaveCount(4);
+  await expect(options).toHaveCount(5); // 012 FR-1113: Blood sugar (mg/dL) is a choice too
   for (const o of await options.all()) {
     await expect(o.locator('[data-radio="off"]')).toBeVisible();
     expect((await o.boundingBox())!.height).toBeGreaterThanOrEqual(48);
@@ -233,8 +233,10 @@ test('CK-181 FR-050 Largest text and FR-051 Dark on this phone; 390 px still fit
   // Every main tab still reads in full on one line.
   for (const tab of await page.getByRole('navigation', { name: 'Main' }).getByRole('link').all()) {
     const lines = await tab.evaluate((el) => {
+      // 003 FR-253: the icon sits above the word; only the word must be one line.
+      const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!;
       const r = document.createRange();
-      r.selectNodeContents(el);
+      r.selectNodeContents(text);
       return new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size;
     });
     expect(lines).toBe(1);

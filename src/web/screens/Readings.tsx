@@ -8,6 +8,7 @@ import {
   formatMl,
   reading,
   urineProblem,
+  urineUnusual,
   valueProblem,
   type LogItem,
   type Measurement,
@@ -111,7 +112,7 @@ function NoteField({
       hint={hint}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      maxLength={NOTE_MAX * 2}
+      limit={NOTE_MAX}
       error={error}
     />
   );
@@ -268,6 +269,10 @@ export function UrineSheet({
   const { ref, focusError } = useFocusFirstError();
   const [pending, setPending] = useState<number | 'custom' | null>(null);
   const time = useTakenAt(zone, date, now, edit && utcToLocal(edit.takenAt, zone).hhmm);
+  // 004 FR-335 (IMP-079): the typed amount the person was asked to check; a new number asks again.
+  const [checked, setChecked] = useState<number | null>(null);
+  const typed = num(custom);
+  const asking = typed !== null && checked === typed;
 
   async function save(volumeMl: number | null, which: number | 'custom') {
     setError(null);
@@ -279,6 +284,10 @@ export function UrineSheet({
     if (p) return which === 'custom' ? (setAmountError(p), focusError()) : setError(p);
     const t = time.iso();
     if (t.error !== undefined) return (setError(t.error), focusError());
+    if (which === 'custom' && urineUnusual(volumeMl) && checked !== volumeMl) {
+      setChecked(volumeMl);
+      return;
+    }
     setPending(which);
     try {
       await saveEntry(edit, { kind: 'urine', volumeMl, note: note.trim() || null, takenAt: t.iso });
@@ -305,7 +314,7 @@ export function UrineSheet({
                 pendingLabel={pending === v && 'Saving…'}
                 disabled={pending !== null}
               >
-                <span className="font-mono">{formatMl(v)}</span>
+                <span className="tabular-nums">{formatMl(v)}</span>
               </Button>
             ))}
           </div>
@@ -328,6 +337,12 @@ export function UrineSheet({
         />
         {time.field}
         <NoteField value={note} hint='Like "in the night".' onChange={setNote} error={noteError} />
+        {asking && (
+          <Message>
+            <strong>Check the number: {formatMl(typed)}.</strong> That&apos;s more than usual for
+            one entry. Save it if that is what you measured; otherwise change it above.
+          </Message>
+        )}
         {error && <Message tone="error">{error}</Message>}
         <Button
           type="submit"
@@ -335,7 +350,7 @@ export function UrineSheet({
           pendingLabel={pending === 'custom' && 'Saving…'}
           disabled={pending !== null && pending !== 'custom'}
         >
-          {edit ? 'Save changes' : 'Add amount'}
+          {asking ? `Yes, save ${formatMl(typed)}` : edit ? 'Save changes' : 'Add amount'}
         </Button>
       </form>
       <Button variant="ghost" className="mt-4" onClick={onClose}>
@@ -440,7 +455,7 @@ export function ValueSheet({
           label="Note (optional)"
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          maxLength={NOTE_MAX * 2}
+          limit={NOTE_MAX}
           error={noteError}
         />
         {time.field}
@@ -470,9 +485,9 @@ export function ReadingLines({ text }: { text: string }) {
   const [main, ...rest] = text.split(' · ');
   return (
     <>
-      <p className="font-mono text-title font-bold break-words tabular-nums">{main}</p>
+      <p className="text-title font-bold break-words tabular-nums">{main}</p>
       {rest.map((line) => (
-        <p key={line} className="font-mono font-bold tabular-nums">
+        <p key={line} className="font-bold tabular-nums">
           {line}
         </p>
       ))}
@@ -710,7 +725,7 @@ export function Readings({
           <p className="mt-1 text-muted">Nothing logged yet.</p>
         ) : (
           <p className="mt-1">
-            <span className="font-mono text-heading font-extrabold tabular-nums">
+            <span className="text-heading font-extrabold tabular-nums">
               {formatMl(urineTotalMl)}
             </span>
             <span className="ml-2 text-muted">

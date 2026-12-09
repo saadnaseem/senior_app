@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
-import { AlertIcon, CheckIcon } from './icons';
+import { AlertIcon, CheckIcon, WarnIcon } from './icons';
 
-type Tone = 'error' | 'info' | 'success';
+type Tone = 'error' | 'info' | 'success' | 'warning';
 
 const tones: Record<Tone, string> = {
   error: 'bg-over-tint text-over-text font-bold',
   success: 'bg-done-tint text-done-text font-bold',
   info: 'bg-surface border-2 border-line',
+  // 007 FR-613 (IMP-077): needs attention, not an alarm. Red stays for overdue doses.
+  warning: 'bg-due-tint text-due-text border-l-[6px] border-due',
 };
 
 export function Message({
@@ -26,6 +28,7 @@ export function Message({
     >
       {tone === 'error' && <AlertIcon />}
       {tone === 'success' && <CheckIcon />}
+      {tone === 'warning' && <WarnIcon />}
       <div className="min-w-0">{children}</div>
     </div>
   );

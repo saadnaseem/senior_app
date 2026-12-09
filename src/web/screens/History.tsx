@@ -190,8 +190,8 @@ function DayRow({ day, today }: { day: DaySummary; today: boolean }) {
       <span className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="text-title font-bold">{today ? 'Today' : shortDate(day.date)}</span>
         <span className="text-muted">
-          Urine <span className="font-mono tabular-nums">{formatMl(day.urineTotalMl)}</span> ·{' '}
-          {day.bpCount} BP
+          Urine <span className="tabular-nums">{formatMl(day.urineTotalMl)}</span> · {day.bpCount}{' '}
+          BP
         </span>
       </span>
       <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">

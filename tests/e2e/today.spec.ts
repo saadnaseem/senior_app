@@ -257,7 +257,7 @@ test('CK-54 a ringing dose: Snooze for everyone, End on this phone; Alerts scree
   await axe(page, 'today ringing');
 
   // FR-604: this phone has alerts off, so Today offers to turn them on.
-  await page.getByRole('link', { name: 'Turn them on' }).click();
+  await page.getByRole('link', { name: 'Turn on alerts' }).click();
   await expect(page.getByRole('heading', { name: 'Alerts', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Turn on alerts' })).toBeVisible();
   await expect(page.getByText('Telegram is not set up for this app yet.')).toBeVisible();

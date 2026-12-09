@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { api, isUnreachable, onConnectionChange } from '../api';
 import { navigate } from '../router';
 import { Button } from './Button';
+import { FamilyTabIcon, HistoryTabIcon, ScheduleTabIcon, TodayTabIcon } from './icons';
 
 export function Screen({ children, tabs }: { children: ReactNode; tabs?: Tab }) {
   return (
@@ -19,23 +20,34 @@ export function Screen({ children, tabs }: { children: ReactNode; tabs?: Tab }) 
 type Tab = 'today' | 'history' | 'schedule' | 'family';
 
 function Tabs({ current }: { current: Tab }) {
-  const tab = (key: Tab, label: string, href: string) => (
-    <a
-      href={href}
-      aria-current={current === key ? 'page' : undefined}
-      onClick={(e) => {
-        e.preventDefault();
-        navigate(href);
-      }}
-      className={`flex min-h-16 items-center justify-center font-bold ${
-        current === key
-          ? 'text-accent-text shadow-[inset_0_4px_0_var(--accent-text)]'
-          : 'text-muted'
-      }`}
-    >
-      {label}
-    </a>
-  );
+  const ICON = {
+    today: TodayTabIcon,
+    history: HistoryTabIcon,
+    schedule: ScheduleTabIcon,
+    family: FamilyTabIcon,
+  };
+  const tab = (key: Tab, label: string, href: string) => {
+    const Icon = ICON[key];
+    return (
+      <a
+        href={href}
+        aria-current={current === key ? 'page' : undefined}
+        onClick={(e) => {
+          e.preventDefault();
+          navigate(href);
+        }}
+        // 003 FR-253 (IMP-078): a 24px icon above the word, in the same 64px bar.
+        className={`flex min-h-16 flex-col items-center justify-center gap-0.5 pt-1.5 pb-1 leading-tight font-bold ${
+          current === key
+            ? 'text-accent-text shadow-[inset_0_4px_0_var(--accent-text)]'
+            : 'text-muted'
+        }`}
+      >
+        <Icon filled={current === key} />
+        {label}
+      </a>
+    );
+  };
   return (
     <nav
       data-print-hide

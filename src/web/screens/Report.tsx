@@ -188,29 +188,35 @@ function Table({
   foot?: ReactNode[];
 }) {
   return (
+    // 010 FR-931 (IMP-076): on a phone each row stacks (styles.css `.report-table`); on paper and
+    // wider screens it stays a table, scrolling in its own box if it must.
     <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={caption}>
-      <table className="w-full text-left">
+      {/* Explicit roles: some browsers drop table semantics once the rows are display:block. */}
+      <table role="table" className="report-table w-full text-left">
         <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr className="border-b-2 border-ink">
+        <thead role="rowgroup">
+          <tr role="row" className="border-b-2 border-ink">
             {head.map((h, i) => (
               <th
                 key={h}
                 scope="col"
-                className={`py-2 pr-2 font-bold ${i > 0 ? 'text-right' : ''}`}
+                role="columnheader"
+                className={`py-2 pr-2 font-bold break-normal whitespace-nowrap hyphens-none ${i > 0 ? 'text-right' : ''}`}
               >
                 {h}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {rows.map((r, i) => (
-            <tr key={i} className="border-b border-line">
+            <tr key={i} role="row" className="border-b border-line">
               {r.map((cell, j) => (
                 <td
                   key={j}
-                  className={`py-2 pr-2 ${j > 0 ? 'text-right font-mono whitespace-nowrap tabular-nums' : '[overflow-wrap:anywhere]'}`}
+                  role="cell"
+                  data-label={j > 0 ? head[j] : undefined}
+                  className={`py-2 pr-2 ${j > 0 ? 'text-right whitespace-nowrap tabular-nums' : '[overflow-wrap:anywhere]'}`}
                 >
                   {cell}
                 </td>
@@ -219,12 +225,14 @@ function Table({
           ))}
         </tbody>
         {foot && (
-          <tfoot>
-            <tr className="border-t-2 border-ink font-bold">
+          <tfoot role="rowgroup">
+            <tr role="row" className="border-t-2 border-ink font-bold">
               {foot.map((cell, j) => (
                 <td
                   key={j}
-                  className={`py-2 pr-2 ${j > 0 ? 'text-right font-mono whitespace-nowrap tabular-nums' : ''}`}
+                  role="cell"
+                  data-label={j > 0 ? head[j] : undefined}
+                  className={`py-2 pr-2 ${j > 0 ? 'text-right whitespace-nowrap tabular-nums' : ''}`}
                 >
                   {cell}
                 </td>
@@ -340,7 +348,9 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
               rows={data.bp.map((p) => [
                 <>
                   {at(p.takenAt)}
-                  {p.note && <span className="block break-words text-muted">“{p.note}”</span>}
+                  {p.note && (
+                    <span className="block text-muted [overflow-wrap:anywhere]">“{p.note}”</span>
+                  )}
                 </>,
                 `${p.systolic}/${p.diastolic}`,
                 p.pulse ?? '–',
@@ -381,7 +391,9 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
             rows={s.points.map((p) => [
               <>
                 {at(p.takenAt)}
-                {p.note && <span className="block break-words text-muted">“{p.note}”</span>}
+                {p.note && (
+                  <span className="block text-muted [overflow-wrap:anywhere]">“{p.note}”</span>
+                )}
               </>,
               entryText(p.value, s.unit),
             ])}

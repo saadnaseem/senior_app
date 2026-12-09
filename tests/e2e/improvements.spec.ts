@@ -137,7 +137,7 @@ test('CK-56 FR-612 Alerts says plainly when nobody would be alerted; axe clean',
   const page = await ctx.newPage();
   await page.goto('/alerts');
   // Fresh e2e database: no phone has alerts on and no Telegram group is connected.
-  const warning = page.getByRole('alert').filter({
+  const warning = page.getByRole('status').filter({
     hasText: 'Nobody will be alerted when a dose is late.',
   });
   await expect(warning).toBeVisible();

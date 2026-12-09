@@ -116,8 +116,11 @@ test('CK-130 FR-130 a new item with a passed time says it starts tomorrow', asyn
   await page.goto('/schedule/new');
   await page.locator('label', { hasText: 'Insulin' }).click();
   await page.getByLabel('Time 1', { exact: true }).fill('00:00');
+  // 002 FR-135 (IMP-075): no default; the message asks for a choice.
   await expect(
-    page.getByText('12:00 AM has already passed today, so it starts tomorrow.'),
+    page.getByText(
+      '12:00 AM has already passed today. Choose below whether it counts today or starts tomorrow.',
+    ),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Add another time' }).click();
   await page.getByLabel('Time 2', { exact: true }).fill('23:59');
@@ -125,7 +128,16 @@ test('CK-130 FR-130 a new item with a passed time says it starts tomorrow', asyn
   await axe(page, 'add-item-starts-tomorrow');
   // 002 FR-132 (IMP-068): the person can count today's passed dose instead.
   const choice = page.getByRole('group', { name: "Also count today's 12:00 AM dose?" });
-  await expect(choice.getByLabel('No, start tomorrow')).toBeChecked();
+  await expect(choice.getByLabel('No, start tomorrow')).not.toBeChecked();
+  await expect(choice.getByLabel('Yes, count it today')).not.toBeChecked();
+  await page.getByRole('button', { name: 'Add to the schedule' }).click();
+  await expect(page.getByText("Choose whether to count today's 12:00 AM dose.")).toBeVisible();
+  await expect(page).toHaveURL(/\/schedule\/new$/);
+  await expect(choice.getByLabel('No, start tomorrow')).toBeFocused();
+  await choice.getByText('No, start tomorrow').click();
+  await expect(
+    page.getByText('12:00 AM has already passed today, so it starts tomorrow.'),
+  ).toBeVisible();
   await choice.getByText('Yes, count it today').click();
   await expect(
     page.getByText(

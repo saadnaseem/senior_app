@@ -18,6 +18,7 @@
 | NFR-902 | CK-104 | ✅ | axe 0 serious; tables with captions and header cells |
 | NFR-903 | MV-101 | ⏳ | real print preview on a phone, A4 and Letter |
 | FR-930 | bench | ✅ | report 90 days 280 ms → 3.7 ms; 366 days 899 ms → 12.2 ms (local, Node, warm). Cloudflare CPU on the test app: not measured |
+| FR-931 | CK-931 | ✅ | review.spec.ts at 390 px: no sideways scroll on the page or in any table with an 80-character unbroken note; cells labelled from headers; tables stay tables at 900 px with "Not marked" on one line; axe clean |
 
 | Check | Proves | File |
 |---|---|---|
