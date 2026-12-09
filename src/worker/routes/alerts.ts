@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { SNOOZE_MIN } from '../../shared/alerts';
-import { doseRefBody, pushSubBody, telegramBody } from '../../shared/schemas';
+import { doseRefBody, pushSubBody, telegramBody, bpLimitBody } from '../../shared/schemas';
 import type { AlertSettings } from '../../shared/types';
 import { now, nowIso } from '../lib/clock';
 import { deliver, vapidOf, type SweepResult } from '../lib/alerts';
@@ -93,7 +93,21 @@ alerts.get('/settings', async (c) => {
       people: vapid ? (all?.people ?? 0) : 0,
       telegram: Boolean(c.env.TELEGRAM_BOT_TOKEN && circle.telegram_chat_id),
     },
+    bpLimit: { systolic: circle.bp_alert_systolic, diastolic: circle.bp_alert_diastolic },
   };
+  return c.json(body);
+});
+
+// 004 FR-340 (D-026): an admin sets the family's BP alert limit, or turns it off (both null).
+alerts.post('/bp-limit', requireAdmin, async (c) => {
+  const circle = c.get('circle');
+  const body = await readBody(c, bpLimitBody);
+  await c.env.DB.prepare(
+    'UPDATE circle SET bp_alert_systolic = ?, bp_alert_diastolic = ? WHERE id = ?',
+  )
+    .bind(body.systolic, body.diastolic, circle.id)
+    .run();
+  await rememberOrigin(c, circle.id);
   return c.json(body);
 });
 

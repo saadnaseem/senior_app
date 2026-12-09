@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { AlertSettings } from '../../shared/types';
+import { bpLimitText } from '../../shared/measurements';
+import type { AlertSettings, BpLimit } from '../../shared/types';
+import { Field } from '../components/Field';
 import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
@@ -231,6 +233,22 @@ export function Alerts() {
         )}
       </section>
 
+      {settings && (
+        <BpLimitSection
+          dad={dad}
+          limit={settings.bpLimit}
+          isAdmin={isAdmin}
+          onSaved={(limit) => {
+            setSettings({ ...settings, bpLimit: limit });
+            setNotice(
+              limit.systolic === null && limit.diastolic === null
+                ? 'Blood pressure alerts are off.'
+                : `Everyone will be told about a reading of ${bpLimitText(limit)} or higher.`,
+            );
+          }}
+        />
+      )}
+
       <section className="mt-6">
         <h2 className="text-title font-bold">How alerts work</h2>
         <ul className="mt-2 list-disc space-y-1.5 pl-6">
@@ -378,4 +396,99 @@ function PhonePart({
         </>
       );
   }
+}
+
+/**
+ * 004 FR-340 (D-026, review finding 10): the family's own blood pressure alert limit. Off until an
+ * admin sets it; the app suggests no number and says nothing about what a reading means.
+ */
+function BpLimitSection({
+  dad,
+  limit,
+  isAdmin,
+  onSaved,
+}: {
+  dad: string;
+  limit: BpLimit;
+  isAdmin: boolean;
+  onSaved: (limit: BpLimit) => void;
+}) {
+  const on = limit.systolic !== null || limit.diastolic !== null;
+  const [sys, setSys] = useState(limit.systolic?.toString() ?? '');
+  const [dia, setDia] = useState(limit.diastolic?.toString() ?? '');
+  const [pending, setPending] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const save = async (body: BpLimit, what: string) => {
+    setPending(what);
+    setError(null);
+    try {
+      onSaved(await api<BpLimit>('POST', '/api/alerts/bp-limit', body));
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setPending(null);
+    }
+  };
+  const num = (v: string) => (v.trim() === '' ? null : Number(v));
+  return (
+    <section className="mt-6" aria-labelledby="bp-limit-h">
+      <h2 id="bp-limit-h" className="text-title font-bold">
+        Blood pressure alert
+      </h2>
+      <p className="mt-2">
+        {on
+          ? `When ${dad}'s blood pressure is recorded at ${bpLimitText(limit)} or higher, everyone with alerts on is told: the reading, who recorded it and when.`
+          : `Off. The family can choose a limit; a reading at or above it is then sent to everyone with alerts on.`}
+      </p>
+      {!isAdmin && <p className="mt-2 text-muted">An admin can change this.</p>}
+      {isAdmin && (
+        <form
+          className="mt-3"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            const body = { systolic: num(sys), diastolic: num(dia) };
+            if (body.systolic === null && body.diastolic === null) {
+              setError('Enter a top or bottom number, or tap Turn off.');
+              return;
+            }
+            void save(body, 'save');
+          }}
+        >
+          <div className="grid grid-cols-2 gap-x-3">
+            <Field
+              label="Top number"
+              inputMode="numeric"
+              value={sys}
+              onChange={(e) => setSys(e.target.value.replace(/\D/g, '').slice(0, 3))}
+            />
+            <Field
+              label="Bottom number"
+              inputMode="numeric"
+              value={dia}
+              onChange={(e) => setDia(e.target.value.replace(/\D/g, '').slice(0, 3))}
+            />
+          </div>
+          {error && <Message tone="error">{error}</Message>}
+          <Button type="submit" className="mt-4" pendingLabel={pending === 'save' && 'Saving…'}>
+            Save limit
+          </Button>
+          {on && (
+            <Button
+              variant="ghost"
+              className="mt-3"
+              pendingLabel={pending === 'off' && 'Turning off…'}
+              onClick={() => {
+                setSys('');
+                setDia('');
+                void save({ systolic: null, diastolic: null }, 'off');
+              }}
+            >
+              Turn off
+            </Button>
+          )}
+        </form>
+      )}
+    </section>
+  );
 }

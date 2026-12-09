@@ -154,7 +154,15 @@ describe('CK-221 tap shows the saved dose at once (IMP-065)', () => {
   const given: Dose = {
     ...open,
     state: 'given',
-    record: { id: 'r1', status: 'given', at, by: 'Ayesha', givenAt: null, reason: null },
+    record: {
+      id: 'r1',
+      status: 'given',
+      at,
+      by: 'Ayesha',
+      byId: 'm1',
+      givenAt: null,
+      reason: null,
+    },
   };
 
   it("FR-221: a returned dose replaces the same dose in today's list", () => {
@@ -186,5 +194,33 @@ describe('CK-221 tap shows the saved dose at once (IMP-065)', () => {
     resolvers[0]!('old');
     await first;
     expect(shown).toEqual(['new']);
+  });
+});
+
+describe('review 2026-12-09: the band', () => {
+  it('FR-261: with something overdue, what is also due now is named', () => {
+    expect(
+      band([dose('overdue', 'Metformin', '01:00'), dose('due', 'Insulin', '02:40')]),
+    ).toMatchObject({
+      tone: 'overdue',
+      headline: 'Metformin 1:00 AM is overdue',
+      detail: 'Also due now: Insulin 2:40 AM',
+    });
+  });
+
+  it('FR-259: a dose missed yesterday adds a line, is no alarm, and stops the green', () => {
+    const missed = { ...dose('overdue', 'Night insulin', '21:00'), missed: true };
+    expect(band([dose('given')], [missed])).toEqual({
+      tone: 'neutral',
+      headline: 'All done for today',
+      detail: null,
+      note: 'Not marked yesterday: Night insulin 9:00 PM',
+    });
+    expect(band([dose('due')], [missed])).toMatchObject({ tone: 'due', note: expect.any(String) });
+    // Yesterday's still-ringing dose (inside the window) stays an alarm, with no note.
+    expect(band([], [dose('overdue', 'Night insulin', '23:30')])).toMatchObject({
+      tone: 'overdue',
+    });
+    expect(band([], [dose('overdue', 'Night insulin', '23:30')]).note).toBeUndefined();
   });
 });

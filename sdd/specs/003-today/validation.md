@@ -71,4 +71,11 @@
 | FR-255 | CK-255 | ✅ | review.spec.ts: Name shows 0/40, typing 45 stops at 40 and shows 40/40 |
 | FR-256 | CK-256 | ✅ | speed.spec.ts: with the save held 1 s the row shows Saving… 25 ms after the tap and no Undo; a failed save puts Given back and shows the error; a good one shows who and when |
 | FR-257 | CK-257 | ✅ | kinds.spec.ts: tag beside the name, 18px, no status tint; axe clean light and dark. Contrast: Medicine 8.9:1, Insulin 8.9:1, Exercise 6.3:1 (dark 8.8, 9.3, 8.8) |
+| FR-258 | CK-258 | ✅ | review-fixes.test.ts: given by Ayesha, undone by Omar → the open dose carries both names and times; given again clears it. today.spec.ts: undoing Bilal's entry asks "Undo Bilal's entry?", and the guest's row then says "Bilal marked this given at …; Omar undid it at …. Check before giving." |
+| FR-259 | CK-259 | ✅ | review-fixes.test.ts: a 23:30 insulin never marked is still on Today at 08:00 and 22:00 the next day as missed, band "Not marked yesterday: Night insulin 11:30 PM", neutral; skipped → gone. today.test.ts (unit): never green while one stays; yesterday's dose inside the window is still an alarm |
+| FR-260 | CK-260 | ✅ | review-fixes.test.ts: Metformin 01:00 given at 01:56, moved to 03:30 with Start now → the 03:30 dose says already given at the 01:00 dose by Omar; a second time of the same schedule (08:00 / 20:00) says nothing |
+| FR-261 | CK-261 | ✅ | today.test.ts (unit): Metformin 1:00 AM overdue with Insulin 2:40 AM due → "Also due now: Insulin 2:40 AM" |
+| FR-262 | CK-262 | ✅ | review-fixes.test.ts: undoing a BP check completed by 130/85 removes the reading (Today's BP list empty) |
+| FR-263 | CK-263 | ✅ | review-fixes.spec.ts: with no phone and no Telegram group, Today says "Nobody will be alerted if Dad's doses are late." with Turn on alerts |
+| FR-264 | CK-264 | ✅ | review.spec.ts: on a 390 × 844 phone the overdue dose's Given button is on the first screen, and Log a reading follows the doses |
 

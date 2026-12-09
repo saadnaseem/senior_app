@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
 import {
+  bpLimitText,
   bpProblem,
+  overBpLimit,
   urineProblem,
   valueProblem,
   type LogItem,
@@ -8,12 +10,13 @@ import {
 } from '../../shared/measurements';
 import { optionalText, versionAt } from '../../shared/schedule';
 import { measurementBody } from '../../shared/schemas';
-import { addDays, careDate, localToUtc } from '../../shared/tz';
+import { addDays, careDate, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
+import { deliver } from '../lib/alerts';
 import { now, nowIso } from '../lib/clock';
 import { isUniqueViolation } from '../lib/db';
 import { AppError, readBody } from '../lib/http';
 import { notify } from '../lib/hub';
-import { requireSession, type AppEnv } from '../lib/session';
+import { requireSession, waitUntil, type AppEnv } from '../lib/session';
 import { doseTaken, findDose, loadItems } from '../lib/today';
 import { checkEditable } from '../lib/history';
 
@@ -290,6 +293,31 @@ measurements.post('/', async (c) => {
         if (isUniqueViolation(err)) throw await doseTaken(c.env.DB, circle, dose.itemId, dose.at);
         throw err;
       }
+    }
+    // 004 FR-340 (D-026, review finding 10): at or above the family's own limit, everyone with
+    // alerts on is told, in plain words: what was recorded, by whom, when. No advice.
+    const limit = { systolic: circle.bp_alert_systolic, diastolic: circle.bp_alert_diastolic };
+    if (overBpLimit(body.systolic, body.diastolic, limit)) {
+      const dad = circle.recipient_name;
+      const when = formatHHMM(utcToLocal(takenAt, circle.time_zone).hhmm);
+      const reading = `${body.systolic}/${body.diastolic}`;
+      waitUntil(
+        c,
+        deliver(
+          c.env,
+          circle,
+          null,
+          {
+            title: `${dad}'s blood pressure: ${reading}`,
+            body: `${dad}'s blood pressure was recorded as ${reading} by ${me.name} at ${when}. That is at or above the family's alert limit of ${bpLimitText(limit)}.`,
+            urgent: true,
+          },
+          t,
+          { open: 0, sent: 0, retried: 0, telegram: 0, push: 0, pushGone: 0, failures: 0 },
+        ).catch((err: unknown) =>
+          console.error(JSON.stringify({ event: 'bp_alert_failed', error: String(err) })),
+        ),
+      );
     }
   }
   notify(c, circle.id);

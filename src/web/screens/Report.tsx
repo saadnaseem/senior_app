@@ -8,6 +8,7 @@ import {
   type ReportBody,
 } from '../../shared/report';
 import { entryText, formatMl } from '../../shared/measurements';
+import { durationText } from '../../shared/today';
 import { bpStats, seriesLine } from '../../shared/trends';
 import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
 import { api, messageOf } from '../api';
@@ -256,6 +257,8 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
   );
 }
 
+const CHANGE_WORD = { add: 'Added', edit: 'Changed', stop: 'Stopped' } as const;
+
 function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
   const at = (iso: string) => {
     const l = utcToLocal(iso, zone);
@@ -330,6 +333,89 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
               </li>
             ))}
           </ul>
+        )}
+      </Part>
+
+      {/* FR-921 (review finding 8): which doses, not only how many. */}
+      <Part id="r-not-marked" title="Doses not marked">
+        {data.notMarked.length === 0 ? (
+          <p className="mt-1">None.</p>
+        ) : (
+          <ul className="mt-2 border-t border-line">
+            {data.notMarked.map((n, i) => (
+              <li
+                key={i}
+                className="break-inside-avoid border-b border-line py-2 [overflow-wrap:anywhere]"
+              >
+                <span className="font-bold">
+                  {shortDate(n.date)}, {formatHHMM(n.hhmm)} · {n.name}
+                </span>
+                {n.doseText && <span className="block">{n.doseText}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Part>
+
+      <Part id="r-late" title="Given an hour or more late">
+        {data.late.length === 0 ? (
+          <p className="mt-1">None.</p>
+        ) : (
+          <ul className="mt-2 border-t border-line">
+            {data.late.map((l, i) => (
+              <li
+                key={i}
+                className="break-inside-avoid border-b border-line py-2 [overflow-wrap:anywhere]"
+              >
+                <span className="font-bold">
+                  {shortDate(l.date)}, {formatHHMM(l.hhmm)} · {l.name}
+                </span>
+                <span className="block">
+                  Given at {formatHHMM(utcToLocal(l.givenAt, zone).hhmm)} ({durationText(l.minutes)}{' '}
+                  late) · {l.by}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Part>
+
+      {/* FR-922: what the doses were, and what changed in this range. */}
+      <Part id="r-schedule" title="Schedule">
+        {data.schedule.length === 0 ? (
+          <p className="mt-1">Nothing on the schedule.</p>
+        ) : (
+          <Table
+            caption="Schedule at the end of this range"
+            head={['Item', 'Dose', 'Times']}
+            rows={data.schedule.map((i) => [
+              i.name,
+              i.doseText ?? '—',
+              i.times.map(formatHHMM).join(', '),
+            ])}
+          />
+        )}
+        {data.changes.length > 0 && (
+          <>
+            <h3 className="mt-4 font-bold">Changes in this range</h3>
+            <ul className="mt-2 border-t border-line">
+              {data.changes.map((c, i) => (
+                <li
+                  key={i}
+                  className="break-inside-avoid border-b border-line py-2 [overflow-wrap:anywhere]"
+                >
+                  <span className="font-bold">
+                    {shortDate(c.date)} · {CHANGE_WORD[c.change]} {c.name}
+                  </span>
+                  {c.change !== 'stop' && (
+                    <span className="block">
+                      {[c.doseText, c.times.map(formatHHMM).join(', ')].filter(Boolean).join(' · ')}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </Part>
 

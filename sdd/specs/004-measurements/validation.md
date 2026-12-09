@@ -28,6 +28,7 @@
 | FR-332 | CK-180 | ✅ | measurements.test.ts formatNumber / formatMl |
 | FR-334 | CK-334 | ✅ | measurements.test.ts FR-334: bpUnusual bounds; e2e today: 210/125 asks first, "Yes, save 210/125" saves, 130/80 saves at once |
 | FR-335 | CK-335 | ✅ | review-2026-12-09.test.ts urineUnusual; review.spec.ts: 1,900 asks, a new number asks again, "Yes, save 1,800 mL" saves, 300 never asks |
+| FR-340 | CK-340 | ✅ | review-fixes.test.ts: off by default (a 210/125 tells nobody); a member who is not admin is refused (403); 180/120 set; 150/90 sends nothing, 160/125 sends "Dad's blood pressure was recorded as 160/125 by Ayesha at 7:00 AM. That is at or above the family's alert limit of 180/120."; off again sends nothing. review-fixes.spec.ts: set on Alerts, the BP sheet says so at 121 and not at 95; axe clean |
 
 | Check | Proves | File |
 |---|---|---|
