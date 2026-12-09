@@ -9,37 +9,55 @@ import { now, nowIso } from '../lib/clock';
 import { isUniqueViolation } from '../lib/db';
 import { notify } from '../lib/hub';
 import { AppError, readBody } from '../lib/http';
-import { requireSession, type AppEnv } from '../lib/session';
-import { doseAfterWrite, doseTaken, dosesFor, findDose, loadItems } from '../lib/today';
+import { currentSessionHash, readAhead, requireCookie, type AppEnv } from '../lib/session';
+import {
+  doseFromRows,
+  doseTaken,
+  dosesFor,
+  findDose,
+  liveRecordsStmt,
+  loadItems,
+  type RecordRow,
+} from '../lib/today';
 import { checkEditable } from '../lib/history';
 import { dayMeasurements } from './measurements';
 import { snoozesSince } from '../lib/alerts';
 
 export const today = new Hono<AppEnv>();
 // Only its own paths: it is mounted at /api, so '*' would catch unknown routes too.
-today.use('/today', requireSession);
-today.use('/doses', requireSession);
-today.use('/doses/*', requireSession);
+// NFR-208 (IMP-093): /today, /doses, /doses/:id/undo and /doses/:id/time check the session with
+// readAhead (alongside their reads), so they do not use the requireSession middleware. Every
+// route here calls readAhead before anything else.
 
 // FR-201, FR-202, FR-207
 today.get('/today', async (c) => {
-  const circle = c.get('circle');
   const t = now().getTime();
-  const date = careDate(t, circle.time_zone);
   const since = new Date(t - 2 * 86_400_000).toISOString();
-  // FR-221: every query in one round, and the items loaded once for both days.
-  const items = loadItems(c.env.DB, circle.id);
-  const [doses, readings, before, snoozes, mutes] = await Promise.all([
-    dosesFor(c.env.DB, circle, date, t, items),
-    dayMeasurements(c.env.DB, circle, date, t),
-    dosesFor(c.env.DB, circle, addDays(date, -1), t, items),
-    snoozesSince(c.env.DB, circle.id, since),
-    c.env.DB.prepare(
-      'SELECT item_id, scheduled_at FROM alert_mute WHERE member_id = ? AND scheduled_at >= ?',
-    )
-      .bind(c.get('member').id, since)
-      .all<{ item_id: string; scheduled_at: string }>(),
-  ]);
+  // FR-221: every query in one round, and the items loaded once for both days. NFR-208: that
+  // round is also the sign-in check's. This phone's mutes are found through its session hash,
+  // which the signed cookie gives before the member is known.
+  const sessionHash = await currentSessionHash(c);
+  const {
+    auth: { circle },
+    result: [doses, readings, before, snoozes, mutes],
+  } = await readAhead(c, (circle) => {
+    const date = careDate(t, circle.time_zone);
+    const items = loadItems(c.env.DB, circle.id);
+    return Promise.all([
+      dosesFor(c.env.DB, circle, date, t, items),
+      dayMeasurements(c.env.DB, circle, date, t),
+      dosesFor(c.env.DB, circle, addDays(date, -1), t, items),
+      snoozesSince(c.env.DB, circle.id, since),
+      c.env.DB.prepare(
+        `SELECT a.item_id, a.scheduled_at FROM alert_mute a
+           JOIN session s ON s.member_id = a.member_id
+          WHERE s.id_hash = ? AND a.scheduled_at >= ?`,
+      )
+        .bind(sessionHash, since)
+        .all<{ item_id: string; scheduled_at: string }>(),
+    ]);
+  });
+  const date = careDate(t, circle.time_zone);
   // FR-217: yesterday's doses still inside the alert window stay on Today (marked or not, so a
   // tap there shows its result), because their alerts are still going out.
   const lateOnes = before.filter((d) => t - Date.parse(d.at) <= HORIZON_MS);
@@ -69,11 +87,15 @@ today.get('/today', async (c) => {
 
 // FR-203, FR-204, FR-206, FR-211, FR-212
 today.post('/doses', async (c) => {
-  const circle = c.get('circle');
-  const me = c.get('member');
+  await requireCookie(c);
   const body = await readBody(c, doseBody);
   const t = now().getTime();
-  const { dose, date } = await findDose(c.env.DB, circle, body.itemId, body.at, t);
+  // NFR-208: the dose is looked up in the sign-in check's round trip; nothing is written until
+  // the session is confirmed.
+  const {
+    auth: { circle, member: me },
+    result: { dose, date, items },
+  } = await readAhead(c, (circle) => findDose(c.env.DB, circle, body.itemId, body.at, t));
   if (date > careDate(t, circle.time_zone)) throw new AppError('dose_unknown');
   checkEditable(date, circle, t); // 008 FR-707
   // 012 FR-1104: a custom item with a unit is marked by saving its number.
@@ -92,13 +114,15 @@ today.post('/doses', async (c) => {
   }
 
   const id = crypto.randomUUID();
+  let records: RecordRow[];
   try {
-    await c.env.DB.prepare(
-      `INSERT INTO dose_record
+    // NFR-208: the write and its read-back in one batch (one round trip, one transaction).
+    const [, back] = await c.env.DB.batch([
+      c.env.DB.prepare(
+        `INSERT INTO dose_record
         (id, circle_id, item_id, scheduled_at, care_date, status, reason, given_at, recorded_by, recorded_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-      .bind(
+      ).bind(
         id,
         circle.id,
         dose.itemId,
@@ -109,35 +133,45 @@ today.post('/doses', async (c) => {
         givenAt,
         me.id,
         nowIso(),
-      )
-      .run();
+      ),
+      liveRecordsStmt(c.env.DB, circle.id, date),
+    ]);
+    records = back!.results as RecordRow[];
   } catch (err) {
     if (!isUniqueViolation(err)) throw err;
     throw await doseTaken(c.env.DB, circle, dose.itemId, dose.at);
   }
   notify(c, circle.id);
-  return c.json(await doseAfterWrite(c.env.DB, circle, dose.itemId, dose.at, date, t), 201);
+  return c.json(doseFromRows(items, records, circle, dose.itemId, dose.at, date, t), 201);
 });
 
 // FR-205
 today.post('/doses/:id/undo', async (c) => {
-  const circle = c.get('circle');
   const t = now().getTime();
-  const rec = await c.env.DB.prepare(
-    'SELECT item_id, scheduled_at, care_date, undone_at FROM dose_record WHERE id = ? AND circle_id = ?',
-  )
-    .bind(c.req.param('id'), circle.id)
-    .first<{
-      item_id: string;
-      scheduled_at: string;
-      care_date: string;
-      undone_at: string | null;
-    }>();
+  // NFR-208: the record and the items are read in the sign-in check's round trip.
+  const {
+    auth: { circle, member },
+    result: [rec, items],
+  } = await readAhead(c, (circle) =>
+    Promise.all([
+      c.env.DB.prepare(
+        'SELECT item_id, scheduled_at, care_date, undone_at FROM dose_record WHERE id = ? AND circle_id = ?',
+      )
+        .bind(c.req.param('id'), circle.id)
+        .first<{
+          item_id: string;
+          scheduled_at: string;
+          care_date: string;
+          undone_at: string | null;
+        }>(),
+      loadItems(c.env.DB, circle.id),
+    ]),
+  );
   if (!rec) throw new AppError('record_gone');
   checkEditable(rec.care_date, circle, t); // 008 FR-706
   const ts = nowIso();
-  const me = c.get('member').id;
-  const [res] = await c.env.DB.batch([
+  const me = member.id;
+  const [res, , back] = await c.env.DB.batch([
     c.env.DB.prepare(
       'UPDATE dose_record SET undone_at = ?, undone_by = ? WHERE id = ? AND undone_at IS NULL',
     ).bind(ts, me, c.req.param('id')),
@@ -146,39 +180,50 @@ today.post('/doses/:id/undo', async (c) => {
       `UPDATE custom_entry SET removed_at = ?, removed_by = ?
        WHERE removed_at IS NULL AND id = (SELECT entry_id FROM dose_record WHERE id = ?)`,
     ).bind(ts, me, c.req.param('id')),
+    // NFR-208: the read-back rides in the same batch.
+    liveRecordsStmt(c.env.DB, circle.id, rec.care_date),
   ]);
   if (!res!.meta.changes) throw new AppError('record_gone');
   notify(c, circle.id);
   // FR-240: the undo is saved; never answer dose_unknown now.
+  const records = back!.results as RecordRow[];
   return c.json(
-    await doseAfterWrite(c.env.DB, circle, rec.item_id, rec.scheduled_at, rec.care_date, t),
+    doseFromRows(items, records, circle, rec.item_id, rec.scheduled_at, rec.care_date, t),
   );
 });
 
 // FR-216: change the time of a given dose in one step.
 today.post('/doses/:id/time', async (c) => {
-  const circle = c.get('circle');
-  const me = c.get('member');
+  await requireCookie(c);
   const body = await readBody(c, doseTimeBody);
   const t = now().getTime();
   const db = c.env.DB;
-  const rec = await db
-    .prepare(
-      `SELECT id, item_id, scheduled_at, care_date, status, given_at, undone_at, measurement_id, entry_id
-       FROM dose_record WHERE id = ? AND circle_id = ?`,
-    )
-    .bind(c.req.param('id'), circle.id)
-    .first<{
-      id: string;
-      item_id: string;
-      scheduled_at: string;
-      care_date: string;
-      status: 'given' | 'skipped';
-      given_at: string | null;
-      undone_at: string | null;
-      measurement_id: string | null;
-      entry_id: string | null;
-    }>();
+  // NFR-208: the record and the items are read in the sign-in check's round trip.
+  const {
+    auth: { circle, member: me },
+    result: [rec, items],
+  } = await readAhead(c, (circle) =>
+    Promise.all([
+      db
+        .prepare(
+          `SELECT id, item_id, scheduled_at, care_date, status, given_at, undone_at, measurement_id, entry_id
+           FROM dose_record WHERE id = ? AND circle_id = ?`,
+        )
+        .bind(c.req.param('id'), circle.id)
+        .first<{
+          id: string;
+          item_id: string;
+          scheduled_at: string;
+          care_date: string;
+          status: 'given' | 'skipped';
+          given_at: string | null;
+          undone_at: string | null;
+          measurement_id: string | null;
+          entry_id: string | null;
+        }>(),
+      loadItems(db, circle.id),
+    ]),
+  );
   if (!rec || rec.undone_at) throw new AppError('record_gone');
   if (rec.status !== 'given') throw new AppError('invalid_input', { fields: ['givenAt'] });
   checkEditable(rec.care_date, circle, t);
@@ -189,7 +234,7 @@ today.post('/doses/:id/time', async (c) => {
   }
   const givenAt = new Date(Math.min(g, t)).toISOString();
   const ts = nowIso();
-  const [res] = await db.batch([
+  const [res, , back] = await db.batch([
     db
       .prepare(
         'UPDATE dose_record SET undone_at = ?, undone_by = ? WHERE id = ? AND undone_at IS NULL',
@@ -218,8 +263,13 @@ today.post('/doses/:id/time', async (c) => {
         ts,
         me.id,
       ),
+    // NFR-208: the read-back rides in the same batch.
+    liveRecordsStmt(db, circle.id, rec.care_date),
   ]);
   if (!res!.meta.changes) throw new AppError('record_gone');
   notify(c, circle.id);
-  return c.json(await doseAfterWrite(db, circle, rec.item_id, rec.scheduled_at, rec.care_date, t));
+  const records = back!.results as RecordRow[];
+  return c.json(
+    doseFromRows(items, records, circle, rec.item_id, rec.scheduled_at, rec.care_date, t),
+  );
 });

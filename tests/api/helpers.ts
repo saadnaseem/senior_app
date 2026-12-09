@@ -17,6 +17,8 @@ type Json = any;
 /** A browser on one phone: its own cookie jar and network address. */
 export class Phone {
   cookies = new Map<string, string>();
+  /** Swap in another env for one request (NFR-208: a D1 that counts round trips). */
+  env: typeof env = env;
   constructor(public ip = '203.0.113.1') {}
 
   async req(method: string, path: string, body?: unknown, extra: Record<string, string> = {}) {
@@ -28,7 +30,7 @@ export class Phone {
     const res = await app.request(
       `https://care.test${path}`,
       { method, headers, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) },
-      env,
+      this.env,
     );
     for (const sc of res.headers.getSetCookie()) {
       const [pair = '', ...attrs] = sc.split(';');
@@ -86,3 +88,51 @@ export function freezeClock(start = Date.parse('2026-12-06T12:00:00Z')) {
 
 export const MIN = 60_000;
 export const DAY = 86_400_000;
+
+const RAW = Symbol('raw');
+
+/**
+ * NFR-208: a D1 binding that counts round trips in a row. A call that starts while another is
+ * still out rides the same trip (Promise.all, batch); one that starts with nothing out is a new
+ * trip.
+ */
+export function countingEnv() {
+  const stats = { trips: 0, calls: 0 };
+  let out = 0;
+  const track = <T>(p: () => Promise<T>): Promise<T> => {
+    stats.calls++;
+    if (out === 0) stats.trips++;
+    out++;
+    // Calls in one Promise.all start in the same tick, before any of them settles.
+    return p().finally(() => {
+      out--;
+    });
+  };
+  const wrapStmt = (st: D1PreparedStatement): D1PreparedStatement =>
+    new Proxy(st, {
+      get(target, prop) {
+        if (prop === RAW) return target;
+        if (prop === 'bind') return (...a: unknown[]) => wrapStmt(target.bind(...a));
+        if (prop === 'first' || prop === 'all' || prop === 'run' || prop === 'raw')
+          return (...a: unknown[]) =>
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            track(() => (target as any)[prop](...a));
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const v = (target as any)[prop];
+        return typeof v === 'function' ? v.bind(target) : v;
+      },
+    });
+  const db = new Proxy(env.DB, {
+    get(target, prop) {
+      if (prop === 'prepare') return (q: string) => wrapStmt(target.prepare(q));
+      if (prop === 'batch')
+        return (sts: D1PreparedStatement[]) =>
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          track(() => target.batch(sts.map((s) => (s as any)[RAW] ?? s)));
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const v = (target as any)[prop];
+      return typeof v === 'function' ? v.bind(target) : v;
+    },
+  });
+  return { env: { ...env, DB: db } as typeof env, stats };
+}

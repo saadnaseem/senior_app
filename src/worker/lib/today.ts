@@ -83,8 +83,9 @@ export interface RecordRow {
   x_note: string | null;
 }
 
-export async function liveRecords(db: D1Database, circleId: string, date: string) {
-  const { results } = await db
+/** NFR-208: the statement on its own, so a write can carry its read-back in the same batch. */
+export function liveRecordsStmt(db: D1Database, circleId: string, date: string) {
+  return db
     .prepare(
       `SELECT r.id, r.item_id, r.scheduled_at, r.status, r.reason, r.given_at, r.recorded_at,
               m.name AS by_name, x.systolic, x.diastolic, x.pulse, x.note AS x_note,
@@ -94,8 +95,11 @@ export async function liveRecords(db: D1Database, circleId: string, date: string
        LEFT JOIN custom_entry e ON e.id = r.entry_id
        WHERE r.circle_id = ? AND r.care_date = ? AND r.undone_at IS NULL`,
     )
-    .bind(circleId, date)
-    .all<RecordRow>();
+    .bind(circleId, date);
+}
+
+export async function liveRecords(db: D1Database, circleId: string, date: string) {
+  const { results } = await liveRecordsStmt(db, circleId, date).all<RecordRow>();
   return results;
 }
 
@@ -125,6 +129,17 @@ export async function dosesFor(
     itemsLoad ?? loadItems(db, circle.id),
     liveRecords(db, circle.id, date),
   ]);
+  return buildDoses(items, records, circle, date, now);
+}
+
+/** The checklist for one care date from rows already loaded (NFR-208: no query here). */
+export function buildDoses(
+  items: ItemHistory[],
+  records: RecordRow[],
+  circle: { time_zone: string },
+  date: string,
+  now: number,
+): Dose[] {
   const recs = new Map(records.map((r) => [doseKey(r.item_id, Date.parse(r.scheduled_at)), r]));
   const doses: Dose[] = [];
   for (const item of items) {
@@ -160,10 +175,14 @@ export async function findDose(
   const at = Date.parse(atIso);
   if (Number.isNaN(at)) throw new AppError('dose_unknown');
   const date = careDate(at, circle.time_zone);
-  const doses = await dosesFor(db, circle, date, t);
+  const [items, records] = await Promise.all([
+    loadItems(db, circle.id),
+    liveRecords(db, circle.id, date),
+  ]);
+  const doses = buildDoses(items, records, circle, date, t);
   const dose = doses.find((d) => d.itemId === itemId && Date.parse(d.at) === at);
   if (!dose) throw new AppError('dose_unknown');
-  return { dose, date };
+  return { dose, date, items };
 }
 
 /**
@@ -180,11 +199,28 @@ export async function doseAfterWrite(
   careDay: string,
   t: number,
 ): Promise<Dose> {
+  const [items, records] = await Promise.all([
+    loadItems(db, circle.id),
+    liveRecords(db, circle.id, careDay),
+  ]);
+  return doseFromRows(items, records, circle, itemId, atIso, careDay, t);
+}
+
+/** FR-240 from rows already loaded: the read-back that came in the write's own batch (NFR-208). */
+export function doseFromRows(
+  items: ItemHistory[],
+  records: RecordRow[],
+  circle: { id: string; time_zone: string },
+  itemId: string,
+  atIso: string,
+  careDay: string,
+  t: number,
+): Dose {
   const at = Date.parse(atIso);
-  const doses = await dosesFor(db, circle, careDay, t);
+  const doses = buildDoses(items, records, circle, careDay, t);
   const found = doses.find((d) => d.itemId === itemId && Date.parse(d.at) === at);
   if (found) return found;
-  const item = (await loadItems(db, circle.id)).find((i) => i.id === itemId);
+  const item = items.find((i) => i.id === itemId);
   const versions = item?.versions ?? [];
   // The version that scheduled it: the newest one, taking effect by then, that has this time.
   const byTime = [...versions]
