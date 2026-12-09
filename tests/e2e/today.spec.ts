@@ -187,6 +187,13 @@ test('CK-44 urine in 3 taps with a live total; BP reading; remove', async ({ bro
   const otherBp = other.getByRole('list', { name: 'Blood pressure readings' });
   await expect(otherBp.getByText('132/84', { exact: true })).toBeVisible({ timeout: 3_000 });
   await expect(otherBp.getByText('pulse 72', { exact: true })).toBeVisible();
+  // Check this phone once its own sheet has closed and the reading is in its list.
+  await expect(owner.getByRole('button', { name: 'Save reading' })).toHaveCount(0);
+  await expect(
+    owner
+      .getByRole('list', { name: 'Blood pressure readings' })
+      .getByText('132/84', { exact: true }),
+  ).toBeVisible();
   await axe(owner, 'today-readings');
 
   // FR-311: Remove asks first; Cancel keeps the entry.

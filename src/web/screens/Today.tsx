@@ -112,8 +112,16 @@ export function Today() {
     void load();
   };
   useEffect(() => {
-    // FR-222: the answer fetched at launch, a moment ago, needs no second fetch.
-    if (!peek('/api/today', 3_000)) void load();
+    // FR-222: the answer fetched at launch, a moment ago, needs no second fetch. It may have
+    // landed after the first draw (state still empty), so show it here rather than wait.
+    const fresh = peek<TodayBody>('/api/today', 3_000);
+    if (!fresh) {
+      void load();
+      return;
+    }
+    setData((prev) => prev ?? fresh);
+    setOffset(Date.parse(fresh.now) - Date.now());
+    syncClock(fresh.now);
   }, [load]);
   useLive(load);
   // Due turns overdue on its own: re-evaluate states every 20 s.

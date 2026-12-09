@@ -23,6 +23,8 @@
 | NFR-202 | CK-35 | ✅ | e2e 53 ms |
 | NFR-203 | CK-35 | ✅ | axe 0 serious/critical on today, skip-sheet, today-skipped; chips = colour + icon + word |
 | NFR-204 | CK-36 | ✅ | 1,527 ms throttled |
+| NFR-205 | build | ✅ | main JS 282 kB (gzip 89 kB), was 307 kB; History, Schedule, Family, Day are their own files |
+| NFR-206 | CK-206 | ✅ | e2e: cache holds /index.html and /assets/index-*, no /api/; offline reload opens the app with "No connection — try again.", Try again recovers |
 | CON-201 | CK-31 | ✅ | today.test.ts record stays with dose; start-tomorrow case |
 | CON-202 | CK-32 | ✅ | trigger blocks DELETE; undo keeps row |
 
