@@ -17,7 +17,7 @@ export function Screen({ children, tabs }: { children: ReactNode; tabs?: Tab }) 
   );
 }
 
-type Tab = 'today' | 'history' | 'schedule' | 'family';
+export type Tab = 'today' | 'history' | 'schedule' | 'family';
 
 function Tabs({ current }: { current: Tab }) {
   const ICON = {
@@ -74,16 +74,19 @@ export function Heading({ children, sub }: { children: ReactNode; sub?: ReactNod
 /**
  * 003 FR-215 (improvements IMP-008): while a screen's data has not arrived, say so in words, so
  * an empty screen never reads as "nothing due". If loading failed (the error itself is shown by
- * the screen), offer Try again.
+ * the screen), offer Try again. NFR-210/NFR-212 (IMP-097, IMP-099): under the word, still grey
+ * rows about the size of real ones, so the screen keeps its shape and nothing jumps on arrival.
  */
 export function Loading({
   show,
   error,
   onRetry = () => window.location.reload(),
+  rows = 3,
 }: {
   show: boolean;
   error?: string | null;
   onRetry?: () => void;
+  rows?: number;
 }) {
   if (!show) return null;
   if (error) {
@@ -94,9 +97,102 @@ export function Loading({
     );
   }
   return (
-    <p role="status" className="mt-6 text-title font-bold">
-      Loading…
+    <div className="mt-6" data-skeleton>
+      <p role="status" className="text-title font-bold">
+        Loading…
+      </p>
+      <ul aria-hidden="true" className="mt-4 border-t border-line">
+        {Array.from({ length: rows }, (_, i) => (
+          <li key={i} className="flex gap-4 border-b border-line bg-surface px-5 py-3">
+            <div className="w-[7.5rem] shrink-0 pt-1">
+              <div className="h-6 w-20 rounded bg-line" />
+            </div>
+            <div className="flex-1 pt-1">
+              <div className="h-6 w-3/5 rounded bg-line" />
+              <div className="mt-2 h-5 w-2/5 rounded bg-line/70" />
+              <div className="mt-3 h-12 w-32 rounded-lg bg-line/50" />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * NFR-211 (IMP-098): the screen is showing what it showed before, and a fresh answer is on its
+ * way. Said in words, so nobody acts on it thinking it is up to the minute.
+ */
+export function Updating({ show }: { show: boolean }) {
+  if (!show) return null;
+  return (
+    <p role="status" className="mt-2 font-bold text-muted" data-updating>
+      Updating…
     </p>
+  );
+}
+
+/**
+ * NFR-212 (IMP-099): Today's status band, before its answer: a neutral block of the band's
+ * height, so the band does not push the heading down when it arrives.
+ */
+export function BandSkeleton() {
+  return (
+    <div aria-hidden="true" data-band-skeleton className="-mx-5 -mt-6 bg-surface px-5 pt-6 pb-5">
+      {/* The headline (2rem × 1.15) and its detail line, like the real band. */}
+      <div className="h-[2.3rem] w-3/4 rounded bg-line" />
+      <div className="mt-1 h-8 w-1/2 rounded bg-line/70" />
+    </div>
+  );
+}
+
+/** NFR-212: the date and place line under Today's heading, before it is known (two lines). */
+export function DateLineSkeleton() {
+  return (
+    <div aria-hidden="true" className="mt-1 h-12 pt-1" data-dateline-skeleton>
+      <div className="h-5 w-4/5 rounded bg-line/70" />
+    </div>
+  );
+}
+
+/** NFR-210 (IMP-097): which tab a path belongs to, for the frame shown while it loads. */
+export function tabFor(path: string): Tab | undefined {
+  if (path === '/' || path === '/index.html') return 'today';
+  if (/^\/(history|trends|report|export)(\/|$)/.test(path)) return 'history';
+  if (/^\/schedule(\/|$)/.test(path)) return 'schedule';
+  if (/^\/(family|invite|alerts|help)(\/|$)/.test(path)) return 'family';
+  return undefined;
+}
+
+const FRAME_TITLE: Record<Tab, string | null> = {
+  today: null, // the recipient's name, known once "who am I" answers
+  history: 'History',
+  schedule: 'Schedule',
+  family: 'Family',
+};
+
+/**
+ * NFR-210 (IMP-097): what shows while the app starts or a screen's file loads: the tab bar,
+ * a heading (or a grey bar where the name goes) and skeleton rows, never a bare page.
+ */
+export function Frame({ path }: { path: string }) {
+  const tab = tabFor(path);
+  const title = tab && path === `/${tab}` ? FRAME_TITLE[tab] : null;
+  return (
+    <Screen tabs={tab}>
+      {tab === 'today' && path !== '/setup' && <BandSkeleton />}
+      {title ? (
+        <Heading>{title}</Heading>
+      ) : (
+        <div
+          aria-hidden="true"
+          className={`h-[2.2rem] w-48 rounded bg-line ${tab === 'today' ? 'mt-6' : ''}`}
+          data-heading-skeleton
+        />
+      )}
+      {tab === 'today' && path !== '/setup' && <DateLineSkeleton />}
+      <Loading show />
+    </Screen>
   );
 }
 

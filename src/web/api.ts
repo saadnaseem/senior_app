@@ -38,16 +38,26 @@ export function onConnectionChange(fn: Listener): () => void {
 
 /**
  * 003 FR-222 (improvements IMP-067): the last answer to each read, kept in memory only, so a
- * screen opened again draws at once and then refreshes. Any saved change clears it all, so a
- * screen never starts from data older than the phone's own last change.
+ * screen opened again draws at once and then refreshes. NFR-211 (IMP-098): a saved change no
+ * longer throws these away; it marks them out of date, so a screen can still show its earlier
+ * content (saying "Updating…") while the fresh answer comes. `peek` never returns an out-of-date
+ * copy; `shown` does, for drawing only.
  */
-const recent = new Map<string, { at: number; data: unknown }>();
+const recent = new Map<string, { at: number; data: unknown; stale: boolean }>();
 const RECENT_MS = 5 * 60_000;
+const SHOWN_MS = 30 * 60_000;
 // Bumped by every saved change: a read that started before it is not kept or shared after it.
 let generation = 0;
 export function peek<T>(path: string, maxAgeMs = RECENT_MS): T | null {
   const hit = recent.get(path);
-  return hit && Date.now() - hit.at < maxAgeMs ? (hit.data as T) : null;
+  return hit && !hit.stale && Date.now() - hit.at < maxAgeMs ? (hit.data as T) : null;
+}
+
+/** NFR-211: what this screen last showed (up to 30 minutes old), and whether it is out of date. */
+export function shown<T>(path: string): { data: T; stale: boolean } | null {
+  const hit = recent.get(path);
+  if (!hit || Date.now() - hit.at >= SHOWN_MS) return null;
+  return { data: hit.data as T, stale: hit.stale || Date.now() - hit.at >= RECENT_MS };
 }
 
 // FR-222: the same read already on its way is shared, not sent twice.
@@ -131,9 +141,10 @@ async function send<T>(method: string, path: string, body?: unknown, quiet = fal
   }
   if (method !== 'GET') {
     generation++;
-    recent.clear();
+    // NFR-211: kept for drawing, but out of date: the next read asks the server.
+    for (const hit of recent.values()) hit.stale = true;
     inFlight.clear();
-  } else if (gen === generation) recent.set(path, { at: Date.now(), data });
+  } else if (gen === generation) recent.set(path, { at: Date.now(), data, stale: false });
   return data as T;
 }
 

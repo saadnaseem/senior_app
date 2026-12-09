@@ -28,6 +28,10 @@
 | NFR-207 | deploy | ✅ | test app 8fb67eac: requests entering SEA and SJC answer `cf-placement: remote-LAX` (was `local-…`) |
 | NFR-208 | CK-208 | ✅ | round-trips.test.ts: Today 1 trip, Given 2, Change time 2, Undo 2 (counting D1 wrapper); no cookie: 0 trips and 401; signed-out cookie: 401; no circle seen yet: 2 trips, same answer |
 | NFR-209 | CK-209 | ✅ | speed.spec.ts: data asked 39–74 ms after the tap (was about 320 ms). With 280 ms added per request, the first visit to History, Schedule or Family shows its data at 316–336 ms (was about 620 ms) |
+| NFR-210 | CK-210 | ✅ | frame.spec.ts: with "who am I" held 1.5 s, /history shows the tab bar (History current), the History heading and 3 skeleton rows with Loading… within 1 s; a reload of Today shows the tab bar and a grey name bar; Trends with its file held shows the frame, not a blank |
+| NFR-211 | CK-211 | ✅ | frame.spec.ts: after Given on Today and History's read held 1.5 s, History shows its earlier days at once with Updating… (no skeleton), then the fresh answer |
+| NFR-212 | CK-212 | ✅ | frame.spec.ts with 400 ms added per request: layout shift 0 on the first visit to Today, History, Schedule and Family (was 0.095 on Today, from the "alerts off" card landing after the doses) |
+| NFR-213 | CK-213 | ✅ | frame.spec.ts: care:boot, care:to:today/history/schedule/family measured (about 420–490 ms at 400 ms per request) and sent on going to the background (204); timings.test.ts: only known names, whole 0–60 000 ms, at most 20, signed in; log line holds name, ms and colo only |
 | CON-201 | CK-31 | ✅ | today.test.ts record stays with dose; start-tomorrow case |
 | CON-202 | CK-32 | ✅ | trigger blocks DELETE; undo keeps row |
 

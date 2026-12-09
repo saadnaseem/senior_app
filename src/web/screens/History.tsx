@@ -8,10 +8,11 @@ import {
 } from '../../shared/history';
 import { formatMl } from '../../shared/measurements';
 import { careDate } from '../../shared/tz';
-import { api, messageOf, peek } from '../api';
+import { api, messageOf, shown } from '../api';
+import { useShown } from '../perf';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
-import { Heading, Loading, Screen } from '../components/Screen';
+import { Heading, Loading, Screen, Updating } from '../components/Screen';
 import { AlertIcon, CheckIcon } from '../components/icons';
 import { dateWithYear, shortDate } from '../format';
 import { useLive } from '../live';
@@ -23,8 +24,12 @@ export function History() {
   useTitle('History');
   const { me } = useSession();
   // FR-222: draw the last answer at once, then refresh.
-  const cached = peek<HistoryBody>('/api/history');
+  // NFR-211: also an out-of-date copy, marked "Updating…" until the fresh one lands.
+  const last = shown<HistoryBody>('/api/history');
+  const cached = last?.data;
+  const [updating, setUpdating] = useState(!!last?.stale);
   const [days, setDays] = useState<DaySummary[] | null>(cached?.days ?? null);
+  useShown('history', !!days); // NFR-213
   const [more, setMore] = useState(cached?.more ?? false);
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -41,6 +46,8 @@ export function History() {
       setError(null);
     } catch (err) {
       setError(messageOf(err));
+    } finally {
+      setUpdating(false);
     }
   }, []);
   useEffect(() => {
@@ -70,6 +77,7 @@ export function History() {
       >
         History
       </Heading>
+      <Updating show={updating} />
       <div className="mt-4 grid grid-cols-2 gap-3">
         {/* FR-712 */}
         <Button

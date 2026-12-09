@@ -22,11 +22,12 @@ import {
   zonesDiffer,
 } from '../../shared/tz';
 import type { TodayBody } from '../../shared/types';
-import { ApiFailure, api, failedMessage, messageOf, peek } from '../api';
+import { ApiFailure, api, failedMessage, messageOf, peek, shown } from '../api';
+import { useShown } from '../perf';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
-import { Loading, Screen } from '../components/Screen';
+import { BandSkeleton, DateLineSkeleton, Loading, Screen, Updating } from '../components/Screen';
 import { Sheet } from '../components/Sheet';
 import { AlertIcon, BellIcon, CheckIcon, ClockIcon, PlusIcon, SkipIcon } from '../components/icons';
 import { latestOnly, useLive } from '../live';
@@ -39,11 +40,23 @@ import { serverNow, syncClock } from '../clock';
 import { KEYS, introAfterVisit, introVisible, readPref, writePref } from '../prefs';
 
 /** Today's checklist: FR-201 – FR-213. */
+let lastAlertsOff = false;
+let alertsChecked = false;
+
 export function Today() {
   useTitle('Today');
   const { me } = useSession();
   // FR-222: draw the last answer at once (or the one started at launch), then refresh.
-  const [data, setData] = useState<TodayBody | null>(() => peek<TodayBody>('/api/today'));
+  // NFR-211: also an out-of-date copy, marked "Updating…" until the fresh one lands.
+  const [answer, setData] = useState<TodayBody | null>(
+    () => shown<TodayBody>('/api/today')?.data ?? null,
+  );
+  // NFR-212 (IMP-099): the doses wait for the "alerts off" check (at most 800 ms), so the amber
+  // card arrives with them instead of pushing them down after.
+  const [alertsKnown, setAlertsKnown] = useState(() => alertsChecked);
+  const data = alertsKnown ? answer : null;
+  const [updating, setUpdating] = useState(() => !!shown('/api/today')?.stale);
+  useShown('today', !!data); // NFR-213
   const [offset, setOffset] = useState(() => serverNow() - Date.now()); // server minus phone clock
   // FR-206: an action's error stays until the next action; a refresh only clears its own.
   const [error, setError] = useState<string | null>(null);
@@ -76,7 +89,8 @@ export function Today() {
     status: 'given' | 'skipped';
     reason: string | null;
   } | null>(null);
-  const [alertsOff, setAlertsOff] = useState(false);
+  // NFR-212: what this phone found last time, so a return visit does not jump when it is known.
+  const [alertsOff, setAlertsOff] = useState(lastAlertsOff);
   // 003 FR-252: "How this works" for a member's first visits on this phone.
   const introKey = KEYS.intro(me.member.id);
   const [intro, setIntro] = useState(() => introVisible(readPref(introKey)));
@@ -87,15 +101,29 @@ export function Today() {
     writePref(introKey, introAfterVisit(readPref(introKey)));
   }, [introKey]);
   useEffect(() => {
+    const known = () => {
+      alertsChecked = true;
+      setAlertsKnown(true);
+    };
+    const cap = setTimeout(known, 800);
     void (async () => {
       try {
-        const s = await api<{ push: { publicKey: string | null } }>('GET', '/api/alerts/settings');
+        type Settings = { push: { publicKey: string | null } };
+        // NFR-212: the answer started at launch, if it has landed, so the doses do not wait.
+        const s =
+          peek<Settings>('/api/alerts/settings') ??
+          (await api<Settings>('GET', '/api/alerts/settings'));
         const p = await pushState();
-        setAlertsOff(Boolean(s.push.publicKey) && (p === 'off' || p === 'needs-home-screen'));
+        lastAlertsOff = Boolean(s.push.publicKey) && (p === 'off' || p === 'needs-home-screen');
+        setAlertsOff(lastAlertsOff);
       } catch {
         // Not worth an error on the main screen.
+      } finally {
+        clearTimeout(cap);
+        known();
       }
     })();
+    return () => clearTimeout(cap);
   }, []);
 
   // FR-221: when refreshes overlap, only the newest one is shown.
@@ -107,9 +135,13 @@ export function Today() {
           setOffset(Date.parse(body.now) - Date.now());
           syncClock(body.now);
           setData(body);
+          setUpdating(false);
           setLoadError(null);
         },
-        (err) => setLoadError(messageOf(err)),
+        (err) => {
+          setUpdating(false);
+          setLoadError(messageOf(err));
+        },
       ),
     [],
   );
@@ -290,16 +322,19 @@ export function Today() {
 
   return (
     <Screen tabs="today">
-      {status && <StatusBand band={status} label={bandLabel(dad)} />}
+      {status ? <StatusBand band={status} label={bandLabel(dad)} /> : <BandSkeleton />}
       <header className="mt-6">
         <h1 className="text-heading font-extrabold tracking-tight">{dad}</h1>
-        {data && (
+        {data ? (
           <p className="mt-1 text-muted">
             {/* 003 FR-223 (IMP-072): Dad's own clock and place, so every phone agrees on "now". */}
             {longDate(data.date)} · {formatHHMM(utcToLocal(now, zone).hhmm)} in {placeName(zone)}
           </p>
+        ) : (
+          <DateLineSkeleton />
         )}
       </header>
+      <Updating show={updating} />
       {loadError && <Message tone="error">{loadError}</Message>}
       {error && <Message tone="error">{error}</Message>}
       <Loading show={!data} error={loadError} onRetry={() => void load()} />
@@ -322,7 +357,7 @@ export function Today() {
         </Message>
       )}
 
-      {intro && (
+      {intro && data && (
         <HowThisWorks
           dad={dad}
           onDismiss={() => {
