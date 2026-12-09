@@ -14,6 +14,8 @@
 | FR-908 | CK-102 | ✅ | totals equal History's day summaries for the same days |
 | FR-909 | CK-104 | ✅ | no high/low/normal on the screen |
 | FR-920 | CK-920 | ✅ | report.test.ts (unit) rangeFieldProblems; e2e batch6: To after today shows the message under To |
+| FR-921 | CK-921 | ✅ | review-fixes.test.ts: the 08:00 insulin given at 10:00 is listed late (120 minutes, Omar); the 20:00 and next day's 08:00 are listed not marked with the dose in force (10 units, then 12 units) |
+| FR-922 | CK-922 | ✅ | review-fixes.test.ts: schedule at the end of the range (Insulin, 12 units, 08:00 and 20:00) and the changes (6 Dec added 10 units, 7 Dec changed to 12 units) |
 | NFR-901 | OS-101 | ✅ | items, records, measurements = 3 queries |
 | NFR-902 | CK-104 | ✅ | axe 0 serious; tables with captions and header cells |
 | NFR-903 | MV-101 | ⏳ | real print preview on a phone, A4 and Letter |

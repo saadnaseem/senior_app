@@ -144,3 +144,24 @@ export const reading = (m: {
   diastolic: number | null;
   pulse: number | null;
 }) => `${m.systolic}/${m.diastolic}${m.pulse !== null ? ` · pulse ${m.pulse}` : ''}`;
+
+/**
+ * 004 FR-340 (D-026): a reading at or above the family's own limit (either number). The app
+ * sets no limit of its own and says nothing about what a reading means.
+ */
+export function overBpLimit(
+  systolic: number,
+  diastolic: number,
+  limit: { systolic: number | null; diastolic: number | null } | null | undefined,
+): boolean {
+  if (!limit) return false;
+  return (
+    (limit.systolic !== null && systolic >= limit.systolic) ||
+    (limit.diastolic !== null && diastolic >= limit.diastolic)
+  );
+}
+
+/** "180/120", "180/–" or "–/120": the limit in words. */
+export function bpLimitText(limit: { systolic: number | null; diastolic: number | null }): string {
+  return `${limit.systolic ?? '–'}/${limit.diastolic ?? '–'}`;
+}

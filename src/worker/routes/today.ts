@@ -59,8 +59,13 @@ today.get('/today', async (c) => {
   });
   const date = careDate(t, circle.time_zone);
   // FR-217: yesterday's doses still inside the alert window stay on Today (marked or not, so a
-  // tap there shows its result), because their alerts are still going out.
-  const lateOnes = before.filter((d) => t - Date.parse(d.at) <= HORIZON_MS);
+  // tap there shows its result), because their alerts are still going out. FR-259 (review
+  // finding 2): one never marked stays all day, as "Not marked", until someone marks it.
+  const lateOnes = before.filter((d) => {
+    const inWindow = t - Date.parse(d.at) <= HORIZON_MS;
+    if (!inWindow && !d.record && d.state !== 'later') d.missed = true;
+    return inWindow || d.missed;
+  });
   const muted = new Set(mutes.results.map((m) => `${m.item_id}|${m.scheduled_at}`));
   for (const d of [...lateOnes, ...doses]) {
     const k = `${d.itemId}|${d.at}`;
@@ -171,15 +176,23 @@ today.post('/doses/:id/undo', async (c) => {
   checkEditable(rec.care_date, circle, t); // 008 FR-706
   const ts = nowIso();
   const me = member.id;
-  const [res, , back] = await c.env.DB.batch([
+  const [res, , , back] = await c.env.DB.batch([
     c.env.DB.prepare(
       'UPDATE dose_record SET undone_at = ?, undone_by = ? WHERE id = ? AND undone_at IS NULL',
     ).bind(ts, me, c.req.param('id')),
-    // 012: undoing a custom dose also removes the entry that completed it (kept, marked removed).
+    // 012: undoing a custom dose also removes the entry that completed it (kept, marked removed),
+    // only if the line above undid it now (not a stale tap on an entry a time change replaced).
+    // FR-262 (review finding 9): and a BP check's reading, so recording it again is no duplicate.
     c.env.DB.prepare(
       `UPDATE custom_entry SET removed_at = ?, removed_by = ?
-       WHERE removed_at IS NULL AND id = (SELECT entry_id FROM dose_record WHERE id = ?)`,
-    ).bind(ts, me, c.req.param('id')),
+       WHERE removed_at IS NULL AND id = (SELECT entry_id FROM dose_record WHERE id = ?
+         AND undone_at = ? AND undone_by = ?)`,
+    ).bind(ts, me, c.req.param('id'), ts, me),
+    c.env.DB.prepare(
+      `UPDATE measurement SET removed_at = ?, removed_by = ?
+       WHERE removed_at IS NULL AND id = (SELECT measurement_id FROM dose_record WHERE id = ?
+         AND undone_at = ? AND undone_by = ?)`,
+    ).bind(ts, me, c.req.param('id'), ts, me),
     // NFR-208: the read-back rides in the same batch.
     liveRecordsStmt(c.env.DB, circle.id, rec.care_date),
   ]);

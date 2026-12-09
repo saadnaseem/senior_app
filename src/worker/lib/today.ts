@@ -6,7 +6,13 @@ import {
   type ItemVersion,
 } from '../../shared/schedule';
 import { entryText, reading } from '../../shared/measurements';
-import { compareDoses, doseState, type Dose, type DoseRecord } from '../../shared/today';
+import {
+  compareDoses,
+  doseState,
+  type Dose,
+  type DoseRecord,
+  type UndoneRecord,
+} from '../../shared/today';
 import { careDate, doseInstant, formatHHMM, utcToLocal } from '../../shared/tz';
 import { AppError } from './http';
 
@@ -77,7 +83,11 @@ export interface RecordRow {
   reason: string | null;
   given_at: string | null;
   recorded_at: string;
+  recorded_by: string;
   by_name: string;
+  /** 003 FR-258: set on an entry that was undone (it is read too, to say so on the row). */
+  undone_at: string | null;
+  undone_by_name: string | null;
   systolic: number | null;
   diastolic: number | null;
   pulse: number | null;
@@ -89,21 +99,28 @@ export interface RecordRow {
   x_note: string | null;
 }
 
-/** NFR-208: the statement on its own, so a write can carry its read-back in the same batch. */
+/**
+ * NFR-208: the statement on its own, so a write can carry its read-back in the same batch.
+ * 003 FR-258: undone entries come too (marked by undone_at); buildDoses uses them only to say
+ * on an open row that it was marked and undone.
+ */
 export function liveRecordsStmt(db: D1Database, circleId: string, date: string) {
   return db
     .prepare(
       `SELECT r.id, r.item_id, r.scheduled_at, r.status, r.reason, r.given_at, r.recorded_at,
-              m.name AS by_name, x.systolic, x.diastolic, x.pulse, x.note AS x_note,
-              r.entry_id, e.value AS e_value, e.unit AS e_unit, e.note AS e_note
+              r.recorded_by, m.name AS by_name, x.systolic, x.diastolic, x.pulse, x.note AS x_note,
+              r.entry_id, e.value AS e_value, e.unit AS e_unit, e.note AS e_note,
+              r.undone_at, u.name AS undone_by_name
        FROM dose_record r JOIN member m ON m.id = r.recorded_by
+       LEFT JOIN member u ON u.id = r.undone_by
        LEFT JOIN measurement x ON x.id = r.measurement_id
        LEFT JOIN custom_entry e ON e.id = r.entry_id
-       WHERE r.circle_id = ? AND r.care_date = ? AND r.undone_at IS NULL`,
+       WHERE r.circle_id = ? AND r.care_date = ?`,
     )
     .bind(circleId, date);
 }
 
+/** Every entry of the day, undone ones included (see liveRecordsStmt). */
 export async function liveRecords(db: D1Database, circleId: string, date: string) {
   const { results } = await liveRecordsStmt(db, circleId, date).all<RecordRow>();
   return results;
@@ -113,11 +130,21 @@ export const toRecord = (r: RecordRow): DoseRecord => ({
   id: r.id,
   status: r.status,
   by: r.by_name,
+  byId: r.recorded_by,
   at: r.recorded_at,
   givenAt: r.given_at,
   // 012: a custom dose's note shows where a skip reason would; 004 FR-320: a BP check's too.
   reason: r.reason ?? r.e_note ?? r.x_note,
   reading: r.systolic !== null ? reading(r) : r.entry_id ? entryText(r.e_value, r.e_unit) : null,
+});
+
+const toUndone = (r: RecordRow): UndoneRecord => ({
+  status: r.status,
+  by: r.by_name,
+  at: r.recorded_at,
+  givenAt: r.given_at,
+  undoneBy: r.undone_by_name ?? 'Someone',
+  undoneAt: r.undone_at!,
 });
 
 export const doseKey = (itemId: string, at: number) => `${itemId}|${at}`;
@@ -146,13 +173,24 @@ export function buildDoses(
   date: string,
   now: number,
 ): Dose[] {
-  const recs = new Map(records.map((r) => [doseKey(r.item_id, Date.parse(r.scheduled_at)), r]));
+  const live = records.filter((r) => !r.undone_at);
+  const recs = new Map(live.map((r) => [doseKey(r.item_id, Date.parse(r.scheduled_at)), r]));
+  // FR-258: the latest undone entry of each dose.
+  const undone = new Map<string, RecordRow>();
+  for (const r of records) {
+    if (!r.undone_at) continue;
+    const k = doseKey(r.item_id, Date.parse(r.scheduled_at));
+    const prev = undone.get(k);
+    if (!prev || prev.undone_at! < r.undone_at) undone.set(k, r);
+  }
   const doses: Dose[] = [];
   for (const item of items) {
     const recorded = (at: number) => recs.has(doseKey(item.id, at));
+    const mine: { dose: Dose; version: number }[] = [];
     for (const d of dosesOn(item.versions, date, circle.time_zone, recorded)) {
       const r = recs.get(doseKey(item.id, d.at));
-      doses.push({
+      const u = r ? undefined : undone.get(doseKey(item.id, d.at));
+      const dose: Dose = {
         itemId: item.id,
         kind: item.kind,
         exercise: item.exercise,
@@ -165,8 +203,31 @@ export function buildDoses(
         at: new Date(d.at).toISOString(),
         state: doseState(d.at, r ?? null, now),
         record: r ? toRecord(r) : null,
-      });
+        undone: u ? toUndone(u) : null,
+        alsoGiven: null,
+      };
+      mine.push({ dose, version: d.version.version });
     }
+    // FR-260: a time change that started now keeps the dose given at the old time; the new
+    // time's open dose says so.
+    for (const open of mine) {
+      if (open.dose.record) continue;
+      const before = mine
+        .filter(
+          (g) =>
+            g.version !== open.version &&
+            g.dose.record?.status === 'given' &&
+            g.dose.at < open.dose.at,
+        )
+        .at(-1);
+      if (before)
+        open.dose.alsoGiven = {
+          hhmm: before.dose.hhmm,
+          by: before.dose.record!.by,
+          givenAt: before.dose.record!.givenAt,
+        };
+    }
+    doses.push(...mine.map((m) => m.dose));
   }
   return doses.sort(compareDoses);
 }

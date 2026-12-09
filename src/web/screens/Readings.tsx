@@ -12,9 +12,12 @@ import {
   valueProblem,
   type LogItem,
   type Measurement,
+  bpLimitText,
+  overBpLimit,
 } from '../../shared/measurements';
 import { addDays, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
-import { api, messageOf } from '../api';
+import { api, messageOf, shown } from '../api';
+import type { AlertSettings } from '../../shared/types';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
@@ -158,6 +161,8 @@ export function BpSheet({
   const typed = reading({ systolic: num(sys), diastolic: num(dia), pulse: num(pulse) });
   const [checked, setChecked] = useState<string | null>(null);
   const asking = checked === typed;
+  // FR-340: the family's limit, from the settings Today already asked for.
+  const limit = shown<AlertSettings>('/api/alerts/settings')?.data.bpLimit ?? null;
 
   return (
     <Sheet title={title} onClose={onClose}>
@@ -231,6 +236,13 @@ export function BpSheet({
           <Message>
             <strong>Check the numbers: {typed}.</strong> They are far from most readings. Save them
             if that is what the meter showed; otherwise change them above.
+          </Message>
+        )}
+        {!edit && overBpLimit(num(sys) ?? 0, num(dia) ?? 0, limit) && (
+          // 004 FR-340 (D-026): said before saving, in plain words.
+          <Message tone="warning">
+            <strong>This is at or above the family's alert limit ({bpLimitText(limit!)}).</strong>{' '}
+            Saving it tells everyone with alerts on.
           </Message>
         )}
         {error && <Message tone="error">{error}</Message>}

@@ -36,6 +36,7 @@ export default defineConfig({
     { name: 'speed', testMatch: 'speed.spec.ts', dependencies: ['review'] },
     { name: 'kinds', testMatch: 'kinds.spec.ts', dependencies: ['speed'] },
     { name: 'frame', testMatch: 'frame.spec.ts', dependencies: ['kinds'] },
+    { name: 'review-fixes', testMatch: 'review-fixes.spec.ts', dependencies: ['frame'] },
   ],
   webServer: {
     command: 'bash scripts/e2e-server.sh',

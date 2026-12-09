@@ -151,6 +151,15 @@ the live record; update this section when a batch lands.
 | IMP-098 | Speed: keep a screen's earlier content visible while it refreshes, also after a saved change | done (003 NFR-211; Dad's app 9f8caad8) | improvements session | owner |
 | IMP-099 | Speed: reserve space so content does not jump when it arrives | done (003 NFR-212; Dad's app 9f8caad8) | improvements session | owner |
 | IMP-100 | Speed: timing marks for app start and screen moves, sent for later checks | done (003 NFR-213; Dad's app 9f8caad8) | improvements session | owner |
+| IMP-101 | Review finding 1: undo leaves a trace on the row; undoing someone else's or an older entry asks first | done (003 FR-258; Dad's app ef3df588) | improvements session | owner |
+| IMP-102 | Review finding 2: a dose missed last night stays on Today until marked, with a band line | done (003 FR-259; Dad's app ef3df588) | improvements session | owner |
+| IMP-103 | Review finding 3: doses first on Today, what needs doing now at the top, buttons in two lines | done (003 FR-264, FR-254 moved; Dad's app ef3df588) | improvements session | owner |
+| IMP-104 | Review finding 5: a time moved after it was given says "already given today" and asks first | done (003 FR-260; Dad's app ef3df588) | improvements session | owner |
+| IMP-105 | Review finding 6: Today says when nobody at all would be alerted | done (003 FR-263; Dad's app ef3df588); a "turn on alerts" step after joining is not done | improvements session | owner |
+| IMP-106 | Review finding 7: the band also names what is due now | done (003 FR-261; Dad's app ef3df588) | improvements session | owner |
+| IMP-107 | Review finding 8: the report lists not-marked and late doses, the schedule and its changes | done (010 FR-921, FR-922; Dad's app ef3df588) | improvements session | owner |
+| IMP-108 | Review finding 9: early reading asks first; undoing a check removes its reading; "Done" chip on checks | done (003 FR-262; Dad's app ef3df588) | improvements session | owner |
+| IMP-109 | Review finding 10: the family's own BP alert limit, off by default | done (004 FR-340, D-026; Dad's app ef3df588) | improvements session | owner |
 | IMP-063 | No offline banner: you only learn you're offline after tapping (the tap is refused, never lost) | done (FR-220) | | M5 |
 
 ### P2 — later

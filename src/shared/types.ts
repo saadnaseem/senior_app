@@ -79,4 +79,11 @@ export interface AlertSettings {
   push: { publicKey: string | null; myDevices: number };
   /** 007 FR-612: who would get an alert right now. */
   coverage: { phones: number; people: number; telegram: boolean };
+  /** 004 FR-340 (D-026): the family's BP alert limit; both null when none is set. */
+  bpLimit: BpLimit;
+}
+
+export interface BpLimit {
+  systolic: number | null;
+  diastolic: number | null;
 }

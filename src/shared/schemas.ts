@@ -143,6 +143,12 @@ export const doseRefBody = z.object({
   at: z.string().min(1).max(40),
 });
 
+/** 004 FR-340: a limit for either number, or neither (off). */
+export const bpLimitBody = z.object({
+  systolic: z.number().int().min(100).max(300).nullable(),
+  diastolic: z.number().int().min(50).max(200).nullable(),
+});
+
 export const telegramBody = z.object({
   chatId: z.string().regex(/^-?\d{1,20}$/),
   chatTitle: z.string().min(1).max(120),

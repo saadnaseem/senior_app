@@ -1,8 +1,8 @@
 // 010-report: one report from three queries (NFR-901), with the 008 counting rules (FR-908).
-import type { ReportBody, ReportItem } from '../../shared/report';
+import { LATE_REPORT_MIN, type ReportBody, type ReportItem } from '../../shared/report';
 import { dosesOn } from '../../shared/schedule';
 import { OVERDUE_AFTER_MS } from '../../shared/today';
-import { addDays, utcToLocal } from '../../shared/tz';
+import { addDays, careDate, utcToLocal } from '../../shared/tz';
 import { customSeries } from './history';
 import { loadItems } from './today';
 
@@ -21,7 +21,7 @@ export async function buildReport(
     loadItems(db, circle.id),
     db
       .prepare(
-        `SELECT r.item_id, r.scheduled_at, r.care_date, r.status, r.reason, m.name AS by_name
+        `SELECT r.item_id, r.scheduled_at, r.care_date, r.status, r.reason, r.given_at, m.name AS by_name
          FROM dose_record r JOIN member m ON m.id = r.recorded_by
          WHERE r.circle_id = ? AND r.care_date BETWEEN ? AND ? AND r.undone_at IS NULL
          ORDER BY r.scheduled_at`,
@@ -33,6 +33,7 @@ export async function buildReport(
         care_date: string;
         status: 'given' | 'skipped';
         reason: string | null;
+        given_at: string | null;
         by_name: string;
       }>(),
     db
@@ -61,6 +62,8 @@ export async function buildReport(
   const label = new Map<string, { name: string; hhmm: string }>();
   const rows = new Map<string, ReportItem>();
   const latestName = new Map<string, string>();
+  const notMarked: ReportBody['notMarked'] = [];
+  const late: ReportBody['late'] = [];
   for (let date = from; date <= to; date = addDays(date, 1)) {
     for (const item of items) {
       const recorded = (at: number) => recByDose.has(`${item.id}|${at}`); // FR-117
@@ -84,9 +87,29 @@ export async function buildReport(
           rows.set(item.id, row);
         }
         row.due++;
-        if (r?.status === 'given') row.given++;
-        else if (r?.status === 'skipped') row.skipped++;
-        else row.notMarked++;
+        if (r?.status === 'given') {
+          row.given++;
+          // FR-921: given an hour or more after its time.
+          const minutes = r.given_at ? Math.round((Date.parse(r.given_at) - d.at) / 60_000) : 0;
+          if (minutes >= LATE_REPORT_MIN)
+            late.push({
+              date,
+              hhmm: d.hhmm,
+              name: d.version.name,
+              givenAt: r.given_at!,
+              minutes,
+              by: r.by_name,
+            });
+        } else if (r?.status === 'skipped') row.skipped++;
+        else {
+          row.notMarked++;
+          notMarked.push({
+            date,
+            hhmm: d.hhmm,
+            name: d.version.name,
+            doseText: d.version.doseText,
+          });
+        }
       }
     }
   }
@@ -141,8 +164,44 @@ export async function buildReport(
     items: list,
     totals,
     skips,
+    notMarked,
+    late,
+    ...scheduleOf(items, from, to, zone),
     bp,
     urine: [...urineByDay.values()].sort((a, b) => a.date.localeCompare(b.date)),
     custom,
   };
+}
+
+/**
+ * FR-922 (review finding 8): what was scheduled when the range ends (name, dose, times), and each
+ * change made within the range, from the item versions.
+ */
+function scheduleOf(
+  items: Awaited<ReturnType<typeof loadItems>>,
+  from: string,
+  to: string,
+  zone: string,
+): Pick<ReportBody, 'schedule' | 'changes'> {
+  const schedule: ReportBody['schedule'] = [];
+  const changes: ReportBody['changes'] = [];
+  for (const item of items) {
+    const inForce = [...item.versions]
+      .filter((v) => careDate(Date.parse(v.effectiveFrom), zone) <= to)
+      .sort((a, b) => b.version - a.version)[0];
+    if (inForce && inForce.change !== 'stop' && inForce.times.length)
+      schedule.push({
+        name: inForce.name,
+        kind: item.kind,
+        doseText: inForce.doseText,
+        times: inForce.times,
+      });
+    for (const v of item.versions) {
+      const date = careDate(Date.parse(v.effectiveFrom), zone);
+      if (date < from || date > to) continue;
+      changes.push({ date, name: v.name, change: v.change, doseText: v.doseText, times: v.times });
+    }
+  }
+  changes.sort((a, b) => a.date.localeCompare(b.date));
+  return { schedule, changes };
 }

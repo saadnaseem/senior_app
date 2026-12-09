@@ -11,6 +11,8 @@ export interface DoseRecord {
   id: string;
   status: 'given' | 'skipped';
   by: string;
+  /** 003 FR-258: who recorded it, so undoing someone else's entry asks first. */
+  byId: string;
   at: string; // when it was recorded
   givenAt: string | null;
   reason: string | null;
@@ -42,6 +44,25 @@ export interface Dose {
   snooze?: Snooze | null;
   /** This member pressed End: alarms for this dose are off on their phones. */
   muted?: boolean;
+  /** 003 FR-258: the dose is open, but it was marked and then undone (the latest such entry). */
+  undone?: UndoneRecord | null;
+  /**
+   * 003 FR-260: the dose is open, but this item was already given today at a time from its
+   * earlier schedule (a time change that started now).
+   */
+  alsoGiven?: { hhmm: string; by: string; givenAt: string | null } | null;
+  /** 003 FR-259: from yesterday, never marked, and past the alert window. */
+  missed?: boolean;
+}
+
+export interface UndoneRecord {
+  status: 'given' | 'skipped';
+  by: string;
+  /** When it was recorded. */
+  at: string;
+  givenAt: string | null;
+  undoneBy: string;
+  undoneAt: string;
 }
 
 /** FR-202. */
@@ -61,6 +82,8 @@ export interface Band {
   tone: 'overdue' | 'due' | 'done' | 'neutral';
   headline: string;
   detail: string | null;
+  /** 003 FR-259: yesterday's doses never marked, e.g. "Not marked yesterday: Insulin 9:00 PM". */
+  note?: string | null;
 }
 
 const KIND_ORDER: Record<ItemKind, number> = { insulin: 0, medicine: 1, bp: 2, custom: 3 };
@@ -81,11 +104,27 @@ const named = (ds: Dose[]) => {
 /**
  * FR-207: one sentence that says whether the person cared for is OK. FR-230: `yesterday`'s doses
  * (FR-217) count only while still open; "Next" is the earliest dose to come, in any input order.
+ * FR-259: yesterday's doses past the alert window and never marked are not an alarm, but the band
+ * says so on its own line and is never green while they stay. FR-261: with something overdue,
+ * what is also due now is named too.
  */
 export function band(today: Dose[], yesterday: Dose[] = []): Band {
-  const open = yesterday.filter((d) => d.state === 'due' || d.state === 'overdue');
+  const b = bandWithout(today, yesterday);
+  const missed = yesterday.filter((d) => d.missed && !d.record);
+  if (!missed.length) return b;
+  // FR-259: never green while one stays unmarked.
+  return {
+    ...b,
+    tone: b.tone === 'done' ? 'neutral' : b.tone,
+    note: `Not marked yesterday: ${named(missed)}`,
+  };
+}
+
+function bandWithout(today: Dose[], yesterday: Dose[]): Band {
+  const open = yesterday.filter((d) => !d.missed && (d.state === 'due' || d.state === 'overdue'));
   const doses = [...open, ...today];
   const overdue = doses.filter((d) => d.state === 'overdue');
+  const due = doses.filter((d) => d.state === 'due');
   if (overdue.length) {
     return {
       tone: 'overdue',
@@ -93,10 +132,11 @@ export function band(today: Dose[], yesterday: Dose[] = []): Band {
         overdue.length === 1
           ? `${named(overdue)} is overdue`
           : `${overdue.length} overdue: ${named(overdue)}`,
-      detail: 'Give it and tap Given, or tap Skip with a reason.',
+      detail: due.length
+        ? `Also due now: ${named(due)}`
+        : 'Give it and tap Given, or tap Skip with a reason.',
     };
   }
-  const due = doses.filter((d) => d.state === 'due');
   if (due.length) {
     return {
       tone: 'due',

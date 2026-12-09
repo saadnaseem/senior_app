@@ -91,11 +91,19 @@ test('CK-35 two phones: given, skip with reason and undo show on the other withi
   console.log(`live update reached the other phone in ${ms} ms`);
   await expect(owner.getByText('All done for today')).toBeVisible(); // FR-207: given → green
 
-  // FR-205: undo on the owner's phone reopens it on the guest's.
+  // FR-205: undo on the owner's phone reopens it on the guest's. FR-258: it is Bilal's entry, so
+  // the owner is asked first, and the reopened row says who gave it and who undid it.
   await owner.getByRole('button', { name: `Undo ${label}` }).click();
+  await expect(
+    owner.getByRole('dialog').getByRole('heading', { name: "Undo Bilal's entry?" }),
+  ).toBeVisible();
+  await owner.getByRole('dialog').getByRole('button', { name: 'Yes, undo it' }).click();
   await expect(guest.getByRole('button', { name: `Given: ${label}` })).toBeVisible({
     timeout: 3_000,
   });
+  await expect(guest.locator('[data-undone]')).toContainText(
+    /Bilal marked this given at .+; Omar undid it at .+\. Check before giving\./,
+  );
 
   // FR-206 (IMP-061): a phone showing stale data taps Given after someone else recorded it:
   // it is told plainly that its tap was not saved and who gave it, and the warning stays.

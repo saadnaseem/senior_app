@@ -123,12 +123,17 @@ test('CK-086 FR-251 an overdue chip is outlined; FR-254 log a reading from the t
   expect(style.bg).toBe('rgb(255, 255, 255)');
   expect(style.color).toBe('rgb(164, 35, 28)');
 
-  // FR-254: the reading buttons come before the doses and open the same sheets.
+  // FR-264 (review finding 3): the doses come first, and the overdue dose's Given button is on
+  // the first screen; FR-254: the reading buttons follow the doses and open the same sheets.
+  const given = row.getByRole('button', { name: /^Given: Overdue QA/ });
+  const g = (await given.boundingBox())!;
+  expect(g.y + g.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   const quick = page.getByRole('region', { name: 'Log a reading' });
+  await quick.scrollIntoViewIfNeeded();
   await expect(quick).toBeVisible();
   const quickTop = (await quick.boundingBox())!.y;
   const dosesTop = (await page.getByRole('list', { name: "Today's doses" }).boundingBox())!.y;
-  expect(quickTop).toBeLessThan(dosesTop);
+  expect(quickTop).toBeGreaterThan(dosesTop);
   for (const b of await quick.getByRole('button').all()) {
     expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(56);
   }

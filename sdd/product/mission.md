@@ -70,7 +70,7 @@ readings are scattered and not available at doctor visits.
 
 ## 9. Non-goals
 
-- Not a medical device; no dosing calculation, no clinical alerts on reading values in v1.
+- Not a medical device; no dosing calculation, no clinical alerts on reading values in v1 (the family may set its own BP alert limit, D-026).
 - Not multi-patient / multi-family SaaS. One care circle per deployment in v1.
 - No native iOS/Android app, no app-store distribution.
 - No integration with glucose meters, BP cuffs, pharmacies or health records.

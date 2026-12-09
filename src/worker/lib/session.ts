@@ -152,7 +152,7 @@ async function authenticate(c: Context<AppEnv>, sessionHash: string): Promise<Au
 }
 
 /** `waitUntil` where there is an execution context (not in some unit tests). */
-function waitUntil(c: Context<AppEnv>, p: Promise<unknown>) {
+export function waitUntil(c: Context<AppEnv>, p: Promise<unknown>) {
   try {
     c.executionCtx.waitUntil(p);
   } catch {

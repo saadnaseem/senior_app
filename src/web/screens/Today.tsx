@@ -21,7 +21,7 @@ import {
   viewerTime,
   zonesDiffer,
 } from '../../shared/tz';
-import type { TodayBody } from '../../shared/types';
+import type { AlertSettings, TodayBody } from '../../shared/types';
 import { ApiFailure, api, failedMessage, messageOf, peek, shown } from '../api';
 import { useShown } from '../perf';
 import { Button } from '../components/Button';
@@ -40,7 +40,10 @@ import { serverNow, syncClock } from '../clock';
 import { KEYS, introAfterVisit, introVisible, readPref, writePref } from '../prefs';
 
 /** Today's checklist: FR-201 – FR-213. */
+/** 003 FR-258: undoing an entry older than this, or someone else's, asks first. */
+const UNDO_ASK_MS = 5 * 60_000;
 let lastAlertsOff = false;
+let lastNobody = false;
 let alertsChecked = false;
 
 export function Today() {
@@ -67,6 +70,8 @@ export function Today() {
     | { kind: 'skip'; dose: Dose }
     | { kind: 'time'; dose: Dose }
     | { kind: 'confirm'; dose: Dose }
+    | { kind: 'check-reading'; dose: Dose }
+    | { kind: 'undo'; dose: Dose }
     | { kind: 'given-at'; dose: Dose }
     | { kind: 'bp'; dose?: Dose }
     | { kind: 'urine' }
@@ -91,6 +96,8 @@ export function Today() {
   } | null>(null);
   // NFR-212: what this phone found last time, so a return visit does not jump when it is known.
   const [alertsOff, setAlertsOff] = useState(lastAlertsOff);
+  // FR-263 (review finding 6): no phone and no Telegram group would get an alert.
+  const [nobody, setNobody] = useState(lastNobody);
   // 003 FR-252: "How this works" for a member's first visits on this phone.
   const introKey = KEYS.intro(me.member.id);
   const [intro, setIntro] = useState(() => introVisible(readPref(introKey)));
@@ -108,14 +115,16 @@ export function Today() {
     const cap = setTimeout(known, 800);
     void (async () => {
       try {
-        type Settings = { push: { publicKey: string | null } };
+        type Settings = Pick<AlertSettings, 'push' | 'coverage'>;
         // NFR-212: the answer started at launch, if it has landed, so the doses do not wait.
         const s =
           peek<Settings>('/api/alerts/settings') ??
           (await api<Settings>('GET', '/api/alerts/settings'));
         const p = await pushState();
         lastAlertsOff = Boolean(s.push.publicKey) && (p === 'off' || p === 'needs-home-screen');
+        lastNobody = s.coverage.phones === 0 && !s.coverage.telegram;
         setAlertsOff(lastAlertsOff);
+        setNobody(lastNobody);
       } catch {
         // Not worth an error on the main screen.
       } finally {
@@ -191,6 +200,12 @@ export function Today() {
   const lateDoses = live(data?.yesterday?.doses ?? []);
   const lateKeys = new Set(lateDoses.map(key));
   const status = data ? band(doses, lateDoses) : null;
+  // FR-264 (review finding 3): what needs doing now (overdue, then due) leads the list, then the
+  // rest in time order; yesterday's section leads only while one of its doses still rings.
+  const rank = (d: Dose) =>
+    d.missed || d.record ? 2 : d.state === 'overdue' ? 0 : d.state === 'due' ? 1 : 2;
+  const shownDoses = [...doses].sort((a, b) => rank(a) - rank(b));
+  const lateFirst = lateDoses.some((d) => rank(d) < 2);
   const dateOf = (d: Dose) =>
     lateKeys.has(key(d)) && data?.yesterday ? data.yesterday.date : data!.date;
   const zone = data?.timeZone ?? me.circle.timeZone;
@@ -294,31 +309,44 @@ export function Today() {
         onSnooze={() => void alarm(d, 'snooze')}
         onEnd={() => void alarm(d, 'end')}
         onGiven={() =>
-          // FR-218: well early or late asks first.
-          markTiming(Date.parse(d.at), now)
+          // FR-218: well early or late asks first; FR-258, FR-260: so does a dose that was
+          // given and undone, or already given today at its earlier time.
+          markTiming(Date.parse(d.at), now) || d.alsoGiven || d.undone?.status === 'given'
             ? setSheet({ kind: 'confirm', dose: d })
             : void record(d, 'given')
         }
         onReading={() =>
-          d.kind === 'custom'
-            ? setSheet({
-                kind: 'value',
-                item: {
-                  itemId: d.itemId,
-                  name: d.name,
-                  unit: d.unit ?? null,
-                  range: d.range,
-                },
-                dose: d,
-              })
-            : setSheet({ kind: 'bp', dose: d })
+          // FR-262 (review finding 9): a reading well before its check's time asks first too.
+          markTiming(Date.parse(d.at), now)?.kind === 'early'
+            ? setSheet({ kind: 'check-reading', dose: d })
+            : openReading(d)
         }
         onSkip={() => setSheet({ kind: 'skip', dose: d })}
-        onUndo={() => void undo(d)}
+        onUndo={() =>
+          // FR-258: someone else's entry, or one older than 5 minutes, asks first.
+          d.record &&
+          (d.record.byId !== me.member.id || now - Date.parse(d.record.at) > UNDO_ASK_MS)
+            ? setSheet({ kind: 'undo', dose: d })
+            : void undo(d)
+        }
         onChangeTime={() => setSheet({ kind: 'time', dose: d })}
       />
     </li>
   );
+
+  const openReading = (d: Dose) =>
+    d.kind === 'custom'
+      ? setSheet({
+          kind: 'value',
+          item: {
+            itemId: d.itemId,
+            name: d.name,
+            unit: d.unit ?? null,
+            range: d.range,
+          },
+          dose: d,
+        })
+      : setSheet({ kind: 'bp', dose: d });
 
   return (
     <Screen tabs="today">
@@ -339,10 +367,46 @@ export function Today() {
       {error && <Message tone="error">{error}</Message>}
       <Loading show={!data} error={loadError} onRetry={() => void load()} />
       {notice && <Message tone="success">{notice}</Message>}
-      {alertsOff && (
-        // 007 FR-613 (IMP-077): the same amber card as the Alerts screen.
+      {/* FR-264 (review finding 3): the doses come first, so Given is in reach on opening. */}
+      {lateFirst && (
+        <section className="mt-6" aria-labelledby="late-h">
+          <h2 id="late-h" className="text-title font-bold">
+            Still open from yesterday
+          </h2>
+          <p className="mt-1 text-muted">Marking these records them on yesterday's chart.</p>
+          <ul className="-mx-5 mt-2 border-t border-line" aria-label="Doses from yesterday">
+            {lateDoses.map(row)}
+          </ul>
+        </section>
+      )}
+
+      {doses.length > 0 && (
+        <ul className="-mx-5 mt-4 border-t border-line" aria-label="Today's doses">
+          {shownDoses.map(row)}
+        </ul>
+      )}
+
+      {!lateFirst && lateDoses.length > 0 && (
+        <section className="mt-6" aria-labelledby="late-h">
+          <h2 id="late-h" className="text-title font-bold">
+            Still open from yesterday
+          </h2>
+          <p className="mt-1 text-muted">Marking these records them on yesterday's chart.</p>
+          <ul className="-mx-5 mt-2 border-t border-line" aria-label="Doses from yesterday">
+            {lateDoses.map(row)}
+          </ul>
+        </section>
+      )}
+
+      {(alertsOff || nobody) && (
+        // 007 FR-613 (IMP-077): the same amber card as the Alerts screen. FR-263: when nobody at
+        // all would be alerted, every member is told so.
         <Message tone="warning">
-          <span className="font-bold">Alerts are off on this phone.</span>{' '}
+          <span className="font-bold">
+            {nobody
+              ? `Nobody will be alerted if ${dad}'s doses are late.`
+              : 'Alerts are off on this phone.'}
+          </span>{' '}
           {/* IMP-027: a 48px tap target like every other control (DESIGN.md). */}
           <a
             href="/alerts"
@@ -419,24 +483,6 @@ export function Today() {
             ))}
           </div>
         </section>
-      )}
-
-      {lateDoses.length > 0 && (
-        <section className="mt-6" aria-labelledby="late-h">
-          <h2 id="late-h" className="text-title font-bold">
-            Still open from yesterday
-          </h2>
-          <p className="mt-1 text-muted">Marking these records them on yesterday's chart.</p>
-          <ul className="-mx-5 mt-2 border-t border-line" aria-label="Doses from yesterday">
-            {lateDoses.map(row)}
-          </ul>
-        </section>
-      )}
-
-      {doses.length > 0 && (
-        <ul className="-mx-5 mt-4 border-t border-line" aria-label="Today's doses">
-          {doses.map(row)}
-        </ul>
       )}
 
       {data && (
@@ -518,6 +564,31 @@ export function Today() {
           onClose={() => setSheet(null)}
           onGiven={() => void record(sheet.dose, 'given')}
           onPickTime={() => setSheet({ kind: 'given-at', dose: sheet.dose })}
+        />
+      )}
+      {sheet?.kind === 'check-reading' && (
+        <ConfirmGivenSheet
+          dose={sheet.dose}
+          now={now}
+          reading
+          pending={false}
+          onClose={() => setSheet(null)}
+          onGiven={() => openReading(sheet.dose)}
+          onPickTime={() => {}}
+        />
+      )}
+      {sheet?.kind === 'undo' && sheet.dose.record && (
+        <UndoSheet
+          dose={sheet.dose}
+          zone={zone}
+          mine={sheet.dose.record.byId === me.member.id}
+          pending={busy === key(sheet.dose)}
+          onClose={() => setSheet(null)}
+          onUndo={() => {
+            const d = sheet.dose;
+            setSheet(null);
+            void undo(d);
+          }}
         />
       )}
       {sheet?.kind === 'given-at' && (
@@ -613,6 +684,12 @@ function StatusBand({ band, label }: { band: Band; label: string }) {
       <div className="min-w-0">
         <p className="text-band font-extrabold break-words">{band.headline}</p>
         {band.detail && <p className="mt-1 font-bold">{band.detail}</p>}
+        {/* FR-259: yesterday's never-marked doses, on their own line. */}
+        {band.note && (
+          <p className="mt-2 font-bold" data-band-note>
+            {band.note}
+          </p>
+        )}
       </div>
     </section>
   );
@@ -627,7 +704,8 @@ export function Chip({ dose, past = false }: { dose: Dose; past?: boolean }) {
     case 'given':
       return (
         <span className="inline-flex items-center gap-1.5 rounded-lg bg-done-tint px-2 font-bold text-done-text">
-          <CheckIcon /> Given
+          {/* FR-262: a check or an Other item is done, not given. */}
+          <CheckIcon /> {dose.kind === 'bp' || dose.kind === 'custom' ? 'Done' : 'Given'}
         </span>
       );
     case 'skipped':
@@ -671,6 +749,7 @@ function pendingDose(
       id: '',
       status: saving.status,
       by: '',
+      byId: '',
       at: new Date().toISOString(),
       givenAt: null,
       reason: saving.reason,
@@ -710,161 +789,200 @@ function DoseRow({
   const r = dose.record;
   const clock = (iso: string) => formatHHMM(utcToLocal(iso, zone).hhmm);
   const label = `${dose.name} ${formatHHMM(dose.hhmm)}`;
-  const ringing = !r && (dose.state === 'due' || dose.state === 'overdue');
+  // FR-259: a dose missed yesterday no longer rings; it waits to be marked.
+  const ringing = !r && !dose.missed && (dose.state === 'due' || dose.state === 'overdue');
   const snoozed =
     ringing && dose.snooze && Date.parse(dose.snooze.until) > now ? dose.snooze : null;
   return (
-    <div className="flex gap-4">
-      <div className={`${TIME_COL} pt-0.5`}>
-        <p className="font-mono text-title font-bold whitespace-nowrap tabular-nums">
-          {formatHHMM(dose.hhmm)}
-        </p>
-        {mine && (
-          <p className="font-mono text-muted tabular-nums">
-            you {formatHHMM(mine.hhmm)}
-            {mine.dayShift !== 0 && (
-              <span className="block font-sans">
-                {mine.dayShift < 0 ? 'day before' : 'next day'}
-              </span>
-            )}
+    <div>
+      <div className="flex gap-4">
+        <div className={`${TIME_COL} pt-0.5`}>
+          <p className="font-mono text-title font-bold whitespace-nowrap tabular-nums">
+            {formatHHMM(dose.hhmm)}
           </p>
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        {/* FR-257 (D-025): the kind tag beside the name; it wraps under a long name. */}
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-title font-bold break-words">{dose.name}</span>
-          <KindTag kind={dose.kind} exercise={dose.exercise} />
-        </p>
-        {dose.doseText && <p className="break-words text-muted">{dose.doseText}</p>}
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Chip dose={dose} />
-          {saving ? (
-            <span className="font-bold text-muted" role="status">
-              Saving…
-            </span>
-          ) : (
-            r && (
-              <span className="text-muted">
-                {r.by} · {clock(r.givenAt ?? r.at)}
-              </span>
-            )
+          {mine && (
+            <p className="font-mono text-muted tabular-nums">
+              you {formatHHMM(mine.hhmm)}
+              {mine.dayShift !== 0 && (
+                <span className="block font-sans">
+                  {mine.dayShift < 0 ? 'day before' : 'next day'}
+                </span>
+              )}
+            </p>
           )}
-        </p>
-        {snoozed && (
-          <p className="mt-1 flex items-center gap-1.5 font-bold text-muted">
-            <ClockIcon /> Snoozed by {snoozed.by} until {clock(snoozed.until)}
+        </div>
+        <div className="min-w-0 flex-1">
+          {/* FR-257 (D-025): the kind tag beside the name; it wraps under a long name. */}
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-title font-bold break-words">{dose.name}</span>
+            <KindTag kind={dose.kind} exercise={dose.exercise} />
           </p>
-        )}
-        {ringing && dose.muted && (
-          <p className="mt-1 font-bold text-muted">Alarm off on this phone</p>
-        )}
-        {r?.reason && <p className="mt-1 break-words text-muted">“{r.reason}”</p>}
-        {r?.reading && (
-          <div className="mt-1">
-            <ReadingLines text={r.reading} />
-          </div>
-        )}
-        {saving ? null : r ? (
-          <div className="mt-2 flex flex-wrap gap-3">
-            <Button
-              small
-              variant="ghost"
-              onClick={onUndo}
-              pendingLabel={busy && 'Undoing…'}
-              aria-label={`Undo ${label}`}
-            >
-              Undo
-            </Button>
-            {r.status === 'given' && !r.reading && (
-              <Button
-                small
-                variant="ghost"
-                onClick={onChangeTime}
-                disabled={busy}
-                aria-label={`Change time for ${label}`}
-              >
-                Change time
-              </Button>
-            )}
-          </div>
-        ) : (
-          <div className="mt-2 flex flex-wrap gap-3">
-            {dose.kind === 'bp' || (dose.kind === 'custom' && dose.unit) ? (
-              <Button
-                small
-                onClick={onReading}
-                disabled={busy}
-                aria-label={
-                  dose.kind === 'bp' ? `Record reading: ${label}` : `Enter ${dose.unit}: ${label}`
-                }
-              >
-                {dose.kind === 'bp' ? 'Record reading' : `Enter ${dose.unit}`}
-              </Button>
-            ) : dose.kind === 'custom' ? (
-              <Button
-                small
-                onClick={onGiven}
-                pendingLabel={busy && 'Saving…'}
-                aria-label={`Done: ${label}`}
-              >
-                <CheckIcon />
-                Done
-              </Button>
+          {dose.doseText && <p className="break-words text-muted">{dose.doseText}</p>}
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Chip dose={dose} past={dose.missed} />
+            {saving ? (
+              <span className="font-bold text-muted" role="status">
+                Saving…
+              </span>
             ) : (
-              <Button
-                small
-                onClick={onGiven}
-                pendingLabel={busy && 'Saving…'}
-                aria-label={`Given: ${label}`}
-              >
-                <CheckIcon />
-                Given
-              </Button>
+              r && (
+                <span className="text-muted">
+                  {r.by} · {clock(r.givenAt ?? r.at)}
+                </span>
+              )
             )}
+          </p>
+          {!r && dose.undone && (
+            // FR-258 (review finding 1): it was marked and undone; say so before anyone gives it.
+            <p className="mt-1 flex items-start gap-1.5 font-bold text-due-text" data-undone>
+              <span className="mt-0.5 shrink-0">
+                <AlertIcon />
+              </span>
+              <span>
+                {dose.undone.by} marked this {dose.undone.status} at{' '}
+                {clock(dose.undone.givenAt ?? dose.undone.at)}; {dose.undone.undoneBy} undid it at{' '}
+                {clock(dose.undone.undoneAt)}. Check before giving.
+              </span>
+            </p>
+          )}
+          {!r && dose.alsoGiven && (
+            // FR-260 (review finding 5): moved to a new time after it was already given today.
+            <p className="mt-1 flex items-start gap-1.5 font-bold text-due-text" data-also-given>
+              <span className="mt-0.5 shrink-0">
+                <AlertIcon />
+              </span>
+              <span>
+                Already given today at{' '}
+                {dose.alsoGiven.givenAt
+                  ? clock(dose.alsoGiven.givenAt)
+                  : formatHHMM(dose.alsoGiven.hhmm)}{' '}
+                by {dose.alsoGiven.by} (the {formatHHMM(dose.alsoGiven.hhmm)} dose, before its time
+                changed).
+              </span>
+            </p>
+          )}
+          {snoozed && (
+            <p className="mt-1 flex items-center gap-1.5 font-bold text-muted">
+              <ClockIcon /> Snoozed by {snoozed.by} until {clock(snoozed.until)}
+            </p>
+          )}
+          {ringing && dose.muted && (
+            <p className="mt-1 font-bold text-muted">Alarm off on this phone</p>
+          )}
+          {r?.reason && <p className="mt-1 break-words text-muted">“{r.reason}”</p>}
+          {r?.reading && (
+            <div className="mt-1">
+              <ReadingLines text={r.reading} />
+            </div>
+          )}
+        </div>
+      </div>
+      {/* FR-264: the buttons use the row's full width, so Given, Skip, Snooze and End take two
+          lines, not four. */}
+      {saving ? null : r ? (
+        <div className="mt-2 flex flex-wrap gap-3">
+          <Button
+            small
+            variant="ghost"
+            onClick={onUndo}
+            pendingLabel={busy && 'Undoing…'}
+            aria-label={`Undo ${label}`}
+          >
+            Undo
+          </Button>
+          {r.status === 'given' && !r.reading && (
             <Button
               small
               variant="ghost"
-              onClick={onSkip}
+              onClick={onChangeTime}
               disabled={busy}
-              aria-label={`Skip ${label}`}
+              aria-label={`Change time for ${label}`}
             >
-              Skip
+              Change time
             </Button>
-            {ringing && !snoozed && (
-              <Button
-                small
-                variant="ghost"
-                onClick={onSnooze}
-                disabled={busy}
-                aria-label={`Snooze ${label} for 10 minutes`}
-              >
-                Snooze 10 min
-              </Button>
-            )}
-            {ringing && !dose.muted && (
-              <Button
-                small
-                variant="ghost"
-                onClick={onEnd}
-                disabled={busy}
-                aria-label={`End alarm on this phone: ${label}`}
-              >
-                End alarm
-              </Button>
-            )}
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      ) : (
+        <div className="mt-2 flex flex-wrap gap-3">
+          {dose.kind === 'bp' || (dose.kind === 'custom' && dose.unit) ? (
+            <Button
+              small
+              onClick={onReading}
+              disabled={busy}
+              aria-label={
+                dose.kind === 'bp' ? `Record reading: ${label}` : `Enter ${dose.unit}: ${label}`
+              }
+            >
+              {dose.kind === 'bp' ? 'Record reading' : `Enter ${dose.unit}`}
+            </Button>
+          ) : dose.kind === 'custom' ? (
+            <Button
+              small
+              onClick={onGiven}
+              pendingLabel={busy && 'Saving…'}
+              aria-label={`Done: ${label}`}
+            >
+              <CheckIcon />
+              Done
+            </Button>
+          ) : (
+            <Button
+              small
+              onClick={onGiven}
+              pendingLabel={busy && 'Saving…'}
+              aria-label={`Given: ${label}`}
+            >
+              <CheckIcon />
+              Given
+            </Button>
+          )}
+          <Button
+            small
+            variant="ghost"
+            onClick={onSkip}
+            disabled={busy}
+            aria-label={`Skip ${label}`}
+          >
+            Skip
+          </Button>
+          {ringing && !snoozed && (
+            <Button
+              small
+              variant="ghost"
+              onClick={onSnooze}
+              disabled={busy}
+              aria-label={`Snooze ${label} for 10 minutes`}
+            >
+              Snooze 10 min
+            </Button>
+          )}
+          {ringing && !dose.muted && (
+            <Button
+              small
+              variant="ghost"
+              onClick={onEnd}
+              disabled={busy}
+              aria-label={`End alarm on this phone: ${label}`}
+            >
+              End alarm
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
-/** 003 FR-218: a dose marked well before or after its time. */
+/**
+ * 003 FR-218: a dose well early or late asks first. FR-258 / FR-260: so does one marked given and
+ * undone, or already given today at its earlier time; the sheet says who and when. FR-262: a
+ * reading for a check well before its time asks the same way (`reading`).
+ */
 export function ConfirmGivenSheet({
   dose,
   now,
   pending,
+  reading = false,
   onClose,
   onGiven,
   onPickTime,
@@ -872,35 +990,120 @@ export function ConfirmGivenSheet({
   dose: Dose;
   now: number;
   pending: boolean;
+  reading?: boolean;
   onClose: () => void;
   onGiven: () => void;
   onPickTime: () => void;
 }) {
+  const { me } = useSession();
+  const zone = me.circle.timeZone;
+  const clock = (iso: string) => formatHHMM(utcToLocal(iso, zone).hhmm);
   const t = markTiming(Date.parse(dose.at), now);
   const what = `${dose.name} ${formatHHMM(dose.hhmm)}`;
   const early = t?.kind === 'early';
+  const late = t?.kind === 'late' && !reading;
+  const also = reading ? null : dose.alsoGiven;
+  const undone = !reading && dose.undone?.status === 'given' ? dose.undone : null;
+  const title = also
+    ? `${dose.name} was already given today`
+    : undone
+      ? `${what} was marked given, then undone`
+      : early
+        ? `${what} is not due for ${durationText(t!.minutes)}`
+        : `${what} was due ${durationText(t?.minutes ?? 0)} ago`;
   return (
-    <Sheet
-      title={
-        early
-          ? `${what} is not due for ${durationText(t!.minutes)}`
-          : `${what} was due ${durationText(t?.minutes ?? 0)} ago`
-      }
-      onClose={onClose}
-    >
-      <p className="mt-2">
-        {early
-          ? 'Check this is the right dose before you mark it given now.'
-          : 'If it was given earlier, pick the time it was given so the chart is right.'}
-      </p>
+    <Sheet title={title} onClose={onClose}>
+      {also && (
+        <p className="mt-2">
+          {also.by} gave it at {also.givenAt ? clock(also.givenAt) : formatHHMM(also.hhmm)}, as the{' '}
+          {formatHHMM(also.hhmm)} dose, before its time changed. Mark it given again only if{' '}
+          {me.circle.recipientName} has really had a second dose.
+        </p>
+      )}
+      {undone && (
+        <p className="mt-2">
+          {undone.by} marked it given at {clock(undone.givenAt ?? undone.at)}, and {undone.undoneBy}{' '}
+          undid it at {clock(undone.undoneAt)}. Check with them that it was not given before you
+          give it.
+        </p>
+      )}
+      {(early || late) && (
+        <p className="mt-2">
+          {also || undone
+            ? early
+              ? `It is also not due for ${durationText(t!.minutes)}.`
+              : `It was due ${durationText(t!.minutes)} ago; if it was given earlier, pick the time.`
+            : early
+              ? reading
+                ? 'Check this is the right check before you record it now.'
+                : 'Check this is the right dose before you mark it given now.'
+              : 'If it was given earlier, pick the time it was given so the chart is right.'}
+        </p>
+      )}
       <Button className="mt-6" onClick={onGiven} pendingLabel={pending && 'Saving…'}>
-        {early ? 'Yes, given now' : 'Given just now'}
+        {reading
+          ? 'Yes, record it now'
+          : also
+            ? 'Yes, a second dose'
+            : early || undone
+              ? 'Yes, given now'
+              : 'Given just now'}
       </Button>
-      {!early && (
+      {late && (
         <Button variant="ghost" className="mt-3" onClick={onPickTime}>
           Pick the time it was given
         </Button>
       )}
+      <Button variant="ghost" className="mt-3" onClick={onClose}>
+        Cancel
+      </Button>
+    </Sheet>
+  );
+}
+
+/**
+ * FR-258 (review finding 1): undoing someone else's entry, or one older than 5 minutes, names
+ * who and when and asks first, because the dose opens again for everyone.
+ */
+export function UndoSheet({
+  dose,
+  zone,
+  mine,
+  pending,
+  onClose,
+  onUndo,
+}: {
+  dose: Dose;
+  zone: string;
+  mine: boolean;
+  pending: boolean;
+  onClose: () => void;
+  onUndo: () => void;
+}) {
+  const r = dose.record!;
+  const what = `${dose.name} ${formatHHMM(dose.hhmm)}`;
+  const when = formatHHMM(utcToLocal(r.givenAt ?? r.at, zone).hhmm);
+  const marked =
+    r.status === 'skipped'
+      ? 'skipped'
+      : dose.kind === 'bp' || dose.kind === 'custom'
+        ? 'done'
+        : 'given';
+  return (
+    <Sheet title={mine ? `Undo ${what}?` : `Undo ${r.by}'s entry?`} onClose={onClose}>
+      <p className="mt-2">
+        {mine ? 'You' : r.by} marked {what} {marked} at {when}. Undoing opens it again for everyone,
+        and its alerts start again if it is late.
+        {r.reading ? ' Its reading is removed too.' : ''}
+      </p>
+      <Button
+        variant="danger"
+        className="mt-6"
+        onClick={onUndo}
+        pendingLabel={pending && 'Undoing…'}
+      >
+        Yes, undo it
+      </Button>
       <Button variant="ghost" className="mt-3" onClick={onClose}>
         Cancel
       </Button>

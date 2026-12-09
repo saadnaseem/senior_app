@@ -4,6 +4,8 @@ import type { BpPoint, CustomSeries } from './trends';
 import { addDays } from './tz';
 
 export const REPORT_MAX_DAYS = 366;
+/** FR-921: a dose given this many minutes or more after its time is listed as late. */
+export const LATE_REPORT_MIN = 60;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const realDate = (d: string) => DATE_RE.test(d) && addDays(d, 0) === d;
 
@@ -60,6 +62,26 @@ export interface ReportBody {
   items: ReportItem[];
   totals: { due: number; given: number; skipped: number; notMarked: number };
   skips: { date: string; hhmm: string; name: string; reason: string | null; by: string }[];
+  /** FR-921 (review finding 8): each dose that was due and never marked. */
+  notMarked: { date: string; hhmm: string; name: string; doseText: string | null }[];
+  /** FR-921: each dose given more than LATE_REPORT_MIN after its time. */
+  late: {
+    date: string;
+    hhmm: string;
+    name: string;
+    givenAt: string;
+    minutes: number;
+    by: string;
+  }[];
+  /** FR-922: the schedule in force at the end of the range, and the changes made within it. */
+  schedule: { name: string; kind: ItemKind; doseText: string | null; times: string[] }[];
+  changes: {
+    date: string;
+    name: string;
+    change: 'add' | 'edit' | 'stop';
+    doseText: string | null;
+    times: string[];
+  }[];
   bp: BpPoint[];
   urine: { date: string; totalMl: number; entries: number }[];
   /** 012 FR-1109. */

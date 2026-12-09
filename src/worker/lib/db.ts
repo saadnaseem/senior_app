@@ -10,6 +10,9 @@ export interface CircleRow {
   telegram_chat_title: string | null;
   telegram_last_error: string | null;
   app_url: string | null;
+  /** 004 FR-340 (D-026): null when the family set no limit. */
+  bp_alert_systolic: number | null;
+  bp_alert_diastolic: number | null;
 }
 
 export interface MemberRow {
