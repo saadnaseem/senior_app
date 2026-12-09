@@ -27,9 +27,17 @@ import { syncClock } from './clock';
 function onDemand<P extends object>(
   load: () => Promise<Record<string, unknown>>,
   name: string,
-): ComponentType<P> {
-  return lazy(() =>
-    load().then(
+): ComponentType<P> & { preload: () => Promise<unknown> } {
+  // NFR-209 (IMP-095): once the file is here, draw the screen straight away. Going through
+  // lazy() again would suspend, and React holds a screen that suspended for 300 ms.
+  let ready: ComponentType<P> | null = null;
+  const preload = () =>
+    load().then((m) => {
+      ready ??= m[name] as ComponentType<P>;
+      return m;
+    });
+  const Lazy = lazy(() =>
+    preload().then(
       (m): { default: ComponentType<P> } => ({ default: m[name] as ComponentType<P> }),
       (): { default: ComponentType<P> } => ({
         default: () => (
@@ -43,6 +51,13 @@ function onDemand<P extends object>(
       }),
     ),
   );
+  function OnDemand(props: P) {
+    // Chosen once per visit, so the screen is never swapped (and remounted) under the user.
+    const [Loaded] = useState(() => ready);
+    return Loaded ? <Loaded {...props} /> : <Lazy {...props} />;
+  }
+  OnDemand.preload = preload;
+  return OnDemand;
 }
 
 const Activity = onDemand(() => import('./screens/Activity'), 'Activity');
@@ -65,20 +80,21 @@ const History = onDemand(loadHistory, 'History');
 const Schedule = onDemand(loadSchedule, 'Schedule');
 const Family = onDemand(loadFamily, 'Family');
 const Day = onDemand<{ date: string }>(loadDay, 'Day');
+const TAB_SCREENS = [History, Schedule, Family, Day];
 
 /**
  * NFR-205: opened straight onto a tab (a bookmark, a link, a reload), start that screen's file
  * and its data at once, alongside "who am I", instead of one after the other.
  */
 export function startRoute(path: string): void {
-  const go = (load: () => Promise<unknown>, data?: string) => {
-    void load().catch(() => {});
+  const go = (screen: { preload: () => Promise<unknown> }, data?: string) => {
+    void screen.preload().catch(() => {});
     if (data) prefetch(data);
   };
-  if (path === '/history') go(loadHistory, '/api/history');
-  else if (/^\/history\/\d{4}-\d{2}-\d{2}$/.test(path)) go(loadDay, `/api${path}`);
-  else if (path === '/schedule') go(loadSchedule, '/api/schedule');
-  else if (path === '/family') go(loadFamily, '/api/members');
+  if (path === '/history') go(History, '/api/history');
+  else if (/^\/history\/\d{4}-\d{2}-\d{2}$/.test(path)) go(Day, `/api${path}`);
+  else if (path === '/schedule') go(Schedule, '/api/schedule');
+  else if (path === '/family') go(Family, '/api/members');
   // 003 FR-222: Today is what most launches open.
   else if (path === '/' || path === '/index.html') prefetch('/api/today');
 }
@@ -88,8 +104,7 @@ function warmTabs() {
   if (warmed) return;
   warmed = true;
   const go = () => {
-    for (const load of [loadHistory, loadSchedule, loadFamily, loadDay])
-      void load().catch(() => {});
+    for (const screen of TAB_SCREENS) void screen.preload().catch(() => {});
   };
   if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 3000 });
   else setTimeout(go, 1500);

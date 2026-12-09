@@ -12,6 +12,10 @@ applyPrefs();
 
 // 003 FR-222, NFR-205: start the opened screen's file and data alongside "who am I".
 startRoute(location.pathname);
+// NFR-209 (IMP-095): and on every move between screens (a tab, a link, Back), so the data is on
+// its way before the screen draws. This runs before React hears of the move; asking twice for
+// the same thing is joined, not sent twice.
+window.addEventListener('popstate', () => startRoute(location.pathname));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -63,6 +63,7 @@ JTBD 1–2; principle "I can see in one second if Dad is OK"; D-005, D-014, D-01
 | NFR-206 | Opens on a weak signal (D-023, IMP-073) | the service worker keeps the page and built files; the page comes from the network first, the kept copy if the network fails or takes over 3 s; nothing under /api/ is ever kept | e2e CK-206 |
 | NFR-207 | Server next to the database (D-024, IMP-092) | the Worker runs in the data centre nearest the D1 primary (`placement` targeted at `gcp:us-west2`, Los Angeles), not nearest the phone, so the only long hop is the phone's one request | `cf-placement` header shows `remote-…` from a far location; request timings |
 | NFR-208 | Database round trips in a row (IMP-093) | `GET /api/today` 1; Given, Skip, Undo and Change time 2 (was 2, 4–5, 4 and 4). The sign-in check runs alongside the reads, which only read; nothing is written before the session is confirmed, and reads of a session that fails are thrown away. The 5-minute session refresh is written after the reply | API tests count D1 calls per request |
+| NFR-209 | Going to a tab (IMP-095) | a tab's data request starts when its tab is tapped (within 50 ms), not after its screen appears; a screen whose file is already loaded shows without waiting (React holds a screen that waited for its file for 300 ms). First visit to History, Schedule or Family with 280 ms per request: about 0.85 s → under 0.5 s | e2e: request start after the tap; timed with added delay |
 
 ## 5. Constraints
 | ID | Constraint | Source |
