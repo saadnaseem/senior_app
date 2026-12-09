@@ -39,6 +39,8 @@
 | FR-131 | recipient name, not "Dad" | IMP-051 | CK-130 | automated | ✅ | schedule.test.ts (API) schedule_full names the recipient |
 | FR-132 | CK-132 | ✅ | schedule.test.ts CK-132: at 03:00 Karachi, a 02:30 item with countToday shows 02:30 overdue on Today; without it only 21:00; e2e batch6 CK-130 keeps the default wording |
 | FR-133 | CK-133 | ✅ | code review: ItemForm heading and Loading (no automated check of the brief flash) |
+| FR-134 | CK-134 | ✅ | review-2026-12-09.test.ts stopToday (given ahead → done, unmarked ahead → dropped, passed unmarked → open); review.spec.ts CK-134: 11:45-style case — given early, Stop says "Today's doses are done…" and "already given", never "still to come"; the Given stays on Today |
+| FR-135 | CK-130 | ✅ | batch6.spec.ts CK-130: neither choice checked; Save refuses with "Choose whether to count today's 12:00 AM dose." and focuses the choice; schedule.spec.ts picks No |
 | NFR-101 | add ≤ 30 s, one screen | TG-14, TG-15 | CK-27, MV-11 | automated + manual | ✅ | e2e: one screen, well under 30 s automated; human timing (MV-11) not yet run |
 | NFR-102 | tz case table 100% | TG-11 | CK-21 | automated | ✅ | tz.test.ts: 11-case table + DST cases, 3 zones |
 | NFR-103 | WCAG 2.2 AA | TG-14, TG-15 | CK-28 | automated + manual | ✅ | axe: 0 serious/critical on schedule-empty, item-form, schedule, drop-warning, stop-sheet, changes |

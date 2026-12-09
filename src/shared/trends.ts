@@ -125,6 +125,16 @@ export function axisLabels(ticks: number[]): string[] {
   return ticks.map(formatNumber);
 }
 
+/**
+ * 009 FR-841 (IMP-083): the low end of a range chart. Never below 0 unless a value is, and a value
+ * only just below 0 (within 2% of the span) does not drag the axis down by the padding.
+ */
+export function rangeFloor(min: number, max: number, pad: number): number {
+  const span = Math.max(max - min, Math.abs(max), 1e-9);
+  if (min >= 0 || -min <= span * 0.02) return Math.max(0, min - pad);
+  return min - Math.min(pad, -min * 0.5 + span * 0.02);
+}
+
 export function niceTicks(lo: number, hi: number, count = 4): number[] {
   if (hi <= lo) hi = lo + 1;
   const raw = (hi - lo) / count;

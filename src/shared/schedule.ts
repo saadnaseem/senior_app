@@ -166,6 +166,34 @@ export function dropsToday(
 }
 
 /**
+ * 002 FR-134 (improvements IMP-074): what stopping an item does to today. Only doses still ahead
+ * AND not yet marked leave today's list (`dropped`); a dose already given or skipped stays on it
+ * (`kept`, FR-117), so it is never called "still to come"; a passed dose nobody marked stays open
+ * (`open`). `done` means the item had doses today and every one is marked.
+ */
+export function stopToday(
+  todayTimes: string[],
+  marked: { hhmm: string; status: string }[],
+  now: number,
+  zone: string,
+): {
+  dropped: string[];
+  kept: { hhmm: string; status: string }[];
+  open: string[];
+  done: boolean;
+} {
+  const status = new Map(marked.map((m) => [m.hhmm, m.status]));
+  const times = normaliseTimes(todayTimes);
+  const ahead = new Set(dropsToday(times, [], now, zone));
+  const dropped = times.filter((t) => ahead.has(t) && !status.has(t));
+  const open = times.filter((t) => !ahead.has(t) && !status.has(t));
+  const kept = [...status]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([hhmm, s]) => ({ hhmm, status: s }));
+  return { dropped, kept, open, done: times.length > 0 && !dropped.length && !open.length };
+}
+
+/**
  * FR-130 (IMP-015): for a new item, which of its times have already passed today (they first
  * count tomorrow, FR-109) and which are still ahead today. Blank times are ignored.
  */

@@ -11,6 +11,7 @@
 | FR-605 | CK-52 | ✅ | 410 deletes both subscriptions |
 | FR-606 | MV-71 | ⏳ | real phone: Snooze from the notification |
 | FR-607 | MV-72 | ⏳ | real phone: Add to Home Screen opens standalone |
+| FR-613 | CK-613 | ✅ | review.spec.ts: Alerts card has the due tint, 6px left rule and one icon; improvements.spec.ts CK-56 nobody-alerted card as status; axe clean |
 | NFR-601 | OS-71 | ✅ | no push dependency in package.json |
 | NFR-602 | OS-71 | ✅ | private key only read in vapidOf |
 

@@ -122,6 +122,11 @@ export function bpUnusual(
   );
 }
 
+/** 004 FR-335 (improvements IMP-079): a typed amount over this asks "Check the number" once. */
+export const URINE_USUAL_MAX = 1000;
+export const urineUnusual = (volumeMl: number | null): boolean =>
+  volumeMl !== null && volumeMl > URINE_USUAL_MAX;
+
 /** FR-302/FR-308. */
 export function urineProblem(volumeMl: number | null): string | null {
   if (

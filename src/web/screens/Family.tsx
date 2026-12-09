@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { PIN_RE } from '../../shared/pin';
-import { nameProblem, validateName } from '../../shared/names';
+import { MEMBER_NAME_MAX, nameProblem, validateName } from '../../shared/names';
 import type { Member } from '../../shared/types';
 import { api, messageOf, peek } from '../api';
 import { Button } from '../components/Button';
@@ -308,7 +308,7 @@ function RenameSheet({
           hint="It changes on everything you have logged, too."
           value={name}
           onChange={(e) => setName(e.target.value)}
-          maxLength={60}
+          limit={MEMBER_NAME_MAX}
           error={error}
           autoFocus
         />

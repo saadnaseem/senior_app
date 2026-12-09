@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { RECIPIENT_NAME_MAX, nameProblem, validateName } from '../../shared/names';
+import { MEMBER_NAME_MAX, RECIPIENT_NAME_MAX, nameProblem, validateName } from '../../shared/names';
 import { PIN_RE } from '../../shared/pin';
 import { ApiFailure, api, messageOf } from '../api';
 import { Button } from '../components/Button';
@@ -74,6 +74,7 @@ export function Setup({ onDone }: { onDone: () => Promise<void> }) {
           hint="For example, Dad. The family will see this name."
           value={recipientName}
           onChange={(e) => setRecipientName(e.target.value)}
+          limit={RECIPIENT_NAME_MAX}
           error={errors.recipientName}
         />
         <div className="mt-5">
@@ -103,6 +104,7 @@ export function Setup({ onDone }: { onDone: () => Promise<void> }) {
           value={adminName}
           onChange={(e) => setAdminName(e.target.value)}
           autoComplete="given-name"
+          limit={MEMBER_NAME_MAX}
           error={errors.adminName}
         />
         <PinInput

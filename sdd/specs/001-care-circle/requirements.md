@@ -70,6 +70,7 @@ As an admin I want to remove someone and change the PIN or link so that a depart
 | FR-036 | THE Family screen SHALL explain the two roles in plain words: everyone can see the chart, mark doses, add readings, change the schedule and share the invite link; admins can also make or remove admins, remove people, change the PIN and make a new invite link. It SHALL say which role the viewer has. (improvements IMP-017) | must |
 | FR-037 | WHEN a member taps "Leave the circle" on the Family screen and confirms in a sheet, THE system SHALL remove them (as FR-016: name kept on what they logged, every one of their phones signed out) and show the signed-out screen. IF they are the last admin THEN THE system SHALL refuse with `last_admin` and leave them in; the check and the change are one statement. (improvements IMP-017) | must |
 | FR-038 | WHILE the viewer is an admin, each other person's row on the Family screen SHALL show a visible "Remove" button (naming the person to screen readers) next to "Manage"; it opens the remove confirmation (FR-016) directly. (improvements IMP-017) | must |
+| FR-055 | (improvements IMP-080, review 2026-12-09) WHEN a signed-in phone opens an invite link THEN the app SHALL check the link: a valid link opens Today; an invalid or replaced link SHALL say "This invite link isn't valid or has expired. Ask the family admin for a new one." with a "Go to Today" button, and SHALL NOT sign the phone out. | should |
 
 ## 5. Non-functional requirements
 

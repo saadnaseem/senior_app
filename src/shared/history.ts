@@ -76,12 +76,48 @@ export function doseCounts(d: Pick<DaySummary, 'total' | 'given' | 'skipped' | '
   return { due, open: Math.max(0, d.total - due) };
 }
 
-/** FR-723: "2 of 3 given · 4 still open", "Nothing due yet · 5 still open", "No doses". */
+/**
+ * FR-723 (wording IMP-087): "2 of 3 given" for a finished day; "2 of 3 given so far · 4 still to
+ * do" while doses are still ahead; "Nothing due yet · 5 still to do"; "No doses".
+ */
 export function doseLine(d: Pick<DaySummary, 'total' | 'given' | 'skipped' | 'notMarked'>) {
   if (d.total === 0) return 'No doses';
   const { due, open } = doseCounts(d);
-  const head = due ? `${d.given} of ${due} given` : 'Nothing due yet';
-  return open ? `${head} · ${open} still open` : head;
+  if (!open) return `${d.given} of ${due} given`;
+  const head = due ? `${d.given} of ${due} given so far` : 'Nothing due yet';
+  return `${head} · ${open} still to do`;
+}
+
+/**
+ * 008 FR-731 (IMP-089): "Which item" names, told apart when two items share a name: their times,
+ * and "(stopped)" for a stopped one.
+ */
+export function itemChoices(
+  items: { id: string; versions: { name: string; times: string[]; change: string }[] }[],
+  formatTime: (hhmm: string) => string,
+): { id: string; name: string }[] {
+  const rows = items
+    .map((i) => {
+      const last = i.versions.at(-1);
+      const live = [...i.versions].reverse().find((v) => v.change !== 'stop');
+      return {
+        id: i.id,
+        name: last?.name ?? '',
+        times: live?.times ?? [],
+        stopped: last?.change === 'stop',
+      };
+    })
+    .filter((i) => i.name);
+  const key = (n: string) => n.normalize('NFC').toLocaleLowerCase('en').trim();
+  const count = new Map<string, number>();
+  for (const r of rows) count.set(key(r.name), (count.get(key(r.name)) ?? 0) + 1);
+  return rows
+    .map((r) => {
+      if ((count.get(key(r.name)) ?? 0) < 2) return { id: r.id, name: r.name };
+      const when = r.times.length ? ` · ${r.times.map(formatTime).join(', ')}` : ' · anytime';
+      return { id: r.id, name: `${r.name}${when}${r.stopped ? ' (stopped)' : ''}` };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 interface LogBase {

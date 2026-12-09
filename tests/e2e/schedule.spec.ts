@@ -83,6 +83,11 @@ test('CK-27/CK-28 add, share, edit with warning, conflict, stop, recent changes'
   await owner.getByLabel('Dose (optional)').fill('10 units');
   await owner.getByLabel('Usually done by (optional)').fill('Mom');
   await axe(owner, 'item-form');
+  // 002 FR-135 (IMP-075): 8:00 AM has passed (late morning in Dad's zone), so the person chooses.
+  await owner
+    .getByRole('group', { name: "Also count today's 8:00 AM dose?" })
+    .getByText('No, start tomorrow')
+    .click();
   await owner.getByRole('button', { name: 'Add to the schedule' }).click();
 
   // FR-101/FR-112: timetable rows with the owner's own time.

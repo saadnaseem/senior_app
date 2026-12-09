@@ -1,6 +1,6 @@
 // 009-trends: a small hand-built SVG chart kit (NFR-803). Ink marks only (D-019).
 import { useState, type ReactNode } from 'react';
-import { axisLabels, niceTicks } from '../../shared/trends';
+import { axisLabels, niceTicks, rangeFloor } from '../../shared/trends';
 
 const W = 340;
 const H = 200;
@@ -65,7 +65,7 @@ function Frame({
             y={y(t)}
             dy="0.35em"
             textAnchor="end"
-            className="fill-muted font-mono text-body tabular-nums"
+            className="fill-muted text-body tabular-nums"
           >
             {labels[i]}
           </text>
@@ -185,8 +185,9 @@ export function RangeChart({
 }) {
   const [sel, setSel] = useState<number | null>(null);
   const min = Math.min(...items.map((i) => i.lo));
-  const lo = min >= 0 ? Math.max(0, min - pad) : min - pad;
-  const hi = Math.max(...items.map((i) => i.hi)) + pad;
+  const max = Math.max(...items.map((i) => i.hi));
+  const lo = rangeFloor(min, max, pad); // 009 FR-841
+  const hi = max + pad;
   const ticks = niceTicks(lo, hi, 4);
   const [t0, t1] = [ticks[0]!, ticks.at(-1)!];
   const labels = axisLabels(ticks);
@@ -272,7 +273,7 @@ export function TableView({
             {rows.map((r, i) => (
               <tr key={i} className="border-b border-line">
                 {r.map((cell, j) => (
-                  <td key={j} className={`py-2 pr-3 ${j > 0 ? 'font-mono tabular-nums' : ''}`}>
+                  <td key={j} className={`py-2 pr-3 ${j > 0 ? 'tabular-nums' : ''}`}>
                     {cell}
                   </td>
                 ))}

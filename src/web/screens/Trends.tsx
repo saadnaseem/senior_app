@@ -222,7 +222,7 @@ function DoseSection({ days, xLabels }: { days: DaySummary[]; xLabels: [string, 
     );
   const words = (d: DaySummary) => {
     const { due, open } = doseCounts(d); // 008 FR-723: the same count as History
-    const still = open ? `, ${open} still open` : '';
+    const still = open ? `, ${open} still to do` : '';
     if (!due) return `${shortDate(d.date)}: no doses due${still}`;
     const extra = [
       d.skipped ? `${d.skipped} skipped` : '',
@@ -236,7 +236,7 @@ function DoseSection({ days, xLabels }: { days: DaySummary[]; xLabels: [string, 
     <Section
       id="doses-h"
       title="Doses given"
-      line={`${s.given} of ${s.due} doses given (${s.percent}%) · ${s.skipped} skipped · ${s.notMarked} not marked`}
+      line={`Of ${s.due} ${s.due === 1 ? 'dose' : 'doses'} due so far: ${s.given} given (${s.percent}%) · ${s.skipped} skipped · ${s.notMarked} not marked`}
     >
       <BarChart
         label={`Share of doses given per day, ${span(xLabels)}`}

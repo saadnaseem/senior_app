@@ -15,6 +15,7 @@
 | FR-1109 | CK-124, CK-125 | ✅ | report section per item with entries, count, average, lowest and highest |
 | FR-1110 | CK-111, CK-124, CK-126 | ✅ | `other.csv`, a `unit` column in schedule.csv, Other entries in the audit log with removals |
 | FR-1111 | CK-125 | ✅ | the summary text has no high / low / normal words |
+| FR-1113 | CK-1113 | ✅ | review.spec.ts: Blood sugar (mg/dL) choice fills name, unit, 20 and 600; Other afterwards clears the unit; batch8 counts five type options |
 | NFR-1101 | CK-121, full suite | ✅ | migration 0006 only adds; existing kinds read back unchanged; all 011 and earlier tests pass on it |
 | NFR-1102 | CK-126 | ✅ | axe 0 serious on the Other form, the value sheet and Today with an Other section |
 | — | MV-121 | ⏳ | on the live app: add an Other item, log it from a real phone, get its reminder |

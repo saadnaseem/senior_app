@@ -12,8 +12,8 @@ import { ApiFailure, api, onSignedOut, prefetch } from './api';
 import { Button } from './components/Button';
 import { Message } from './components/Message';
 import { Loading, Screen } from './components/Screen';
-import { navigate, useLocation } from './router';
-import { Join } from './screens/Join';
+import { useLocation } from './router';
+import { Join, SignedInLink } from './screens/Join';
 import { NoAccess } from './screens/NoAccess';
 import { NotFound } from './screens/NotFound';
 import { Today } from './screens/Today';
@@ -108,11 +108,6 @@ type Boot =
   | { kind: 'out' }
   | { kind: 'error'; message: string };
 
-function Redirect({ to }: { to: string }) {
-  useEffect(() => navigate(to, { replace: true }), [to]);
-  return null;
-}
-
 export function App() {
   const { path } = useLocation();
   const [boot, setBoot] = useState<Boot>({ kind: 'loading' });
@@ -166,8 +161,8 @@ export function App() {
     );
 
   if (join) {
-    // Already in the circle on this phone: the link just opens the app.
-    if (session) return <Redirect to="/" />;
+    // Already in the circle on this phone: a good link opens the app, a bad one says so (FR-055).
+    if (session) return <SignedInLink token={decodeURIComponent(join[1]!)} />;
     return <Join token={decodeURIComponent(join[1]!)} onJoined={load} />;
   }
 

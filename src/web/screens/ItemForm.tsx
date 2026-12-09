@@ -9,8 +9,8 @@ import {
   MAX_TIMES,
   UNIT_MAX,
   USUAL_BY_MAX,
-  dropsToday,
   passedToday,
+  stopToday,
   todayChange,
   type ItemKind,
 } from '../../shared/schedule';
@@ -67,7 +67,11 @@ export function ItemForm({ id }: { id?: string }) {
   const { data, error: loadError } = useSchedule();
   const [item, setItem] = useState<ScheduleItem | null>(null);
   // 002 FR-132 (IMP-068): also count today's doses whose time already passed.
-  const [countToday, setCountToday] = useState(false);
+  // FR-135 (IMP-075): no default; null until the person picks.
+  const [countToday, setCountToday] = useState<boolean | null>(null);
+  const [countError, setCountError] = useState<string | null>(null);
+  // 012 FR-1113 (IMP-088): "Blood sugar (mg/dL)" was picked in "What is it?".
+  const [sugar, setSugar] = useState(false);
   const [draft, setDraft] = useState<Draft>({
     kind: null,
     name: '',
@@ -150,7 +154,14 @@ export function ItemForm({ id }: { id?: string }) {
     if ([...draft.usualBy.trim()].length > USUAL_BY_MAX)
       p.usualBy = `Up to ${USUAL_BY_MAX} characters.`;
     setProblems(p);
-    const ok = Object.keys(p).length === 0;
+    // FR-135 (IMP-075): a passed time on a new item needs an answer, never a silent default.
+    const passed = item ? [] : passedToday(draft.times, serverNow(), zone).passed;
+    const countMissing =
+      passed.length > 0 && countToday === null
+        ? `Choose whether to count today's ${list(passed)} ${passed.length === 1 ? 'dose' : 'doses'}.`
+        : null;
+    setCountError(countMissing);
+    const ok = Object.keys(p).length === 0 && !countMissing;
     if (!ok) focusError(); // 003 FR-250
     return ok;
   }
@@ -192,7 +203,8 @@ export function ItemForm({ id }: { id?: string }) {
         await api('POST', '/api/schedule', {
           kind: draft.kind,
           // FR-132: only meaningful while a time has passed today.
-          countToday: countToday && passedToday(draft.times, serverNow(), zone).passed.length > 0,
+          countToday:
+            countToday === true && passedToday(draft.times, serverNow(), zone).passed.length > 0,
           ...fields,
         });
       navigate('/schedule');
@@ -242,16 +254,29 @@ export function ItemForm({ id }: { id?: string }) {
             </p>
           ) : (
             <KindChoice
-              value={draft.kind}
+              value={sugar ? 'sugar' : draft.kind}
               error={problems.kind}
-              onChange={(kind) => {
+              onChange={(choice) => {
+                // 012 FR-1113 (IMP-088): Blood sugar is an Other item filled from the shortcut.
+                setSugar(choice === 'sugar');
+                if (choice === 'sugar')
+                  return set({
+                    kind: 'custom',
+                    ...SUGAR,
+                    times: draft.times.length === 1 && draft.times[0] === '' ? [] : draft.times,
+                  });
+                const kind = choice;
+                const leavingSugar = sugar;
                 const usedDefault =
-                  draft.name.trim() === '' || Object.values(DEFAULT_NAME).includes(draft.name);
+                  draft.name.trim() === '' ||
+                  Object.values(DEFAULT_NAME).includes(draft.name) ||
+                  leavingSugar;
                 // 012: an untouched empty time means "no times" for Other (FR-1101).
                 const untouched = draft.times.length === 1 && draft.times[0] === '';
                 set({
                   kind,
                   ...(usedDefault ? { name: DEFAULT_NAME[kind] } : {}),
+                  ...(leavingSugar ? { unit: '', min: '', max: '' } : {}),
                   ...(kind === 'custom' && untouched ? { times: [] } : {}),
                   ...(kind !== 'custom' && draft.times.length === 0 ? { times: [''] } : {}),
                 });
@@ -270,7 +295,7 @@ export function ItemForm({ id }: { id?: string }) {
             }
             value={draft.name}
             onChange={(e) => set({ name: e.target.value })}
-            maxLength={80}
+            limit={ITEM_NAME_MAX}
             error={problems.name}
           />
           {twin && (
@@ -293,7 +318,7 @@ export function ItemForm({ id }: { id?: string }) {
               hint='Like "mg/dL", "kg" or "glasses". Leave it empty if there is nothing to count: it is then just "Done".'
               value={draft.unit}
               onChange={(e) => set({ unit: e.target.value })}
-              maxLength={40}
+              limit={UNIT_MAX}
               error={problems.unit}
             />
           )}
@@ -333,7 +358,11 @@ export function ItemForm({ id }: { id?: string }) {
               times={draft.times}
               zone={zone}
               countToday={countToday}
-              onChange={setCountToday}
+              error={countError}
+              onChange={(v) => {
+                setCountToday(v);
+                setCountError(null);
+              }}
             />
           )}
 
@@ -347,7 +376,7 @@ export function ItemForm({ id }: { id?: string }) {
               }
               value={draft.doseText}
               onChange={(e) => set({ doseText: e.target.value })}
-              maxLength={120}
+              limit={DOSE_TEXT_MAX}
               error={problems.doseText}
             />
           )}
@@ -356,7 +385,7 @@ export function ItemForm({ id }: { id?: string }) {
             hint='Like "Mom" or "the caretaker". Everyone still gets reminders.'
             value={draft.usualBy}
             onChange={(e) => set({ usualBy: e.target.value })}
-            maxLength={60}
+            limit={USUAL_BY_MAX}
             error={problems.usualBy}
           />
 
@@ -395,15 +424,21 @@ function KindChoice({
   error,
   onChange,
 }: {
-  value: ItemKind | null;
+  value: ItemKind | 'sugar' | null;
   error?: string;
-  onChange: (k: ItemKind) => void;
+  onChange: (k: ItemKind | 'sugar') => void;
 }) {
+  const options: { value: ItemKind | 'sugar'; label: string }[] = ITEM_KINDS.map((k) => ({
+    value: k,
+    label: KIND_LABEL[k],
+  }));
+  // 012 FR-1113 (IMP-088): Blood sugar before Other.
+  options.splice(options.length - 1, 0, { value: 'sugar', label: 'Blood sugar (mg/dL)' });
   return (
     <Choice
       legend="What is it?"
       name="kind"
-      options={ITEM_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+      options={options}
       value={value}
       onChange={onChange}
       error={error}
@@ -482,11 +517,13 @@ function StartsTomorrow({
   times,
   zone,
   countToday,
+  error,
   onChange,
 }: {
   times: string[];
   zone: string;
-  countToday: boolean;
+  countToday: boolean | null;
+  error: string | null;
   onChange: (v: boolean) => void;
 }) {
   const { passed, ahead } = passedToday(times, serverNow(), zone);
@@ -496,7 +533,13 @@ function StartsTomorrow({
   return (
     <>
       <Message>
-        {countToday ? (
+        {countToday === null ? (
+          <>
+            {list(passed)} {many(passed.length, 'has', 'have')} already passed today. Choose below
+            whether {many(passed.length, 'it counts', 'they count')} today or{' '}
+            {many(passed.length, 'starts', 'start')} tomorrow.
+          </>
+        ) : countToday ? (
           <>
             Today&apos;s {doses} will show on Today as overdue, so{' '}
             {many(passed.length, 'it', 'they')} can be given or skipped.
@@ -517,8 +560,9 @@ function StartsTomorrow({
           { value: 'tomorrow', label: 'No, start tomorrow' },
           { value: 'today', label: 'Yes, count it today' },
         ]}
-        value={countToday ? 'today' : 'tomorrow'}
+        value={countToday === null ? null : countToday ? 'today' : 'tomorrow'}
         onChange={(v) => onChange(v === 'today')}
+        error={error ?? undefined}
       />
     </>
   );
@@ -535,16 +579,69 @@ function StopSheet({
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dropped = dropsToday(item.todayTimes, [], serverNow(), zone); // today's times, not a pending "start tomorrow" edit
+  // 002 FR-134 (IMP-074): read today's records first, so a dose already given is never called
+  // "still to come" (a caregiver could give it again).
+  const [marked, setMarked] = useState<{ hhmm: string; status: string }[] | 'failed' | null>(null);
+  useEffect(() => {
+    let live = true;
+    api<TodayBody>('GET', '/api/today')
+      .then((t) => {
+        if (!live) return;
+        setMarked(
+          t.doses
+            .filter((d) => d.itemId === item.id && d.record)
+            .map((d) => ({ hhmm: d.hhmm, status: d.record!.status })),
+        );
+      })
+      .catch(() => live && setMarked('failed'));
+    return () => {
+      live = false;
+    };
+  }, [item.id]);
+  const today =
+    marked && marked !== 'failed' ? stopToday(item.todayTimes, marked, serverNow(), zone) : null;
+  const one = (n: number, a: string, b: string) => (n === 1 ? a : b);
   return (
     <Sheet title={`Stop ${item.name}?`} onClose={onClose}>
       <p className="mt-2 text-muted">
         It comes off the schedule from now on. Past records keep it.
       </p>
-      {dropped.length > 0 && (
-        <Message tone="error">
-          The {list(dropped)} dose still to come today will not be on today's list.
+      {marked === null && (
+        <p role="status" className="mt-4 font-bold">
+          Checking today&apos;s doses…
+        </p>
+      )}
+      {marked === 'failed' && (
+        <Message>
+          Today&apos;s doses could not be checked. Look at Today before giving any {item.name} dose.
         </Message>
+      )}
+      {today && today.dropped.length > 0 && (
+        <Message tone="error">
+          The {list(today.dropped)} {one(today.dropped.length, 'dose', 'doses')} still to come today
+          will not be on today&apos;s list.
+        </Message>
+      )}
+      {today && today.done && (
+        <Message>Today&apos;s doses are done. This item won&apos;t appear from tomorrow.</Message>
+      )}
+      {today && today.open.length > 0 && (
+        <p className="mt-4 font-bold">
+          The {list(today.open)} {one(today.open.length, 'dose has', 'doses have')} not been marked.{' '}
+          {one(today.open.length, 'It stays', 'They stay')} on today&apos;s list until someone marks{' '}
+          {one(today.open.length, 'it', 'them')}.
+        </p>
+      )}
+      {today && today.kept.length > 0 && (
+        <p className="mt-4">
+          {today.kept
+            .map(
+              (k) =>
+                `The ${formatHHMM(k.hhmm)} dose was already ${k.status === 'skipped' ? 'skipped' : 'given'}`,
+            )
+            .join('. ')}
+          . {one(today.kept.length, 'It stays', 'They stay')} on today&apos;s list.
+        </p>
       )}
       {error && <Message tone="error">{error}</Message>}
       <Button

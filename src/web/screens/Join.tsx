@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { nameProblem, validateName } from '../../shared/names';
+import { MEMBER_NAME_MAX, nameProblem, validateName } from '../../shared/names';
 import type { MemberSummary, PinOk } from '../../shared/types';
 import { ApiFailure, api, messageOf } from '../api';
 import { Button } from '../components/Button';
@@ -260,7 +260,7 @@ function NameStep({
             setTaken(null);
           }}
           autoComplete="given-name"
-          maxLength={60}
+          limit={MEMBER_NAME_MAX}
           error={nameError}
         />
         {taken && (
@@ -287,6 +287,46 @@ function NameStep({
           Join as a new member
         </Button>
       </form>
+    </Screen>
+  );
+}
+
+/**
+ * 001 FR-055 (improvements IMP-080): a signed-in phone opening an invite link. A good link opens
+ * Today; a bad or replaced one says so, so nobody wonders whether they joined. Nothing signs out.
+ */
+export function SignedInLink({ token }: { token: string }) {
+  const [state, setState] = useState<'checking' | 'invalid' | 'unknown'>('checking');
+  useTitle(state === 'invalid' ? 'Link no longer works' : 'Opening…');
+  useEffect(() => {
+    api('POST', '/api/invite/lookup', { token })
+      .then(() => navigate('/', { replace: true }))
+      .catch((err) =>
+        setState(
+          err instanceof ApiFailure && err.code === 'invite_invalid' ? 'invalid' : 'unknown',
+        ),
+      );
+  }, [token]);
+  if (state === 'checking')
+    return (
+      <Screen>
+        <Loading show />
+      </Screen>
+    );
+  return (
+    <Screen>
+      <h1 className="text-heading font-extrabold tracking-tight">
+        {state === 'invalid' ? 'This link no longer works' : 'The link could not be checked'}
+      </h1>
+      <p className="mt-2">
+        {state === 'invalid'
+          ? "This invite link isn't valid or has expired. Ask the family admin for a new one."
+          : 'This phone is already in the care circle.'}
+      </p>
+      <p className="mt-2 text-muted">This phone is still signed in.</p>
+      <Button className="mt-6" onClick={() => navigate('/', { replace: true })}>
+        Go to Today
+      </Button>
     </Screen>
   );
 }

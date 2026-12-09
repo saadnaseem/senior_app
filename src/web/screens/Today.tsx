@@ -27,7 +27,7 @@ import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { Loading, Screen } from '../components/Screen';
 import { Sheet } from '../components/Sheet';
-import { AlertIcon, BellIcon, CheckIcon, ClockIcon, SkipIcon } from '../components/icons';
+import { AlertIcon, BellIcon, CheckIcon, ClockIcon, PlusIcon, SkipIcon } from '../components/icons';
 import { latestOnly, useLive } from '../live';
 import { pushState } from '../push';
 import { BpSheet, ReadingLines, Readings, TIME_COL, UrineSheet, ValueSheet } from './Readings';
@@ -291,18 +291,19 @@ export function Today() {
       <Loading show={!data} error={loadError} onRetry={() => void load()} />
       {notice && <Message tone="success">{notice}</Message>}
       {alertsOff && (
-        <Message>
-          Alerts are off on this phone.{' '}
+        // 007 FR-613 (IMP-077): the same amber card as the Alerts screen.
+        <Message tone="warning">
+          <span className="font-bold">Alerts are off on this phone.</span>{' '}
           {/* IMP-027: a 48px tap target like every other control (DESIGN.md). */}
           <a
             href="/alerts"
-            className="inline-flex min-h-12 items-center font-bold text-link underline"
+            className="inline-flex min-h-12 items-center font-bold text-due-text underline"
             onClick={(e) => {
               e.preventDefault();
               navigate('/alerts');
             }}
           >
-            Turn them on
+            Turn on alerts
           </a>
         </Message>
       )}
@@ -327,6 +328,47 @@ export function Today() {
           <Button className="mt-5" onClick={() => navigate('/schedule')}>
             Set up the schedule
           </Button>
+        </section>
+      )}
+
+      {data && (
+        // 003 FR-254 (IMP-081): readings without scrolling past every dose.
+        <section className="mt-5" aria-labelledby="quick-h">
+          <h2 id="quick-h" className="font-bold">
+            Log a reading
+          </h2>
+          <div className="mt-2 flex flex-wrap gap-3">
+            <Button
+              small
+              variant="ghost"
+              className="min-h-14"
+              onClick={() => setSheet({ kind: 'bp' })}
+            >
+              <PlusIcon />
+              Blood pressure
+            </Button>
+            <Button
+              small
+              variant="ghost"
+              className="min-h-14"
+              onClick={() => setSheet({ kind: 'urine' })}
+            >
+              <PlusIcon />
+              Urine
+            </Button>
+            {data.logs.map((l) => (
+              <Button
+                key={l.itemId}
+                small
+                variant="ghost"
+                className="min-h-14 max-w-full"
+                onClick={() => setSheet({ kind: 'value', item: l })}
+              >
+                <PlusIcon />
+                <span className="min-w-0 break-words">{l.name}</span>
+              </Button>
+            ))}
+          </div>
         </section>
       )}
 
@@ -547,7 +589,8 @@ export function Chip({ dose, past = false }: { dose: Dose; past?: boolean }) {
       );
     case 'overdue':
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-lg bg-over px-2 font-bold text-white">
+        // FR-251 (IMP-086): outlined, so the solid red band stays the main alarm.
+        <span className="inline-flex items-center gap-1.5 rounded-lg border-2 border-over-text bg-surface px-2 font-bold text-over-text">
           <AlertIcon /> {past ? 'Not marked' : 'Overdue'}
         </span>
       );
@@ -817,7 +860,7 @@ export function SkipSheet({
         label="Reason (optional)"
         value={reason}
         onChange={(e) => setReason(e.target.value)}
-        maxLength={REASON_MAX}
+        limit={REASON_MAX}
       />
       <Button className="mt-6" onClick={() => onSkip(reason)} pendingLabel={pending && 'Saving…'}>
         Skip this dose

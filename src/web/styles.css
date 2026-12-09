@@ -97,8 +97,13 @@
   --color-over-tint: var(--over-tint);
   --color-over-text: var(--over-text);
 
-  --font-sans: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', sans-serif;
-  --font-mono: 'Atkinson Hyperlegible Mono Variable', 'Atkinson Hyperlegible Mono', monospace;
+  /* IMP-090: Atkinson covers Latin only; names in Arabic, Urdu or other scripts fall back to the
+     phone's own fonts, never empty boxes. */
+  --font-sans:
+    'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, 'Segoe UI',
+    Roboto, 'Noto Sans', 'Noto Sans Arabic', 'Geeza Pro', Tahoma, sans-serif;
+  --font-mono:
+    'Atkinson Hyperlegible Mono Variable', 'Atkinson Hyperlegible Mono', ui-monospace, monospace;
 
   /* The only text sizes in the app: nothing below 18px (NFR-004). */
   --text-body: 1.125rem;
@@ -147,6 +152,50 @@ dialog::backdrop {
   *::after {
     transition-duration: 0ms !important;
     animation-duration: 0ms !important;
+  }
+}
+
+/* 010 FR-931 (IMP-076): report tables stack on a phone. The first cell is the row's title; each
+   other cell is a line "Given    12" labelled from its header. Paper keeps the table. */
+@media screen and (max-width: 639.98px) {
+  .report-table,
+  .report-table tbody,
+  .report-table tfoot,
+  .report-table tr,
+  .report-table td {
+    display: block;
+    width: 100%;
+  }
+  .report-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .report-table tr {
+    padding: 0.5rem 0;
+  }
+  .report-table td {
+    padding: 0.125rem 0;
+  }
+  .report-table td:first-child {
+    font-weight: 700;
+  }
+  .report-table td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    text-align: right;
+  }
+  .report-table td[data-label]::before {
+    content: attr(data-label);
+    /* The header is already the cell's name for screen readers: don't read the label twice. */
+    content: attr(data-label) / '';
+    font-weight: 700;
+    color: var(--muted);
+    text-align: left;
   }
 }
 
