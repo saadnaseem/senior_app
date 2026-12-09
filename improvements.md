@@ -145,6 +145,7 @@ the live record; update this section when a batch lands.
 | IMP-092 | Lag: the Worker runs near the phone (Karachi) and crosses to the Los Angeles database 4–5 times per tap | done (D-024, 003 NFR-207); test 8fb67eac, Dad's app eb7494ef | improvements session | owner |
 | IMP-093 | Lag: sign-in check, reads, write and read-back run one after another | done (003 NFR-208) | improvements session | owner |
 | IMP-094 | Lag: a tap waits for the server before the row changes | done (003 FR-256) | improvements session | owner |
+| IMP-095 | Lag: a tab's first visit waits 0.3 s before asking for its data (React's hold on a screen that waited for its file) | done (003 NFR-209); test 04a461fa, Dad's app d063ee30 | improvements session | owner |
 | IMP-063 | No offline banner: you only learn you're offline after tapping (the tap is refused, never lost) | done (FR-220) | | M5 |
 
 ### P2 — later

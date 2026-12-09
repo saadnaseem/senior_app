@@ -59,3 +59,29 @@ test('CK-256 FR-256 a tap shows at once with Saving…, and goes back if the sav
   await page.unroute('**/api/doses');
   await ctx.close();
 });
+
+test('CK-209 NFR-209 a tab asks for its data at the tap, not after its screen appears', async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({ storageState: OWNER_STATE, serviceWorkers: 'block' });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await expect(page.getByRole('list', { name: "Today's doses" })).toBeVisible();
+  await page.waitForTimeout(3_500); // the tab files load quietly in the background
+  for (const [name, api] of [
+    ['History', '/api/history'],
+    ['Schedule', '/api/schedule'],
+    ['Family', '/api/members'],
+  ] as const) {
+    const asked = page.waitForRequest((r) => new URL(r.url()).pathname === api);
+    const t0 = Date.now();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click();
+    await asked;
+    const ms = Date.now() - t0;
+    console.log(`${name}: data asked for ${ms} ms after the tap`);
+    expect(ms).toBeLessThan(150); // was about 300 ms: React's hold on a screen that suspended
+    await expect(page.getByText('Loading…')).toHaveCount(0);
+    await expect(page.locator('main h1').first()).toHaveText(name);
+  }
+  await ctx.close();
+});

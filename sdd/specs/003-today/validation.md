@@ -27,6 +27,7 @@
 | NFR-206 | CK-206 | ✅ | e2e: cache holds /index.html and /assets/index-*, no /api/; offline reload opens the app with "No connection — try again.", Try again recovers |
 | NFR-207 | deploy | ✅ | test app 8fb67eac: requests entering SEA and SJC answer `cf-placement: remote-LAX` (was `local-…`) |
 | NFR-208 | CK-208 | ✅ | round-trips.test.ts: Today 1 trip, Given 2, Change time 2, Undo 2 (counting D1 wrapper); no cookie: 0 trips and 401; signed-out cookie: 401; no circle seen yet: 2 trips, same answer |
+| NFR-209 | CK-209 | ✅ | speed.spec.ts: data asked 39–74 ms after the tap (was about 320 ms). With 280 ms added per request, the first visit to History, Schedule or Family shows its data at 316–336 ms (was about 620 ms) |
 | CON-201 | CK-31 | ✅ | today.test.ts record stays with dose; start-tomorrow case |
 | CON-202 | CK-32 | ✅ | trigger blocks DELETE; undo keeps row |
 
