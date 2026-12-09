@@ -11,7 +11,7 @@ import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Heading, Screen } from '../components/Screen';
-import { logText, shortDate } from '../format';
+import { changeText, logText, shortDate } from '../format';
 import { useLive } from '../live';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
@@ -146,6 +146,7 @@ const WHAT: { value: ActivityWhat | ''; label: string }[] = [
   { value: 'bp', label: 'Blood pressure' },
   { value: 'urine', label: 'Urine' },
   { value: 'other', label: 'Other readings' },
+  { value: 'schedule', label: 'Schedule changes' },
 ];
 
 /** FR-722: three plain labelled lists, one per question. */
@@ -159,7 +160,11 @@ function Filters({
   onChange: (f: ActivityFilter) => void;
 }) {
   // A schedule item is a dose or an Other reading, so "Which item" only applies to those.
-  const itemsApply = !filter.what || filter.what === 'doses' || filter.what === 'other';
+  const itemsApply =
+    !filter.what ||
+    filter.what === 'doses' ||
+    filter.what === 'other' ||
+    filter.what === 'schedule';
   return (
     <section aria-label="Filter the list" className="mt-4">
       <Pick
@@ -238,10 +243,15 @@ function isOlder(e: ActivityEntry, than: ActivityEntry): boolean {
 
 function ActivityRow({ entry: e, zone }: { entry: ActivityEntry; zone: string }) {
   const when = utcToLocal(e.at, zone);
-  const href = `/history/${e.date}`;
+  // FR-724: a schedule change opens Recent changes; everything else opens its care day.
+  const href = e.kind === 'schedule' ? '/schedule/changes' : `/history/${e.date}`;
+  const text =
+    e.kind === 'schedule'
+      ? `${capital(changeText(e.change, e.itemName, e.fields))}`
+      : logText(e, zone);
   return (
     <>
-      <p className="break-words">{logText(e, zone)}</p>
+      <p className="break-words">{text}</p>
       <p className="text-muted">
         {e.by} · {shortDate(when.date)}, {formatHHMM(when.hhmm)}
         {e.late && <span className="font-bold"> · Added later</span>}
@@ -254,8 +264,10 @@ function ActivityRow({ entry: e, zone }: { entry: ActivityEntry; zone: string })
         }}
         className="inline-flex min-h-12 items-center font-bold text-link underline"
       >
-        Open {shortDate(e.date)}
+        {e.kind === 'schedule' ? 'Open Recent changes' : `Open ${shortDate(e.date)}`}
       </a>
     </>
   );
 }
+
+const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);

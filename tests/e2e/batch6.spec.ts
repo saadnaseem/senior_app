@@ -76,6 +76,8 @@ test('CK-036 FR-036–FR-038 roles explained; Remove on the row; a member leaves
   await owner.goto('/family');
   await expect(owner.getByRole('heading', { name: 'Who can do what' })).toBeVisible();
   await expect(owner.getByText('You are an admin.')).toBeVisible();
+  // FR-036 (IMP-069): members can change the schedule and share the link too.
+  await expect(owner.getByText(/change the schedule and share the invite link\./)).toBeVisible();
   await owner.getByRole('button', { name: 'Zainab: remove' }).click();
   const sheet = owner.getByRole('dialog');
   await expect(sheet.getByRole('heading', { name: 'Remove Zainab?' })).toBeVisible();
@@ -121,6 +123,16 @@ test('CK-130 FR-130 a new item with a passed time says it starts tomorrow', asyn
   await page.getByLabel('Time 2', { exact: true }).fill('23:59');
   await expect(page.getByText('11:59 PM is still today.')).toBeVisible();
   await axe(page, 'add-item-starts-tomorrow');
+  // 002 FR-132 (IMP-068): the person can count today's passed dose instead.
+  const choice = page.getByRole('group', { name: "Also count today's 12:00 AM dose?" });
+  await expect(choice.getByLabel('No, start tomorrow')).toBeChecked();
+  await choice.getByText('Yes, count it today').click();
+  await expect(
+    page.getByText(
+      "Today's 12:00 AM dose will show on Today as overdue, so it can be given or skipped.",
+    ),
+  ).toBeVisible();
+  await axe(page, 'add-item-count-today');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await ctx.close();
 });

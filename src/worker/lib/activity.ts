@@ -10,11 +10,12 @@ import { dosesOn, versionAt } from '../../shared/schedule';
 import { careDate, utcToLocal } from '../../shared/tz';
 import { noted, startDate } from './history';
 import { loadItems } from './today';
+import { CHANGE_AT, CHANGE_COLUMNS, CHANGE_FROM, toChange, type ChangeRow } from './changes';
 
 type CircleLike = { id: string; time_zone: string; created_at: string };
 type Cursor = { at: string; key: string };
 
-const PREFIXES = ['dg', 'du', 'ma', 'mr', 'ca', 'cr'] as const;
+const PREFIXES = ['dg', 'du', 'ma', 'mr', 'ca', 'cr', 'sv'] as const;
 const CURSOR_RE = new RegExp(
   `^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z)~((?:${PREFIXES.join('|')}):[\\w-]+)$`,
 );
@@ -176,8 +177,34 @@ export async function activity(
   const urine = (!w || w === 'urine') && !filter.item;
   const other = !w || w === 'other';
   const mKind = w === 'bp' || w === 'urine' ? w : undefined;
+  // FR-724: schedule changes (added, changed, stopped), keyed sv:<item>_<version>.
+  const schedule = !w || w === 'schedule';
+  const svKey = `('sv:' || v.item_id || '_' || printf('%06d', v.version))`;
+  const svExtra = [
+    filter.who ? ' AND v.changed_by = ?' : '',
+    filter.item ? ' AND v.item_id = ?' : '',
+  ].join('');
+  const changes: Promise<ChangeRow[]> = schedule
+    ? db
+        .prepare(
+          `SELECT ${CHANGE_COLUMNS} ${CHANGE_FROM}
+           WHERE i.circle_id = ? AND (${CHANGE_AT} < ? OR (${CHANGE_AT} = ? AND ${svKey} < ?))${svExtra}
+           ORDER BY ${CHANGE_AT} DESC, ${svKey} DESC LIMIT ?`,
+        )
+        .bind(
+          circle.id,
+          c.at,
+          c.at,
+          c.key,
+          ...(filter.who ? [filter.who] : []),
+          ...(filter.item ? [filter.item] : []),
+          limit + 1,
+        )
+        .all<ChangeRow>()
+        .then((r) => r.results)
+    : Promise.resolve([]);
   const readings = bp || urine;
-  const [items, given, undone, added, removed, eAdded, eRemoved] = await Promise.all([
+  const [items, given, undone, added, removed, eAdded, eRemoved, svRows] = await Promise.all([
     loadItems(db, circle.id),
     run<DoseRow>(
       doses,
@@ -217,6 +244,7 @@ export async function activity(
       'e.removed_by',
       'e.item_id',
     ),
+    changes,
   ]);
   const versionsOf = (id: string) => items.find((i) => i.id === id)?.versions ?? [];
 
@@ -310,6 +338,20 @@ export async function activity(
       ...base(r, 'cr'),
     })),
   ];
+  for (const r of svRows) {
+    const ch = toChange(r);
+    lines.push({
+      kind: 'schedule',
+      at: r.at,
+      by: ch.memberName,
+      late: false,
+      change: ch.change,
+      itemName: ch.itemName,
+      fields: ch.fields,
+      date: careDate(r.at, zone),
+      key: `sv:${r.item_id}_${String(r.version).padStart(6, '0')}`,
+    });
+  }
   // The SQL's order: time, then key, both descending (plain code-unit comparison, as SQLite).
   const cmp = (a: string, b: string) => (a === b ? 0 : a < b ? 1 : -1);
   lines.sort((a, b) => cmp(a.at, b.at) || cmp(a.key, b.key));

@@ -18,6 +18,7 @@ import type { Schedule, ScheduleChange, ScheduleItem } from '../../shared/types'
 import { addDays, careDate, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
 import { now, nowIso } from '../lib/clock';
 import { KIND_SQL, loadItems } from '../lib/today';
+import { CHANGE_AT, CHANGE_COLUMNS, CHANGE_FROM, toChange, type ChangeRow } from '../lib/changes';
 import { isUniqueViolation } from '../lib/db';
 import { notify } from '../lib/hub';
 import { AppError, readBody } from '../lib/http';
@@ -173,65 +174,14 @@ schedule.get('/', async (c) => {
 // FR-108
 schedule.get('/changes', async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT COALESCE(v.saved_at, v.effective_from) AS effective_from, v.change, v.name, v.dose_text, v.usual_by, v.times, v.unit, v.value_range, ${KIND_SQL} AS kind,
-            m.name AS member_name,
-            p.name AS p_name, p.dose_text AS p_dose_text, p.usual_by AS p_usual_by, p.times AS p_times, p.unit AS p_unit, p.value_range AS p_range
-     FROM care_item_version v
-     JOIN care_item i ON i.id = v.item_id
-     JOIN member m ON m.id = v.changed_by
-     LEFT JOIN care_item_version p ON p.item_id = v.item_id AND p.version = v.version - 1
+    `SELECT ${CHANGE_COLUMNS} ${CHANGE_FROM}
      WHERE i.circle_id = ?
-     ORDER BY COALESCE(v.saved_at, v.effective_from) DESC, v.version DESC
+     ORDER BY ${CHANGE_AT} DESC, v.version DESC
      LIMIT 50`,
   )
     .bind(c.get('circle').id)
-    .all<{
-      effective_from: string;
-      change: 'add' | 'edit' | 'stop';
-      name: string;
-      dose_text: string | null;
-      usual_by: string | null;
-      times: string;
-      unit: string | null;
-      value_range: string | null;
-      kind: ItemKind;
-      member_name: string;
-      p_name: string | null;
-      p_dose_text: string | null;
-      p_usual_by: string | null;
-      p_times: string | null;
-      p_unit: string | null;
-      p_range: string | null;
-    }>();
-  const body: ScheduleChange[] = results.map((r) => {
-    const next = {
-      name: r.name,
-      doseText: r.dose_text,
-      usualBy: r.usual_by,
-      times: JSON.parse(r.times) as string[],
-      unit: r.unit,
-      range: parseRange(r.value_range),
-    };
-    const prev =
-      r.p_name === null
-        ? null
-        : {
-            name: r.p_name,
-            doseText: r.p_dose_text,
-            usualBy: r.p_usual_by,
-            times: JSON.parse(r.p_times ?? '[]') as string[],
-            unit: r.p_unit,
-            range: parseRange(r.p_range),
-          };
-    return {
-      at: r.effective_from,
-      memberName: r.member_name,
-      itemName: r.name,
-      kind: r.kind,
-      change: r.change,
-      fields: r.change === 'stop' ? [] : diffVersions(prev, next),
-    };
-  });
+    .all<ChangeRow>();
+  const body: ScheduleChange[] = results.map(toChange);
   return c.json(body);
 });
 
@@ -268,7 +218,21 @@ schedule.post('/', async (c) => {
       at,
       me.id,
     ),
-    insertVersion(c.env.DB, id, 1, s, at, me.id, 'add'),
+    // FR-132: "count today" makes the first version start at the beginning of Dad's care day,
+    // so today's passed times are on Today (overdue). Otherwise they start tomorrow (FR-109).
+    insertVersion(
+      c.env.DB,
+      id,
+      1,
+      s,
+      body.countToday
+        ? new Date(
+            localToUtc(careDate(now().getTime(), circle.time_zone), '00:00', circle.time_zone),
+          ).toISOString()
+        : at,
+      me.id,
+      'add',
+    ),
   ]);
   return c.json(await current(c.env.DB, circle.id, id), 201);
 });

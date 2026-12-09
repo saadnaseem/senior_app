@@ -271,7 +271,12 @@ export function Today() {
       {status && <StatusBand band={status} label={bandLabel(dad)} />}
       <header className="mt-6">
         <h1 className="text-heading font-extrabold tracking-tight">{dad}</h1>
-        {data && <p className="mt-1 text-muted">{longDate(data.date)}</p>}
+        {data && (
+          <p className="mt-1 text-muted">
+            {/* 003 FR-223 (IMP-072): Dad's own clock and place, so every phone agrees on "now". */}
+            {longDate(data.date)} · {formatHHMM(utcToLocal(now, zone).hhmm)} in {placeName(zone)}
+          </p>
+        )}
       </header>
       {loadError && <Message tone="error">{loadError}</Message>}
       {error && <Message tone="error">{error}</Message>}
@@ -875,4 +880,9 @@ export function TimeSheet({
       </Button>
     </Sheet>
   );
+}
+
+/** "Karachi" for Asia/Karachi, "Los Angeles" for America/Los_Angeles. */
+function placeName(zone: string): string {
+  return (zone.split('/').at(-1) ?? zone).replace(/_/g, ' ');
 }

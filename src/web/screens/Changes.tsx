@@ -1,35 +1,11 @@
 import { useEffect, useState } from 'react';
-import type { FieldChange } from '../../shared/schedule';
-import { formatHHMM } from '../../shared/tz';
 import type { ScheduleChange } from '../../shared/types';
 import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Heading, Loading, Screen } from '../components/Screen';
-import { ago } from '../format';
+import { ago, changeText } from '../format';
 import { navigate, useTitle } from '../router';
-
-const FIELD_LABEL: Record<FieldChange['field'], string> = {
-  name: 'name',
-  doseText: 'dose',
-  usualBy: 'usually done by',
-  times: 'times',
-  unit: 'unit',
-  range: 'limits',
-};
-
-function show(v: FieldChange['before']): string {
-  if (v === null) return 'none';
-  if (Array.isArray(v)) return v.length ? v.map(formatHHMM).join(', ') : 'anytime';
-  return `“${v}”`;
-}
-
-function describe(c: ScheduleChange): string {
-  if (c.change === 'add') return `added ${c.itemName}`;
-  if (c.change === 'stop') return `stopped ${c.itemName}`;
-  const parts = c.fields.map((f) => `${FIELD_LABEL[f.field]} ${show(f.before)} → ${show(f.after)}`);
-  return `changed ${c.itemName}: ${parts.join('; ')}`;
-}
 
 /** FR-108. */
 export function Changes() {
@@ -53,7 +29,8 @@ export function Changes() {
           {changes.map((c, i) => (
             <li key={i} className="border-b border-line px-5 py-3">
               <p className="break-words">
-                <span className="font-bold">{c.memberName}</span> {describe(c)}
+                <span className="font-bold">{c.memberName}</span>{' '}
+                {changeText(c.change, c.itemName, c.fields)}
               </p>
               <p className="text-muted">{ago(c.at)}</p>
             </li>

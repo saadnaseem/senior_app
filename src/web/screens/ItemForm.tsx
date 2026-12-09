@@ -66,6 +66,8 @@ export function ItemForm({ id }: { id?: string }) {
   const dad = me.circle.recipientName;
   const { data, error: loadError } = useSchedule();
   const [item, setItem] = useState<ScheduleItem | null>(null);
+  // 002 FR-132 (IMP-068): also count today's doses whose time already passed.
+  const [countToday, setCountToday] = useState(false);
   const [draft, setDraft] = useState<Draft>({
     kind: null,
     name: '',
@@ -186,7 +188,13 @@ export function ItemForm({ id }: { id?: string }) {
           startsTomorrow: when === 'tomorrow',
           ...fields,
         });
-      else await api('POST', '/api/schedule', { kind: draft.kind, ...fields });
+      else
+        await api('POST', '/api/schedule', {
+          kind: draft.kind,
+          // FR-132: only meaningful while a time has passed today.
+          countToday: countToday && passedToday(draft.times, serverNow(), zone).passed.length > 0,
+          ...fields,
+        });
       navigate('/schedule');
     } catch (err) {
       setPending(false);
@@ -207,9 +215,15 @@ export function ItemForm({ id }: { id?: string }) {
   return (
     <Screen>
       <Heading sub={`Times are ${dad}'s time. It repeats every day.`}>
-        {item ? `Edit ${item.name}` : 'Add an item'}
+        {item ? `Edit ${item.name}` : id ? 'Edit item' : 'Add an item'}
       </Heading>
       {loadError && <Message tone="error">{loadError}</Message>}
+      {/* 002 FR-133 (IMP-072): an edit page says it is loading, never "Add an item". */}
+      {id && !item && !loadError && (
+        <p role="status" className="mt-6 text-title font-bold">
+          {data ? 'This item is not on the schedule.' : 'Loading…'}
+        </p>
+      )}
       {error && <Message tone="error">{error}</Message>}
 
       {(!id || item) && (
@@ -314,7 +328,14 @@ export function ItemForm({ id }: { id?: string }) {
             error={problems.times}
             onChange={(times) => set({ times })}
           />
-          {!item && <StartsTomorrow times={draft.times} zone={zone} />}
+          {!item && (
+            <StartsTomorrow
+              times={draft.times}
+              zone={zone}
+              countToday={countToday}
+              onChange={setCountToday}
+            />
+          )}
 
           {draft.kind !== 'custom' && (
             <Field
@@ -457,16 +478,49 @@ function Times({
 }
 
 /** FR-130 (IMP-015): a new item's times that already passed today count from tomorrow (FR-109). */
-function StartsTomorrow({ times, zone }: { times: string[]; zone: string }) {
-  const { passed, ahead } = passedToday(times, Date.now(), zone);
+function StartsTomorrow({
+  times,
+  zone,
+  countToday,
+  onChange,
+}: {
+  times: string[];
+  zone: string;
+  countToday: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  const { passed, ahead } = passedToday(times, serverNow(), zone);
   if (!passed.length) return null;
   const many = (n: number, one: string, more: string) => (n === 1 ? one : more);
+  const doses = `${list(passed)} ${many(passed.length, 'dose', 'doses')}`;
   return (
-    <Message>
-      {list(passed)} {many(passed.length, 'has', 'have')} already passed today, so{' '}
-      {many(passed.length, 'it starts', 'they start')} tomorrow.
-      {ahead.length > 0 && ` ${list(ahead)} ${many(ahead.length, 'is', 'are')} still today.`}
-    </Message>
+    <>
+      <Message>
+        {countToday ? (
+          <>
+            Today&apos;s {doses} will show on Today as overdue, so{' '}
+            {many(passed.length, 'it', 'they')} can be given or skipped.
+          </>
+        ) : (
+          <>
+            {list(passed)} {many(passed.length, 'has', 'have')} already passed today, so{' '}
+            {many(passed.length, 'it starts', 'they start')} tomorrow.
+          </>
+        )}
+        {ahead.length > 0 && ` ${list(ahead)} ${many(ahead.length, 'is', 'are')} still today.`}
+      </Message>
+      {/* FR-132 (IMP-068): the person chooses; nothing passed is hidden without saying so. */}
+      <Choice
+        legend={`Also count today's ${doses}?`}
+        name="count-today"
+        options={[
+          { value: 'tomorrow', label: 'No, start tomorrow' },
+          { value: 'today', label: 'Yes, count it today' },
+        ]}
+        value={countToday ? 'today' : 'tomorrow'}
+        onChange={(v) => onChange(v === 'today')}
+      />
+    </>
   );
 }
 

@@ -1,3 +1,4 @@
+import type { FieldChange } from '../shared/schedule';
 import type { LogEntry } from '../shared/history';
 import { formatHHMM, utcToLocal } from '../shared/tz';
 
@@ -98,4 +99,31 @@ export function shortDate(date: string): string {
     month: 'short',
     timeZone: 'UTC',
   });
+}
+
+const FIELD_LABEL: Record<FieldChange['field'], string> = {
+  name: 'name',
+  doseText: 'dose',
+  usualBy: 'usually done by',
+  times: 'times',
+  unit: 'unit',
+  range: 'limits',
+};
+
+function show(v: FieldChange['before']): string {
+  if (v === null) return 'none';
+  if (Array.isArray(v)) return v.length ? v.map(formatHHMM).join(', ') : 'anytime';
+  return `“${v}”`;
+}
+
+/** 002 FR-108, 008 FR-724: "added Insulin", "changed Insulin: times 8:00 AM → 9:00 AM". */
+export function changeText(
+  change: 'add' | 'edit' | 'stop',
+  itemName: string,
+  fields: FieldChange[],
+): string {
+  if (change === 'add') return `added ${itemName}`;
+  if (change === 'stop') return `stopped ${itemName}`;
+  const parts = fields.map((f) => `${FIELD_LABEL[f.field]} ${show(f.before)} → ${show(f.after)}`);
+  return `changed ${itemName}: ${parts.join('; ')}`;
 }

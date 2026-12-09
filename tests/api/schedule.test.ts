@@ -343,3 +343,34 @@ describe('FR-117 a dose marked early is never orphaned', () => {
     expect(rep.body.totals).toMatchObject({ due: 1, given: 1 });
   });
 });
+
+describe('CK-132 a new item whose time already passed today (IMP-068)', () => {
+  // Dad is in Asia/Karachi (setupCircle): 22:00Z is 03:00 there on 7 Dec.
+  const THREE_AM = Date.parse('2026-12-06T22:00:00Z');
+  const pill = { kind: 'medicine', name: 'Night pill', times: ['02:30', '21:00'] };
+  const todayTimes = async (p: Phone) =>
+    (
+      (await p.req('GET', '/api/today')).body.doses as {
+        name: string;
+        hhmm: string;
+        state: string;
+      }[]
+    )
+      .filter((d) => d.name === 'Night pill')
+      .map((d) => `${d.hhmm} ${d.state}`);
+
+  it('FR-132: "count today" puts the passed 2:30 AM dose on Today as overdue', async () => {
+    freezeClock(THREE_AM);
+    const { owner } = await setupCircle();
+    const r = await owner.req('POST', '/api/schedule', { ...pill, countToday: true });
+    expect(r.status).toBe(201);
+    expect(await todayTimes(owner)).toEqual(['02:30 overdue', '21:00 later']);
+  });
+
+  it('FR-132: without it, the passed time starts tomorrow (FR-109 unchanged)', async () => {
+    freezeClock(THREE_AM);
+    const { owner } = await setupCircle();
+    expect((await owner.req('POST', '/api/schedule', pill)).status).toBe(201);
+    expect(await todayTimes(owner)).toEqual(['21:00 later']);
+  });
+});

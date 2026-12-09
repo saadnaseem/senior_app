@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { editableFrom, isEditable, summarize } from '../../src/shared/history';
+import { doseLine, editableFrom, isEditable, summarize } from '../../src/shared/history';
 
 describe('CK-81 history rules', () => {
   it('FR-707: today and the 30 days before can be corrected', () => {
@@ -51,5 +51,20 @@ describe('CK-720 go to a day (IMP-016)', () => {
     expect(jumpProblem('2026-12-08', start, today)).toBe('future');
     expect(jumpProblem('', start, today)).toBe('empty');
     expect(jumpProblem('2026-02-30', start, today)).toBe('empty');
+  });
+});
+
+describe('CK-723 one dose count for History and Trends (IMP-071)', () => {
+  const day = (total: number, given: number, skipped: number, notMarked: number) => ({
+    total,
+    given,
+    skipped,
+    notMarked,
+  });
+  it('FR-723: due is given + skipped + not marked; the rest of today is "still open"', () => {
+    expect(doseLine(day(0, 0, 0, 0))).toBe('No doses');
+    expect(doseLine(day(13, 0, 0, 0))).toBe('Nothing due yet · 13 still open');
+    expect(doseLine(day(13, 2, 1, 1))).toBe('2 of 4 given · 9 still open');
+    expect(doseLine(day(4, 3, 1, 0))).toBe('3 of 4 given');
   });
 });

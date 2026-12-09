@@ -118,7 +118,8 @@ export function App() {
   const join = path.match(/^\/join\/([^/]+)\/?$/);
   const dayPath = path.match(/^\/history\/(\d{4}-\d{2}-\d{2})$/);
 
-  if (boot.kind === 'loading') return <Screen>{null}</Screen>;
+  // 003 FR-223 (IMP-072): never an empty first screen while the app finds out who this is.
+  if (boot.kind === 'loading') return waiting;
   if (boot.kind === 'error')
     return (
       <Screen>

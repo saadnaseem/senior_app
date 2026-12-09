@@ -144,8 +144,8 @@ export function Family() {
           Who can do what
         </h2>
         <p className="mt-1">
-          Everyone here can see {me.circle.recipientName}'s chart, mark doses given or skipped, and
-          add readings.
+          Everyone here can see {me.circle.recipientName}'s chart, mark doses given or skipped, add
+          readings, change the schedule and share the invite link.
         </p>
         <p className="mt-2">
           <span className="font-bold">Admins</span> can also make or remove admins, remove people,
