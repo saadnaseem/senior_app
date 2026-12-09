@@ -23,8 +23,10 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CircleHub"] }],
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true },
-  // IMP-065: run the Worker near the D1 database, so each query is a short hop.
-  "placement": { "mode": "smart" },
+  // D-024 (IMP-092): run the Worker next to the D1 primary, which is in Los Angeles (WNAM) for both
+  // Dad's app and the test app. Smart Placement never moved it (too little traffic), so a phone in
+  // Karachi paid the Karachi-Los Angeles trip on every query. If the database moves, move this.
+  "placement": { "mode": "targeted", "region": "gcp:us-west2" },
   // Test copy for trying changes and edge cases without touching Dad's app.
   // Deploy: npx wrangler deploy --env test · Secrets: npx wrangler secret put NAME --env test
   "env": {

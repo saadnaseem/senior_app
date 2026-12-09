@@ -69,6 +69,12 @@ export function Today() {
     | null
   >(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // FR-256 (IMP-094): the tap being saved, drawn on its row before the server answers.
+  const [saving, setSaving] = useState<{
+    key: string;
+    status: 'given' | 'skipped';
+    reason: string | null;
+  } | null>(null);
   const [alertsOff, setAlertsOff] = useState(false);
   // 003 FR-252: "How this works" for a member's first visits on this phone.
   const introKey = KEYS.intro(me.member.id);
@@ -159,8 +165,13 @@ export function Today() {
   const showMine = zonesDiffer(zone, mine, now);
   const dad = me.circle.recipientName;
 
-  async function record(dose: Dose, status: 'given' | 'skipped', extra: object = {}) {
+  async function record(
+    dose: Dose,
+    status: 'given' | 'skipped',
+    extra: { reason?: string; givenAt?: string } = {},
+  ) {
     setBusy(key(dose));
+    setSaving({ key: key(dose), status, reason: extra.reason ?? null });
     setNotice(null);
     setError(null);
     try {
@@ -179,6 +190,7 @@ export function Today() {
         void load();
       }
     } finally {
+      setSaving(null);
       setBusy(null);
     }
   }
@@ -240,7 +252,8 @@ export function Today() {
       className={`border-b border-line px-5 py-3 ${d.state === 'later' ? 'bg-later-tint' : 'bg-surface'}`}
     >
       <DoseRow
-        dose={d}
+        dose={pendingDose(d, saving)}
+        saving={saving?.key === key(d)}
         zone={zone}
         mine={showMine ? viewerTime(dateOf(d), d.hhmm, zone, mine) : null}
         busy={busy === key(d)}
@@ -609,8 +622,29 @@ export function Chip({ dose, past = false }: { dose: Dose; past?: boolean }) {
   }
 }
 
+/** FR-256: the row as it will be once the tap is saved; the band is not changed by this. */
+function pendingDose(
+  d: Dose,
+  saving: { key: string; status: 'given' | 'skipped'; reason: string | null } | null,
+): Dose {
+  if (!saving || saving.key !== `${d.itemId}|${d.at}` || d.record) return d;
+  return {
+    ...d,
+    state: saving.status,
+    record: {
+      id: '',
+      status: saving.status,
+      by: '',
+      at: new Date().toISOString(),
+      givenAt: null,
+      reason: saving.reason,
+    },
+  };
+}
+
 function DoseRow({
   dose,
+  saving = false,
   zone,
   mine,
   busy,
@@ -624,6 +658,7 @@ function DoseRow({
   onChangeTime,
 }: {
   dose: Dose;
+  saving?: boolean;
   zone: string;
   mine: { hhmm: string; dayShift: -1 | 0 | 1 } | null;
   busy: boolean;
@@ -664,10 +699,16 @@ function DoseRow({
         {dose.doseText && <p className="break-words text-muted">{dose.doseText}</p>}
         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
           <Chip dose={dose} />
-          {r && (
-            <span className="text-muted">
-              {r.by} · {clock(r.givenAt ?? r.at)}
+          {saving ? (
+            <span className="font-bold text-muted" role="status">
+              Saving…
             </span>
+          ) : (
+            r && (
+              <span className="text-muted">
+                {r.by} · {clock(r.givenAt ?? r.at)}
+              </span>
+            )
           )}
         </p>
         {snoozed && (
@@ -684,7 +725,7 @@ function DoseRow({
             <ReadingLines text={r.reading} />
           </div>
         )}
-        {r ? (
+        {saving ? null : r ? (
           <div className="mt-2 flex flex-wrap gap-3">
             <Button
               small

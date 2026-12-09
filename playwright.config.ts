@@ -33,6 +33,7 @@ export default defineConfig({
     { name: 'batch6', testMatch: 'batch6.spec.ts', dependencies: ['improvements'] },
     { name: 'batch8', testMatch: 'batch8.spec.ts', dependencies: ['batch6'] },
     { name: 'review', testMatch: 'review.spec.ts', dependencies: ['batch8'] },
+    { name: 'speed', testMatch: 'speed.spec.ts', dependencies: ['review'] },
   ],
   webServer: {
     command: 'bash scripts/e2e-server.sh',

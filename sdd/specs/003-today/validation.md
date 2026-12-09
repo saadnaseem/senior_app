@@ -25,6 +25,8 @@
 | NFR-204 | CK-36 | ✅ | 1,527 ms throttled |
 | NFR-205 | build | ✅ | main JS 282 kB (gzip 89 kB), was 307 kB; History, Schedule, Family, Day are their own files |
 | NFR-206 | CK-206 | ✅ | e2e: cache holds /index.html and /assets/index-*, no /api/; offline reload opens the app with "No connection — try again.", Try again recovers |
+| NFR-207 | deploy | ⏳ | `placement: targeted gcp:us-west2` in wrangler.jsonc; check `cf-placement` after deploy |
+| NFR-208 | CK-208 | ✅ | round-trips.test.ts: Today 1 trip, Given 2, Change time 2, Undo 2 (counting D1 wrapper); no cookie: 0 trips and 401; signed-out cookie: 401; no circle seen yet: 2 trips, same answer |
 | CON-201 | CK-31 | ✅ | today.test.ts record stays with dose; start-tomorrow case |
 | CON-202 | CK-32 | ✅ | trigger blocks DELETE; undo keeps row |
 
@@ -62,4 +64,5 @@
 | FR-253 | CK-253 | ✅ | review.spec.ts: four tabs, one svg each, ≥ 64px, current tab aria-current and filled icon; batch8: labels one line at Largest |
 | FR-254 | CK-086 | ✅ | review.spec.ts: Log a reading comes before Today's doses, buttons ≥ 56px, Blood pressure opens the Add a reading sheet |
 | FR-255 | CK-255 | ✅ | review.spec.ts: Name shows 0/40, typing 45 stops at 40 and shows 40/40 |
+| FR-256 | CK-256 | ✅ | speed.spec.ts: with the save held 1 s the row shows Saving… 25 ms after the tap and no Undo; a failed save puts Given back and shows the error; a good one shows who and when |
 

@@ -41,9 +41,23 @@ export async function startSession(c: Context<AppEnv>, memberId: string): Promis
   await setSignedCookie(c, SESSION_COOKIE, raw, c.env.SESSION_SECRET, cookieOptions(c));
 }
 
-export async function currentSessionHash(c: Context<AppEnv>): Promise<string | null> {
-  const raw = await getSignedCookie(c, c.env.SESSION_SECRET, SESSION_COOKIE);
-  return raw ? sha256Hex(raw) : null;
+/** The request's cookie never changes, so its hash is worked out once per request. */
+const hashes = new WeakMap<Request, Promise<string | null>>();
+
+export function currentSessionHash(c: Context<AppEnv>): Promise<string | null> {
+  let h = hashes.get(c.req.raw);
+  if (!h) {
+    h = getSignedCookie(c, c.env.SESSION_SECRET, SESSION_COOKIE).then((raw) =>
+      raw ? sha256Hex(raw) : null,
+    );
+    hashes.set(c.req.raw, h);
+  }
+  return h;
+}
+
+/** FR-012: a route that reads its body before readAhead answers `not_signed_in` first. */
+export async function requireCookie(c: Context<AppEnv>): Promise<void> {
+  if (!(await currentSessionHash(c))) throw new AppError('not_signed_in');
 }
 
 export async function endSession(c: Context<AppEnv>, sessionHash: string): Promise<void> {
@@ -66,11 +80,24 @@ interface SessionRow {
   last_used_at: string;
 }
 
-/** FR-012: every circle route needs a live session for an active member. */
-export const requireSession: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const sessionHash = await currentSessionHash(c);
-  if (!sessionHash) throw new AppError('not_signed_in');
+export interface Auth {
+  member: MemberRow;
+  circle: CircleRow;
+  sessionHash: string;
+}
 
+/**
+ * NFR-208 (IMP-093): the last circle this isolate saw, so read-only work can start alongside the
+ * sign-in check. Only a guess: `readAhead` compares it with the fresh row and redoes the work if
+ * the circle or its time zone changed.
+ */
+let lastCircle: { id: string; time_zone: string } | null = null;
+export const _resetCircleGuess = () => {
+  lastCircle = null;
+};
+
+/** FR-012: a live session for an active member, or `not_signed_in`. */
+async function authenticate(c: Context<AppEnv>, sessionHash: string): Promise<Auth> {
   // 003 FR-221: both lookups at once, not one after the other.
   const [row, circle] = await Promise.all([
     c.env.DB.prepare(
@@ -95,17 +122,22 @@ export const requireSession: MiddlewareHandler<AppEnv> = async (c, next) => {
   }
 
   if (!circle) throw new AppError('not_signed_in');
+  lastCircle = { id: circle.id, time_zone: circle.time_zone };
 
-  // Roll the 90-day window and "last active", at most every 5 minutes.
+  // Roll the 90-day window and "last active", at most every 5 minutes. NFR-208: the cookie is
+  // set now; the two writes go out after the reply, off the tap's path.
   if (t - lastUsed > TOUCH_EVERY_MS) {
     const ts = new Date(t).toISOString();
-    await c.env.DB.batch([
+    const touch = c.env.DB.batch([
       c.env.DB.prepare('UPDATE session SET last_used_at = ? WHERE id_hash = ?').bind(
         ts,
         sessionHash,
       ),
       c.env.DB.prepare('UPDATE member SET last_seen_at = ? WHERE id = ?').bind(ts, row.id),
-    ]);
+    ]).catch((err: Error) =>
+      console.error(JSON.stringify({ event: 'session_touch_failed', message: err.message })),
+    );
+    waitUntil(c, touch);
     row.last_seen_at = ts;
     const raw = await getSignedCookie(c, c.env.SESSION_SECRET, SESSION_COOKIE);
     if (raw) await setSignedCookie(c, SESSION_COOKIE, raw, c.env.SESSION_SECRET, cookieOptions(c));
@@ -116,8 +148,56 @@ export const requireSession: MiddlewareHandler<AppEnv> = async (c, next) => {
   c.set('member', member);
   c.set('circle', circle);
   c.set('sessionHash', sessionHash);
+  return { member, circle, sessionHash };
+}
+
+/** `waitUntil` where there is an execution context (not in some unit tests). */
+function waitUntil(c: Context<AppEnv>, p: Promise<unknown>) {
+  try {
+    c.executionCtx.waitUntil(p);
+  } catch {
+    void p;
+  }
+}
+
+/** FR-012: every circle route needs a live session for an active member. */
+export const requireSession: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const sessionHash = await currentSessionHash(c);
+  if (!sessionHash) throw new AppError('not_signed_in');
+  await authenticate(c, sessionHash);
   await next();
 };
+
+/**
+ * NFR-208 (IMP-093): the sign-in check and `read` in the same round trip. `read` MUST only read:
+ * it starts before the session is confirmed. Its result is used only once the session is valid
+ * and the circle it guessed is still the circle (same id and time zone); otherwise it runs again
+ * with the fresh circle, and a failed sign-in throws `not_signed_in` and drops the result.
+ * The cookie's signature is checked first, so nothing is read for a forged or missing cookie.
+ */
+export async function readAhead<T>(
+  c: Context<AppEnv>,
+  read: (circle: { id: string; time_zone: string }) => Promise<T>,
+): Promise<{ auth: Auth; result: T }> {
+  const sessionHash = await currentSessionHash(c);
+  if (!sessionHash) throw new AppError('not_signed_in');
+  const guess = lastCircle;
+  if (!guess) {
+    const auth = await authenticate(c, sessionHash);
+    return { auth, result: await read(auth.circle) };
+  }
+  const early = read(guess).then(
+    (value) => ({ ok: true as const, value }),
+    (error: unknown) => ({ ok: false as const, error }),
+  );
+  const auth = await authenticate(c, sessionHash);
+  const done = await early;
+  if (auth.circle.id !== guess.id || auth.circle.time_zone !== guess.time_zone) {
+    return { auth, result: await read(auth.circle) };
+  }
+  if (!done.ok) throw done.error;
+  return { auth, result: done.value };
+}
 
 /** FR-021: admin-only routes. Reads is_admin fresh each request (FR-019). */
 export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
