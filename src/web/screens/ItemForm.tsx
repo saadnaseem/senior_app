@@ -72,6 +72,8 @@ export function ItemForm({ id }: { id?: string }) {
   const [countError, setCountError] = useState<string | null>(null);
   // 012 FR-1113 (IMP-088): "Blood sugar (mg/dL)" was picked in "What is it?".
   const [sugar, setSugar] = useState(false);
+  // 002 FR-136 (IMP-096): "Exercise" was picked: an Other item kept as Exercise.
+  const [exercise, setExercise] = useState(false);
   const [draft, setDraft] = useState<Draft>({
     kind: null,
     name: '',
@@ -202,6 +204,8 @@ export function ItemForm({ id }: { id?: string }) {
       else
         await api('POST', '/api/schedule', {
           kind: draft.kind,
+          // FR-136: Exercise is an Other item kept as Exercise.
+          ...(exercise && draft.kind === 'custom' ? { exercise: true } : {}),
           // FR-132: only meaningful while a time has passed today.
           countToday:
             countToday === true && passedToday(draft.times, serverNow(), zone).passed.length > 0,
@@ -249,16 +253,34 @@ export function ItemForm({ id }: { id?: string }) {
         >
           {item ? (
             <p className="mt-5 text-muted">
-              <span className="font-bold text-ink">{KIND_LABEL[item.kind]}</span> · to change the
-              type, stop this item and add a new one.
+              <span className="font-bold text-ink">
+                {item.exercise ? 'Exercise' : KIND_LABEL[item.kind]}
+              </span>{' '}
+              · to change the type, stop this item and add a new one.
             </p>
           ) : (
             <KindChoice
-              value={sugar ? 'sugar' : draft.kind}
+              value={sugar ? 'sugar' : exercise ? 'exercise' : draft.kind}
               error={problems.kind}
               onChange={(choice) => {
                 // 012 FR-1113 (IMP-088): Blood sugar is an Other item filled from the shortcut.
                 setSugar(choice === 'sugar');
+                const leavingExercise = exercise;
+                setExercise(choice === 'exercise');
+                if (choice === 'exercise') {
+                  // FR-136: an Other item; an empty or default name becomes "Walk".
+                  const untouched = draft.times.length === 1 && draft.times[0] === '';
+                  return set({
+                    kind: 'custom',
+                    ...(draft.name.trim() === '' ||
+                    Object.values(DEFAULT_NAME).includes(draft.name) ||
+                    sugar
+                      ? { name: 'Walk' }
+                      : {}),
+                    ...(sugar ? { unit: '', min: '', max: '' } : {}),
+                    ...(untouched ? { times: [] } : {}),
+                  });
+                }
                 if (choice === 'sugar')
                   return set({
                     kind: 'custom',
@@ -270,7 +292,8 @@ export function ItemForm({ id }: { id?: string }) {
                 const usedDefault =
                   draft.name.trim() === '' ||
                   Object.values(DEFAULT_NAME).includes(draft.name) ||
-                  leavingSugar;
+                  leavingSugar ||
+                  (leavingExercise && draft.name === 'Walk');
                 // 012: an untouched empty time means "no times" for Other (FR-1101).
                 const untouched = draft.times.length === 1 && draft.times[0] === '';
                 set({
@@ -289,9 +312,11 @@ export function ItemForm({ id }: { id?: string }) {
             hint={
               draft.kind === 'medicine'
                 ? 'For example "Morning pills" or "Night tablets".'
-                : draft.kind === 'custom'
-                  ? 'What is it? For example "Blood sugar", "Weight" or "Walk".'
-                  : undefined
+                : exercise
+                  ? 'For example "Morning walk" or "Physio exercises".'
+                  : draft.kind === 'custom'
+                    ? 'What is it? For example "Blood sugar", "Weight" or "Walk".'
+                    : undefined
             }
             value={draft.name}
             onChange={(e) => set({ name: e.target.value })}
@@ -302,7 +327,7 @@ export function ItemForm({ id }: { id?: string }) {
             <Message>There is already an item called {twin}. You can still save it.</Message>
           )}
 
-          {draft.kind === 'custom' && !item && draft.name !== SUGAR.name && (
+          {draft.kind === 'custom' && !item && !exercise && draft.name !== SUGAR.name && (
             <Button
               variant="ghost"
               className="mt-5"
@@ -315,7 +340,11 @@ export function ItemForm({ id }: { id?: string }) {
           {draft.kind === 'custom' && (
             <Field
               label="Unit (optional)"
-              hint='Like "mg/dL", "kg" or "glasses". Leave it empty if there is nothing to count: it is then just "Done".'
+              hint={
+                exercise
+                  ? 'Like "minutes" or "steps". Leave it empty if there is nothing to count: it is then just "Done".'
+                  : 'Like "mg/dL", "kg" or "glasses". Leave it empty if there is nothing to count: it is then just "Done".'
+              }
               value={draft.unit}
               onChange={(e) => set({ unit: e.target.value })}
               limit={UNIT_MAX}
@@ -424,16 +453,20 @@ function KindChoice({
   error,
   onChange,
 }: {
-  value: ItemKind | 'sugar' | null;
+  value: ItemKind | 'sugar' | 'exercise' | null;
   error?: string;
-  onChange: (k: ItemKind | 'sugar') => void;
+  onChange: (k: ItemKind | 'sugar' | 'exercise') => void;
 }) {
-  const options: { value: ItemKind | 'sugar'; label: string }[] = ITEM_KINDS.map((k) => ({
-    value: k,
-    label: KIND_LABEL[k],
-  }));
+  const options: { value: ItemKind | 'sugar' | 'exercise'; label: string }[] = ITEM_KINDS.map(
+    (k) => ({
+      value: k,
+      label: KIND_LABEL[k],
+    }),
+  );
   // 012 FR-1113 (IMP-088): Blood sugar before Other.
   options.splice(options.length - 1, 0, { value: 'sugar', label: 'Blood sugar (mg/dL)' });
+  // 002 FR-136 (IMP-096): Exercise, also before Other.
+  options.splice(options.length - 1, 0, { value: 'exercise', label: 'Exercise' });
   return (
     <Choice
       legend="What is it?"

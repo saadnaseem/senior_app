@@ -133,6 +133,7 @@ Flat. Depth is expressed with 2px ink borders and hairlines. The only raised lay
 - **PIN input:** six 64px boxes, mono digits, numeric keypad.
 - **Message:** tinted block with icon and sentence; error uses the overdue tint, info uses surface with a hairline border. Warning (needs attention, not an alarm: alerts off, nobody would be alerted) uses the due tint with a 6px amber rule on the left, a warning triangle and due-text.
 - **Row:** time column in mono, title in 22px bold, status line beneath with chip then "who · when".
+- **Kind tag** (D-025, IMP-096): beside the item name, icon + word, 18px bold, 6px corners. Medicine: pill, #3C3489 on #EEEDFE (dark #CECBF6 on #2A2560). Insulin: syringe, #72243E on #FBEAF0 (dark #F4C0D1 on #4B1528). Exercise: walking figure, #0B5F75 on #E0F2F7 (dark #9FDCEB on #0B3442). BP check and Other: outlined in muted, no tint. Kind colours appear only in this tag and never mean a status.
 - **Chip:** icon + word, every state with its own icon so chips differ without colour: check Given/Done, bell Due now, warning circle Overdue/Not marked, clock Later, crossed-out circle Skipped. On a tint (Given, Due now), outlined red on white (Overdue, Not marked: the solid red band above stays the one alarm), or outlined (Later, Skipped).
 - **Choice:** one-of-several as full-width 56px rows with a 2px ink border, each with a visible 24px radio circle: empty when not chosen; chosen rows are ink with an on-ink filled circle.
 - **Sheet:** confirmation for destructive actions; the destructive button is solid red and names the thing ("Remove Ayesha"), with Cancel beneath.
@@ -144,6 +145,7 @@ Flat. Depth is expressed with 2px ink borders and hairlines. The only raised lay
 - Do: write buttons as the outcome ("Mark insulin given", "Remove Ayesha").
 - Do: show who and when on every logged item.
 - Don't: use green, amber or red for anything that is not status.
+- Don't: use the kind colours (purple, magenta, cyan) outside the kind tag, or for a status.
 - Don't: add a second accent colour, gradients, shadows or illustrations.
 - Don't: wrap rows in cards or nest containers.
 - Don't: use icon-only buttons or hide actions behind gestures.
@@ -170,3 +172,4 @@ Flat. Depth is expressed with 2px ink borders and hairlines. The only raised lay
 | 2026-12-07 | Choice rows show a real radio circle | IMP-059: unselected type options had no indicator |
 | 2026-12-08 | Calm blue accent: soft blue paper #EEF3F9, blue #1D4E89 buttons and tab bar, Later rows tinted #E3ECF7 | Owner: "Right now it's black and white… make the color so that it's easier to see"; chose option B of three mockups. Status colours unchanged; every new pair is WCAG AA (lowest 5.96:1 text, 3.05:1 dark button edge) |
 | 2026-12-09 | Tab bar icons above the words; amber warning message; outlined Overdue chip; numbers in the body font | Daily review of 2026-12-09 and Critiquito: text-only tabs were slower to find; the alerts-off notice was a plain white card on Today and red on Alerts; several solid red chips under the red band read as heavy; the mono comma spaced numbers "4 , 630 mL". Status colours keep their meaning: amber is "needs attention", red stays for overdue doses |
+| 2026-12-09 | Kind tags: Medicine purple, Insulin magenta, Exercise cyan; BP check and Other outlined | Owner wanted medicines, insulin and exercise told apart by colour; chose option A (a tag beside the name) of three mockups. A second colour family, kept to the tag, so status colours keep their meaning (D-025) |

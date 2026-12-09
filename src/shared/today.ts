@@ -26,6 +26,8 @@ export interface Snooze {
 export interface Dose {
   itemId: string;
   kind: ItemKind;
+  /** 002 FR-136: an Other item kept as Exercise (its kind tag, FR-257). */
+  exercise?: boolean;
   name: string;
   doseText: string | null;
   usualBy: string | null;

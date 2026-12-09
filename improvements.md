@@ -146,6 +146,7 @@ the live record; update this section when a batch lands.
 | IMP-093 | Lag: sign-in check, reads, write and read-back run one after another | done (003 NFR-208) | improvements session | owner |
 | IMP-094 | Lag: a tap waits for the server before the row changes | done (003 FR-256) | improvements session | owner |
 | IMP-095 | Lag: a tab's first visit waits 0.3 s before asking for its data (React's hold on a screen that waited for its file) | done (003 NFR-209); test 04a461fa, Dad's app d063ee30 | improvements session | owner |
+| IMP-096 | Owner: tell medicines, insulin and exercise apart by colour; add Exercise as a kind | done (D-025, 002 FR-136, FR-137, 003 FR-257) | improvements session | owner |
 | IMP-063 | No offline banner: you only learn you're offline after tapping (the tap is refused, never lost) | done (FR-220) | | M5 |
 
 ### P2 — later

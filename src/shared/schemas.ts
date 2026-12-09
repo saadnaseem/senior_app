@@ -92,6 +92,8 @@ export const newItemBody = z.object({
   kind: z.enum(ITEM_KINDS),
   // 002 FR-132 (IMP-068): count today's doses whose time already passed (they show as overdue).
   countToday: z.boolean().optional(),
+  // 002 FR-136 (IMP-096): an Other item kept as Exercise.
+  exercise: z.boolean().optional(),
   ...itemFields,
 });
 export const editItemBody = z.object({

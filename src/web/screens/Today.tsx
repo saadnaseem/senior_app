@@ -1,3 +1,4 @@
+import { KindTag } from '../components/KindTag';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   REASON_MAX,
@@ -695,7 +696,11 @@ function DoseRow({
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-title font-bold break-words">{dose.name}</p>
+        {/* FR-257 (D-025): the kind tag beside the name; it wraps under a long name. */}
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-title font-bold break-words">{dose.name}</span>
+          <KindTag kind={dose.kind} exercise={dose.exercise} />
+        </p>
         {dose.doseText && <p className="break-words text-muted">{dose.doseText}</p>}
         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
           <Chip dose={dose} />

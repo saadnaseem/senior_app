@@ -1,5 +1,6 @@
+import { KindTag } from '../components/KindTag';
 import { useCallback, useEffect, useState } from 'react';
-import { KIND_LABEL, compareRows } from '../../shared/schedule';
+import { compareRows } from '../../shared/schedule';
 import { careDate, formatHHMM, phoneZone, viewerTime, zonesDiffer } from '../../shared/tz';
 import type { Schedule as ScheduleData, ScheduleItem } from '../../shared/types';
 import { api, messageOf, peek } from '../api';
@@ -137,7 +138,6 @@ function Row({
   mine: { hhmm: string; dayShift: -1 | 0 | 1 } | null;
 }) {
   const details = [
-    item.name === KIND_LABEL[item.kind] ? null : KIND_LABEL[item.kind],
     item.doseText,
     item.unit && `in ${item.unit}`,
     item.usualBy && `usually ${item.usualBy}`,
@@ -160,7 +160,11 @@ function Row({
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-title font-bold break-words">{item.name}</p>
+        {/* 002 FR-137 (D-025): the kind tag replaces the kind word in the details line. */}
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-title font-bold break-words">{item.name}</span>
+          <KindTag kind={item.kind} exercise={item.exercise} />
+        </p>
         {details.length > 0 && <p className="break-words text-muted">{details.join(' · ')}</p>}
       </div>
       <span className="self-center text-muted">
