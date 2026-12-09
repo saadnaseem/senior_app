@@ -22,7 +22,9 @@ async function axe(page: Page, screen: string) {
 test('CK-39 FR-215 Loading… until data; FR-220 offline banner comes and goes', async ({
   browser,
 }) => {
-  const ctx = await browser.newContext({ storageState: OWNER_STATE });
+  // Faked answers (page.route) can miss a page the service worker controls (D-023), so tests
+  // that fake the server turn the worker off; CK-206 covers the worker itself.
+  const ctx = await browser.newContext({ serviceWorkers: 'block', storageState: OWNER_STATE });
   const page = await ctx.newPage();
   await page.route('**/api/today', async (r) => {
     await new Promise((res) => setTimeout(res, 1500));
@@ -92,7 +94,11 @@ test('CK-40 IMP-049 an overdue dose: red band and chip, in light and dark, axe c
   browser,
 }) => {
   for (const colorScheme of ['light', 'dark'] as const) {
-    const ctx = await browser.newContext({ storageState: OWNER_STATE, colorScheme });
+    const ctx = await browser.newContext({
+      serviceWorkers: 'block',
+      storageState: OWNER_STATE,
+      colorScheme,
+    });
     const page = await ctx.newPage();
     // Make one open dose 40 minutes late; the screen works out overdue from the time.
     await page.route('**/api/today', async (r) => {
@@ -136,5 +142,34 @@ test('CK-56 FR-612 Alerts says plainly when nobody would be alerted; axe clean',
   });
   await expect(warning).toBeVisible();
   await axe(page, 'alerts');
+  await ctx.close();
+});
+
+test("CK-206 NFR-206 the app opens with no signal; Dad's data is never kept", async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({ storageState: OWNER_STATE });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await expect(page.getByRole('list', { name: "Today's doses" })).toBeVisible();
+  // Wait until the service worker controls the page and has kept the app's files.
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await page.reload();
+  await expect(page.getByRole('list', { name: "Today's doses" })).toBeVisible();
+  const kept = await page.evaluate(async () => {
+    const cache = await caches.open('app-files-v1');
+    return (await cache.keys()).map((r) => new URL(r.url).pathname);
+  });
+  expect(kept).toContain('/index.html');
+  expect(kept.some((p) => p.startsWith('/assets/index-'))).toBe(true);
+  expect(kept.filter((p) => p.startsWith('/api/'))).toEqual([]);
+
+  // No signal: the app itself still opens and says plainly that it cannot reach the server.
+  await ctx.setOffline(true);
+  await page.reload();
+  await expect(page.getByText('No connection — try again.')).toBeVisible();
+  await ctx.setOffline(false);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('list', { name: "Today's doses" })).toBeVisible();
   await ctx.close();
 });

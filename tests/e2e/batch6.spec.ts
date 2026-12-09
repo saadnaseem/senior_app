@@ -217,7 +217,7 @@ test('CK-232 FR-232/FR-320/FR-321 notes on readings; one-line times; pulse on it
 test('CK-231 FR-231 the recipient name, not "Dad", in skip reasons and the band label', async ({
   browser,
 }) => {
-  const ctx = await browser.newContext({ storageState: OWNER_STATE });
+  const ctx = await browser.newContext({ serviceWorkers: 'block', storageState: OWNER_STATE });
   const page = await ctx.newPage();
   await page.route('**/api/me', async (r) => {
     const body = await (await r.fetch()).json();

@@ -1,8 +1,74 @@
 // seniorApp service worker: shows alerts (007) and handles Snooze / End from the notification.
-// It caches nothing: the app is live data, and a stale chart is worse than no chart.
+//
+// 003 NFR-206 (D-023, IMP-073): it keeps the app's own files on the phone, so the app opens on a
+// weak signal. It NEVER keeps Dad's data: nothing under /api/ is stored, and every screen still
+// asks the server, so a stale chart is never shown as current.
+//   - The page itself: from the network first; the copy here only if the network fails or takes
+//     longer than SHELL_WAIT_MS.
+//   - /assets/*: built files with a content hash in their name, so a kept copy is always right.
+//     When a new page arrives, built files it no longer names are dropped.
+
+const CACHE = 'app-files-v1';
+const SHELL = '/index.html';
+const SHELL_WAIT_MS = 3000;
 
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (event) =>
+  event.waitUntil(
+    (async () => {
+      for (const name of await caches.keys()) if (name !== CACHE) await caches.delete(name);
+      await self.clients.claim();
+    })(),
+  ),
+);
+
+/** Drop built files the new page does not name. Lazy screens come back the next time they load. */
+async function prune(cache, html) {
+  const named = new Set(html.match(/\/assets\/[^"' )]+/g) || []);
+  for (const req of await cache.keys()) {
+    const path = new URL(req.url).pathname;
+    if (path.startsWith('/assets/') && !named.has(path) && !path.endsWith('.woff2')) {
+      await cache.delete(req);
+    }
+  }
+}
+
+async function page(request) {
+  const cache = await caches.open(CACHE);
+  const fromNetwork = fetch(request).then(async (res) => {
+    const type = res.headers.get('Content-Type') || '';
+    if (res.ok && res.type === 'basic' && type.includes('text/html')) {
+      const html = await res.clone().text();
+      await cache.put(SHELL, new Response(html, { headers: { 'Content-Type': type } }));
+      await prune(cache, html);
+    }
+    return res;
+  });
+  const kept = await cache.match(SHELL);
+  if (!kept) return fromNetwork;
+  // A weak signal: after SHELL_WAIT_MS, open the kept page; the network copy still refreshes it.
+  const late = new Promise((resolve) => setTimeout(() => resolve(kept), SHELL_WAIT_MS));
+  return Promise.race([fromNetwork.catch(() => kept), late]);
+}
+
+async function asset(request) {
+  const cache = await caches.open(CACHE);
+  const kept = await cache.match(request);
+  if (kept) return kept;
+  const res = await fetch(request);
+  if (res.ok && res.type === 'basic') await cache.put(request, res.clone());
+  return res;
+}
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return; // Dad's data: always the network, never kept
+  if (req.mode === 'navigate') event.respondWith(page(req));
+  else if (url.pathname.startsWith('/assets/')) event.respondWith(asset(req));
+});
 
 self.addEventListener('push', (event) => {
   let data = {};

@@ -8,18 +8,14 @@ import {
   type ComponentType,
 } from 'react';
 import type { Me } from '../shared/types';
-import { ApiFailure, api, onSignedOut } from './api';
+import { ApiFailure, api, onSignedOut, prefetch } from './api';
 import { Button } from './components/Button';
 import { Message } from './components/Message';
 import { Loading, Screen } from './components/Screen';
 import { navigate, useLocation } from './router';
-import { Day } from './screens/Day';
-import { Family } from './screens/Family';
-import { History } from './screens/History';
 import { Join } from './screens/Join';
 import { NoAccess } from './screens/NoAccess';
 import { NotFound } from './screens/NotFound';
-import { Schedule } from './screens/Schedule';
 import { Today } from './screens/Today';
 import { SessionContext, type Session } from './session';
 import { syncClock } from './clock';
@@ -59,6 +55,45 @@ const Setup = onDemand<{ onDone: () => Promise<void> }>(() => import('./screens/
 const Trends = onDemand(() => import('./screens/Trends'), 'Trends');
 const Export = onDemand(() => import('./screens/Export'), 'Export');
 const Report = onDemand(() => import('./screens/Report'), 'Report');
+// 003 NFR-205 (IMP-073): the other tabs load on demand too, so the first screen is smaller,
+// and are fetched quietly once the app is up (warmTabs), so switching to them stays instant.
+const loadHistory = () => import('./screens/History');
+const loadSchedule = () => import('./screens/Schedule');
+const loadFamily = () => import('./screens/Family');
+const loadDay = () => import('./screens/Day');
+const History = onDemand(loadHistory, 'History');
+const Schedule = onDemand(loadSchedule, 'Schedule');
+const Family = onDemand(loadFamily, 'Family');
+const Day = onDemand<{ date: string }>(loadDay, 'Day');
+
+/**
+ * NFR-205: opened straight onto a tab (a bookmark, a link, a reload), start that screen's file
+ * and its data at once, alongside "who am I", instead of one after the other.
+ */
+export function startRoute(path: string): void {
+  const go = (load: () => Promise<unknown>, data?: string) => {
+    void load().catch(() => {});
+    if (data) prefetch(data);
+  };
+  if (path === '/history') go(loadHistory, '/api/history');
+  else if (/^\/history\/\d{4}-\d{2}-\d{2}$/.test(path)) go(loadDay, `/api${path}`);
+  else if (path === '/schedule') go(loadSchedule, '/api/schedule');
+  else if (path === '/family') go(loadFamily, '/api/members');
+  // 003 FR-222: Today is what most launches open.
+  else if (path === '/' || path === '/index.html') prefetch('/api/today');
+}
+
+let warmed = false;
+function warmTabs() {
+  if (warmed) return;
+  warmed = true;
+  const go = () => {
+    for (const load of [loadHistory, loadSchedule, loadFamily, loadDay])
+      void load().catch(() => {});
+  };
+  if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 3000 });
+  else setTimeout(go, 1500);
+}
 
 const waiting = (
   <Screen>
@@ -143,6 +178,7 @@ export function App() {
       </Suspense>
     );
   if (!session) return <NoAccess />;
+  warmTabs();
 
   let screen;
   if (path === '/family') screen = <Family />;

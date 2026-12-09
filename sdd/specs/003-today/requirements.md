@@ -55,6 +55,8 @@ JTBD 1–2; principle "I can see in one second if Dad is OK"; D-005, D-014, D-01
 | NFR-202 | Live update | ≤ 3 s phone to phone | e2e with two contexts |
 | NFR-203 | Accessibility | WCAG 2.2 AA; status by colour + icon + word | axe + review |
 | NFR-204 | Today loads | usable ≤ 2 s on throttled 4G | CDP throttling |
+| NFR-205 | First screen size (IMP-073) | Today's first download holds only Today and sign-in; History, Schedule, Family and a past day load on demand and are fetched quietly once signed in | build output + e2e |
+| NFR-206 | Opens on a weak signal (D-023, IMP-073) | the service worker keeps the page and built files; the page comes from the network first, the kept copy if the network fails or takes over 3 s; nothing under /api/ is ever kept | e2e CK-206 |
 
 ## 5. Constraints
 | ID | Constraint | Source |

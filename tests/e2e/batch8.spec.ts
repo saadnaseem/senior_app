@@ -80,7 +80,11 @@ test('CK-181 FR-331 BP labels; FR-250 focus on Systolic; FR-330 urine empty; FR-
   browser,
 }) => {
   for (const colorScheme of ['light', 'dark'] as const) {
-    const ctx = await browser.newContext({ storageState: OWNER_STATE, colorScheme });
+    const ctx = await browser.newContext({
+      serviceWorkers: 'block',
+      storageState: OWNER_STATE,
+      colorScheme,
+    });
     const page = await ctx.newPage();
     // One dose in each state, and no urine yet today.
     await page.route('**/api/today', async (r) => {
