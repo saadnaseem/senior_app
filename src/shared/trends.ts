@@ -1,5 +1,5 @@
 // 009-trends: the numbers behind the charts. Numbers only, no judgement (FR-808).
-import type { DaySummary } from './history';
+import { doseCounts, type DaySummary } from './history';
 import { entryText, formatNumber } from './measurements';
 
 export const RANGES = [7, 30, 90] as const;
@@ -99,7 +99,7 @@ export function doseStats(days: DaySummary[]) {
 }
 
 export const dayShare = (d: DaySummary): number | null => {
-  const due = d.given + d.skipped + d.notMarked;
+  const { due } = doseCounts(d); // 008 FR-723: the same count as History
   return due ? d.given / due : null;
 };
 

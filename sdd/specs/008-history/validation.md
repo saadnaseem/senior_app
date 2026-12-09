@@ -23,6 +23,8 @@
 | NFR-702 | CK-84, CK-86 | ✅ | axe 0 serious on history and day (and All activity, CK-86) |
 | NFR-703 | OS-83 | ✅ | `activity()` runs 7 queries a page (items + 2 per table) |
 | FR-722 | CK-87 | ✅ | history.test.ts CK-87: what / item / who filters, choices, paging within a filter, bad values refused; e2e history: Show → Urine narrows the list, axe on the filters |
+| FR-723 | CK-723 | ✅ | history.test.ts (unit) doseLine / doseCounts; History and Trends both call doseCounts |
+| FR-724 | CK-88 | ✅ | history.test.ts CK-88: add / edit (times 20:00 → 21:00) / stop with who and when; schedule lines page with 49 urine lines, no repeats; CK-87 what=schedule and item filter |
 | FR-730 | bench | ✅ | `scripts/bench/doses.bench.ts`: summaries 30 days 91 ms → 2.4 ms (local, Node, warm). Cloudflare CPU on the test app: not measured (no deploy from this batch) |
 
 | Check | Proves | File |

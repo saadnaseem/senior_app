@@ -1,3 +1,4 @@
+import type { FieldChange } from './schedule';
 // 008-history: past days, the correction window and the day's log.
 import type { LogItem, Measurement } from './measurements';
 import { addDays } from './tz';
@@ -65,6 +66,24 @@ export function summarize(
   };
 }
 
+/**
+ * 008 FR-723 (IMP-071): the one way History and Trends count a day's doses. "Due" is what
+ * has come round: given + skipped + not marked (as 009 FR-804). "Open" is the rest of the
+ * day's doses, still ahead or due right now, which only today has.
+ */
+export function doseCounts(d: Pick<DaySummary, 'total' | 'given' | 'skipped' | 'notMarked'>) {
+  const due = d.given + d.skipped + d.notMarked;
+  return { due, open: Math.max(0, d.total - due) };
+}
+
+/** FR-723: "2 of 3 given · 4 still open", "Nothing due yet · 5 still open", "No doses". */
+export function doseLine(d: Pick<DaySummary, 'total' | 'given' | 'skipped' | 'notMarked'>) {
+  if (d.total === 0) return 'No doses';
+  const { due, open } = doseCounts(d);
+  const head = due ? `${d.given} of ${due} given` : 'Nothing due yet';
+  return open ? `${head} · ${open} still open` : head;
+}
+
 interface LogBase {
   /** When it was done in the app (UTC ISO). */
   at: string;
@@ -115,11 +134,22 @@ export interface HistoryBody {
   more: boolean;
 }
 
+/** 008 FR-724 (IMP-070): a schedule change in All activity. */
+export type ScheduleLine = {
+  kind: 'schedule';
+  at: string;
+  by: string;
+  late: false;
+  change: 'add' | 'edit' | 'stop';
+  itemName: string;
+  fields: FieldChange[];
+};
+
 /** FR-711: a log line with its care day; `key` is unique per line. */
-export type ActivityEntry = LogEntry & { date: string; key: string };
+export type ActivityEntry = (LogEntry | ScheduleLine) & { date: string; key: string };
 
 /** 008 FR-722 (IMP-016): narrow All activity by what, which item and who. */
-export const ACTIVITY_WHAT = ['doses', 'bp', 'urine', 'other'] as const;
+export const ACTIVITY_WHAT = ['doses', 'bp', 'urine', 'other', 'schedule'] as const;
 export type ActivityWhat = (typeof ACTIVITY_WHAT)[number];
 export interface ActivityFilter {
   what?: ActivityWhat;

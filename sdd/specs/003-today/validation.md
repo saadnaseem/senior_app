@@ -52,6 +52,7 @@
 | FR-241 | CK-32 | ✅ | dst-gap.test.ts: 02:15 / 02:45 / 03:00 / 03:15 on NY 2027-03-14 are four doses; marking 02:15 and snoozing 02:45 touch only those |
 | FR-221 | CK-221 | ✅ | today.test.ts FR-221: the hub skips the socket whose live id made the write and tells the others; unit test: a dose reply replaces that dose in today or yesterday, and a stale refresh is dropped |
 | FR-222 | CK-222 | ✅ | api-cache.test.ts: one request for two readers; last answer drawn and forgotten after a save; a read from before a save is not joined or kept; a refused launch read stays quiet and is asked again. Bundle: zod no longer in the web app (305 kB, was 398 kB) |
+| FR-223 | CK-223 | ✅ | e2e today: header shows "· h:mm AM/PM in <place>" |
 | FR-230 | CK-230 | ✅ | today.test.ts (unit) band with yesterday's marked and open doses, unsorted list |
 | FR-231 | CK-231 | ✅ | e2e batch6: quick reason and band label use the recipient name |
 | FR-232 | CK-232 | ✅ | e2e batch6: at 390 px the time is one line and the BP row is two lines |

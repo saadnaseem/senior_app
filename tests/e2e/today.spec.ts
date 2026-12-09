@@ -60,6 +60,8 @@ test('CK-35 two phones: given, skip with reason and undo show on the other withi
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText(formatHHMM(later));
   await expect(owner.getByText('Nothing due yet')).toBeVisible();
+  // 003 FR-223 (IMP-072): Dad's own time and place in the header.
+  await expect(owner.locator('main header').first()).toContainText(/ · \d{1,2}:\d{2} [AP]M in \S/);
   await axe(owner, 'today');
 
   const { inviteUrl, pin } = circle();

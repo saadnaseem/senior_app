@@ -88,7 +88,12 @@ const itemFields = {
   times,
 };
 
-export const newItemBody = z.object({ kind: z.enum(ITEM_KINDS), ...itemFields });
+export const newItemBody = z.object({
+  kind: z.enum(ITEM_KINDS),
+  // 002 FR-132 (IMP-068): count today's doses whose time already passed (they show as overdue).
+  countToday: z.boolean().optional(),
+  ...itemFields,
+});
 export const editItemBody = z.object({
   version: z.number().int().min(1),
   startsTomorrow: z.boolean().optional(),

@@ -273,17 +273,18 @@ describe('CK-85 All activity', () => {
         late: true,
       },
     ]);
-    // 6 Dec 08:05: three things in the same moment, all on their own day.
-    expect(e.slice(3)).toHaveLength(3);
+    // 6 Dec 08:05: three things in the same moment, all on their own day. (The schedule's
+    // "added Insulin" line, FR-724, is older still and has its own test.)
+    const sameMoment = e.slice(3).filter((x: { kind: string }) => x.kind !== 'schedule');
+    expect(sameMoment).toHaveLength(3);
     expect(
-      e
-        .slice(3)
+      sameMoment
         .map((x: { kind: string; action: string; by: string; value?: string; name?: string }) =>
           [x.kind, x.action, x.by, x.value ?? x.name].join(' '),
         )
         .sort(),
     ).toEqual(['dose given Omar Insulin', 'urine added Ayesha 200 mL', 'urine added Omar 300 mL']);
-    for (const x of e.slice(3)) {
+    for (const x of sameMoment) {
       expect(x).toMatchObject({ at: '2026-12-06T03:05:00.000Z', date: '2026-12-06', late: false });
     }
     // The Edit's removal of 300 is folded into "changed".
@@ -353,8 +354,9 @@ describe('CK-85 All activity', () => {
 });
 
 describe('CK-87 All activity filters (IMP-016)', () => {
-  const lines = (body: { entries: { kind: string; action: string; by: string }[] }) =>
-    body.entries.map((x) => `${x.kind} ${x.action} ${x.by}`);
+  const lines = (body: {
+    entries: { kind: string; action?: string; change?: string; by: string }[];
+  }) => body.entries.map((x) => `${x.kind} ${x.action ?? x.change} ${x.by}`);
   const get = async (p: Phone, q: string) => (await p.req('GET', `/api/history/activity${q}`)).body;
 
   it('FR-722: filter by what, by item and by who; the choices list items and people', async () => {
@@ -366,13 +368,17 @@ describe('CK-87 All activity filters (IMP-016)', () => {
       'Omar',
     ]);
     expect(lines(await get(owner, '?what=doses'))).toEqual(['dose given Omar']);
+    expect(lines(await get(owner, '?what=schedule'))).toEqual(['schedule add Omar']);
     expect(lines(await get(owner, '?what=urine')).sort()).toEqual([
       'urine added Ayesha',
       'urine added Omar',
     ]);
     expect(lines(await get(owner, '?what=bp'))).toEqual([]);
     // An item filter keeps that item's lines only: readings have no item.
-    expect(lines(await get(owner, `?item=${item.id}`))).toEqual(['dose given Omar']);
+    expect(lines(await get(owner, `?item=${item.id}`))).toEqual([
+      'dose given Omar',
+      'schedule add Omar',
+    ]);
     const ayeshaId = all.choices.people.find((p: { name: string }) => p.name === 'Ayesha').id;
     expect(lines(await get(owner, `?who=${ayeshaId}`))).toEqual(['urine added Ayesha']);
     expect(lines(await get(owner, `?what=doses&who=${ayeshaId}`))).toEqual([]);
@@ -397,5 +403,60 @@ describe('CK-87 All activity filters (IMP-016)', () => {
       expect(r.status).toBe(400);
       expect(r.body.error.code).toBe('invalid_input');
     }
+  });
+});
+
+describe('CK-88 schedule changes in All activity (IMP-070)', () => {
+  it('FR-724: added, changed and stopped show with who, when and before → after', async () => {
+    const advance = freezeClock(START);
+    const { owner } = await setupCircle();
+    const item = (
+      await owner.req('POST', '/api/schedule', { kind: 'medicine', name: 'Pill', times: ['20:00'] })
+    ).body;
+    advance(MIN);
+    const edited = await owner.req('PUT', `/api/schedule/${item.id}`, {
+      version: item.version,
+      name: 'Pill',
+      times: ['21:00'],
+    });
+    expect(edited.status).toBe(200);
+    advance(MIN);
+    const stop = await owner.req('DELETE', `/api/schedule/${item.id}`, {
+      version: edited.body.version,
+    });
+    expect(stop.status).toBe(200);
+    const e = (await activity(owner)).entries.filter(
+      (x: { kind: string }) => x.kind === 'schedule',
+    );
+    expect(e).toMatchObject([
+      { change: 'stop', itemName: 'Pill', by: 'Omar', at: new Date(START + 2 * MIN).toISOString() },
+      {
+        change: 'edit',
+        itemName: 'Pill',
+        by: 'Omar',
+        fields: [{ field: 'times', before: ['20:00'], after: ['21:00'] }],
+      },
+      { change: 'add', itemName: 'Pill', by: 'Omar', at: new Date(START).toISOString() },
+    ]);
+  });
+
+  it('FR-724: schedule lines page with the rest and are never repeated', async () => {
+    freezeClock(START);
+    const { owner } = await setupCircle();
+    for (let i = 0; i < 3; i++) {
+      await owner.req('POST', '/api/schedule', {
+        kind: 'medicine',
+        name: `P${i}`,
+        times: ['20:00'],
+      });
+    }
+    for (let i = 0; i < 49; i++) {
+      await owner.req('POST', '/api/measurements', { kind: 'urine', volumeMl: 10 + i });
+    }
+    const first = await activity(owner);
+    const second = await activity(owner, first.next);
+    const keys = [...first.entries, ...second.entries].map((x: { key: string }) => x.key);
+    expect(keys).toHaveLength(52);
+    expect(new Set(keys).size).toBe(52);
   });
 });

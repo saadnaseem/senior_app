@@ -4,6 +4,7 @@ import {
   jumpProblem,
   type DaySummary,
   type HistoryBody,
+  doseLine,
 } from '../../shared/history';
 import { formatMl } from '../../shared/measurements';
 import { careDate } from '../../shared/tz';
@@ -176,7 +177,7 @@ function GoToDay({ start, today }: { start: string; today: string }) {
 
 function DayRow({ day, today }: { day: DaySummary; today: boolean }) {
   const href = today ? '/' : `/history/${day.date}`;
-  const doses = day.total === 0 ? 'No doses' : `${day.given} of ${day.total} given`;
+  const doses = doseLine(day); // FR-723: the same count as Trends
   return (
     <a
       href={href}

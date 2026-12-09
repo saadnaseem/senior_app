@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import type { DaySummary } from '../../shared/history';
+import { doseCounts, type DaySummary } from '../../shared/history';
 import {
   RANGES,
   axisLabel,
@@ -221,15 +221,16 @@ function DoseSection({ days, xLabels }: { days: DaySummary[]; xLabels: [string, 
       </Section>
     );
   const words = (d: DaySummary) => {
-    const due = d.given + d.skipped + d.notMarked;
-    if (!due) return `${shortDate(d.date)}: no doses due`;
+    const { due, open } = doseCounts(d); // 008 FR-723: the same count as History
+    const still = open ? `, ${open} still open` : '';
+    if (!due) return `${shortDate(d.date)}: no doses due${still}`;
     const extra = [
       d.skipped ? `${d.skipped} skipped` : '',
       d.notMarked ? `${d.notMarked} not marked` : '',
     ]
       .filter(Boolean)
       .join(', ');
-    return `${shortDate(d.date)}: ${d.given} of ${due} given${extra ? ` (${extra})` : ''}`;
+    return `${shortDate(d.date)}: ${d.given} of ${due} given${extra ? ` (${extra})` : ''}${still}`;
   };
   return (
     <Section
