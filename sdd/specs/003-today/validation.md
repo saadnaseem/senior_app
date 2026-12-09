@@ -25,7 +25,7 @@
 | NFR-204 | CK-36 | ✅ | 1,527 ms throttled |
 | NFR-205 | build | ✅ | main JS 282 kB (gzip 89 kB), was 307 kB; History, Schedule, Family, Day are their own files |
 | NFR-206 | CK-206 | ✅ | e2e: cache holds /index.html and /assets/index-*, no /api/; offline reload opens the app with "No connection — try again.", Try again recovers |
-| NFR-207 | deploy | ⏳ | `placement: targeted gcp:us-west2` in wrangler.jsonc; check `cf-placement` after deploy |
+| NFR-207 | deploy | ✅ | test app 8fb67eac: requests entering SEA and SJC answer `cf-placement: remote-LAX` (was `local-…`) |
 | NFR-208 | CK-208 | ✅ | round-trips.test.ts: Today 1 trip, Given 2, Change time 2, Undo 2 (counting D1 wrapper); no cookie: 0 trips and 401; signed-out cookie: 401; no circle seen yet: 2 trips, same answer |
 | CON-201 | CK-31 | ✅ | today.test.ts record stays with dose; start-tomorrow case |
 | CON-202 | CK-32 | ✅ | trigger blocks DELETE; undo keeps row |

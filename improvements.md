@@ -142,7 +142,7 @@ the live record; update this section when a batch lands.
 | IMP-089 | Two items with the same name look the same in "Which item" | done (008 FR-731) | improvements session | D9 R2 |
 | IMP-090 | Arabic names show as empty boxes | done in part: font stack falls back to the phone's fonts; a browser with no Arabic font still can't draw it | improvements session | D9 R2 |
 | IMP-091 | History has filters but no search box | todo (P2) | | D9 R2 |
-| IMP-092 | Lag: the Worker runs near the phone (Karachi) and crosses to the Los Angeles database 4–5 times per tap | in progress (D-024, 003 NFR-207) | improvements session | owner |
+| IMP-092 | Lag: the Worker runs near the phone (Karachi) and crosses to the Los Angeles database 4–5 times per tap | done on test (D-024, 003 NFR-207); Dad's app waits for the owner | improvements session | owner |
 | IMP-093 | Lag: sign-in check, reads, write and read-back run one after another | done (003 NFR-208) | improvements session | owner |
 | IMP-094 | Lag: a tap waits for the server before the row changes | done (003 FR-256) | improvements session | owner |
 | IMP-063 | No offline banner: you only learn you're offline after tapping (the tap is refused, never lost) | done (FR-220) | | M5 |
