@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import type { DayBody, LogEntry } from '../../shared/history';
 import type { Dose } from '../../shared/today';
 import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
-import { ApiFailure, api, failedMessage, messageOf } from '../api';
+import { ApiFailure, api, failedMessage, messageOf, shown } from '../api';
+import { useShown } from '../perf';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
-import { Loading, Screen } from '../components/Screen';
+import { Loading, Screen, Updating } from '../components/Screen';
 import { logText, longDate, shortDate } from '../format';
 import { useLive } from '../live';
 import { navigate, useTitle } from '../router';
@@ -36,7 +37,12 @@ export function Day({ date }: { date: string }) {
   useTitle(shortDate(date));
   const { me } = useSession();
   const dad = me.circle.recipientName;
-  const [data, setData] = useState<DayBody | null>(null);
+  // NFR-211: what this day showed before, marked "Updating…" until the fresh answer lands.
+  const [data, setData] = useState<DayBody | null>(
+    () => shown<DayBody>(`/api/history/${date}`)?.data ?? null,
+  );
+  const [updating, setUpdating] = useState(() => !!shown(`/api/history/${date}`)?.stale);
+  useShown('day', !!data); // NFR-213
   const [offset, setOffset] = useState(0);
   // FR-206: an action's error stays until the next action; a refresh only clears its own.
   const [error, setError] = useState<string | null>(null);
@@ -55,10 +61,12 @@ export function Day({ date }: { date: string }) {
     } catch (err) {
       setLoadError(messageOf(err));
       if (err instanceof ApiFailure && err.code === 'day_unknown') setData(null);
+    } finally {
+      setUpdating(false);
     }
   }, [date]);
   useEffect(() => {
-    setData(null);
+    // Each day is its own screen (App keys it by date), so an earlier copy is never another day's.
     setNotice(null);
     void load();
   }, [load]);
@@ -120,6 +128,7 @@ export function Day({ date }: { date: string }) {
         <h1 className="text-heading font-extrabold tracking-tight">{longDate(date)}</h1>
         <p className="mt-1 text-muted">{dad}</p>
       </header>
+      <Updating show={updating} />
       <nav aria-label="Days" className="mt-4 grid grid-cols-2 gap-3">
         <Button
           small

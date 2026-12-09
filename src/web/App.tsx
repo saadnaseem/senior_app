@@ -11,7 +11,7 @@ import type { Me } from '../shared/types';
 import { ApiFailure, api, onSignedOut, prefetch } from './api';
 import { Button } from './components/Button';
 import { Message } from './components/Message';
-import { Loading, Screen } from './components/Screen';
+import { Frame, Screen } from './components/Screen';
 import { useLocation } from './router';
 import { Join, SignedInLink } from './screens/Join';
 import { NoAccess } from './screens/NoAccess';
@@ -19,6 +19,7 @@ import { NotFound } from './screens/NotFound';
 import { Today } from './screens/Today';
 import { SessionContext, type Session } from './session';
 import { syncClock } from './clock';
+import { markMove } from './perf';
 
 /**
  * 003 NFR-204: screens people open now and then load on demand, so Today stays fast on a slow
@@ -87,6 +88,7 @@ const TAB_SCREENS = [History, Schedule, Family, Day];
  * and its data at once, alongside "who am I", instead of one after the other.
  */
 export function startRoute(path: string): void {
+  markMove(path); // NFR-213
   const go = (screen: { preload: () => Promise<unknown> }, data?: string) => {
     void screen.preload().catch(() => {});
     if (data) prefetch(data);
@@ -96,7 +98,11 @@ export function startRoute(path: string): void {
   else if (path === '/schedule') go(Schedule, '/api/schedule');
   else if (path === '/family') go(Family, '/api/members');
   // 003 FR-222: Today is what most launches open.
-  else if (path === '/' || path === '/index.html') prefetch('/api/today');
+  else if (path === '/' || path === '/index.html') {
+    prefetch('/api/today');
+    // NFR-212 (IMP-099): Today's amber "alerts off" card comes with the doses, not after them.
+    prefetch('/api/alerts/settings');
+  }
 }
 
 let warmed = false;
@@ -109,12 +115,6 @@ function warmTabs() {
   if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 3000 });
   else setTimeout(go, 1500);
 }
-
-const waiting = (
-  <Screen>
-    <Loading show />
-  </Screen>
-);
 
 type Boot =
   | { kind: 'loading' }
@@ -164,6 +164,8 @@ export function App() {
   const dayPath = path.match(/^\/history\/(\d{4}-\d{2}-\d{2})$/);
 
   // 003 FR-223 (IMP-072): never an empty first screen while the app finds out who this is.
+  // NFR-210 (IMP-097): with the tab bar and a heading, not a bare page.
+  const waiting = <Frame path={path} />;
   if (boot.kind === 'loading') return waiting;
   if (boot.kind === 'error')
     return (
@@ -183,7 +185,7 @@ export function App() {
 
   if (boot.kind === 'setup')
     return (
-      <Suspense fallback={waiting}>
+      <Suspense fallback={<Frame path="/setup" />}>
         <Setup onDone={load} />
       </Suspense>
     );

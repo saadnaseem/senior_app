@@ -3,10 +3,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { compareRows } from '../../shared/schedule';
 import { careDate, formatHHMM, phoneZone, viewerTime, zonesDiffer } from '../../shared/tz';
 import type { Schedule as ScheduleData, ScheduleItem } from '../../shared/types';
-import { api, messageOf, peek } from '../api';
+import { api, messageOf, shown } from '../api';
+import { useShown } from '../perf';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
-import { Heading, Loading, Screen } from '../components/Screen';
+import { Heading, Loading, Screen, Updating } from '../components/Screen';
 import { ChevronIcon, PlusIcon } from '../components/icons';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
@@ -15,7 +16,11 @@ import { serverNow } from '../clock';
 /** Loads the schedule, and again whenever the phone comes back to the app. */
 export function useSchedule() {
   // FR-222: draw the last answer at once, then refresh.
-  const [data, setData] = useState<ScheduleData | null>(() => peek<ScheduleData>('/api/schedule'));
+  // NFR-211: also an out-of-date copy, marked "Updating…" until the fresh one lands.
+  const [data, setData] = useState<ScheduleData | null>(
+    () => shown<ScheduleData>('/api/schedule')?.data ?? null,
+  );
+  const [updating, setUpdating] = useState(() => !!shown('/api/schedule')?.stale);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
     try {
@@ -23,6 +28,8 @@ export function useSchedule() {
       setError(null);
     } catch (err) {
       setError(messageOf(err));
+    } finally {
+      setUpdating(false);
     }
   }, []);
   useEffect(() => {
@@ -33,7 +40,7 @@ export function useSchedule() {
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [load]);
-  return { data, error, load };
+  return { data, error, load, updating };
 }
 
 function go(href: string) {
@@ -48,7 +55,8 @@ export function Schedule() {
   useTitle('Schedule');
   const { me } = useSession();
   const dad = me.circle.recipientName;
-  const { data, error } = useSchedule();
+  const { data, error, updating } = useSchedule();
+  useShown('schedule', !!data); // NFR-213
 
   const zone = data?.timeZone ?? me.circle.timeZone;
   const mine = phoneZone();
@@ -79,6 +87,7 @@ export function Schedule() {
       >
         Schedule
       </Heading>
+      <Updating show={updating} />
       {error && <Message tone="error">{error}</Message>}
       <Loading show={!data} error={error} />
 

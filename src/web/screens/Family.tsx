@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { PIN_RE } from '../../shared/pin';
 import { MEMBER_NAME_MAX, nameProblem, validateName } from '../../shared/names';
 import type { Member } from '../../shared/types';
-import { api, messageOf, peek } from '../api';
+import { api, messageOf, shown } from '../api';
+import { useShown } from '../perf';
 import { Button } from '../components/Button';
 import { Choice } from '../components/Choice';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { PinInput } from '../components/PinInput';
-import { Heading, Loading, Screen } from '../components/Screen';
+import { Heading, Loading, Screen, Updating } from '../components/Screen';
 import { currentEndpoint, turnOff } from '../push';
 import { Sheet } from '../components/Sheet';
 import { CheckIcon, HelpIcon, PlusIcon } from '../components/icons';
@@ -36,7 +37,12 @@ export function Family() {
   useTitle('Family');
   const { me, refresh, signOut } = useSession();
   // FR-222: draw the last answer at once, then refresh.
-  const [members, setMembers] = useState<Member[] | null>(() => peek<Member[]>('/api/members'));
+  // NFR-211: also an out-of-date copy, marked "Updating…" until the fresh one lands.
+  const [members, setMembers] = useState<Member[] | null>(
+    () => shown<Member[]>('/api/members')?.data ?? null,
+  );
+  const [updating, setUpdating] = useState(() => !!shown('/api/members')?.stale);
+  useShown('family', !!members); // NFR-213
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [open, setOpen] = useState<Open>(null);
@@ -50,6 +56,8 @@ export function Family() {
       setError(null);
     } catch (err) {
       setError(messageOf(err));
+    } finally {
+      setUpdating(false);
     }
   }, []);
   useEffect(() => {
@@ -70,6 +78,7 @@ export function Family() {
       >
         Family
       </Heading>
+      <Updating show={updating} />
       <Button className="mt-4" onClick={() => navigate('/invite')}>
         <PlusIcon />
         Invite someone
