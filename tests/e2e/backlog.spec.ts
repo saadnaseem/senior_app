@@ -98,7 +98,7 @@ test('CK-268 FR-268 at Largest the tab words stop at 20px and do not touch', asy
   await ctx.close();
 });
 
-test('CK-030 FR-030 pages carry the CSP and run with no CSP errors', async ({ browser }) => {
+test('CK-030 FR-030 FR-062 pages carry the CSP and run with no CSP errors', async ({ browser }) => {
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
   const page = await ctx.newPage();
   const errors: string[] = [];
@@ -109,6 +109,12 @@ test('CK-030 FR-030 pages carry the CSP and run with no CSP errors', async ({ br
   const csp = res!.headers()['content-security-policy'] ?? '';
   expect(csp).toContain("frame-ancestors 'none'");
   expect(csp).toContain("script-src 'self'");
+  // FR-062 (IMP-137).
+  const h = res!.headers();
+  expect(h['strict-transport-security']).toContain('max-age=31536000');
+  expect(h['permissions-policy']).toContain('camera=()');
+  expect(h['cross-origin-opener-policy']).toBe('same-origin');
+  expect(h['cross-origin-resource-policy']).toBe('same-origin');
   await expect(page.getByRole('region', { name: 'How Dad is doing today' })).toBeVisible();
   await page.getByRole('link', { name: 'History' }).click();
   await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();

@@ -67,6 +67,7 @@
 | FR-060 | owner gets back in with setup code | IMP-001 | CK-060 | automated | ✅ | claim.test.ts CK-060: setup code signs in as admin; not for members; 5 wrong codes lock |
 | FR-061 | phones signed in before keep working | IMP-001 | CK-061 | automated | ✅ | claim.test.ts CK-061: a phone with no record is recorded by GET /api/me and can sign back in |
 | FR-030 | CSP and no framing | review note | CK-030 | automated | ✅ | backlog.spec.ts CK-030: the page has the CSP with frame-ancestors 'none'; no CSP errors on Today, History, Trends, Schedule |
+| FR-062 | Security headers | audit 2026-12-10 | CK-030 | automated | ✅ | backlog.spec.ts CK-030: HSTS, Permissions-Policy, COOP and CORP on the page; no CSP errors |
 
 Verdicts: ⬜ not run · ✅ pass · ❌ fail · ⚠ accepted exception (with reason).
 
