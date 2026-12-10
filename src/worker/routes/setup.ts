@@ -4,6 +4,7 @@ import { setupBody } from '../../shared/schemas';
 import { nowIso } from '../lib/clock';
 import { hashPin, newSalt, randomToken, timingSafeEqual } from '../lib/crypto';
 import { getCircle, isUniqueViolation } from '../lib/db';
+import { networkOf, reserveAttempt, rightPin, wrongPin, type Counter } from '../lib/lockout';
 import { AppError, inviteUrl, readBody } from '../lib/http';
 import { startSession, type AppEnv } from '../lib/session';
 
@@ -16,10 +17,21 @@ setup.get('/status', async (c) => c.json({ setupNeeded: !(await getCircle(c.env.
 setup.post('/', async (c) => {
   if (await getCircle(c.env.DB)) throw new AppError('setup_done');
   const body = await readBody(c, setupBody);
+  // 001 FR-027 (review note): wrong setup codes are limited like PINs, 5 per network and 20 in all
+  // per 15 minutes, counted before the code is checked.
+  const counters: Counter[] = [
+    { key: `setup:ip:${networkOf(c.req.header('CF-Connecting-IP') ?? 'unknown')}`, limit: 5 },
+    { key: 'setup:all', limit: 20 },
+  ];
+  const r = await reserveAttempt(c.env.DB, counters);
+  if (r.locked) throw new AppError('pin_locked', { retryAt: r.until.toISOString() });
   const expected = c.env.SETUP_CODE ?? '';
   if (!expected || !timingSafeEqual(body.setupCode, expected)) {
+    const w = await wrongPin(c.env.DB, counters, r.counts);
+    if (w.lockedUntil) throw new AppError('pin_locked', { retryAt: w.lockedUntil.toISOString() });
     throw new AppError('setup_code_wrong');
   }
+  await rightPin(c.env.DB, counters);
 
   const circleId = crypto.randomUUID();
   const memberId = crypto.randomUUID();

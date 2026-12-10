@@ -44,7 +44,9 @@ function Tabs({ current }: { current: Tab }) {
         }`}
       >
         <Icon filled={current === key} />
-        {label}
+        {/* 003 FR-268: the words are 18px, and stop at 20px at the larger text sizes, so "Schedule" and
+            "Family" never touch. */}
+        <span className="text-[min(1.125rem,20px)]">{label}</span>
       </a>
     );
   };

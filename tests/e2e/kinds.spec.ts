@@ -51,14 +51,16 @@ test('CK-257 FR-136 Exercise is a choice; FR-257/FR-137 kind tags on Today and S
   // FR-257: Today shows the tag beside the name, and the chip still carries the status.
   await page.goto('/');
   const row = page.locator('li', { hasText: 'Kinds QA walk' });
+  // The word is for screen readers only.
   await expect(row.locator('[data-kind="exercise"]')).toHaveText('Exercise');
+  await expect(row.locator('[data-kind="exercise"] .sr-only')).toHaveText('Exercise');
   await expect(row).toContainText(formatHHMM(ahead.hhmm));
   const kinds = await page.locator('[data-kind]').evaluateAll((els) =>
     els.map((e) => ({
       kind: e.getAttribute('data-kind'),
       bg: getComputedStyle(e).backgroundColor,
       color: getComputedStyle(e).color,
-      size: parseFloat(getComputedStyle(e).fontSize),
+      width: e.getBoundingClientRect().width,
     })),
   );
   expect(kinds.length).toBeGreaterThan(1);
@@ -71,7 +73,8 @@ test('CK-257 FR-136 Exercise is a choice; FR-257/FR-137 kind tags on Today and S
   ];
   for (const k of kinds) {
     expect(STATUS).not.toContain(k.bg);
-    expect(k.size).toBeGreaterThanOrEqual(18);
+    // D-027: icon only, no visible word.
+    expect(k.width).toBeLessThanOrEqual(34);
   }
   await axe(page, 'today-tags');
 

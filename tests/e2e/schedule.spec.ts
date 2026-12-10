@@ -105,6 +105,7 @@ test('CK-27/CK-28 add, share, edit with warning, conflict, stop, recent changes'
   await guest.getByRole('button', { name: 'Continue' }).click(); // FR-025
   await guest.getByLabel('Your name').fill('Ayesha');
   await guest.getByRole('button', { name: 'Join as a new member' }).click();
+  await guest.getByRole('button', { name: 'Not now' }).click(); // 007 FR-614
   await guest.getByRole('link', { name: 'Schedule' }).click();
   await expect(guest.getByRole('link', { name: /^8:00 PM/ })).toContainText('10 units');
   await expect(guest.getByText('you ', { exact: false })).toHaveCount(0);

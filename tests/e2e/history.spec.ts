@@ -36,7 +36,7 @@ test('CK-84 History tab: today’s summary, the day view with its log, unknown d
   const days = page.getByRole('list', { name: 'Care days' });
   await expect(days.getByRole('listitem')).toHaveCount(1);
   await expect(days.getByRole('link')).toContainText('Today');
-  await expect(days.getByRole('link')).toContainText(/\d+ of \d+ given|No doses|Nothing due yet/);
+  await expect(days.getByRole('link')).toContainText(/\d+ doses?: \d+ given|No doses|none due yet/);
   await expect(page.getByRole('button', { name: 'Show older days' })).toHaveCount(0);
   await axe(page, 'history');
 

@@ -53,7 +53,7 @@ describe('004 FR-335 (IMP-079): a typed urine amount over 1,000 mL asks first', 
   });
 });
 
-describe('008 FR-723 (IMP-087): dose counts say "so far" and "still to do"', () => {
+describe("008 FR-723 (IMP-087, IMP-116): dose counts start from the day's total", () => {
   const day = (total: number, given: number, skipped: number, notMarked: number) => ({
     total,
     given,
@@ -61,10 +61,10 @@ describe('008 FR-723 (IMP-087): dose counts say "so far" and "still to do"', () 
     notMarked,
   });
   it('the review case "0 of 1 given · 12 still open" now reads as what it is', () => {
-    expect(doseLine(day(13, 0, 0, 1))).toBe('0 of 1 given so far · 12 still to do');
+    expect(doseLine(day(13, 0, 0, 1))).toBe('13 doses: 0 given, 12 to come');
   });
-  it('a finished day has no "so far"', () => {
-    expect(doseLine(day(13, 12, 1, 0))).toBe('12 of 13 given');
+  it('a finished day has nothing "to come"', () => {
+    expect(doseLine(day(13, 12, 1, 0))).toBe('13 doses: 12 given');
   });
 });
 

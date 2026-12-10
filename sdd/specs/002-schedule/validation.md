@@ -42,6 +42,7 @@
 | FR-134 | CK-134 | ✅ | review-2026-12-09.test.ts stopToday (given ahead → done, unmarked ahead → dropped, passed unmarked → open); review.spec.ts CK-134: 11:45-style case — given early, Stop says "Today's doses are done…" and "already given", never "still to come"; the Given stays on Today |
 | FR-135 | CK-130 | ✅ | batch6.spec.ts CK-130: neither choice checked; Save refuses with "Choose whether to count today's 12:00 AM dose." and focuses the choice; schedule.spec.ts picks No |
 | FR-136 | CK-257 | ✅ | kind-tags.test.ts: an Exercise item is custom + exercise on Schedule and Today, marked by its number like Other, `exercise` in the export; ignored on a medicine. kinds.spec.ts: Exercise in "What is it?" names it Walk, hides the Blood sugar shortcut |
+| FR-138 | CK-130 | ✅ | batch6.spec.ts CK-130: after Yes, count it today the form says "Alerts for it start as soon as you save." |
 | FR-137 | CK-257 | ✅ | kinds.spec.ts: Schedule rows show Exercise and Insulin tags; axe clean light and dark |
 | NFR-101 | add ≤ 30 s, one screen | TG-14, TG-15 | CK-27, MV-11 | automated + manual | ✅ | e2e: one screen, well under 30 s automated; human timing (MV-11) not yet run |
 | NFR-102 | tz case table 100% | TG-11 | CK-21 | automated | ✅ | tz.test.ts: 11-case table + DST cases, 3 zones |

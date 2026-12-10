@@ -26,6 +26,7 @@ JTBD 3; D-014 (30 min grace), D-015 (Given / Skip / Snooze / End). Roadmap Phase
 | FR-410 | THE system SHALL record each stage's delivery outcome (delivered time, attempts, channels still owed, last error) next to its claim, so a failed alert is visible rather than silently counted as sent. | should |
 | FR-411 | WHILE a dose has an unexpired snooze, THE sweep SHALL keep looking at it even past the 2-hour window, so a snooze taken late in the window still sends its "snooze over" alert once. (IMP-035) | must |
 | FR-412 | WHEN two or more open doses share a time and reach the same stage in one sweep (reminder, overdue or still not marked), THE system SHALL send one combined alert naming each of them ("Dad: 3 doses at 8:00 AM are due now: Insulin, Morning pills, BP check.") as one Telegram message and one push per phone, instead of one per dose. A phone that ended the alarm for some of them is told only about the rest; Snooze and End on the combined notification act on every dose in it. Snooze-over alerts stay one per dose. (IMP-024) | must |
+| FR-413 | (review finding 2) THE alert at the last stage (2 hours late) SHALL say it is the last alert and that the dose stays on Today until someone marks it ("Last alert: Insulin 8:00 AM still not marked"), for one dose and for a combined alert. | should |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

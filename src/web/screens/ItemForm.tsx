@@ -574,8 +574,10 @@ function StartsTomorrow({
           </>
         ) : countToday ? (
           <>
+            {/* 002 FR-138 (review note): said before Save, since the alerts start at once. */}
             Today&apos;s {doses} will show on Today as overdue, so{' '}
-            {many(passed.length, 'it', 'they')} can be given or skipped.
+            {many(passed.length, 'it', 'they')} can be given or skipped. Alerts for{' '}
+            {many(passed.length, 'it', 'them')} start as soon as you save.
           </>
         ) : (
           <>

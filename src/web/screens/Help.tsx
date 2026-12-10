@@ -110,8 +110,10 @@ export function Help() {
       <Part id="help-alerts" title="Alerts">
         <p className="mt-2">
           At each dose time, phones with alerts on get a reminder. If nobody marks the dose within
-          30 minutes, everyone is told it is overdue. Marking it Given or Skipped stops the alerts.
-          Turn alerts on for your phone in Family, then Alerts.
+          30 minutes, everyone is told it is overdue. After that a reminder comes every 15 minutes
+          until the dose is 2 hours late; that last one says it is the last. The dose stays on Today
+          until someone marks it. Marking it Given or Skipped stops the alerts. Turn alerts on for
+          your phone in Family, then Alerts.
         </p>
       </Part>
 
@@ -122,12 +124,16 @@ export function Help() {
           remove people, change the PIN and make a new invite link. Nobody outside the circle can
           see anything. The doctor report leaves the app only if you print or send it.
         </p>
+        <p className="mt-2">
+          If someone keeps typing a wrong PIN, new phones cannot join for 15 minutes. An admin can
+          stop it by making a new invite link in Family.
+        </p>
       </Part>
 
       <Part id="help-phone" title="This phone">
         <p className="mt-2">
           Text size and light or dark are on the Family screen, under This phone. They change only
-          this phone.
+          this phone. The app uses its own text size, not the phone's text setting.
         </p>
       </Part>
 

@@ -499,6 +499,7 @@ export function Today() {
           onAddCustom={(l) => setSheet({ kind: 'value', item: l })}
           onChanged={load}
           onError={setError}
+          addButtons={false}
         />
       )}
 
@@ -801,7 +802,8 @@ function DoseRow({
             {formatHHMM(dose.hhmm)}
           </p>
           {mine && (
-            <p className="font-mono text-muted tabular-nums">
+            // 003 FR-267: the body font, so "you 9:00 PM" fits on one line in the time column.
+            <p className="text-muted tabular-nums">
               you {formatHHMM(mine.hhmm)}
               {mine.dayShift !== 0 && (
                 <span className="block font-sans">
@@ -812,9 +814,9 @@ function DoseRow({
           )}
         </div>
         <div className="min-w-0 flex-1">
-          {/* FR-257 (D-025): the kind tag beside the name; it wraps under a long name. */}
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-title font-bold break-words">{dose.name}</span>
+          {/* FR-257 (D-025, D-027): the kind icon stays on the name's first line. */}
+          <p className="flex items-start gap-2">
+            <span className="min-w-0 text-title font-bold break-words">{dose.name}</span>
             <KindTag kind={dose.kind} exercise={dose.exercise} />
           </p>
           {dose.doseText && <p className="break-words text-muted">{dose.doseText}</p>}
@@ -907,6 +909,7 @@ function DoseRow({
           {dose.kind === 'bp' || (dose.kind === 'custom' && dose.unit) ? (
             <Button
               small
+              variant={dose.state === 'later' ? 'ghost' : undefined}
               onClick={onReading}
               disabled={busy}
               aria-label={
@@ -918,6 +921,7 @@ function DoseRow({
           ) : dose.kind === 'custom' ? (
             <Button
               small
+              variant={dose.state === 'later' ? 'ghost' : undefined}
               onClick={onGiven}
               pendingLabel={busy && 'Saving…'}
               aria-label={`Done: ${label}`}
@@ -926,8 +930,10 @@ function DoseRow({
               Done
             </Button>
           ) : (
+            // 003 FR-265: a dose not due yet gets an outlined Given, so the solid button means "now".
             <Button
               small
+              variant={dose.state === 'later' ? 'ghost' : undefined}
               onClick={onGiven}
               pendingLabel={busy && 'Saving…'}
               aria-label={`Given: ${label}`}

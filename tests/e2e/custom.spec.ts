@@ -6,6 +6,8 @@ import { ZONE } from './zone';
 const OWNER_STATE = '.wrangler/e2e/owner.json';
 
 async function axe(page: Page, screen: string) {
+  // Scanned at the bottom, so nothing sits under the fixed tab bar (a scan artifact, IMP-085).
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const r = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -42,7 +44,10 @@ test('CK-126 Other items: add with a unit and no time, log a value; a timed one 
   await page.goto('/');
   const section = page.getByRole('region', { name: 'Blood sugar today' });
   await expect(section).toContainText('Nothing logged yet.');
-  await section.getByRole('button', { name: 'Add Blood sugar' }).click();
+  await page
+    .getByRole('region', { name: 'Log a reading' })
+    .getByRole('button', { name: 'Blood sugar', exact: true })
+    .click();
   await page.getByLabel('Blood sugar (mg/dL)').fill('132.5');
   await page.getByLabel('Note (optional)').fill('before lunch');
   await axe(page, 'value-sheet');

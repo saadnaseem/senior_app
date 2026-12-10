@@ -67,7 +67,8 @@ export function Join({ token, onJoined }: { token: string; onJoined: () => Promi
       }}
       onJoined={async () => {
         await onJoined();
-        navigate('/', { replace: true });
+        // 007 FR-614: offer alerts on this phone before Today.
+        navigate('/welcome', { replace: true });
       }}
     />
   );

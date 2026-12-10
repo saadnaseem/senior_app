@@ -61,10 +61,11 @@ describe('CK-723 one dose count for History and Trends (IMP-071)', () => {
     skipped,
     notMarked,
   });
-  it('FR-723: due is given + skipped + not marked; the rest of today is "still to do" (IMP-087)', () => {
+  it('FR-723: due is given + skipped + not marked; the rest of today is "to come" (IMP-116)', () => {
     expect(doseLine(day(0, 0, 0, 0))).toBe('No doses');
-    expect(doseLine(day(13, 0, 0, 0))).toBe('Nothing due yet · 13 still to do');
-    expect(doseLine(day(13, 2, 1, 1))).toBe('2 of 4 given so far · 9 still to do');
-    expect(doseLine(day(4, 3, 1, 0))).toBe('3 of 4 given');
+    expect(doseLine(day(13, 0, 0, 0))).toBe('13 doses, none due yet');
+    expect(doseLine(day(13, 2, 1, 1))).toBe('13 doses: 2 given, 9 to come');
+    expect(doseLine(day(4, 3, 1, 0))).toBe('4 doses: 3 given');
+    expect(doseLine(day(1, 1, 0, 0))).toBe('1 dose: 1 given');
   });
 });

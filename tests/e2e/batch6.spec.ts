@@ -44,6 +44,7 @@ async function join(page: Page, name: string) {
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Your name').fill(name);
   await page.getByRole('button', { name: 'Join as a new member' }).click();
+  await page.getByRole('button', { name: 'Not now' }).click(); // 007 FR-614
   await expect(page.getByRole('region', { name: 'How Dad is doing today' })).toBeVisible();
 }
 
@@ -141,7 +142,7 @@ test('CK-130 FR-130 a new item with a passed time says it starts tomorrow', asyn
   await choice.getByText('Yes, count it today').click();
   await expect(
     page.getByText(
-      "Today's 12:00 AM dose will show on Today as overdue, so it can be given or skipped.",
+      "Today's 12:00 AM dose will show on Today as overdue, so it can be given or skipped. Alerts for it start as soon as you save.", // 002 FR-138
     ),
   ).toBeVisible();
   await axe(page, 'add-item-count-today');
@@ -192,7 +193,10 @@ test('CK-232 FR-232/FR-320/FR-321 notes on readings; one-line times; pulse on it
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
   const page = await ctx.newPage();
   await page.goto('/');
-  await page.getByRole('button', { name: 'Add a reading' }).click();
+  await page
+    .getByRole('region', { name: 'Log a reading' })
+    .getByRole('button', { name: 'Blood pressure', exact: true })
+    .click();
   const sheet = page.getByRole('dialog');
   await sheet.getByLabel('Systolic (top)').fill('120');
   await sheet.getByLabel('Diastolic (bottom)').fill('80');
@@ -210,7 +214,10 @@ test('CK-232 FR-232/FR-320/FR-321 notes on readings; one-line times; pulse on it
   await oneLine(row.getByText('120/80', { exact: true }));
   await oneLine(row.getByText('pulse 72', { exact: true }));
 
-  await page.getByRole('button', { name: 'Add urine' }).click();
+  await page
+    .getByRole('region', { name: 'Log a reading' })
+    .getByRole('button', { name: 'Urine', exact: true })
+    .click();
   await page.getByRole('dialog').getByLabel('Other amount (mL)').fill('150');
   await page.getByRole('dialog').getByLabel('Note (optional)').fill('in the night');
   await page.getByRole('dialog').getByRole('button', { name: 'Add amount' }).click();

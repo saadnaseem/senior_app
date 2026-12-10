@@ -77,15 +77,16 @@ export function doseCounts(d: Pick<DaySummary, 'total' | 'given' | 'skipped' | '
 }
 
 /**
- * FR-723 (wording IMP-087): "2 of 3 given" for a finished day; "2 of 3 given so far · 4 still to
- * do" while doses are still ahead; "Nothing due yet · 5 still to do"; "No doses".
+ * FR-723 (wording IMP-087, IMP-116): "4 doses: 3 given" for a finished day; "6 doses: 3 given, 2 to
+ * come" while doses are still ahead; "5 doses, none due yet"; "No doses". Skipped and not marked
+ * are shown beside it.
  */
 export function doseLine(d: Pick<DaySummary, 'total' | 'given' | 'skipped' | 'notMarked'>) {
   if (d.total === 0) return 'No doses';
   const { due, open } = doseCounts(d);
-  if (!open) return `${d.given} of ${due} given`;
-  const head = due ? `${d.given} of ${due} given so far` : 'Nothing due yet';
-  return `${head} · ${open} still to do`;
+  const n = `${d.total} ${d.total === 1 ? 'dose' : 'doses'}`;
+  if (!due) return `${n}, none due yet`;
+  return open ? `${n}: ${d.given} given, ${open} to come` : `${n}: ${d.given} given`;
 }
 
 /**
@@ -191,13 +192,18 @@ export interface ActivityFilter {
   what?: ActivityWhat;
   item?: string;
   who?: string;
+  /** 008 FR-725 (IMP-091): words to find in an item's name, who did it, or a note or reason. */
+  q?: string;
 }
+/** 008 FR-725: the longest search the server takes. */
+export const ACTIVITY_Q_MAX = 60;
 /** Query string for a filter (and an optional cursor), e.g. "?what=doses&before=…". */
 export function activityQuery(f: ActivityFilter, before?: string): string {
   const q = new URLSearchParams();
   if (f.what) q.set('what', f.what);
   if (f.item) q.set('item', f.item);
   if (f.who) q.set('who', f.who);
+  if (f.q?.trim()) q.set('q', f.q.trim());
   if (before) q.set('before', before);
   const s = q.toString();
   return s ? `?${s}` : '';
