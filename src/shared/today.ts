@@ -89,6 +89,8 @@ export interface Band {
   detail: string | null;
   /** 003 FR-259: yesterday's doses never marked, e.g. "Not marked yesterday: Insulin 9:00 PM". */
   note?: string | null;
+  /** 003 FR-269: last night's open doses when today's are the headline. */
+  lastNight?: string | null;
 }
 
 const KIND_ORDER: Record<ItemKind, number> = { insulin: 0, medicine: 1, bp: 2, custom: 3 };
@@ -99,8 +101,15 @@ export function compareDoses(a: Dose, b: Dose): number {
   return a.name.localeCompare(b.name, 'en');
 }
 
-const named = (ds: Dose[]) => {
-  const parts = ds.map((d) => `${d.name} ${formatHHMM(d.hhmm)}`);
+/** FR-269: doses from last night carry their day. */
+const LAST_NIGHT = Symbol('lastNight');
+type Named = Dose & { [LAST_NIGHT]?: true };
+const fromLastNight = (ds: Dose[]): Named[] => ds.map((d) => ({ ...d, [LAST_NIGHT]: true }));
+
+const named = (ds: Named[]) => {
+  const parts = ds.map(
+    (d) => `${d.name} ${formatHHMM(d.hhmm)}${d[LAST_NIGHT] ? ' last night' : ''}`,
+  );
   return parts.length <= 2
     ? parts.join(' and ')
     : `${parts.slice(0, 2).join(', ')} and ${parts.length - 2} more`;
@@ -126,21 +135,40 @@ export function band(today: Dose[], yesterday: Dose[] = []): Band {
 }
 
 function bandWithout(today: Dose[], yesterday: Dose[]): Band {
-  const open = yesterday.filter((d) => !d.missed && (d.state === 'due' || d.state === 'overdue'));
-  const doses = [...open, ...today];
-  const overdue = doses.filter((d) => d.state === 'overdue');
-  const due = doses.filter((d) => d.state === 'due');
-  if (overdue.length) {
-    return {
+  // FR-269: last night's open doses are named with their day and never counted as today's.
+  const open = fromLastNight(
+    yesterday.filter((d) => !d.missed && (d.state === 'due' || d.state === 'overdue')),
+  );
+  const overdueToday = today.filter((d) => d.state === 'overdue');
+  const overdueNight = open.filter((d) => d.state === 'overdue');
+  const due: Named[] = [
+    ...open.filter((d) => d.state === 'due'),
+    ...today.filter((d) => d.state === 'due'),
+  ];
+  const nightLine = (ds: Named[]) =>
+    ds.length === 1
+      ? `${named(ds)} is overdue`
+      : `${ds.length} overdue from last night: ${named(ds)}`;
+  if (overdueToday.length || overdueNight.length) {
+    const headline = overdueToday.length
+      ? overdueToday.length === 1
+        ? `${named(overdueToday)} is overdue`
+        : `${overdueToday.length} overdue: ${named(overdueToday)}`
+      : nightLine(overdueNight);
+    const b: Band = {
       tone: 'overdue',
-      headline:
-        overdue.length === 1
-          ? `${named(overdue)} is overdue`
-          : `${overdue.length} overdue: ${named(overdue)}`,
+      headline,
       detail: due.length
         ? `Also due now: ${named(due)}`
         : 'Give it and tap Given, or tap Skip with a reason.',
     };
+    if (overdueToday.length && overdueNight.length) {
+      b.lastNight =
+        overdueNight.length === 1
+          ? `From last night: ${named(overdueNight)} is overdue`
+          : `From last night: ${named(overdueNight)} are overdue`;
+    }
+    return b;
   }
   if (due.length) {
     return {
@@ -155,17 +183,17 @@ function bandWithout(today: Dose[], yesterday: Dose[]): Band {
   const given = today.filter((d) => d.state === 'given').length;
   const skipped = today.filter((d) => d.state === 'skipped').length;
   // IMP-004: green means "given", so an empty, not-yet or skipped day is never green.
+  // FR-207 (IMP-127): never "Done" or "All" when nothing was given.
   if (skipped) {
-    return {
-      tone: 'neutral',
-      headline: `${next ? 'Done so far' : 'Done for today'} · ${skipped} skipped`,
-      detail,
-    };
+    const headline = !given
+      ? `${next ? 'No doses given yet' : 'No doses given today'} · ${skipped} skipped`
+      : `${next ? 'So far ' : ''}${given} of ${given + skipped} given · ${skipped} skipped`;
+    return { tone: 'neutral', headline, detail };
   }
   if (!given) return { tone: 'neutral', headline: 'Nothing due yet', detail };
   return {
     tone: 'done',
-    headline: next ? 'All done so far today' : 'All done for today',
+    headline: next ? 'All given so far today' : 'All given today',
     detail,
   };
 }

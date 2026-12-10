@@ -37,7 +37,10 @@ test('CK-210 NFR-210 heading and tab bar stay up during start, reload and a scre
   // A reload of Today: the tab bar and a grey bar where the name goes.
   await page.goto('/');
   await expect(
-    page.getByRole('list', { name: "Today's doses" }).or(page.getByText(/Nothing/)).first(),
+    page
+      .getByRole('list', { name: "Today's doses" })
+      .or(page.getByText(/Nothing/))
+      .first(),
   ).toBeVisible();
   await page.reload();
   await expect(tabBar(page)).toBeVisible({ timeout: 1_000 });

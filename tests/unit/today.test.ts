@@ -37,10 +37,10 @@ describe('CK-31 today rules', () => {
     });
     expect(band([dose('given'), dose('later', 'Insulin', '20:00')])).toEqual({
       tone: 'done',
-      headline: 'All done so far today',
+      headline: 'All given so far today',
       detail: 'Next: Insulin at 8:00 PM',
     });
-    expect(band([dose('given')])).toMatchObject({ tone: 'done', headline: 'All done for today' });
+    expect(band([dose('given')])).toMatchObject({ tone: 'done', headline: 'All given today' });
   });
 
   it('FR-207 (IMP-004): empty, not-yet and skipped days are neutral, never green', () => {
@@ -56,16 +56,16 @@ describe('CK-31 today rules', () => {
     });
     expect(band([dose('given'), dose('skipped')])).toEqual({
       tone: 'neutral',
-      headline: 'Done for today · 1 skipped',
+      headline: '1 of 2 given · 1 skipped',
       detail: null,
     });
     expect(band([dose('skipped'), dose('skipped')])).toMatchObject({
       tone: 'neutral',
-      headline: 'Done for today · 2 skipped',
+      headline: 'No doses given today · 2 skipped',
     });
     expect(band([dose('skipped'), dose('later', 'Insulin', '20:00')])).toEqual({
       tone: 'neutral',
-      headline: 'Done so far · 1 skipped',
+      headline: 'No doses given yet · 1 skipped',
       detail: 'Next: Insulin at 8:00 PM',
     });
   });
@@ -90,7 +90,7 @@ describe('CK-230 band against the dose list (IMP-052)', () => {
   it('FR-230: "All done so far" always names the dose still to come', () => {
     expect(band([pills, bp])).toEqual({
       tone: 'done',
-      headline: 'All done so far today',
+      headline: 'All given so far today',
       detail: 'Next: BP check at 9:40 PM',
     });
   });
@@ -105,7 +105,7 @@ describe('CK-230 band against the dose list (IMP-052)', () => {
     });
     expect(band([pills, insulin], [lateSkipped])).toMatchObject({
       tone: 'done',
-      headline: 'All done so far today',
+      headline: 'All given so far today',
     });
     expect(band([], [lateGiven])).toMatchObject({ headline: 'Nothing scheduled today' });
   });
@@ -114,7 +114,7 @@ describe('CK-230 band against the dose list (IMP-052)', () => {
     const lateOpen = at('2026-12-05T18:00:00Z', dose('overdue', 'Night insulin', '23:00'));
     expect(band([insulin], [lateOpen])).toMatchObject({
       tone: 'overdue',
-      headline: 'Night insulin 11:00 PM is overdue',
+      headline: 'Night insulin 11:00 PM last night is overdue',
     });
   });
 });
@@ -212,7 +212,7 @@ describe('review 2026-12-09: the band', () => {
     const missed = { ...dose('overdue', 'Night insulin', '21:00'), missed: true };
     expect(band([dose('given')], [missed])).toEqual({
       tone: 'neutral',
-      headline: 'All done for today',
+      headline: 'All given today',
       detail: null,
       note: 'Not marked yesterday: Night insulin 9:00 PM',
     });

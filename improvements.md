@@ -85,8 +85,8 @@ the live record; update this section when a batch lands.
 | IMP-010 | A dose marked early disappears if its time is changed or the item stopped | done | fork-2 (QA session) | C3 |
 | IMP-061 | A phone with stale data taps Given after someone else did: "Not saved" message was wiped by the refresh | done (shipped 2026-12-07) | improvements session | M1 |
 | IMP-062 | Open Today never refetches if the live socket dies silently, or at Dad's midnight | done (shipped 2026-12-07) | improvements session | M2, C7 |
-| IMP-126 | **After midnight the overdue band mixes last night's open doses with today's** without saying which day | todo | | A-R1 (confirmed in code) |
-| IMP-127 | **"Done for today · 13 skipped" when nothing was given**: a remote check reads it as "done" | todo (wording) · needs decision (colour) | | A-R2 (confirmed in code) |
+| IMP-126 | **After midnight the overdue band mixes last night's open doses with today's** without saying which day | done (003 FR-269) | improvements session (timer) | A-R1 (confirmed in code) |
+| IMP-127 | **"Done for today · 13 skipped" when nothing was given**: a remote check reads it as "done" | wording done (003 FR-207) · needs decision (colour) | improvements session (timer) | A-R2 (confirmed in code) |
 | IMP-128 | Skip reason is optional, so a mis-tap and a decision look the same in the report | todo | | A-R4 (confirmed in code) |
 | IMP-129 | Doctor report: days before an item existed may count as "not marked"; not-marked list not sorted by date | todo (reproduce first) | | A-R6 (not reproduced) |
 
@@ -513,6 +513,8 @@ audit's screenshots alone; "by design" means an earlier decision chose it.
 | Server allows 2,000 mL without the UI's "over 1,000 mL" check | Confirmed but low value: the server range is the real limit; the check is for typos in the UI | no task |
 | Test members still in the circle (QA Tester, QA Bot, QA Race B, and the audit's QA Sec Bot) | Test app only | IMP-125 |
 
+**Ranking (2026-12-10, timer session).** Kept the order below: the P0 band and skip fixes protect the family's reading of "did Dad get his medicine", and are small and in shared code; IMP-129 needs a reproduction first; IMP-137 and IMP-131 are small header and allow-list fixes; the decision items wait for the owner.
+
 **Order of work for the audit tasks.** P0 first: IMP-126 and IMP-127 (both in `src/shared/today.ts`
 `band`, do together), then IMP-128, then IMP-129 (reproduce first). Then the quick P1 security
 fixes IMP-137 and IMP-131, then IMP-132, IMP-130, IMP-136. Bring IMP-133, IMP-134, IMP-135 and
@@ -632,3 +634,4 @@ IMP-127's colour to the owner as one decision list.
 | 2026-12-10 | main session (testApp) | — | Tracker only, no code. Recorded two releases the forked sessions reported and this file did not have: PR #1 (first batch, both apps, 2026-12-07) and PR #6 calm blue colours (merged 2026-12-08, f512467, live on Dad's app as a43bce7e). New task IMP-125: clear the leftover ZZ/QA test data and QA members from the test app (test app only; Dad's app has none). Edited on branch `claim-once`, not committed. |
 | 2026-12-10 | main session (testApp) | IMP-126 to IMP-145 | Tracker only, no code. Read the independent audit of 2026-12-10 and checked each point against commit 08d3f07 (live on both apps). Added 20 tasks: P0 IMP-126 to IMP-129, P1 IMP-130 to IMP-137, P2 IMP-138 to IMP-145; six need the owner (IMP-127 colour, IMP-133, IMP-134, IMP-135, IMP-140, IMP-141 band). H-1 (PIN bypass) is not a bypass: every try is counted on network and circle counters; the remaining gap is IMP-132. The text and button sizes the audit reports do not match the code (IMP-145). |
 | 2026-12-10 | improvements session (timer) | Audit batch (D-029, 002 FR-139, FR-142; 003 FR-218, FR-254, FR-263; 009 FR-803) | Found uncommitted on `claim-once` from a session that stopped at 00:31 with no Work log line; specs and validation already marked done. Moved it to branch `audit-dec10`. Gate: typecheck, lint, 437 unit/API tests (new moved-dose.test.ts, audit-2026-12-10.test.ts); e2e 59/59 after fixing a strict-mode locator in frame.spec.ts (the Today list and "Nothing logged yet." both matched). Not deployed yet. |
+| 2026-12-10 | improvements session (timer) | IMP-126, IMP-127 | Spec: 003 FR-269 (new), FR-207 amended. `band` names last night's open doses "… last night", keeps them out of today's overdue count (headline only when nothing of today's is overdue, else a "From last night:" line, `Band.lastNight`); green/neutral sentences now "All given today", "8 of 10 given · 2 skipped", "No doses given today · 13 skipped". Colour of a skipped-only day unchanged (owner's decision). Gate: typecheck, lint, 440 tests (new audit-band.test.ts); e2e 59/59. Not checked on the test app yet. |

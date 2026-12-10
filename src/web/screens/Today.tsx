@@ -700,6 +700,12 @@ function StatusBand({ band, label }: { band: Band; label: string }) {
       </span>
       <div className="min-w-0">
         <p className="text-band font-extrabold break-words">{band.headline}</p>
+        {/* FR-269: last night's open doses, apart from today's. */}
+        {band.lastNight && (
+          <p className="mt-1 font-bold" data-band-last-night>
+            {band.lastNight}
+          </p>
+        )}
         {band.detail && <p className="mt-1 font-bold">{band.detail}</p>}
         {/* FR-259: yesterday's never-marked doses, on their own line. */}
         {band.note && (
