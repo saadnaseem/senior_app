@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { PIN_RE } from '../../shared/pin';
 import { MEMBER_NAME_MAX, nameProblem, validateName } from '../../shared/names';
-import type { Member } from '../../shared/types';
+import type { JoinRequest, Member } from '../../shared/types';
 import { api, messageOf, shown } from '../api';
 import { useShown } from '../perf';
 import { Button } from '../components/Button';
@@ -26,11 +26,15 @@ import {
   type TextSize,
   type Theme,
 } from '../prefs';
-import { lastActive } from '../format';
+import { ago, lastActive } from '../format';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 
-type Open = { kind: 'manage'; member: Member; remove?: boolean } | { kind: 'rename' } | null;
+type Open =
+  | { kind: 'manage'; member: Member; remove?: boolean }
+  | { kind: 'rename' }
+  | { kind: 'letIn'; request: JoinRequest }
+  | null;
 
 /** FR-013 – FR-016, FR-019. */
 export function Family() {
@@ -66,6 +70,7 @@ export function Family() {
 
   const isAdmin = me.member.isAdmin;
   const count = members?.length ?? 0;
+  const requests = useRequests(isAdmin);
 
   return (
     <Screen tabs="family">
@@ -94,6 +99,51 @@ export function Family() {
       {notice && <Message tone="success">{notice}</Message>}
       {error && <Message tone="error">{error}</Message>}
       <Loading show={!members} error={error} onRetry={() => void load()} />
+
+      {/* 001 FR-059 (IMP-001): phones asking to sign in under an existing name. */}
+      {isAdmin && requests.list.length > 0 && (
+        <section className="mt-6" aria-labelledby="waiting-h">
+          <h2 id="waiting-h" className="text-title font-bold">
+            Waiting to sign in
+          </h2>
+          <ul className="-mx-5 mt-2 border-t border-line">
+            {requests.list.map((r) => (
+              <li key={r.id} className="border-b border-line px-5 py-3">
+                <p className="font-bold break-words">
+                  A new phone wants to sign in as {r.memberName}
+                </p>
+                <p className="text-muted">{ago(r.createdAt)}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button
+                    small
+                    aria-label={`Let in: ${r.memberName}`}
+                    onClick={() => setOpen({ kind: 'letIn', request: r })}
+                  >
+                    Let in
+                  </Button>
+                  <Button
+                    small
+                    variant="ghost"
+                    aria-label={`Decline: ${r.memberName}`}
+                    onClick={async () => {
+                      setError(null);
+                      try {
+                        await api('POST', `/api/members/requests/${r.id}`, { letIn: false });
+                        setNotice(`Declined. That phone was not let in as ${r.memberName}.`);
+                      } catch (err) {
+                        setError(messageOf(err));
+                      }
+                      await requests.load();
+                    }}
+                  >
+                    Decline
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <ul className="-mx-5 mt-4 border-t border-line">
         {members?.map((m) => {
@@ -223,6 +273,17 @@ export function Family() {
           }}
         />
       )}
+      {open?.kind === 'letIn' && (
+        <LetInSheet
+          request={open.request}
+          onClose={() => setOpen(null)}
+          onDone={async (message) => {
+            setOpen(null);
+            setNotice(message);
+            await requests.load();
+          }}
+        />
+      )}
       {open?.kind === 'manage' && (
         <ManageSheet
           member={open.member}
@@ -237,6 +298,72 @@ export function Family() {
         />
       )}
     </Screen>
+  );
+}
+
+/** FR-059: an admin's list of waiting phones, checked every 10 seconds while Family is open. */
+function useRequests(isAdmin: boolean) {
+  const [list, setList] = useState<JoinRequest[]>([]);
+  const load = useCallback(async () => {
+    if (!isAdmin) return;
+    try {
+      setList(await api<JoinRequest[]>('GET', '/api/members/requests'));
+    } catch {
+      /* the member list shows any connection trouble */
+    }
+  }, [isAdmin]);
+  useEffect(() => {
+    if (!isAdmin) return;
+    void load();
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') void load();
+    }, 10_000);
+    return () => clearInterval(t);
+  }, [isAdmin, load]);
+  return { list, load };
+}
+
+/** FR-059: letting a phone in asks first, because it decides whose name is on what it logs. */
+function LetInSheet({
+  request,
+  onClose,
+  onDone,
+}: {
+  request: JoinRequest;
+  onClose: () => void;
+  onDone: (message: string) => Promise<void>;
+}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const name = request.memberName;
+  return (
+    <Sheet title={`Let this phone in as ${name}?`} onClose={onClose}>
+      <p className="mt-2">
+        Only do this if {name} told you it is their phone. Everything logged on it will show {name}
+        &apos;s name.
+      </p>
+      {error && <Message tone="error">{error}</Message>}
+      <Button
+        className="mt-6"
+        pendingLabel={pending && 'Letting in…'}
+        onClick={async () => {
+          setPending(true);
+          setError(null);
+          try {
+            await api('POST', `/api/members/requests/${request.id}`, { letIn: true });
+            await onDone(`Done. ${name}'s phone signs in by itself in a few seconds.`);
+          } catch (err) {
+            setError(messageOf(err));
+            setPending(false);
+          }
+        }}
+      >
+        Let in
+      </Button>
+      <Button variant="ghost" className="mt-3" onClick={onClose}>
+        Cancel
+      </Button>
+    </Sheet>
   );
 }
 

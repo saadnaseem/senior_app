@@ -1,8 +1,9 @@
 import { Hono } from 'hono';
 import { nameKey, validateName } from '../../shared/names';
-import { patchMemberBody } from '../../shared/schemas';
-import type { Member } from '../../shared/types';
-import { nowIso } from '../lib/clock';
+import { letInBody, patchMemberBody } from '../../shared/schemas';
+import type { JoinRequest, Member } from '../../shared/types';
+import { now, nowIso } from '../lib/clock';
+import { REQUEST_MS } from '../lib/phone';
 import { activeMember, activeMembers, isUniqueViolation } from '../lib/db';
 import { AppError, readBody } from '../lib/http';
 import {
@@ -39,6 +40,52 @@ members.get('/', async (c) => {
     lastSeenAt: m.last_seen_at,
   }));
   return c.json(body);
+});
+
+// 001 FR-059 (IMP-001): phones waiting to sign in under an existing name. Admins only.
+members.get('/requests', requireAdmin, async (c) => {
+  const since = new Date(now().getTime() - REQUEST_MS).toISOString();
+  const { results } = await c.env.DB.prepare(
+    `SELECT r.id, r.member_id, m.name, r.created_at FROM join_request r
+       JOIN member m ON m.id = r.member_id
+      WHERE m.circle_id = ? AND m.removed_at IS NULL AND r.decision IS NULL AND r.created_at > ?
+      ORDER BY r.created_at`,
+  )
+    .bind(c.get('circle').id, since)
+    .all<{ id: string; member_id: string; name: string; created_at: string }>();
+  const body: JoinRequest[] = results.map((r) => ({
+    id: r.id,
+    memberId: r.member_id,
+    memberName: r.name,
+    createdAt: r.created_at,
+  }));
+  return c.json(body);
+});
+
+// FR-059: Let in records the phone for the member; the waiting phone signs in on its next check.
+members.post('/requests/:id', requireAdmin, async (c) => {
+  const { letIn } = await readBody(c, letInBody);
+  const id = c.req.param('id');
+  const ts = nowIso();
+  const since = new Date(now().getTime() - REQUEST_MS).toISOString();
+  const open = `id = ? AND decision IS NULL AND created_at > ? AND member_id IN
+    (SELECT id FROM member WHERE circle_id = ? AND removed_at IS NULL)`;
+  const [res] = await c.env.DB.batch([
+    c.env.DB.prepare(`UPDATE join_request SET decision = ?, decided_at = ? WHERE ${open}`).bind(
+      letIn ? 'approved' : 'declined',
+      ts,
+      id,
+      since,
+      c.get('circle').id,
+    ),
+    c.env.DB.prepare(
+      `INSERT OR IGNORE INTO member_phone (member_id, phone_hash, created_at)
+       SELECT member_id, phone_hash, ? FROM join_request
+        WHERE id = ? AND decision = 'approved' AND decided_at = ?`,
+    ).bind(ts, id, ts),
+  ]);
+  if (!res?.meta.changes) throw new AppError('request_gone');
+  return c.json({ ok: true });
 });
 
 // FR-014 (rename self), FR-019 (admin grant/revoke), FR-020, FR-021

@@ -1,6 +1,6 @@
 # Requirements — 001-care-circle
 
-> Status: approved · Approved by: owner, 2026-12-06 · Last updated: 2026-12-06
+> Status: approved · Approved by: owner, 2026-12-06 · Last updated: 2026-12-10 (FR-056 to FR-061, owner chose option B for IMP-001)
 > The **what & why**. Behaviour and constraints only.
 
 ## 1. Summary
@@ -37,7 +37,7 @@ As an admin I want to remove someone and change the PIN or link so that a depart
 | FR-004 | THE system SHALL provide one invite link per circle containing an unguessable token. | must |
 | FR-005 | WHEN a visitor opens a valid invite link, THE system SHALL show Dad's name and a PIN prompt, and SHALL NOT show member names before the PIN is verified. | must |
 | FR-006 | WHEN the correct PIN is entered, THE system SHALL list active member names plus an "I'm new" option. | must |
-| FR-007 | WHEN the visitor selects an existing name, THE system SHALL sign this phone in as that member; one member may be signed in on several phones. | must |
+| FR-007 | WHEN the visitor selects an existing name, THE system SHALL sign this phone in as that member, but only on a phone that member has used before (FR-057); one member may be signed in on several phones. *(Amended 2026-12-10, D-028.)* | must |
 | FR-008 | WHEN the visitor submits a new name (1–30 chars, unique among active members ignoring case and surrounding spaces), THE system SHALL create a non-admin member and sign them in. | must |
 | FR-009 | IF the new name duplicates an active member's name THEN THE system SHALL refuse it and offer to sign in as that member instead. | must |
 | FR-010 | IF 5 consecutive wrong PINs are entered from one phone THEN THE system SHALL refuse further PIN attempts from that phone for 15 minutes and say when to retry. | must |
@@ -73,6 +73,12 @@ As an admin I want to remove someone and change the PIN or link so that a depart
 | FR-037 | WHEN a member taps "Leave the circle" on the Family screen and confirms in a sheet, THE system SHALL remove them (as FR-016: name kept on what they logged, every one of their phones signed out) and show the signed-out screen. IF they are the last admin THEN THE system SHALL refuse with `last_admin` and leave them in; the check and the change are one statement. (improvements IMP-017) | must |
 | FR-038 | WHILE the viewer is an admin, each other person's row on the Family screen SHALL show a visible "Remove" button (naming the person to screen readers) next to "Manage"; it opens the remove confirmation (FR-016) directly. (improvements IMP-017) | must |
 | FR-055 | (improvements IMP-080, review 2026-12-09) WHEN a signed-in phone opens an invite link THEN the app SHALL check the link: a valid link opens Today; an invalid or replaced link SHALL say "This invite link isn't valid or has expired. Ask the family admin for a new one." with a "Go to Today" button, and SHALL NOT sign the phone out. | should |
+| FR-056 | (IMP-001, D-028) THE system SHALL give each phone its own random phone mark (≥ 128 bits) in a server-set, HttpOnly cookie for `/api`, kept 400 days and renewed when used, and SHALL store only its SHA-256. It SHALL record which members have signed in on that phone: at setup, at join, when an admin lets the phone in (FR-059) and when a signed-in phone opens the app (FR-061). The PIN lockout (FR-010) counts tries against the same mark. | must |
+| FR-057 | (IMP-001, D-028) WHEN a visitor picks an existing name (from the list, or "Yes, I'm <name>"), THE system SHALL sign the phone in only IF that member has used this phone before; otherwise it SHALL refuse with `phone_not_known` and the join screen SHALL say so and offer "Ask an admin to let this phone in" and "Join as a new member instead". Names this phone has used SHALL be listed first and say "On this phone". | must |
+| FR-058 | (IMP-001) WHEN the visitor asks an admin, THE system SHALL keep one request per phone (the member, this phone, the time) for 24 hours. The phone SHALL show "Waiting for an admin", name the admins, check every 5 seconds while the screen is open, and pick the request up again if the link is reopened on the same phone. A request can only be picked up by the phone that made it. | must |
+| FR-059 | (IMP-001) WHILE requests are waiting, THE Family screen SHALL show admins a "Waiting to sign in" section: "A new phone wants to sign in as <name>", when, a "Let in" button that asks first in a sheet ("Only do this if <name> told you it is their phone"), and "Decline". Let in SHALL record the phone for that member; the waiting phone SHALL then be signed in as them on its next check. Decline SHALL tell the phone "An admin said no", with Join as a new member. Non-admins SHALL be refused (`not_admin`). | must |
+| FR-060 | (IMP-001) IF the name picked is an admin's THEN the waiting screen SHALL also offer "I'm the owner: use the setup code". The deployment's setup code SHALL sign the phone in as that admin and record the phone, so the last admin can always get back in. Tries SHALL be counted with the setup counters (FR-029). | must |
+| FR-061 | (IMP-001) Phones signed in before this change SHALL keep working: when a signed-in phone opens the app (`GET /api/me`) THE system SHALL record the phone for its member. A member whose phone was signed out before the release needs an admin to let them in (FR-059). | must |
 
 ## 5. Non-functional requirements
 
@@ -99,7 +105,12 @@ GET  /api/setup/status          -> {setupNeeded}   (added during build, for FR-0
 POST /api/setup                 {setupCode, recipientName, timeZone, adminName, pin}
 POST /api/invite/lookup         {token} -> {recipientName}                                   (FR-041)
 POST /api/invite/pin            {token, pin} -> {members:[{id,name}], joinTicket}   (ticket valid 10 min)
-POST /api/invite/join           {token, joinTicket, memberId | newName} -> session cookie
+POST /api/invite/join           {token, joinTicket, memberId | newName} -> session cookie (FR-057: phone_not_known)
+POST /api/invite/request        {token, joinTicket, memberId} -> {requestId, adminNames}      (FR-058)
+POST /api/invite/request/check  {token, requestId} -> {state} | 201 session cookie           (FR-058)
+POST /api/invite/owner          {token, joinTicket, memberId, setupCode} -> session cookie   (FR-060)
+GET  /api/members/requests      (admin) -> [{id,memberId,memberName,createdAt}]              (FR-059)
+POST /api/members/requests/:id  {letIn: boolean} (admin)                                     (FR-059)
 GET  /api/me                    -> {member, circle:{recipientName,timeZone}}
 GET  /api/members               -> [{id,name,isAdmin,lastSeenAt}]
 PATCH /api/members/:id          {name?} (self) | {isAdmin?} (admin)
@@ -114,6 +125,8 @@ POST /api/logout
 | circle | id, recipient_name, time_zone, pin_hash, invite_token, created_at |
 | member | id, circle_id, name, is_admin, created_at, last_seen_at (null), removed_at (null) |
 | session | id_hash (SHA-256 of the cookie's session id), member_id, created_at, last_used_at, revoked_at (null) |
+| member_phone | member_id, phone_hash (SHA-256 of the phone mark), created_at (FR-056) |
+| join_request | id, member_id, phone_hash, created_at, decided_at (null), decision (null / approved / declined / used) (FR-058) |
 
 | Code | HTTP | User-facing message |
 |---|---|---|
@@ -121,6 +134,8 @@ POST /api/logout
 | `pin_wrong` | 401 | That PIN isn't right. N tries left. |
 | `pin_locked` | 429 | Too many tries. Try again at HH:MM. |
 | `name_taken` | 409 | Someone is already called that. Is that you? |
+| `phone_not_known` | 403 | This phone hasn't been used by <name> before. |
+| `request_gone` | 404 | That request has ended. Please start again. |
 | `not_signed_in` | 401 | Ask a family member for the invite link. |
 | `not_admin` | 403 | Only an admin can do that. |
 | `last_admin` | 409 | The circle needs at least one admin. |
@@ -142,7 +157,9 @@ POST /api/logout
 | Admin removes self while another admin exists | allowed; signed out | FR-016, FR-020 |
 | Offline during join | "No connection — try again"; nothing saved | FR-012 |
 | Name is only spaces / emoji-only / > 30 chars | refused with reason | FR-008 |
-| Cookie cleared | rejoin via link as existing name | FR-007 |
+| Cookie cleared | rejoin via link as existing name needs an admin to let the phone in, or the setup code for an admin | FR-057, FR-059, FR-060 |
+| New phone picks someone else's name | refused; can ask an admin or join as new | FR-057 |
+| Only admin loses their phone | setup code gets them back in as admin | FR-060 |
 
 ## 10. Reuse
 None — greenfield. This feature establishes the session check and error shape reused by all later features.

@@ -3,12 +3,24 @@ import { Hono } from 'hono';
 import { logoutBody } from '../../shared/schemas';
 import type { Me } from '../../shared/types';
 import { nowIso } from '../lib/clock';
-import { endSession, requireSession, type AppEnv } from '../lib/session';
+import { phoneHash, recordPhone } from '../lib/phone';
+import { endSession, requireSession, waitUntil, type AppEnv } from '../lib/session';
 
 export const me = new Hono<AppEnv>();
 
-me.get('/me', requireSession, (c) => {
+me.get('/me', requireSession, async (c) => {
   const m = c.get('member');
+  // 001 FR-061: a phone signed in before claim-once counts as one this member has used. After the
+  // reply, off the screen's path.
+  const phone = await phoneHash(c);
+  waitUntil(
+    c,
+    recordPhone(c.env.DB, m.id, phone)
+      .run()
+      .catch((err: Error) =>
+        console.error(JSON.stringify({ event: 'phone_record_failed', message: err.message })),
+      ),
+  );
   const circle = c.get('circle');
   const body: Me = {
     member: { id: m.id, name: m.name, isAdmin: m.is_admin === 1 },

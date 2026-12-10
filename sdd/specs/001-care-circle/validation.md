@@ -20,7 +20,7 @@
 | FR-004 | one unguessable invite link | TG-02 | CK-01 | automated | ✅ | crypto.test.ts |
 | FR-005 | no member names before PIN | TG-04, TG-06 | CK-05, CK-12 | automated | ✅ | invite.test.ts; e2e "no names before PIN" |
 | FR-006 | correct PIN lists members | TG-04 | CK-05 | automated | ✅ | invite.test.ts; e2e |
-| FR-007 | join as existing, multi-phone | TG-04 | CK-06 | automated | ✅ | invite.test.ts (two phones, one member) |
+| FR-007 | join as existing, multi-phone | TG-04 | CK-06 | automated | ✅ | invite.test.ts (two phones, one member; the second phone let in by an admin) |
 | FR-008 | join as new, name rules | TG-02, TG-04 | CK-02, CK-06 | automated | ✅ | names.test.ts; invite.test.ts |
 | FR-009 | duplicate name refused | TG-04, TG-06 | CK-06, CK-12 | automated | ✅ | invite.test.ts (concurrent); e2e duplicate message |
 | FR-010 | 5 wrong PINs → 15 min lock | TG-04, TG-06 | CK-07 | automated | ✅ | invite.test.ts (4,3,2,1 → lock → reopen at 15 min) |
@@ -60,6 +60,12 @@
 | FR-041 | invite token not in API addresses | — | CK-05, CK-12 | automated | ✅ | invite.test.ts FR-041 (body routes work, old token paths 404); e2e join.spec.ts: no `/api/` request URL or Referer contains the token |
 | FR-055 | bad invite on a signed-in phone | IMP-080 | CK-055 | automated | ✅ | review.spec.ts CK-055: bogus link says "isn't valid or has expired" with Go to Today, still signed in; the real link opens Today |
 | FR-029 | setup codes limited | review note | CK-029 | automated | ✅ | backlog.test.ts CK-029: the 5th wrong code from one network locks it, then even the right code waits 15 minutes; another network is not blocked |
+| FR-056 | phone mark, only its hash kept | IMP-001 | CK-056 | automated | ✅ | claim.test.ts CK-056: HttpOnly, Path=/api, 400 days; member_phone holds only the hash |
+| FR-057 | existing name only on a known phone | IMP-001 | CK-057 | automated | ✅ | claim.test.ts CK-057: a stranger gets phone_not_known, the member's own phone signs back in, the list marks On this phone; claim.spec.ts: the screen asks before anything is sent |
+| FR-058 | ask an admin, wait, resume | IMP-001 | CK-058 | automated | ✅ | claim.test.ts CK-058: names the admins, only the asking phone picks it up, once; one per phone; ends after 24 h; needs a PIN ticket; claim.spec.ts: a reload keeps waiting |
+| FR-059 | admin lets in or declines | IMP-001 | CK-059 | automated | ✅ | claim.test.ts CK-059: decline, non-admins refused, removed member's request gone; claim.spec.ts: Let in sheet, the phone moves on within 10 s; decline shows An admin said no |
+| FR-060 | owner gets back in with setup code | IMP-001 | CK-060 | automated | ✅ | claim.test.ts CK-060: setup code signs in as admin; not for members; 5 wrong codes lock |
+| FR-061 | phones signed in before keep working | IMP-001 | CK-061 | automated | ✅ | claim.test.ts CK-061: a phone with no record is recorded by GET /api/me and can sign back in |
 | FR-030 | CSP and no framing | review note | CK-030 | automated | ✅ | backlog.spec.ts CK-030: the page has the CSP with frame-ancestors 'none'; no CSP errors on Today, History, Trends, Schedule |
 
 Verdicts: ⬜ not run · ✅ pass · ❌ fail · ⚠ accepted exception (with reason).

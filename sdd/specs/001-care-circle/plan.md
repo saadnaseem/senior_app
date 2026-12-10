@@ -159,7 +159,7 @@ Strictly sequential TG-01 → TG-05. The mockups (input to TG-06) can be reviewe
 | PIN hash at 10k PBKDF2 iterations, not 100k | 100k measured ~26 ms CPU, over the free plan's 10 ms | D-012 in decisions.md |
 | Session ids stored only as SHA-256 hashes (`session.id_hash`) | a database leak does not hand out live sessions | stronger than NFR-003 asked |
 | Added `GET /api/setup/status` | the app needs to know whether to show setup (FR-001) without signing in | requirements §7 updated |
-| Phone-lock cookie `cc_device` scoped to `/api/invite` | it is only needed for PIN attempts | none |
+| Phone-lock cookie `cc_device` scoped to `/api/invite` | it is only needed for PIN attempts | none; replaced 2026-12-10 by `cc_phone` for `/api` (FR-056), which also records which members used the phone |
 | Member actions sit behind a "Manage" button that opens a sheet (Make admin / Remove admin / Remove), instead of the mockup's inline Remove | FR-019 needed a place, and two buttons do not fit a 390 px row at 18 px text | screen differs from mockup; behaviour unchanged |
 | Two tabs (Today, Family), not three | History is feature 008; a tab that leads nowhere was left out | add the tab with 008 |
 | Today is a placeholder card | the checklist is feature 003 | replaced in 003 |

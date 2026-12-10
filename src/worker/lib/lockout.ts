@@ -23,6 +23,14 @@ export function countersFor(deviceKey: string, ip: string, circleId: string): Co
   ];
 }
 
+/** 001 FR-029, FR-060: setup-code tries, 5 per network and 20 in all per 15 minutes. */
+export function setupCounters(ip: string): Counter[] {
+  return [
+    { key: `setup:ip:${networkOf(ip)}`, limit: 5 },
+    { key: 'setup:all', limit: 20 },
+  ];
+}
+
 /** IPv6 addresses are counted per /64 (one home or phone network), IPv4 per address. */
 export function networkOf(ip: string): string {
   if (!ip.includes(':')) return ip;

@@ -5,6 +5,7 @@ import { now, nowIso } from './clock';
 import { randomToken, sha256Hex } from './crypto';
 import { getCircle, type CircleRow, type MemberRow } from './db';
 import { AppError } from './http';
+import { phoneHash, recordPhone } from './phone';
 
 export const SESSION_COOKIE = 'cc_session';
 export const SESSION_DAYS = 90;
@@ -30,14 +31,15 @@ function cookieOptions(c: Context) {
 export async function startSession(c: Context<AppEnv>, memberId: string): Promise<void> {
   const raw = randomToken(32);
   const ts = nowIso();
-  await c.env.DB.prepare(
-    'INSERT INTO session (id_hash, member_id, created_at, last_used_at) VALUES (?, ?, ?, ?)',
-  )
-    .bind(await sha256Hex(raw), memberId, ts, ts)
-    .run();
-  await c.env.DB.prepare('UPDATE member SET last_seen_at = ? WHERE id = ?')
-    .bind(ts, memberId)
-    .run();
+  const [idHash, phone] = await Promise.all([sha256Hex(raw), phoneHash(c)]);
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      'INSERT INTO session (id_hash, member_id, created_at, last_used_at) VALUES (?, ?, ?, ?)',
+    ).bind(idHash, memberId, ts, ts),
+    c.env.DB.prepare('UPDATE member SET last_seen_at = ? WHERE id = ?').bind(ts, memberId),
+    // 001 FR-056: this member has now used this phone.
+    recordPhone(c.env.DB, memberId, phone),
+  ]);
   await setSignedCookie(c, SESSION_COOKIE, raw, c.env.SESSION_SECRET, cookieOptions(c));
 }
 

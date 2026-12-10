@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { MIN, PIN, Phone, enterPin, freezeClock, joinAs, setupCircle } from './helpers';
+import { MIN, PIN, Phone, enterPin, freezeClock, joinAs, letInAs, setupCircle } from './helpers';
 
 describe('CK-05 invite link and PIN', () => {
   it('FR-005: a valid link shows only the recipient name', async () => {
@@ -44,12 +44,11 @@ describe('CK-05 invite link and PIN', () => {
 
 describe('CK-06 joining', () => {
   it('FR-007: one person can be signed in on two phones as the same member', async () => {
-    const { token, ownerId } = await setupCircle();
-    const a = new Phone();
+    const { owner, token, ownerId } = await setupCircle();
     const b = new Phone();
-    expect((await joinAs(a, token, { memberId: ownerId })).status).toBe(201);
-    expect((await joinAs(b, token, { memberId: ownerId })).status).toBe(201);
-    expect((await a.req('GET', '/api/me')).body.member.id).toBe(ownerId);
+    // FR-057: the second phone is let in by an admin (here the owner, from the first phone).
+    expect((await letInAs(owner, b, token, ownerId)).status).toBe(201);
+    expect((await owner.req('GET', '/api/me')).body.member.id).toBe(ownerId);
     expect((await b.req('GET', '/api/me')).body.member.id).toBe(ownerId);
     const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM member').first<{ n: number }>();
     expect(n?.n).toBe(1);
@@ -165,12 +164,20 @@ describe('CK-06 joining', () => {
     expect(r.body.error.code).toBe('circle_full');
   });
 
-  it('cookie cleared: the person rejoins as their existing name', async () => {
+  it('signed out: the person rejoins as their existing name on the same phone', async () => {
     const { owner, token, ownerId } = await setupCircle();
-    owner.cookies.clear();
+    expect((await owner.req('POST', '/api/logout')).status).toBe(200);
     expect((await owner.req('GET', '/api/me')).status).toBe(401);
     expect((await joinAs(owner, token, { memberId: ownerId })).status).toBe(201);
     expect((await owner.req('GET', '/api/me')).body.member.id).toBe(ownerId);
+  });
+
+  it('FR-057: cookies cleared: the phone is new, so the existing name needs an admin', async () => {
+    const { owner, token, ownerId } = await setupCircle();
+    owner.cookies.clear();
+    const r = await joinAs(owner, token, { memberId: ownerId });
+    expect(r.status).toBe(403);
+    expect(r.body.error).toMatchObject({ code: 'phone_not_known', memberName: 'Omar' });
   });
 });
 

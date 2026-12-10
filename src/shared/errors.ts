@@ -5,6 +5,8 @@ export const ERRORS = {
   pin_locked: [429, 'Too many tries. Try again in 15 minutes.'],
   ticket_expired: [401, 'That took too long. Please enter the PIN again.'],
   name_taken: [409, 'Someone is already called that. Is that you?'],
+  phone_not_known: [403, "This phone hasn't been used by that person before."], // 001 FR-057
+  request_gone: [404, 'That request has ended. Please start again.'], // 001 FR-058
   name_invalid: [400, 'Please check the name.'],
   circle_full: [409, 'The circle already has 20 people. An admin can remove someone first.'],
   not_signed_in: [401, 'Ask a family member for the invite link.'],

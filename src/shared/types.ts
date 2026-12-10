@@ -20,9 +20,23 @@ export interface Me {
   now: string;
 }
 
+/** 001 FR-057: a name on the join list, and whether this phone has been used by them. */
+export interface JoinMember extends MemberSummary {
+  isAdmin: boolean;
+  onThisPhone: boolean;
+}
+
+/** 001 FR-058: a request to let a phone in, as the waiting phone and admins see it. */
+export interface JoinRequest {
+  id: string;
+  memberId: string;
+  memberName: string;
+  createdAt: string;
+}
+
 export interface PinOk {
   recipientName: string;
-  members: MemberSummary[];
+  members: JoinMember[];
   joinTicket: string;
 }
 

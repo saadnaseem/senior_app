@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { MIN, Phone, freezeClock, joinAs, setupCircle } from './helpers';
+import { MIN, Phone, freezeClock, joinAs, letInAs, setupCircle } from './helpers';
 
 async function circleWithAyesha() {
   const s = await setupCircle();
@@ -53,7 +53,7 @@ describe('CK-09 removal and admin rights', () => {
   it('FR-016: removing a member ends all their sessions, hides them from the join list, keeps others signed in', async () => {
     const { owner, token, ayesha, ayeshaId } = await circleWithAyesha();
     const ayeshaTablet = new Phone('203.0.113.21');
-    await joinAs(ayeshaTablet, token, { memberId: ayeshaId });
+    expect((await letInAs(owner, ayeshaTablet, token, ayeshaId)).status).toBe(201);
 
     expect((await owner.req('DELETE', `/api/members/${ayeshaId}`)).status).toBe(200);
     expect((await ayesha.req('GET', '/api/me')).status).toBe(401);
@@ -120,7 +120,7 @@ describe('CK-09 removal and admin rights', () => {
   it('FR-037: a member leaves the circle themself; every phone of theirs is signed out', async () => {
     const { owner, token, ayesha, ayeshaId } = await circleWithAyesha();
     const tablet = new Phone('203.0.113.22');
-    await joinAs(tablet, token, { memberId: ayeshaId });
+    expect((await letInAs(owner, tablet, token, ayeshaId)).status).toBe(201);
     const left = await ayesha.req('POST', '/api/members/leave');
     expect(left.status).toBe(200);
     expect(ayesha.cookies.has('cc_session')).toBe(false);
