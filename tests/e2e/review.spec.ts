@@ -144,6 +144,7 @@ test('CK-086 FR-251 an overdue chip is outlined; FR-254 log a reading from the t
 
   // Done: mark it so later specs see a calm day.
   await row.getByRole('button', { name: /^Skip/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Not needed today' }).click(); // FR-204
   await page.getByRole('dialog').getByRole('button', { name: /^Skip/ }).last().click();
   await ctx.close();
 });

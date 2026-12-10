@@ -9,7 +9,7 @@
 | FR-201 | CK-31, CK-35 | ✅ | today.test.ts list; e2e rows |
 | FR-202 | CK-31 | ✅ | today.test.ts (unit) boundaries; API due→overdue |
 | FR-203 | CK-32, CK-35 | ✅ | today.test.ts; e2e Given |
-| FR-204 | CK-32, CK-35 | ✅ | today.test.ts reason trim + limit; e2e quick reason |
+| FR-204 | CK-32, CK-35 | ✅ | today.test.ts reason trim + limit; e2e quick reason; e2e "Skip this dose" disabled until a reason is picked (IMP-128) |
 | FR-205 | CK-32, CK-35 | ✅ | today.test.ts undo, same-day only; e2e undo both ways |
 | FR-206 | CK-32 | ✅ | today.test.ts names who, simultaneous taps; e2e stale button gone |
 | FR-207 | CK-31, CK-35 | ✅ | unit band priority + sentences; e2e "Nothing due yet" / "All given today"; audit-band.test.ts IMP-127 wordings |

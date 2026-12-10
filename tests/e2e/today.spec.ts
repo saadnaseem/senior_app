@@ -127,7 +127,10 @@ test('CK-35 two phones: given, skip with reason and undo show on the other withi
   await owner.getByRole('button', { name: `Skip ${label}` }).click();
   await expect(owner.getByRole('heading', { name: `Skip ${label}?` })).toBeVisible();
   await axe(owner, 'skip-sheet');
+  // FR-204 (IMP-128): no skip without a reason.
+  await expect(owner.getByRole('button', { name: 'Skip this dose' })).toBeDisabled();
   await owner.getByRole('button', { name: 'Dad refused' }).click();
+  await expect(owner.getByRole('button', { name: 'Skip this dose' })).toBeEnabled();
   await owner.getByRole('button', { name: 'Skip this dose' }).click();
   await expect(guest.getByText('“Dad refused”')).toBeVisible({ timeout: 3_000 });
   await expect(guest.getByText('Skipped', { exact: true })).toBeVisible();

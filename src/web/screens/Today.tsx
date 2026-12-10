@@ -1180,12 +1180,23 @@ export function SkipSheet({
         ))}
       </div>
       <Field
-        label="Reason (optional)"
+        label="Reason"
         value={reason}
         onChange={(e) => setReason(e.target.value)}
         limit={REASON_MAX}
       />
-      <Button className="mt-6" onClick={() => onSkip(reason)} pendingLabel={pending && 'Saving…'}>
+      {/* FR-204 (IMP-128): a skip always says why. */}
+      {!reason.trim() && (
+        <p className="mt-2 text-muted" data-skip-hint>
+          Pick or type a reason to skip.
+        </p>
+      )}
+      <Button
+        className="mt-6"
+        disabled={!reason.trim()}
+        onClick={() => onSkip(reason.trim())}
+        pendingLabel={pending && 'Saving…'}
+      >
         Skip this dose
       </Button>
       <Button variant="ghost" className="mt-4" onClick={onClose}>
