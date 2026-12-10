@@ -1,10 +1,16 @@
 import { Hono, type Context } from 'hono';
-import { getCookie, setCookie } from 'hono/cookie';
 import { nameKey, normaliseName, validateName } from '../../shared/names';
-import { inviteLookupBody, joinBody, pinBody } from '../../shared/schemas';
+import {
+  inviteLookupBody,
+  joinBody,
+  joinRequestBody,
+  ownerBody,
+  pinBody,
+  requestCheckBody,
+} from '../../shared/schemas';
 import type { PinOk } from '../../shared/types';
 import { now, nowIso } from '../lib/clock';
-import { randomToken, signTicket, verifyPin, verifyTicket } from '../lib/crypto';
+import { signTicket, timingSafeEqual, verifyPin, verifyTicket } from '../lib/crypto';
 import {
   activeMember,
   activeMembers,
@@ -13,33 +19,18 @@ import {
   MAX_MEMBERS,
 } from '../lib/db';
 import { AppError, readBody } from '../lib/http';
-import { countersFor, reserveAttempt, rightPin, wrongPin } from '../lib/lockout';
+import { countersFor, reserveAttempt, rightPin, setupCounters, wrongPin } from '../lib/lockout';
+import { membersOnPhone, phoneHash, REQUEST_MS } from '../lib/phone';
 import { currentSessionHash, endSession, startSession, type AppEnv } from '../lib/session';
 
 export const invite = new Hono<AppEnv>();
 
-const DEVICE_COOKIE = 'cc_device';
 const TICKET_MS = 10 * 60_000;
 
 async function circleFor(c: Context<AppEnv>, token: string) {
   const circle = token.length >= 16 ? await getCircleByInvite(c.env.DB, token) : null;
   if (!circle) throw new AppError('invite_invalid'); // FR-023
   return circle;
-}
-
-function deviceId(c: Context<AppEnv>): string {
-  let id = getCookie(c, DEVICE_COOKIE);
-  if (!id || !/^[A-Za-z0-9_-]{16,64}$/.test(id)) {
-    id = randomToken(16);
-    setCookie(c, DEVICE_COOKIE, id, {
-      path: '/api/invite',
-      httpOnly: true,
-      sameSite: 'Lax',
-      secure: new URL(c.req.url).protocol === 'https:',
-      maxAge: 365 * 86_400,
-    });
-  }
-  return id;
 }
 
 // FR-005: only the recipient's name before the PIN. FR-041: the token is in the body.
@@ -53,8 +44,10 @@ invite.post('/lookup', async (c) => {
 invite.post('/pin', async (c) => {
   const { token, pin } = await readBody(c, pinBody);
   const circle = await circleFor(c, token);
+  const phone = await phoneHash(c);
+  // FR-056: the phone lockout counts against this phone's own mark.
   const counters = countersFor(
-    `dev:${deviceId(c)}`,
+    `phone:${phone}`,
     c.req.header('CF-Connecting-IP') ?? 'unknown',
     circle.id,
   );
@@ -71,10 +64,19 @@ invite.post('/pin', async (c) => {
   }
 
   await rightPin(c.env.DB, counters);
-  const members = await activeMembers(c.env.DB, circle.id);
+  const [members, known] = await Promise.all([
+    activeMembers(c.env.DB, circle.id),
+    membersOnPhone(c.env.DB, phone),
+  ]);
   const body: PinOk = {
     recipientName: circle.recipient_name,
-    members: members.map((m) => ({ id: m.id, name: m.name })),
+    // FR-057: say which names have used this phone before.
+    members: members.map((m) => ({
+      id: m.id,
+      name: m.name,
+      isAdmin: m.is_admin === 1,
+      onThisPhone: known.has(m.id),
+    })),
     joinTicket: await signTicket(
       c.env.SESSION_SECRET,
       ticketScope(circle),
@@ -92,22 +94,44 @@ invite.post('/pin', async (c) => {
 const ticketScope = (circle: { invite_token: string; pin_hash: string }) =>
   `${circle.invite_token}:${circle.pin_hash}`;
 
-// FR-007, FR-008, FR-009, FR-024
-invite.post('/join', async (c) => {
-  const body = await readBody(c, joinBody);
-  const circle = await circleFor(c, body.token);
+/** The circle for a request that carries a join ticket (the PIN was entered in the last 10 min). */
+async function ticketed(c: Context<AppEnv>, token: string, joinTicket: string) {
+  const circle = await circleFor(c, token);
   const ok = await verifyTicket(
     c.env.SESSION_SECRET,
     ticketScope(circle),
-    body.joinTicket,
+    joinTicket,
     now().getTime(),
   );
   if (!ok) throw new AppError('ticket_expired');
+  return circle;
+}
+
+async function existing(c: Context<AppEnv>, circleId: string, memberId: string) {
+  const m = await activeMember(c.env.DB, circleId, memberId);
+  if (!m) throw new AppError('member_not_found');
+  return m;
+}
+
+/** Replace any older session this phone still holds, then sign it in. */
+async function signIn(c: Context<AppEnv>, memberId: string) {
+  const previous = await currentSessionHash(c);
+  if (previous) await endSession(c, previous);
+  await startSession(c, memberId);
+  return c.json({ memberId }, 201);
+}
+
+// FR-007, FR-008, FR-009, FR-024, FR-057
+invite.post('/join', async (c) => {
+  const body = await readBody(c, joinBody);
+  const circle = await ticketed(c, body.token, body.joinTicket);
 
   let memberId: string;
   if (body.memberId !== undefined) {
-    const m = await activeMember(c.env.DB, circle.id, body.memberId);
-    if (!m) throw new AppError('member_not_found');
+    const m = await existing(c, circle.id, body.memberId);
+    // FR-057 (IMP-001, D-028): an existing name only on a phone that member has used before.
+    if (!(await membersOnPhone(c.env.DB, await phoneHash(c))).has(m.id))
+      throw new AppError('phone_not_known', { memberName: m.name });
     memberId = m.id;
   } else {
     const v = validateName(body.newName ?? '');
@@ -136,9 +160,66 @@ invite.post('/join', async (c) => {
     }
   }
 
-  // Replace any older session this phone still holds.
-  const previous = await currentSessionHash(c);
-  if (previous) await endSession(c, previous);
-  await startSession(c, memberId);
-  return c.json({ memberId }, 201);
+  return signIn(c, memberId);
+});
+
+// FR-058: ask an admin to let this phone in under an existing name. One request per phone.
+invite.post('/request', async (c) => {
+  const body = await readBody(c, joinRequestBody);
+  const circle = await ticketed(c, body.token, body.joinTicket);
+  const m = await existing(c, circle.id, body.memberId);
+  const phone = await phoneHash(c);
+  const id = crypto.randomUUID();
+  await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM join_request WHERE phone_hash = ?').bind(phone),
+    c.env.DB.prepare(
+      'INSERT INTO join_request (id, member_id, phone_hash, created_at) VALUES (?, ?, ?, ?)',
+    ).bind(id, m.id, phone, nowIso()),
+  ]);
+  const admins = (await activeMembers(c.env.DB, circle.id)).filter((a) => a.is_admin === 1);
+  return c.json({ requestId: id, memberName: m.name, adminNames: admins.map((a) => a.name) }, 201);
+});
+
+// FR-058, FR-059: the waiting phone checks. Only the phone that asked can pick the request up.
+invite.post('/request/check', async (c) => {
+  const body = await readBody(c, requestCheckBody);
+  const circle = await circleFor(c, body.token);
+  const row = await c.env.DB.prepare(
+    `SELECT r.member_id, r.created_at, r.decision FROM join_request r
+       JOIN member m ON m.id = r.member_id
+      WHERE r.id = ? AND r.phone_hash = ? AND m.circle_id = ? AND m.removed_at IS NULL`,
+  )
+    .bind(body.requestId, await phoneHash(c), circle.id)
+    .first<{ member_id: string; created_at: string; decision: string | null }>();
+  if (!row || row.decision === 'used' || now().getTime() - Date.parse(row.created_at) > REQUEST_MS)
+    throw new AppError('request_gone');
+  if (row.decision === null) return c.json({ state: 'waiting' });
+  if (row.decision === 'declined') return c.json({ state: 'declined' });
+  // Approved: used once, by one request, even if the phone checks twice at the same moment.
+  const used = await c.env.DB.prepare(
+    "UPDATE join_request SET decision = 'used' WHERE id = ? AND decision = 'approved'",
+  )
+    .bind(body.requestId)
+    .run();
+  if (!used.meta.changes) throw new AppError('request_gone');
+  return signIn(c, row.member_id);
+});
+
+// FR-060: the owner gets back in as an admin with the deployment's setup code.
+invite.post('/owner', async (c) => {
+  const body = await readBody(c, ownerBody);
+  const circle = await ticketed(c, body.token, body.joinTicket);
+  const m = await existing(c, circle.id, body.memberId);
+  if (m.is_admin !== 1) throw new AppError('not_admin');
+  const counters = setupCounters(c.req.header('CF-Connecting-IP') ?? 'unknown');
+  const r = await reserveAttempt(c.env.DB, counters);
+  if (r.locked) throw new AppError('pin_locked', { retryAt: r.until.toISOString() });
+  const expected = c.env.SETUP_CODE ?? '';
+  if (!expected || !timingSafeEqual(body.setupCode, expected)) {
+    const w = await wrongPin(c.env.DB, counters, r.counts);
+    if (w.lockedUntil) throw new AppError('pin_locked', { retryAt: w.lockedUntil.toISOString() });
+    throw new AppError('setup_code_wrong');
+  }
+  await rightPin(c.env.DB, counters);
+  return signIn(c, m.id);
 });

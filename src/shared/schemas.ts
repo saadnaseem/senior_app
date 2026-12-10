@@ -56,6 +56,19 @@ export const joinBody = z
   })
   .refine((b) => (b.memberId === undefined) !== (b.newName === undefined), 'one of');
 
+// 001 FR-058, FR-060 (IMP-001)
+export const joinRequestBody = z.object({
+  token: inviteToken,
+  joinTicket: z.string().min(1).max(300),
+  memberId: z.string().min(1).max(64),
+});
+export const requestCheckBody = z.object({
+  token: inviteToken,
+  requestId: z.string().min(1).max(64),
+});
+export const ownerBody = joinRequestBody.extend({ setupCode: z.string().min(1).max(200) });
+export const letInBody = z.object({ letIn: z.boolean() });
+
 export const patchMemberBody = z
   .object({ name: z.string().max(200).optional(), isAdmin: z.boolean().optional() })
   .refine((b) => (b.name === undefined) !== (b.isAdmin === undefined), 'one of');

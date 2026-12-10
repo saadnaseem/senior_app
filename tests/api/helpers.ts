@@ -77,6 +77,24 @@ export async function joinAs(
   });
 }
 
+/**
+ * 001 FR-058, FR-059: a phone that has not been used by this member asks, an admin lets it in,
+ * and the phone's next check signs it in. Returns that check's response.
+ */
+export async function letInAs(admin: Phone, phone: Phone, token: string, memberId: string) {
+  const p = await enterPin(phone, token);
+  if (p.status !== 200) throw new Error(`pin failed: ${p.text}`);
+  const r = await phone.req('POST', '/api/invite/request', {
+    token,
+    joinTicket: p.body.joinTicket,
+    memberId,
+  });
+  if (r.status !== 201) throw new Error(`request failed: ${r.text}`);
+  const ok = await admin.req('POST', `/api/members/requests/${r.body.requestId}`, { letIn: true });
+  if (ok.status !== 200) throw new Error(`let in failed: ${ok.text}`);
+  return phone.req('POST', '/api/invite/request/check', { token, requestId: r.body.requestId });
+}
+
 /** Pin the clock; returns a function that moves it forward. */
 export function freezeClock(start = Date.parse('2026-12-06T12:00:00Z')) {
   let t = start;

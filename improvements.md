@@ -52,7 +52,7 @@ the live record; update this section when a batch lands.
 | In review (built, some checks still to do) | 3 | IMP-002, IMP-014 (needs a real phone with alerts on), IMP-025 (needs a Telegram bot on the test app) |
 | In progress | 2 | IMP-005, IMP-040 (join-ticket part done by fork-2 (QA session); phone-clock part still open and unowned) |
 | Needs the owner's decision | 3 | IMP-031, IMP-054, IMP-058 |
-| To be decided (parked by the owner 2026-12-07) | 2 | IMP-001, IMP-064 |
+| To be decided (parked by the owner 2026-12-07) | 1 | IMP-064 (IMP-001 decided 2026-12-10: option B) |
 | Left to do | 42 | P0: IMP-006 to IMP-008 · P1: IMP-012, 013, 015 to 024, 026, 027, 044, 048 to 052, 056 · P2: IMP-028 to 030, 032, 034 to 039, 045 to 047, 053, 055, 057, 059, 060 |
 
 **Order of work.**
@@ -72,7 +72,7 @@ the live record; update this section when a batch lands.
 
 | ID | Task | Status | Owner | Source |
 |---|---|---|---|---|
-| IMP-001 | Trustworthy "who did it": stop anyone picking another member's name | to be decided | | U1 |
+| IMP-001 | Trustworthy "who did it": stop anyone picking another member's name | done (option B, D-028; 001 FR-056 to FR-061) | improvements session | U1 |
 | IMP-002 | Mask the PIN and remove the auto-submit/Continue clash | done (shipped 2026-12-07) | improvements session | U2 |
 | IMP-003 | Doctor-report range: say when the range was shortened; fix phone overflow | done (shipped 2026-12-07) | improvements session | U3, B |
 | IMP-004 | Truthful status band: no green check for empty, skipped or not-yet states | done (shipped 2026-12-07) | improvements session | U4 |
@@ -244,7 +244,7 @@ Links last until an admin makes a new one (001 FR-018). The matrix asks for "exp
 
 ## Task details
 
-### IMP-001 Trustworthy "who did it" — P0 · to be decided
+### IMP-001 Trustworthy "who did it" — P0 · done (owner chose B, 2026-12-10)
 **Problem.** Anyone with the link and the shared PIN can tap an existing member's name and log as
 them. In testing, entries appeared under "QA Tester" that the tester did not make. For insulin,
 "who gave it" must be trustworthy.
@@ -254,6 +254,7 @@ them. In testing, entries appeared under "QA Tester" that the tester did not mak
 - C. *Admin approval.* New phones choosing an existing name wait until an admin taps Approve.
 **Acceptance.** A second phone cannot log under an existing member's name without that member's credential (or approval); 001 spec updated.
 **Note.** 001 `requirements.md` currently lists "per-member PINs or passwords" under *Not in scope*, so any option here is a change to an approved spec.
+**Decision (2026-12-10).** Owner chose B (D-028). Built as 001 FR-056 to FR-061: a phone mark per phone, names only on phones they have used, "Ask an admin" with a waiting screen, Let in or Decline on Family, the setup code for an admin who has lost every phone, and phones already signed in keep working.
 
 ### IMP-002 Mask the PIN — P0
 **Problem.** The PIN digits show while typing; the screen submits by itself at six digits while still showing Continue.
@@ -514,3 +515,5 @@ write the numbers here.
 | 2026-12-09 | improvements session | Release | Owner: "deploy commit". Redeployed the branch tip bd209cf (tracker-only change over 8992ef2): test app d8b7b624, Dad's app 8ac6cda8, no migrations pending. Both serve index-Gq8QaBfp.js with "Log a reading"; health 200, `/api/today` 401 signed out. PR #15 still open. |
 | 2026-12-10 | improvements session | IMP-091, IMP-110 to IMP-124 | Owner: "Keep building and keep deploying. Complete everything in the improvement list." Branch `backlog-dec10` (stacked on `kind-color`, PR #21). Built every open task that needs no decision, plus the independent review's smaller notes as IMP-111 to IMP-124 (IMP-123 needs the owner). Specs: 001 FR-029/030, 002 FR-138, 003 FR-265–268, 005 FR-413, 007 FR-614, 008 FR-723 wording and FR-725. Gate: typecheck, lint, 411 unit/API tests; e2e 57/57 (new backlog.spec.ts; join flows click Not now; older tests use the Log a reading row; two axe scans now run at the bottom of the page, the IMP-085 tab-bar artifact). Not built: IMP-001 (parked, same as review finding 4), IMP-031, IMP-058, IMP-123 (owner decisions), IMP-029 two-column (departs from DESIGN.md), IMP-014, IMP-025, IMP-049 (need a real phone with alerts on, a Telegram bot, a printer). Review note "undo of past days" is already covered: undoing someone else's entry or one older than 5 minutes asks first (FR-258). CK-40 failed once on a slow /api/today and passed on rerun. |
 | 2026-12-10 | improvements session | Release | Owner: "keep deploying". Test app cce7a678, Dad's app 522b2d4f from branch `backlog-dec10` (PR #22, on top of #21); no migrations. Read-only checks on both: home 200 with the CSP (`frame-ancestors 'none'`), health 200, same bundle (index-DZ2ViMXD.js) with the Welcome, search and last-alert text, `/api/today` and `/api/history/activity?q=` 401 signed out. Did not sign in to either app. |
+| 2026-12-10 | improvements session | IMP-001 | Owner picked who-did-it first and chose option B (claim once). Branch `claim-once` (on `backlog-dec10`). Specs: D-028; 001 FR-007 amended, FR-056 to FR-061. Migration 0013 (`member_phone`, `join_request`). New `cc_phone` cookie (path /api, 400 days) replaces `cc_device` for the PIN lockout. Gate: typecheck, lint, 427 unit/API tests (new claim.test.ts); e2e 59/59 (new claim.spec.ts: ask, Let in, sign in by itself; decline). Existing tests that joined a second phone as an existing name now go through Let in. |
+| 2026-12-10 | improvements session | Release | Owner: "Yes, deploy". Claim-once (PR #23, branch `claim-once`, commit 8289d43): test app 8be66fa9, Dad's app 9eea72e2; migration 0013 applied on both. Read-only checks on both: health 200, same bundle index-DfKCgqAp.js with "Ask an admin to let me in", CSP present, `/api/members/requests` and `/api/today` 401 signed out, a made-up invite on `/api/invite/request/check` gives invite_invalid. Did not sign in to either app. Phones already signed in are recorded on their next open (FR-061); anyone signed out needs one Let in from an admin. |

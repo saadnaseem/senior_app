@@ -128,6 +128,11 @@ export function Help() {
           If someone keeps typing a wrong PIN, new phones cannot join for 15 minutes. An admin can
           stop it by making a new invite link in Family.
         </p>
+        <p className="mt-2">
+          Your name can only be picked on a phone you have used before, so nobody can log as you. On
+          a new phone, or after clearing the phone&apos;s data, tap your name and ask an admin: they
+          tap Let in on the Family screen.
+        </p>
       </Part>
 
       <Part id="help-phone" title="This phone">

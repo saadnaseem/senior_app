@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAY, Phone, freezeClock, joinAs, setupCircle } from './helpers';
+import { DAY, Phone, freezeClock, letInAs, setupCircle } from './helpers';
 
 describe('CK-04 sessions', () => {
   it('FR-012: circle data needs a session', async () => {
@@ -46,7 +46,7 @@ describe('CK-04 sessions', () => {
   it('FR-015: signing out ends only this phone, not the same person on another phone', async () => {
     const { owner, token, ownerId } = await setupCircle();
     const tablet = new Phone();
-    expect((await joinAs(tablet, token, { memberId: ownerId })).status).toBe(201);
+    expect((await letInAs(owner, tablet, token, ownerId)).status).toBe(201);
     expect((await owner.req('POST', '/api/logout')).status).toBe(200);
     expect((await owner.req('GET', '/api/me')).status).toBe(401);
     expect((await tablet.req('GET', '/api/me')).status).toBe(200);
