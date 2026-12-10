@@ -60,6 +60,7 @@ As the owner I want to see recent schedule changes so that a wrong edit can be s
 | FR-135 | (improvements IMP-075, review 2026-12-09) FR-132 SHALL have no default: while a passed time is listed, neither choice is picked, and Save SHALL refuse with "Choose whether to count today's 1:00 AM dose." under the question until one is picked. A passed item is never left off today without the person having chosen it. | must |
 | FR-136 | (improvements IMP-096) "What is it?" SHALL offer Exercise (for example a walk or physio). An Exercise item SHALL work like an Other item (Done, an optional number such as minutes) and SHALL be kept as Exercise in the schedule and the export. The choice is made when the item is added. | must |
 | FR-137 | (improvements IMP-096) Each item on Schedule SHALL show its kind tag (FR-257: icon and colour, no visible word) next to its name. | should |
+| FR-138 | (review note) WHEN Yes, count it today (FR-132) is picked, the form SHALL also say that alerts for those doses start as soon as the item is saved. | could |
 
 ## 5. Non-functional requirements
 

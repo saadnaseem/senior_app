@@ -78,4 +78,8 @@
 | FR-262 | CK-262 | ✅ | review-fixes.test.ts: undoing a BP check completed by 130/85 removes the reading (Today's BP list empty) |
 | FR-263 | CK-263 | ✅ | review-fixes.spec.ts: with no phone and no Telegram group, Today says "Nobody will be alerted if Dad's doses are late." with Turn on alerts |
 | FR-264 | CK-264 | ✅ | review.spec.ts: on a 390 × 844 phone the overdue dose's Given button is on the first screen, and Log a reading follows the doses |
+| FR-265 | CK-265 | ✅ | backlog.spec.ts: a Later dose's Given is outlined; a due dose's is solid |
+| FR-266 | CK-266 | ✅ | backlog.spec.ts: Today has no "Add urine" / "Add a reading" buttons; Log a reading opens the sheets; the day page still has them |
+| FR-267 | CK-267 | ✅ | backlog.spec.ts: "you 9:00 PM" is one line at 390px |
+| FR-268 | CK-268 | ✅ | backlog.spec.ts: at Largest the tab words are 18–20px and at least 4px apart |
 

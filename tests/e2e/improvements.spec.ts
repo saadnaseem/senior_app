@@ -78,7 +78,10 @@ test('CK-128 FR-1112 Blood sugar shortcut sets limits; -5 is refused', async ({ 
 
   await page.goto('/');
   const section = page.getByRole('region', { name: 'Sugar QA today' });
-  await section.getByRole('button', { name: 'Add Sugar QA' }).click();
+  await page
+    .getByRole('region', { name: 'Log a reading' })
+    .getByRole('button', { name: 'Sugar QA', exact: true })
+    .click();
   await page.getByLabel('Sugar QA (mg/dL)').fill('-5');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Enter 20 to 600 mg/dL.')).toBeVisible();

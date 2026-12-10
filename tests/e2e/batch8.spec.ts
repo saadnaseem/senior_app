@@ -150,7 +150,10 @@ test('CK-181 FR-331 BP labels; FR-250 focus on Systolic; FR-330 urine empty; FR-
     await axe(page, `today-chips-${colorScheme}`);
 
     if (colorScheme === 'light') {
-      await page.getByRole('button', { name: 'Add a reading' }).click();
+      await page
+        .getByRole('region', { name: 'Log a reading' })
+        .getByRole('button', { name: 'Blood pressure', exact: true })
+        .click();
       const sheet = page.getByRole('dialog');
       await expect(sheet.getByLabel('Systolic (top)')).toHaveAccessibleDescription(/mmHg/);
       await expect(sheet.getByLabel('Diastolic (bottom)')).toHaveAccessibleDescription(/mmHg/);
@@ -233,8 +236,8 @@ test('CK-181 FR-050 Largest text and FR-051 Dark on this phone; 390 px still fit
   // Every main tab still reads in full on one line.
   for (const tab of await page.getByRole('navigation', { name: 'Main' }).getByRole('link').all()) {
     const lines = await tab.evaluate((el) => {
-      // 003 FR-253: the icon sits above the word; only the word must be one line.
-      const text = [...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!;
+      // 003 FR-253: the icon sits above the word; only the word must be one line (FR-268: in its span).
+      const text = el.querySelector('span')!;
       const r = document.createRange();
       r.selectNodeContents(text);
       return new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size;
@@ -242,7 +245,10 @@ test('CK-181 FR-050 Largest text and FR-051 Dark on this phone; 390 px still fit
     expect(lines).toBe(1);
   }
 
-  await page.getByRole('button', { name: 'Add urine' }).click();
+  await page
+    .getByRole('region', { name: 'Log a reading' })
+    .getByRole('button', { name: 'Urine', exact: true })
+    .click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await noSideways(page);
   await axe(page, 'urine-sheet-largest-dark');

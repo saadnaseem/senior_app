@@ -141,7 +141,7 @@ the live record; update this section when a batch lands.
 | IMP-088 | No built-in glucose type | done (012 FR-1113: Blood sugar is a choice in "What is it?", saved as Other) | improvements session | D9 R2 |
 | IMP-089 | Two items with the same name look the same in "Which item" | done (008 FR-731) | improvements session | D9 R2 |
 | IMP-090 | Arabic names show as empty boxes | done in part: font stack falls back to the phone's fonts; a browser with no Arabic font still can't draw it | improvements session | D9 R2 |
-| IMP-091 | History has filters but no search box | todo (P2) | | D9 R2 |
+| IMP-091 | History has filters but no search box | done (008 FR-725: Search on All activity) | improvements session | D9 R2 |
 | IMP-092 | Lag: the Worker runs near the phone (Karachi) and crosses to the Los Angeles database 4–5 times per tap | done (D-024, 003 NFR-207); test 8fb67eac, Dad's app eb7494ef | improvements session | owner |
 | IMP-093 | Lag: sign-in check, reads, write and read-back run one after another | done (003 NFR-208) | improvements session | owner |
 | IMP-094 | Lag: a tap waits for the server before the row changes | done (003 FR-256) | improvements session | owner |
@@ -161,6 +161,20 @@ the live record; update this section when a batch lands.
 | IMP-108 | Review finding 9: early reading asks first; undoing a check removes its reading; "Done" chip on checks | done (003 FR-262; Dad's app ef3df588) | improvements session | owner |
 | IMP-109 | Review finding 10: the family's own BP alert limit, off by default | done (004 FR-340, D-026; Dad's app ef3df588) | improvements session | owner |
 | IMP-110 | Kind tag repeats the name ("Insulin Insulin"): show the icon and colour only | done (003 FR-257, 002 FR-137, D-027; Dad's app 9c5d5b6d) | improvements session | owner |
+| IMP-111 | A dose not due yet has the same solid Given as a due one | done (003 FR-265) | improvements session | review notes |
+| IMP-112 | Today has two ways to add each reading (Log a reading and each section's Add) | done (003 FR-266) | improvements session | review notes |
+| IMP-113 | "you 9:00 PM day before" takes 3 lines in the time column | done (003 FR-267) | improvements session | review notes, owner screenshot |
+| IMP-114 | Tab words nearly touch at Largest | done (003 FR-268) | improvements session | review notes |
+| IMP-115 | Alerts are off after joining and nothing offers them | done (007 FR-614: "Get alerts on this phone?" after joining) | improvements session | review finding 6 |
+| IMP-116 | History's "3 of 4 given so far · 2 still to do · 1 skipped" is hard to add up | done (008 FR-723: "6 doses: 3 given, 2 to come") | improvements session | review notes |
+| IMP-117 | The 2-hour alert does not say it is the last | done (005 FR-413) | improvements session | review finding 2 |
+| IMP-118 | No Content-Security-Policy or frame-ancestors | done (001 FR-030) | improvements session | review notes |
+| IMP-119 | Setup code has no limit on tries | done (001 FR-029) | improvements session | review notes |
+| IMP-120 | The sweep sends to each phone one after another | done (pushes go out at once) | improvements session | review notes |
+| IMP-121 | Help: alert timing, the PIN lock remedy, phone text settings | done (Help: Alerts, Who sees what, This phone) | improvements session | review notes |
+| IMP-122 | DESIGN.md still says buttons are ink | done (DESIGN.md Button) | improvements session | review notes |
+| IMP-123 | Snooze can be repeated without limit and delays the family alert | needs decision: A. at most 2 snoozes per dose; B. a snooze never delays the 30-minute overdue alert; C. leave as is | | review notes |
+| IMP-124 | "Count today" does not say alerts start at once | done (002 FR-138) | improvements session | review notes |
 | IMP-063 | No offline banner: you only learn you're offline after tapping (the tap is refused, never lost) | done (FR-220) | | M5 |
 
 ### P2 — later
@@ -498,3 +512,4 @@ write the numbers here.
 | 2026-12-09 | improvements session | review D9 (IMP-074 to IMP-091) | Owner: audit, build, test extensively, deploy (permission given). Branch `review-2026-12-09`. Audit above. Built IMP-074 (blocker: Stop sheet reads today's records first; a given dose is "already given, stays on today's list"; none left → "Today's doses are done. This item won't appear from tomorrow."; a passed unmarked dose "stays until someone marks it"), 075, 076, 077, 078, 079, 080, 081, 082, 083, 084, 086, 087, 088, 089, 090. Specs: 001 FR-055, 002 FR-134/135, 003 FR-253–255 and FR-251, 004 FR-335 and FR-332, 007 FR-613, 008 FR-731 and FR-723, 009 FR-841, 010 FR-931, 012 FR-1113; DESIGN.md log. Gate: typecheck, lint, 389 unit/API tests; e2e 44/44 (new review.spec.ts, 7 tests). |
 | 2026-12-09 | improvements session | Release | Commit 8992ef2 on `review-2026-12-09`, PR #15 open (the session's merge was blocked by a permission check; the owner merges). Test app 064c0a09, Dad's app ddab5100, both deployed from 8992ef2 with no migrations pending. Read-only checks on both: health 200, same bundle index-Gq8QaBfp.js (`immutable`) with "Log a reading"; ItemForm chunk has the new Stop wording; report CSS has `.report-table`; sw.js and manifest 200; `/api/today` and `/api/history/activity` 401 signed out; a made-up invite link shows "This link no longer works". Not checked: signed-in screens on either app (the browser is not signed in, and no PIN was entered on a hosted app); these were covered by e2e 44/44 locally. Until PR #15 is merged, `main` lags what both apps run. |
 | 2026-12-09 | improvements session | Release | Owner: "deploy commit". Redeployed the branch tip bd209cf (tracker-only change over 8992ef2): test app d8b7b624, Dad's app 8ac6cda8, no migrations pending. Both serve index-Gq8QaBfp.js with "Log a reading"; health 200, `/api/today` 401 signed out. PR #15 still open. |
+| 2026-12-10 | improvements session | IMP-091, IMP-110 to IMP-124 | Owner: "Keep building and keep deploying. Complete everything in the improvement list." Branch `backlog-dec10` (stacked on `kind-color`, PR #21). Built every open task that needs no decision, plus the independent review's smaller notes as IMP-111 to IMP-124 (IMP-123 needs the owner). Specs: 001 FR-029/030, 002 FR-138, 003 FR-265–268, 005 FR-413, 007 FR-614, 008 FR-723 wording and FR-725. Gate: typecheck, lint, 411 unit/API tests; e2e 57/57 (new backlog.spec.ts; join flows click Not now; older tests use the Log a reading row; two axe scans now run at the bottom of the page, the IMP-085 tab-bar artifact). Not built: IMP-001 (parked, same as review finding 4), IMP-031, IMP-058, IMP-123 (owner decisions), IMP-029 two-column (departs from DESIGN.md), IMP-014, IMP-025, IMP-049 (need a real phone with alerts on, a Telegram bot, a printer). Review note "undo of past days" is already covered: undoing someone else's entry or one older than 5 minutes asks first (FR-258). CK-40 failed once on a slow /api/today and passed on rerun. |

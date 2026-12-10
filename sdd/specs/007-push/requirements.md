@@ -25,6 +25,7 @@ JTBD 3; D-002, D-015. Roadmap Phase 2, feature 007. Needs 005.
 | FR-611 | WHEN the browser replaces a push subscription (`pushsubscriptionchange`), THE service worker SHALL register the new one and drop the old one. (IMP-014) | should |
 | FR-612 | THE Alerts screen SHALL say how many phones in the circle get alerts and whether the Telegram group is connected; IF no phone and no group would get an alert, it SHALL say in a red warning "Nobody will be alerted when a dose is late". An admin SHALL be able to send a test alert to everyone (all phones and the group). (IMP-013) | must |
 | FR-613 | (improvements IMP-077, review 2026-12-09) WHILE alerts are off on this phone, Today and the Alerts screen SHALL show the same amber attention card (due tint, a 6px amber rule on the left, warning icon, dark amber text): "Alerts are off on this phone." with "Turn on alerts". The "Nobody will be alerted" coverage warning (FR-612) uses the same amber card, not red: red stays for overdue doses. | should |
+| FR-614 | (review finding 6) WHEN someone has just joined on a phone that can get alerts and has them off, THE app SHALL show "Get alerts on this phone?" with Turn on alerts and Not now before Today. An iPhone not yet on the Home Screen SHALL be told how to add it. Any other phone goes straight to Today. | should |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

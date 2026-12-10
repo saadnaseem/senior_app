@@ -13,6 +13,9 @@ export const RETRY_ATTEMPTS = 3;
 /** ... and only within this long of the first attempt. */
 export const RETRY_MS = 10 * MIN;
 
+/** 005 FR-413: the last stage (2 hours late) is the last alert a dose gets. */
+const isLast = (minutesLate: number) => minutesLate >= STAGES[STAGES.length - 1]!;
+
 export type AlertKind = 'reminder' | 'overdue' | 'still' | 'snooze-over';
 
 /** The kind of alert an alert_sent claim key stands for (FR-409 resends the same words). */
@@ -84,6 +87,13 @@ export function alertText(
         urgent: true,
       };
     case 'still':
+      // 005 FR-413 (review finding 2): the 2-hour alert says it is the last one.
+      if (isLast(minutesLate))
+        return {
+          title: `Last alert: ${what} still not marked`,
+          body: `${dad}: ${what} is 2 hours late and still not marked. This is the last alert. It stays on Today until someone marks it.`,
+          urgent: true,
+        };
       return {
         title: `Still not marked: ${what}`,
         body: `${dad}: ${what} is ${minutesLate} min late and still not marked.`,
@@ -122,6 +132,12 @@ export function groupText(
         urgent: true,
       };
     case 'still':
+      if (isLast(minutesLate))
+        return {
+          title: `Last alert: ${n} still not marked`,
+          body: `${dad}: ${n} are 2 hours late and still not marked: ${names}. This is the last alert. They stay on Today until someone marks them.`,
+          urgent: true,
+        };
       return {
         title: `Still not marked: ${n}`,
         body: `${dad}: ${n} are ${minutesLate} min late and still not marked: ${names}.`,

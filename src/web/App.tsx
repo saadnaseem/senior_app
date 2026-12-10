@@ -63,6 +63,7 @@ function onDemand<P extends object>(
 
 const Activity = onDemand(() => import('./screens/Activity'), 'Activity');
 const Alerts = onDemand(() => import('./screens/Alerts'), 'Alerts');
+const Welcome = onDemand(() => import('./screens/Alerts'), 'Welcome');
 const Changes = onDemand(() => import('./screens/Changes'), 'Changes');
 const Help = onDemand(() => import('./screens/Help'), 'Help');
 const Invite = onDemand(() => import('./screens/Invite'), 'Invite');
@@ -196,6 +197,7 @@ export function App() {
   if (path === '/family') screen = <Family />;
   else if (path === '/invite') screen = <Invite />;
   else if (path === '/alerts') screen = <Alerts />;
+  else if (path === '/welcome') screen = <Welcome />;
   else if (path === '/help') screen = <Help />;
   else if (path === '/history') screen = <History />;
   else if (path === '/history/activity') screen = <Activity />;

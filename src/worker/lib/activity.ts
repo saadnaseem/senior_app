@@ -140,6 +140,9 @@ export async function activity(
 ): Promise<{ entries: ActivityEntry[]; more: boolean; next?: string }> {
   const zone = circle.time_zone;
   const c = cursor ?? { at: '9999', key: '' };
+  const like = filter.q?.trim()
+    ? `%${filter.q.trim().replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`
+    : null;
   const head = [circle.id, startDate(circle), c.at, c.at, c.key];
   // FR-722: each kind of line runs only if the filter can match it; its conditions are bound.
   const run = <T>(
@@ -148,10 +151,21 @@ export async function activity(
     who: string,
     item: string | null,
     kind?: 'bp' | 'urine',
+    text: string[] = [],
   ): Promise<T[]> => {
     if (!on) return Promise.resolve([]);
     let extra = '';
     const more: string[] = [];
+    // FR-725: the search matches who did it, a note or reason, or the item's name (any version).
+    if (like) {
+      const parts = [...text, 'm.name'].map((col) => `${col} LIKE ? ESCAPE '\\'`);
+      if (item)
+        parts.push(
+          `${item} IN (SELECT item_id FROM care_item_version WHERE name LIKE ? ESCAPE '\\')`,
+        );
+      extra += ` AND (${parts.join(' OR ')})`;
+      more.push(...parts.map(() => like));
+    }
     if (filter.who) {
       extra += ` AND ${who} = ?`;
       more.push(filter.who);
@@ -183,6 +197,9 @@ export async function activity(
   const svExtra = [
     filter.who ? ' AND v.changed_by = ?' : '',
     filter.item ? ' AND v.item_id = ?' : '',
+    like
+      ? ` AND (m.name LIKE ? ESCAPE '\\' OR v.item_id IN (SELECT item_id FROM care_item_version WHERE name LIKE ? ESCAPE '\\'))`
+      : '',
   ].join('');
   const changes: Promise<ChangeRow[]> = schedule
     ? db
@@ -198,6 +215,7 @@ export async function activity(
           c.key,
           ...(filter.who ? [filter.who] : []),
           ...(filter.item ? [filter.item] : []),
+          ...(like ? [like, like] : []),
           limit + 1,
         )
         .all<ChangeRow>()
@@ -211,12 +229,16 @@ export async function activity(
       (x) => doseSql('r.recorded_at', 'r.recorded_by', 'dg', x),
       'r.recorded_by',
       'r.item_id',
+      undefined,
+      ['r.reason'],
     ),
     run<DoseRow>(
       doses,
       (x) => doseSql('r.undone_at', 'r.undone_by', 'du', x),
       'r.undone_by',
       'r.item_id',
+      undefined,
+      ['r.reason'],
     ),
     run<MeasureRow>(
       readings,
@@ -224,6 +246,7 @@ export async function activity(
       'x.recorded_by',
       null,
       mKind,
+      ['x.note'],
     ),
     run<MeasureRow>(
       readings,
@@ -231,18 +254,23 @@ export async function activity(
       'x.removed_by',
       null,
       mKind,
+      ['x.note'],
     ),
     run<EntryRow>(
       other,
       (x) => entrySql('e.recorded_at', 'e.recorded_by', 'ca', false, x),
       'e.recorded_by',
       'e.item_id',
+      undefined,
+      ['e.note'],
     ),
     run<EntryRow>(
       other,
       (x) => entrySql('e.removed_at', 'e.removed_by', 'cr', true, x),
       'e.removed_by',
       'e.item_id',
+      undefined,
+      ['e.note'],
     ),
     changes,
   ]);

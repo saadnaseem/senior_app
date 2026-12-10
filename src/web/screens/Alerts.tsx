@@ -492,3 +492,78 @@ function BpLimitSection({
     </section>
   );
 }
+
+const today = () => navigate('/', { replace: true });
+
+/**
+ * 007 FR-614 (review finding 6): right after joining, offer to turn alerts on for this phone, since
+ * alerts are off until someone asks. Phones that cannot, or already have them, go straight to Today.
+ */
+export function Welcome() {
+  useTitle('Alerts on this phone');
+  const { me } = useSession();
+  const dad = me.circle.recipientName;
+  const [state, setState] = useState<{ phone: PushState; key: string | null } | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    void Promise.all([api<AlertSettings>('GET', '/api/alerts/settings'), pushState()])
+      .then(([s, phone]) => {
+        if (!s.push.publicKey || (phone !== 'off' && phone !== 'needs-home-screen')) today();
+        else setState({ phone, key: s.push.publicKey });
+      })
+      .catch(today);
+  }, []);
+
+  if (!state)
+    return (
+      <Screen>
+        <Loading show />
+      </Screen>
+    );
+  return (
+    <Screen>
+      <Heading sub={`When one of ${dad}'s doses is late, this phone can ring so someone sees it.`}>
+        Get alerts on this phone?
+      </Heading>
+      {state.phone === 'needs-home-screen' ? (
+        <>
+          <p className="mt-4">
+            On an iPhone, first add this app to the Home Screen (Share, then Add to Home Screen).
+            Open it from there and turn alerts on in Family, then Alerts.
+          </p>
+          <Button className="mt-6" onClick={today}>
+            Go to Today
+          </Button>
+        </>
+      ) : (
+        <>
+          {error && <Message tone="error">{error}</Message>}
+          <Button
+            className="mt-6"
+            pendingLabel={pending && 'Turning on…'}
+            onClick={() => {
+              setPending(true);
+              setError(null);
+              turnOn(state.key!)
+                .then((s) => {
+                  if (s === 'on' || s === 'blocked') return today();
+                  setPending(false);
+                })
+                .catch((err) => {
+                  setPending(false);
+                  setError(messageOf(err));
+                });
+            }}
+          >
+            Turn on alerts
+          </Button>
+          <Button variant="ghost" className="mt-3" onClick={today} disabled={pending}>
+            Not now
+          </Button>
+          <p className="mt-4 text-muted">You can change this any time in Family, then Alerts.</p>
+        </>
+      )}
+    </Screen>
+  );
+}

@@ -70,6 +70,7 @@ test('CK-35 two phones: given, skip with reason and undo show on the other withi
   await guest.getByRole('button', { name: 'Continue' }).click(); // FR-025
   await guest.getByLabel('Your name').fill('Bilal');
   await guest.getByRole('button', { name: 'Join as a new member' }).click();
+  await guest.getByRole('button', { name: 'Not now' }).click(); // 007 FR-614
   await expect(guest.getByRole('list', { name: "Today's doses" })).toBeVisible();
 
   const label = `Insulin ${formatHHMM(later)}`;
@@ -159,19 +160,28 @@ test('CK-44 urine in 3 taps with a live total; BP reading; remove', async ({ bro
   ).toBeVisible();
 
   // NFR-301: Add urine → 200 mL is two taps after opening Today.
-  await owner.getByRole('button', { name: 'Add urine' }).click();
+  await owner
+    .getByRole('region', { name: 'Log a reading' })
+    .getByRole('button', { name: 'Urine', exact: true })
+    .click();
   await axe(owner, 'urine-sheet');
   await owner.getByRole('button', { name: '200 mL' }).click();
   await expect(owner.getByText('200 mL', { exact: true }).first()).toBeVisible();
   await expect(other.getByText('from 1 entry')).toBeVisible({ timeout: 3_000 });
 
-  await owner.getByRole('button', { name: 'Add urine' }).click();
+  await owner
+    .getByRole('region', { name: 'Log a reading' })
+    .getByRole('button', { name: 'Urine', exact: true })
+    .click();
   await owner.getByLabel('Other amount (mL)').fill('350');
   await owner.getByRole('button', { name: 'Add amount' }).click();
   await expect(other.getByText('550 mL')).toBeVisible({ timeout: 3_000 });
 
   // FR-301/FR-308: BP reading with a mistake first.
-  await owner.getByRole('button', { name: 'Add a reading' }).click();
+  await owner
+    .getByRole('region', { name: 'Log a reading' })
+    .getByRole('button', { name: 'Blood pressure', exact: true })
+    .click();
   await owner.getByLabel('Systolic (top)').fill('120');
   await owner.getByLabel('Diastolic (bottom)').fill('130');
   await owner.getByRole('button', { name: 'Save reading' }).click();

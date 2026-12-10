@@ -318,6 +318,8 @@ async function deliverGroup(
     .bind(at)
     .all<{ member_id: string; item_id: string }>();
   const muted = new Set(mutes.map((x) => `${x.member_id}|${x.item_id}`));
+  // Review note: the phones are sent to at once, so one slow push service does not hold up the rest.
+  const sends: { s: (typeof subs)[number]; payload: object; urgent: boolean }[] = [];
   for (const s of subs) {
     const mine = doses.filter((d) => !muted.has(`${s.member_id}|${d.itemId}`));
     if (!mine.length) continue;
@@ -334,7 +336,13 @@ async function deliverGroup(
     };
     // A push payload must stay under 4 KB: past that, the buttons go and the app opens instead.
     if (JSON.stringify(payload).length > 3000) payload.doses = [];
-    const r = await sendPush(s, payload, vapid, t, text.urgent);
+    sends.push({ s, payload, urgent: text.urgent });
+  }
+  const outcomes = await Promise.all(
+    sends.map((x) => sendPush(x.s, x.payload, vapid, t, x.urgent)),
+  );
+  for (const [i, { s }] of sends.entries()) {
+    const r = outcomes[i];
     if (r === 'ok') {
       result.push++;
       await env.DB.prepare('UPDATE push_subscription SET last_ok_at = ? WHERE id = ?')
@@ -421,9 +429,12 @@ export async function deliver(
     dose: d ? { itemId: d.itemId, at: d.at } : null,
     url: '/',
   };
-  for (const s of subs) {
-    if (only && !only.has(`push:${s.id}`)) continue;
-    const r = await sendPush(s, payload, vapid, t, text.urgent);
+  const targets = subs.filter((s) => !only || only.has(`push:${s.id}`));
+  const outcomes = await Promise.all(
+    targets.map((s) => sendPush(s, payload, vapid, t, text.urgent)),
+  );
+  for (const [i, s] of targets.entries()) {
+    const r = outcomes[i];
     if (r === 'ok') {
       result.push++;
       await env.DB.prepare('UPDATE push_subscription SET last_ok_at = ? WHERE id = ?')

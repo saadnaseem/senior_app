@@ -27,6 +27,7 @@
 | FR-723 (wording) | CK-723 | ✅ | history.test.ts and review-2026-12-09.test.ts: "0 of 1 given so far · 12 still to do"; a finished day "12 of 13 given" |
 | FR-731 | CK-731 | ✅ | review-2026-12-09.test.ts itemChoices; review.spec.ts: two "Twin QA" items show as · 8:00 AM and · 9:00 PM |
 | FR-724 | CK-88 | ✅ | history.test.ts CK-88: add / edit (times 20:00 → 21:00) / stop with who and when; schedule lines page with 49 urine lines, no repeats; CK-87 what=schedule and item filter |
+| FR-725 | CK-725 | ✅ | backlog.test.ts CK-725: item name, person, reason and note found; % and _ literal; combined with Show; blank or 61 characters refused. backlog.spec.ts: search on a phone, axe clean |
 | FR-730 | bench | ✅ | `scripts/bench/doses.bench.ts`: summaries 30 days 91 ms → 2.4 ms (local, Node, warm). Cloudflare CPU on the test app: not measured (no deploy from this batch) |
 
 | Check | Proves | File |

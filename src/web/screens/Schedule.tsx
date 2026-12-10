@@ -161,7 +161,7 @@ function Row({
           {hhmm ? formatHHMM(hhmm) : <span className="font-sans">Anytime</span>}
         </p>
         {mine && (
-          <p className="font-mono text-muted tabular-nums">
+          <p className="text-muted tabular-nums">
             you {formatHHMM(mine.hhmm)}
             {mine.dayShift === -1 && <span className="block font-sans">day before</span>}
             {mine.dayShift === 1 && <span className="block font-sans">next day</span>}

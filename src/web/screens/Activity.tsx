@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
+  ACTIVITY_Q_MAX,
   activityQuery,
   type ActivityBody,
   type ActivityEntry,
@@ -9,6 +10,7 @@ import {
 import { formatHHMM, utcToLocal } from '../../shared/tz';
 import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
+import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { Heading, Screen } from '../components/Screen';
 import { changeText, logText, shortDate } from '../format';
@@ -30,7 +32,7 @@ export function Activity() {
   const [filter, setFilter] = useState<ActivityFilter>({});
   const [choices, setChoices] = useState<ActivityBody['choices'] | null>(null);
   const filterRef = useRef(filter);
-  const filtered = Boolean(filter.what || filter.item || filter.who);
+  const filtered = Boolean(filter.what || filter.item || filter.who || filter.q);
 
   const load = useCallback(async () => {
     const f = filterRef.current;
@@ -97,7 +99,10 @@ export function Activity() {
       >
         All activity
       </Heading>
-      {choices && <Filters filter={filter} choices={choices} onChange={change} />}
+      {choices && (
+        // Keyed by the search, so Clear filters empties the box too.
+        <Filters key={filter.q ?? ''} filter={filter} choices={choices} onChange={change} />
+      )}
       {error && <Message tone="error">{error}</Message>}
       {!entries && !error && (
         <p role="status" className="mt-6 text-title font-bold">
@@ -165,8 +170,29 @@ function Filters({
     filter.what === 'doses' ||
     filter.what === 'other' ||
     filter.what === 'schedule';
+  const [text, setText] = useState(filter.q ?? '');
   return (
     <section aria-label="Filter the list" className="mt-4">
+      {/* 008 FR-725 (IMP-091): words in an item's name, who did it, or a note or reason. */}
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onChange({ ...filter, q: text.trim() || undefined });
+        }}
+      >
+        <Field
+          label="Search"
+          type="search"
+          value={text}
+          maxLength={ACTIVITY_Q_MAX}
+          onChange={(e) => setText(e.target.value)}
+          hint="A medicine, a person, or words from a note."
+        />
+        <Button type="submit" variant="ghost" className="mt-3">
+          Search
+        </Button>
+      </form>
       <Pick
         label="Show"
         value={filter.what ?? ''}

@@ -59,6 +59,8 @@
 | FR-040 | atomic last-admin check | — | CK-09 | automated | ✅ | members.test.ts FR-040: two admins demoting / removing each other at once → one 200, one `last_admin`, one admin left (both fail on the old code) |
 | FR-041 | invite token not in API addresses | — | CK-05, CK-12 | automated | ✅ | invite.test.ts FR-041 (body routes work, old token paths 404); e2e join.spec.ts: no `/api/` request URL or Referer contains the token |
 | FR-055 | bad invite on a signed-in phone | IMP-080 | CK-055 | automated | ✅ | review.spec.ts CK-055: bogus link says "isn't valid or has expired" with Go to Today, still signed in; the real link opens Today |
+| FR-029 | setup codes limited | review note | CK-029 | automated | ✅ | backlog.test.ts CK-029: the 5th wrong code from one network locks it, then even the right code waits 15 minutes; another network is not blocked |
+| FR-030 | CSP and no framing | review note | CK-030 | automated | ✅ | backlog.spec.ts CK-030: the page has the CSP with frame-ancestors 'none'; no CSP errors on Today, History, Trends, Schedule |
 
 Verdicts: ⬜ not run · ✅ pass · ❌ fail · ⚠ accepted exception (with reason).
 

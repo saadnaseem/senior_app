@@ -106,6 +106,11 @@ test('CK-12 setup → invite → join on a second phone → removal signs them o
 
   await guest.getByLabel('Your name').fill('Sara');
   await guest.getByRole('button', { name: 'Join as a new member' }).click();
+  // CK-614 FR-614: alerts are offered before Today; Not now goes on.
+  await expect(guest.getByRole('heading', { name: 'Get alerts on this phone?' })).toBeVisible();
+  await expect(guest.getByRole('button', { name: 'Turn on alerts' })).toBeVisible();
+  await axe(guest, 'welcome');
+  await guest.getByRole('button', { name: 'Not now' }).click();
   await expect(guest.getByRole('region', { name: 'How Dad is doing today' })).toBeVisible();
   const joinSeconds = (Date.now() - started) / 1000;
   expect(joinSeconds).toBeLessThan(30);

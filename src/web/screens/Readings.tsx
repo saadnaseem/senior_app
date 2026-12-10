@@ -583,9 +583,12 @@ export function Readings({
   onError,
   day = 'today',
   editable = true,
+  addButtons = true,
 }: {
   day?: string;
   editable?: boolean;
+  /** 003 FR-266: Today has one "Log a reading" row, so its sections need no Add button. */
+  addButtons?: boolean;
   bp: Measurement[];
   urine: Measurement[];
   urineTotalMl: number;
@@ -757,7 +760,7 @@ export function Readings({
             onRemove={ask(urineText)}
           />
         )}
-        {editable && (
+        {editable && addButtons && (
           <Button variant="ghost" className="mt-3" onClick={() => (setRemoved(null), onAddUrine())}>
             <PlusIcon />
             Add urine
@@ -783,7 +786,7 @@ export function Readings({
             onRemove={ask(reading)}
           />
         )}
-        {editable && (
+        {editable && addButtons && (
           <Button variant="ghost" className="mt-3" onClick={() => (setRemoved(null), onAddBp())}>
             <PlusIcon />
             Add a reading
@@ -810,7 +813,7 @@ export function Readings({
               onRemove={ask(customText)}
             />
           )}
-          {editable && onAddCustom && (
+          {editable && addButtons && onAddCustom && (
             <Button
               variant="ghost"
               className="mt-3"

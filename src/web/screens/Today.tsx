@@ -499,6 +499,7 @@ export function Today() {
           onAddCustom={(l) => setSheet({ kind: 'value', item: l })}
           onChanged={load}
           onError={setError}
+          addButtons={false}
         />
       )}
 
@@ -801,7 +802,8 @@ function DoseRow({
             {formatHHMM(dose.hhmm)}
           </p>
           {mine && (
-            <p className="font-mono text-muted tabular-nums">
+            // 003 FR-267: the body font, so "you 9:00 PM" fits on one line in the time column.
+            <p className="text-muted tabular-nums">
               you {formatHHMM(mine.hhmm)}
               {mine.dayShift !== 0 && (
                 <span className="block font-sans">
@@ -907,6 +909,7 @@ function DoseRow({
           {dose.kind === 'bp' || (dose.kind === 'custom' && dose.unit) ? (
             <Button
               small
+              variant={dose.state === 'later' ? 'ghost' : undefined}
               onClick={onReading}
               disabled={busy}
               aria-label={
@@ -918,6 +921,7 @@ function DoseRow({
           ) : dose.kind === 'custom' ? (
             <Button
               small
+              variant={dose.state === 'later' ? 'ghost' : undefined}
               onClick={onGiven}
               pendingLabel={busy && 'Saving…'}
               aria-label={`Done: ${label}`}
@@ -926,8 +930,10 @@ function DoseRow({
               Done
             </Button>
           ) : (
+            // 003 FR-265: a dose not due yet gets an outlined Given, so the solid button means "now".
             <Button
               small
+              variant={dose.state === 'later' ? 'ghost' : undefined}
               onClick={onGiven}
               pendingLabel={busy && 'Saving…'}
               aria-label={`Given: ${label}`}

@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import {
+  ACTIVITY_Q_MAX,
   ACTIVITY_WHAT,
   editableFrom,
   isEditable,
@@ -55,14 +56,16 @@ history.get('/activity', async (c) => {
   const what = c.req.query('what');
   const item = c.req.query('item');
   const who = c.req.query('who');
+  const q = c.req.query('q');
   const ID = /^[0-9a-f-]{36}$/;
   const bad = [
     what !== undefined && !ACTIVITY_WHAT.includes(what as ActivityWhat) && 'what',
     item !== undefined && !ID.test(item) && 'item',
     who !== undefined && !ID.test(who) && 'who',
+    q !== undefined && (!q.trim() || q.length > ACTIVITY_Q_MAX) && 'q',
   ].filter((f): f is string => Boolean(f));
   if (bad.length) throw new AppError('invalid_input', { fields: bad });
-  const filter: ActivityFilter = { what: what as ActivityWhat | undefined, item, who };
+  const filter: ActivityFilter = { what: what as ActivityWhat | undefined, item, who, q };
   const [page, items, people] = await Promise.all([
     activity(c.env.DB, circle, cursor, undefined, filter),
     loadItems(c.env.DB, circle.id),
