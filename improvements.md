@@ -160,6 +160,7 @@ the live record; update this section when a batch lands.
 | IMP-107 | Review finding 8: the report lists not-marked and late doses, the schedule and its changes | done (010 FR-921, FR-922; Dad's app ef3df588) | improvements session | owner |
 | IMP-108 | Review finding 9: early reading asks first; undoing a check removes its reading; "Done" chip on checks | done (003 FR-262; Dad's app ef3df588) | improvements session | owner |
 | IMP-109 | Review finding 10: the family's own BP alert limit, off by default | done (004 FR-340, D-026; Dad's app ef3df588) | improvements session | owner |
+| IMP-110 | Kind tag repeats the name ("Insulin Insulin"): show the icon and colour only | in progress (003 FR-257, 002 FR-137, D-027) | improvements session | owner |
 | IMP-063 | No offline banner: you only learn you're offline after tapping (the tap is refused, never lost) | done (FR-220) | | M5 |
 
 ### P2 — later
