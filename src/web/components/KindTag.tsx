@@ -1,7 +1,8 @@
 import type { ItemKind } from '../../shared/schedule';
 
 /**
- * 003 FR-257, 002 FR-137 (D-025, IMP-096): what kind of item this is, as an icon and a word.
+ * 003 FR-257, 002 FR-137 (D-025, D-027): what kind of item this is, as an icon on the kind's colour.
+ * No visible word (it repeated the name, "Insulin Insulin"); screen readers hear it.
  * Medicine, Insulin and Exercise have their own pale colour; BP check and Other are outlined.
  * The colours are for telling kinds apart only: status stays on the chip.
  */
@@ -77,10 +78,10 @@ export function KindTag({ kind, exercise }: { kind: ItemKind; exercise?: boolean
   return (
     <span
       data-kind={shown}
-      className={`inline-flex items-center gap-1 rounded-md px-2 text-body font-bold whitespace-nowrap ${className}`}
+      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-body ${className}`}
     >
       <Icon />
-      {word}
+      <span className="sr-only">{word}</span>
     </span>
   );
 }

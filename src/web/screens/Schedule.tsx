@@ -169,9 +169,9 @@ function Row({
         )}
       </div>
       <div className="min-w-0 flex-1">
-        {/* 002 FR-137 (D-025): the kind tag replaces the kind word in the details line. */}
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-title font-bold break-words">{item.name}</span>
+        {/* FR-257 (D-025, D-027): the kind icon stays on the name's first line. */}
+        <p className="flex items-start gap-2">
+          <span className="min-w-0 text-title font-bold break-words">{item.name}</span>
           <KindTag kind={item.kind} exercise={item.exercise} />
         </p>
         {details.length > 0 && <p className="break-words text-muted">{details.join(' · ')}</p>}

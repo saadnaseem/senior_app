@@ -812,9 +812,9 @@ function DoseRow({
           )}
         </div>
         <div className="min-w-0 flex-1">
-          {/* FR-257 (D-025): the kind tag beside the name; it wraps under a long name. */}
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-title font-bold break-words">{dose.name}</span>
+          {/* FR-257 (D-025, D-027): the kind icon stays on the name's first line. */}
+          <p className="flex items-start gap-2">
+            <span className="min-w-0 text-title font-bold break-words">{dose.name}</span>
             <KindTag kind={dose.kind} exercise={dose.exercise} />
           </p>
           {dose.doseText && <p className="break-words text-muted">{dose.doseText}</p>}
