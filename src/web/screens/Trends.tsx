@@ -192,7 +192,11 @@ function UrineSection({ days, xLabels }: { days: DaySummary[]; xLabels: [string,
       </Section>
     );
   return (
-    <Section id="urine-h" title="Urine per day" line={`Average ${ml(s.averageMl)} a day`}>
+    <Section
+      id="urine-h"
+      title="Urine per day"
+      line={`Average ${ml(s.averageMl)} a day, over the ${s.days} ${s.days === 1 ? 'day' : 'days'} with entries`}
+    >
       <BarChart
         label={`Urine total per day, ${span(xLabels)}`}
         format={axisLabel}

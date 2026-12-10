@@ -81,14 +81,16 @@ export async function dayMeasurements(
   const all = results.map(toMeasurement);
   const urine = all.filter((m) => m.kind === 'urine');
   // FR-1103: custom items with no times in force on this day, plus any with entries.
+  // 003 FR-254 (audit 2026-12-10): and timed ones with a unit (Blood sugar at 8 AM can still
+  // take a reading at 3 PM from "Log a reading").
   const end = Math.min(t, localToUtc(addDays(date, 1), '00:00', circle.time_zone) - 1);
   const logs: LogItem[] = [];
   for (const item of items) {
     if (item.kind !== 'custom') continue;
     const entries = custom.results.filter((e) => e.item_id === item.id);
     const v = versionAt(item.versions, end);
-    const anytime = v !== null && v.times.length === 0;
-    if (!anytime && entries.length === 0) continue;
+    const loggable = v !== null && (v.times.length === 0 || v.unit !== null);
+    if (!loggable && entries.length === 0) continue;
     const name = (v ?? item.versions.at(-1)!).name;
     logs.push({
       itemId: item.id,

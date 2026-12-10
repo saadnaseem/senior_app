@@ -84,6 +84,25 @@ export interface Dose {
   hhmm: string;
   at: number;
   version: ItemVersion;
+  /**
+   * 002 FR-139 (D-029): this dose was already given or skipped, and a "Start now" edit later the
+   * same day moved its time here. The moved-to time is not a second dose today; this one counts.
+   */
+  movedTo?: { hhmm: string; version: ItemVersion } | null;
+}
+
+/**
+ * FR-139 (D-029): which new times of an edit take over a marked old time. Old times the edit
+ * took away that are covered (marked, or covered by an earlier move) are paired in time order
+ * with new times it added that are still open; each pair is one dose, not two.
+ */
+export function pairMoves(
+  removedCovered: string[],
+  addedOpen: string[],
+): { from: string; to: string }[] {
+  const from = [...removedCovered].sort();
+  const to = [...addedOpen].sort();
+  return from.slice(0, to.length).map((f, i) => ({ from: f, to: to[i]! }));
 }
 
 /**
@@ -97,6 +116,20 @@ export function dosesOn(
   date: string,
   zone: string,
   recorded: (at: number) => boolean = () => false,
+): Dose[] {
+  return scheduledOn(versions, date, zone, recorded, true);
+}
+
+/**
+ * FR-109, FR-117 and FR-141: the doses as the versions schedule them; `moves` applies FR-139
+ * (dosesOn always does; FR-141's equivalence check compares the doses without it).
+ */
+export function scheduledOn(
+  versions: ItemVersion[],
+  date: string,
+  zone: string,
+  recorded: (at: number) => boolean = () => false,
+  moves = false,
 ): Dose[] {
   const doses: Dose[] = [];
   const seen = new Set<string>();
@@ -144,7 +177,54 @@ export function dosesOn(
       seen.add(hhmm);
     }
   }
-  return doses.sort((a, b) => a.at - b.at);
+  const out = moves ? withMoves(doses, versions, dayStart, dayEnd, inForceAt, recorded) : doses;
+  return out.sort((a, b) => a.at - b.at);
+}
+
+/**
+ * FR-139 (D-029): an edit that started during this day and moved a time whose dose was already
+ * given or skipped does not add the moved-to time as a second dose: that time leaves the day's
+ * list (so it never alerts), and the marked dose says where its time moved. Moves chain: a time
+ * moved twice still counts once.
+ */
+function withMoves(
+  doses: Dose[],
+  versions: ItemVersion[],
+  dayStart: number,
+  dayEnd: number,
+  inForceAt: (at: number) => ItemVersion | null,
+  recorded: (at: number) => boolean,
+): Dose[] {
+  const edits = versions
+    .filter((v) => v.change === 'edit')
+    .filter((v) => effectiveMs(v) > dayStart && effectiveMs(v) < dayEnd)
+    .sort((a, b) => effectiveMs(a) - effectiveMs(b) || a.version - b.version);
+  if (!edits.length) return doses;
+  const byTime = new Map(doses.map((d) => [d.hhmm, d]));
+  // hhmm -> the marked dose that covers it (itself when marked; the original after a move).
+  const cover = new Map<string, Dose>();
+  for (const d of doses) if (recorded(d.at)) cover.set(d.hhmm, d);
+  const hidden = new Set<string>();
+  for (const v of edits) {
+    const prev = inForceAt(effectiveMs(v) - 1);
+    if (!prev || prev.version === v.version) continue;
+    const removed = prev.times.filter((t) => !v.times.includes(t) && cover.has(t));
+    // A new time with no dose on the list (it had passed when the edit started, or a later
+    // edit replaced it) still takes the move, so a later move carries it on.
+    const added = v.times.filter((t) => {
+      if (prev.times.includes(t)) return false;
+      const d = byTime.get(t);
+      return d === undefined || (d.version.version === v.version && !recorded(d.at));
+    });
+    for (const { from, to } of pairMoves(removed, added)) {
+      const original = cover.get(from)!;
+      cover.delete(from);
+      cover.set(to, original);
+      hidden.add(to);
+      original.movedTo = { hhmm: to, version: v };
+    }
+  }
+  return hidden.size ? doses.filter((d) => !hidden.has(d.hhmm)) : doses;
 }
 
 /**
@@ -166,31 +246,28 @@ export function dropsToday(
 }
 
 /**
- * 002 FR-134 (improvements IMP-074): what stopping an item does to today. Only doses still ahead
- * AND not yet marked leave today's list (`dropped`); a dose already given or skipped stays on it
- * (`kept`, FR-117), so it is never called "still to come"; a passed dose nobody marked stays open
+ * 002 FR-134 (improvements IMP-074; FR-139 review 2026-12-10): what stopping an item does to
+ * today, worked out from today's own doses of the item (as Today shows them), never from the
+ * schedule's current times: after a time was moved, those can name a time that is not a dose
+ * today. Only doses still ahead AND not yet marked leave today's list (`dropped`); a dose
+ * already given or skipped stays on it (`kept`, FR-117); a passed dose nobody marked stays open
  * (`open`). `done` means the item had doses today and every one is marked.
  */
 export function stopToday(
-  todayTimes: string[],
-  marked: { hhmm: string; status: string }[],
+  doses: { hhmm: string; at: string | number; status: string | null }[],
   now: number,
-  zone: string,
 ): {
   dropped: string[];
   kept: { hhmm: string; status: string }[];
   open: string[];
   done: boolean;
 } {
-  const status = new Map(marked.map((m) => [m.hhmm, m.status]));
-  const times = normaliseTimes(todayTimes);
-  const ahead = new Set(dropsToday(times, [], now, zone));
-  const dropped = times.filter((t) => ahead.has(t) && !status.has(t));
-  const open = times.filter((t) => !ahead.has(t) && !status.has(t));
-  const kept = [...status]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([hhmm, s]) => ({ hhmm, status: s }));
-  return { dropped, kept, open, done: times.length > 0 && !dropped.length && !open.length };
+  const sorted = [...doses].sort((a, b) => a.hhmm.localeCompare(b.hhmm));
+  const at = (d: { at: string | number }) => (typeof d.at === 'number' ? d.at : Date.parse(d.at));
+  const dropped = sorted.filter((d) => !d.status && at(d) > now).map((d) => d.hhmm);
+  const open = sorted.filter((d) => !d.status && at(d) <= now).map((d) => d.hhmm);
+  const kept = sorted.filter((d) => d.status).map((d) => ({ hhmm: d.hhmm, status: d.status! }));
+  return { dropped, kept, open, done: sorted.length > 0 && !dropped.length && !open.length };
 }
 
 /**
@@ -258,6 +335,30 @@ export function todayChange(
   const before = ahead(oldTimes);
   const after = ahead(newTimes);
   return JSON.stringify(before) === JSON.stringify(after) ? null : { before, after };
+}
+
+/**
+ * FR-139 (D-029): for the "When should this change start?" question. `covered` are the times in
+ * force today whose dose is already marked (a marked dose that was moved counts for its new
+ * time). Returns the times "Start now" would move a marked dose to (no second dose), and the
+ * times still ahead that it would really add as open doses.
+ */
+export function movesToday(
+  todayTimes: string[],
+  newTimes: string[],
+  covered: string[],
+  now: number,
+  zone: string,
+): { moved: { from: string; to: string }[]; added: string[] } {
+  const today = careDate(now, zone);
+  const next = normaliseTimes(newTimes.filter(Boolean));
+  const removed = todayTimes.filter((t) => !next.includes(t) && covered.includes(t));
+  const addedAhead = next.filter(
+    (t) => !todayTimes.includes(t) && localToUtc(today, t, zone) > now,
+  );
+  const moved = pairMoves(removed, addedAhead);
+  const to = new Set(moved.map((m) => m.to));
+  return { moved, added: addedAhead.filter((t) => !to.has(t)) };
 }
 
 /** Times as stored: distinct, sorted HH:MM. */

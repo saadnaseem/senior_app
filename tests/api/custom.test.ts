@@ -61,7 +61,9 @@ describe('CK-122 Today: timed and anytime Other items', () => {
     expect(
       t.doses.map((d: { name: string; kind: string; unit: string }) => [d.name, d.kind, d.unit]),
     ).toEqual([['Blood sugar', 'custom', 'mg/dL']]);
+    // 003 FR-254: a timed item with a unit is in "Log a reading" too, for extra readings.
     expect(t.logs).toEqual([
+      expect.objectContaining({ name: 'Blood sugar', unit: 'mg/dL', entries: [] }),
       expect.objectContaining({ name: 'Water', unit: 'glasses', entries: [] }),
     ]);
   });
@@ -106,7 +108,9 @@ describe('CK-122 Today: timed and anytime Other items', () => {
     expect(e.body).toMatchObject({ value: 5.6, unit: 'mg/dL', note: 'after tea', by: 'Omar' });
     const t = (await owner.req('GET', '/api/today')).body;
     expect(t.doses[0].record).toMatchObject({ status: 'given', reading: '5.6 mg/dL' });
-    expect(t.logs).toEqual([]); // shown on the dose row, not twice
+    // Shown on the dose row, not twice; the item stays in "Log a reading" (003 FR-254).
+    expect(t.logs).toHaveLength(1);
+    expect(t.logs[0].entries).toEqual([]);
 
     // Skipping still works for a unit item.
     advance(DAY);
@@ -318,5 +322,35 @@ describe('CK-124 trends, report and export', () => {
       [null, null, null],
       [1, 'mg/dL', 'Omar'],
     ]);
+  });
+});
+
+describe('003 FR-254 (audit 2026-12-10) a timed Other item with a unit takes extra readings', () => {
+  it('FR-254: Blood sugar at 08:00 is in "Log a reading"; a 15:00 reading is its own entry', async () => {
+    const advance = freezeClock(Date.parse('2026-12-06T02:00:00Z')); // 07:00 in Karachi
+    const { owner } = await setupCircle();
+    const item = (
+      await owner.req('POST', '/api/schedule', {
+        kind: 'custom',
+        name: 'Blood sugar',
+        unit: 'mg/dL',
+        range: [20, 600],
+        times: ['08:00'],
+      })
+    ).body;
+    await owner.req('POST', '/api/schedule', { kind: 'custom', name: 'Walk', times: ['09:00'] });
+    const before = (await owner.req('GET', '/api/today')).body;
+    // The unit item is offered; a timed item without a unit (Walk) is marked from its row.
+    expect(before.logs.map((l: { name: string }) => l.name)).toEqual(['Blood sugar']);
+    advance(8 * 60 * 60_000); // 15:00
+    const e = await owner.req('POST', '/api/measurements', {
+      kind: 'custom',
+      itemId: item.id,
+      value: 123,
+    });
+    expect(e.status).toBe(201);
+    const t = (await owner.req('GET', '/api/today')).body;
+    expect(t.logs[0].entries).toMatchObject([{ value: 123, unit: 'mg/dL' }]);
+    expect(t.doses.find((d: { name: string }) => d.name === 'Blood sugar').record).toBeNull();
   });
 });

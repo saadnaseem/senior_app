@@ -2,7 +2,7 @@
 // code gave before. The reference functions below are the pre-IMP-026 code, copied unchanged
 // except that the dose instant is passed in (so the FR-140 gap rule is the same on both sides).
 import { describe, expect, it } from 'vitest';
-import { dosesOn, type ItemVersion } from '../../src/shared/schedule';
+import { scheduledOn, type ItemVersion } from '../../src/shared/schedule';
 import { addDays, doseInstant, localToUtc } from '../../src/shared/tz';
 
 const MIN = 60_000;
@@ -166,7 +166,7 @@ describe('FR-141 faster dose maths, same answers', () => {
           for (const v of versions)
             for (const hhmm of v.times) if (rand() < 0.3) marked.add(doseInstant(date, hhmm, zone));
           const recorded = (at: number) => marked.has(at);
-          expect(dosesOn(versions, date, zone, recorded), `${trial} ${zone} ${date}`).toEqual(
+          expect(scheduledOn(versions, date, zone, recorded), `${trial} ${zone} ${date}`).toEqual(
             refDosesOn(versions, date, zone, recorded),
           );
         }

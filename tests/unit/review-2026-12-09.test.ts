@@ -5,41 +5,43 @@ import { stopToday } from '../../src/shared/schedule';
 import { niceTicks, rangeFloor } from '../../src/shared/trends';
 import { formatHHMM } from '../../src/shared/tz';
 
-const Z = 'Asia/Karachi'; // UTC+5, no DST
+// Asia/Karachi: UTC+5, no DST.
 const at = (local: string) => Date.parse(`${local}+05:00`);
 
 describe('002 FR-134 (IMP-074): the Stop warning never calls a marked dose "still to come"', () => {
+  const d = (hhmm: string, status: string | null) => ({
+    hhmm,
+    at: new Date(at(`2026-12-09T${hhmm}`)).toISOString(),
+    status,
+  });
   it('the review case: 11:45 PM already given, Stop at 11:00 PM → nothing dropped, done', () => {
-    const r = stopToday(['23:45'], [{ hhmm: '23:45', status: 'given' }], at('2026-12-09T23:00'), Z);
+    const r = stopToday([d('23:45', 'given')], at('2026-12-09T23:00'));
     expect(r.dropped).toEqual([]);
     expect(r.kept).toEqual([{ hhmm: '23:45', status: 'given' }]);
     expect(r.open).toEqual([]);
     expect(r.done).toBe(true);
   });
   it('an unmarked dose still ahead is dropped and named', () => {
-    const r = stopToday(
-      ['08:00', '20:00'],
-      [{ hhmm: '08:00', status: 'given' }],
-      at('2026-12-09T10:00'),
-      Z,
-    );
+    const r = stopToday([d('08:00', 'given'), d('20:00', null)], at('2026-12-09T10:00'));
     expect(r.dropped).toEqual(['20:00']);
     expect(r.done).toBe(false);
   });
   it('a passed dose nobody marked stays open, so the day is not "done"', () => {
-    const r = stopToday(
-      ['08:00', '20:00'],
-      [{ hhmm: '20:00', status: 'skipped' }],
-      at('2026-12-09T10:00'),
-      Z,
-    );
+    const r = stopToday([d('08:00', null), d('20:00', 'skipped')], at('2026-12-09T10:00'));
     expect(r.dropped).toEqual([]);
     expect(r.open).toEqual(['08:00']);
     expect(r.kept).toEqual([{ hhmm: '20:00', status: 'skipped' }]);
     expect(r.done).toBe(false);
   });
-  it('an item with no times today is never "done"', () => {
-    expect(stopToday([], [], at('2026-12-09T10:00'), Z).done).toBe(false);
+  it('an item with no doses today is never "done"', () => {
+    expect(stopToday([], at('2026-12-09T10:00')).done).toBe(false);
+  });
+  it('FR-139: after 11:30 PM was given and moved to 11:31 PM, nothing is called unmarked', () => {
+    // Today has the one 11:30 PM dose (given); 11:31 PM is not a dose today.
+    const r = stopToday([d('23:30', 'given')], at('2026-12-09T23:40'));
+    expect(r.open).toEqual([]);
+    expect(r.dropped).toEqual([]);
+    expect(r.done).toBe(true);
   });
 });
 

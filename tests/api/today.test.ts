@@ -201,7 +201,7 @@ describe('CK-32 today and dose records', () => {
     expect((await owner.req('GET', '/api/schedule')).body.items[0].startsAt).toBeNull();
   });
 
-  it('CON-201: "start now" keeps the given 08:00 and adds 09:00 today', async () => {
+  it('CON-201 + 002 FR-139: "start now" keeps the given 08:00, and 09:00 is that same dose', async () => {
     const { owner, item, advance } = await circleWithInsulin();
     advance(65 * MIN);
     const at = (await owner.req('GET', '/api/today')).body.doses[0].at;
@@ -214,9 +214,9 @@ describe('CK-32 today and dose records', () => {
     const states = (await owner.req('GET', '/api/today')).body.doses.map(
       (d: { hhmm: string; state: string }) => [d.hhmm, d.state],
     );
+    // D-029: moving 08:00 to 09:00 after it was given does not add a second dose today.
     expect(states).toEqual([
       ['08:00', 'given'],
-      ['09:00', 'later'],
       ['20:00', 'later'],
     ]);
   });

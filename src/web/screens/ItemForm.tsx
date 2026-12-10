@@ -9,14 +9,15 @@ import {
   MAX_TIMES,
   UNIT_MAX,
   USUAL_BY_MAX,
+  movesToday,
   passedToday,
   stopToday,
   todayChange,
   type ItemKind,
 } from '../../shared/schedule';
 import { formatHHMM } from '../../shared/tz';
-import type { ScheduleItem, TodayBody } from '../../shared/types';
-import { ApiFailure, api, messageOf } from '../api';
+import type { Schedule as ScheduleData, ScheduleItem, TodayBody } from '../../shared/types';
+import { ApiFailure, api, messageOf, patchShown } from '../api';
 import { Button } from '../components/Button';
 import { Choice } from '../components/Choice';
 import { Field } from '../components/Field';
@@ -91,6 +92,9 @@ export function ItemForm({ id }: { id?: string }) {
     after: string[];
     /** Today's doses of this item already marked given or skipped (FR-110). */
     marked: { hhmm: string; status: string }[];
+    /** FR-139: marked doses whose time Start now moves (no second dose), and times it adds. */
+    moved: { from: string; to: string }[];
+    added: string[];
   } | null>(null);
   const askRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -176,10 +180,21 @@ export function ItemForm({ id }: { id?: string }) {
       if (change) {
         // FR-110: a dose already marked today makes "Start now" risky (it can add a dose).
         const today = await api<TodayBody>('GET', '/api/today').catch(() => null);
-        const marked = (today?.doses ?? [])
-          .filter((d) => d.itemId === item.id && d.record)
-          .map((d) => ({ hhmm: d.hhmm, status: d.record!.status }));
-        return setWarning({ ...change, marked });
+        const mine = (today?.doses ?? []).filter((d) => d.itemId === item.id && d.record);
+        const marked = mine.map((d) => ({ hhmm: d.hhmm, status: d.record!.status }));
+        // FR-139: a marked dose already moved once counts for the time it moved to. One still
+        // ahead (marked early) is not moved: Start now is refused for it (FR-117).
+        const covered = mine
+          .filter((d) => Date.parse(d.at) <= serverNow())
+          .map((d) => d.movedTo?.hhmm ?? d.hhmm);
+        const moves = movesToday(item.todayTimes, draft.times, covered, serverNow(), zone);
+        const to = new Set(moves.moved.map((m) => m.to));
+        return setWarning({
+          ...change,
+          after: change.after.filter((t) => !to.has(t)),
+          marked,
+          ...moves,
+        });
       }
     }
     setPending(true);
@@ -195,22 +210,28 @@ export function ItemForm({ id }: { id?: string }) {
           : null,
     };
     try {
-      if (item)
-        await api('PUT', `/api/schedule/${item.id}`, {
-          version: item.version,
-          startsTomorrow: when === 'tomorrow',
-          ...fields,
-        });
-      else
-        await api('POST', '/api/schedule', {
-          kind: draft.kind,
-          // FR-136: Exercise is an Other item kept as Exercise.
-          ...(exercise && draft.kind === 'custom' ? { exercise: true } : {}),
-          // FR-132: only meaningful while a time has passed today.
-          countToday:
-            countToday === true && passedToday(draft.times, serverNow(), zone).passed.length > 0,
-          ...fields,
-        });
+      const saved = item
+        ? await api<ScheduleItem>('PUT', `/api/schedule/${item.id}`, {
+            version: item.version,
+            startsTomorrow: when === 'tomorrow',
+            ...fields,
+          })
+        : await api<ScheduleItem>('POST', '/api/schedule', {
+            kind: draft.kind,
+            // FR-136: Exercise is an Other item kept as Exercise.
+            ...(exercise && draft.kind === 'custom' ? { exercise: true } : {}),
+            // FR-132: only meaningful while a time has passed today.
+            countToday:
+              countToday === true && passedToday(draft.times, serverNow(), zone).passed.length > 0,
+            ...fields,
+          });
+      // FR-142: the list shows the saved item at once, never the one from before.
+      patchShown<ScheduleData>('/api/schedule', (d) => ({
+        ...d,
+        items: d.items.some((i) => i.id === saved.id)
+          ? d.items.map((i) => (i.id === saved.id ? saved : i))
+          : [...d.items, saved],
+      }));
       navigate('/schedule');
     } catch (err) {
       setPending(false);
@@ -442,7 +463,7 @@ export function ItemForm({ id }: { id?: string }) {
         </form>
       )}
 
-      {stopping && item && <StopSheet item={item} zone={zone} onClose={() => setStopping(false)} />}
+      {stopping && item && <StopSheet item={item} onClose={() => setStopping(false)} />}
     </Screen>
   );
 }
@@ -603,38 +624,33 @@ function StartsTomorrow({
   );
 }
 
-function StopSheet({
-  item,
-  zone,
-  onClose,
-}: {
-  item: ScheduleItem;
-  zone: string;
-  onClose: () => void;
-}) {
+function StopSheet({ item, onClose }: { item: ScheduleItem; onClose: () => void }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // 002 FR-134 (IMP-074): read today's records first, so a dose already given is never called
   // "still to come" (a caregiver could give it again).
-  const [marked, setMarked] = useState<{ hhmm: string; status: string }[] | 'failed' | null>(null);
+  // FR-139: today's own doses of the item, not the schedule's times (a moved time is no dose).
+  const [mine, setMine] = useState<
+    { hhmm: string; at: string; status: string | null }[] | 'failed' | null
+  >(null);
   useEffect(() => {
     let live = true;
     api<TodayBody>('GET', '/api/today')
       .then((t) => {
         if (!live) return;
-        setMarked(
+        setMine(
           t.doses
-            .filter((d) => d.itemId === item.id && d.record)
-            .map((d) => ({ hhmm: d.hhmm, status: d.record!.status })),
+            .filter((d) => d.itemId === item.id)
+            .map((d) => ({ hhmm: d.hhmm, at: d.at, status: d.record?.status ?? null })),
         );
       })
-      .catch(() => live && setMarked('failed'));
+      .catch(() => live && setMine('failed'));
     return () => {
       live = false;
     };
   }, [item.id]);
-  const today =
-    marked && marked !== 'failed' ? stopToday(item.todayTimes, marked, serverNow(), zone) : null;
+  const marked = mine;
+  const today = mine && mine !== 'failed' ? stopToday(mine, serverNow()) : null;
   const one = (n: number, a: string, b: string) => (n === 1 ? a : b);
   return (
     <Sheet title={`Stop ${item.name}?`} onClose={onClose}>
@@ -687,6 +703,11 @@ function StopSheet({
           setPending(true);
           try {
             await api('DELETE', `/api/schedule/${item.id}`, { version: item.version });
+            // FR-142: a stopped item leaves the list at once.
+            patchShown<ScheduleData>('/api/schedule', (d) => ({
+              ...d,
+              items: d.items.filter((i) => i.id !== item.id),
+            }));
             navigate('/schedule');
           } catch (err) {
             setPending(false);
@@ -713,12 +734,20 @@ function WhenToStart({
 }: {
   ref: React.Ref<HTMLElement>;
   label: string;
-  warning: { before: string[]; after: string[]; marked: { hhmm: string; status: string }[] };
+  warning: {
+    before: string[];
+    after: string[];
+    marked: { hhmm: string; status: string }[];
+    moved: { from: string; to: string }[];
+    added: string[];
+  };
   pending: boolean;
   onPick: (when: 'now' | 'tomorrow') => void;
 }) {
   const marked = warning.marked;
-  const tomorrowFirst = marked.length > 0;
+  const status = new Map(marked.map((m) => [m.hhmm, m.status]));
+  // FR-139: a moved marked dose is never a second dose; only a real added time is a risk.
+  const tomorrowFirst = marked.length > 0 && warning.added.length > 0;
   const now = (
     <>
       <Button
@@ -763,6 +792,13 @@ function WhenToStart({
           {warning.before.length ? list(warning.before) : 'nothing'}. After the change:{' '}
           {warning.after.length ? list(warning.after) : 'nothing'}.
         </p>
+        {warning.moved.map((m) => (
+          <p key={m.from} className="mt-2 font-bold">
+            Today's {formatHHMM(m.from)} dose was already{' '}
+            {status.get(m.from) === 'skipped' ? 'skipped' : 'given'}, so with Start now it counts
+            for {formatHHMM(m.to)}. There is no second dose today.
+          </p>
+        ))}
         {tomorrowFirst && (
           <p className="mt-2 font-bold">
             Today's {list(marked.map((m) => m.hhmm))}{' '}

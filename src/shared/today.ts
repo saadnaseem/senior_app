@@ -53,6 +53,11 @@ export interface Dose {
   alsoGiven?: { hhmm: string; by: string; givenAt: string | null } | null;
   /** 003 FR-259: from yesterday, never marked, and past the alert window. */
   missed?: boolean;
+  /**
+   * 002 FR-139 (D-029): this dose was marked, then its time was moved here "starting now"; the
+   * new time is not a second dose today. The name is the item's name after the edit.
+   */
+  movedTo?: { hhmm: string; name: string } | null;
 }
 
 export interface UndoneRecord {
@@ -191,6 +196,15 @@ export function markTiming(
   if (diff <= -EARLY_CONFIRM_MIN) return { kind: 'early', minutes: -diff };
   if (diff >= LATE_CONFIRM_MIN) return { kind: 'late', minutes: diff };
   return null;
+}
+
+/**
+ * FR-218 (audit 2026-12-10): a Given record that was this far from the dose's time says so on
+ * its row (" · 20 minutes early", " · 1 hour 5 minutes late"), by the same limits that ask first.
+ */
+export function timingText(doseAt: string, givenAt: string): string {
+  const t = markTiming(Date.parse(doseAt), Date.parse(givenAt));
+  return t ? ` · ${durationText(t.minutes)} ${t.kind}` : '';
 }
 
 /** "20 minutes", "1 hour 5 minutes", "3 hours". */

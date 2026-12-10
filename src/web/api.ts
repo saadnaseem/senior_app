@@ -60,6 +60,17 @@ export function shown<T>(path: string): { data: T; stale: boolean } | null {
   return { data: hit.data as T, stale: hit.stale || Date.now() - hit.at >= RECENT_MS };
 }
 
+/**
+ * 002 FR-142: after a saved change, put the server's answer into the kept copy of a read
+ * straight away (fresh, so no "Updating…"), when this phone already had one. The screen still
+ * asks the server again when it opens.
+ */
+export function patchShown<T>(path: string, fn: (data: T) => T): void {
+  const hit = recent.get(path);
+  if (!hit) return;
+  recent.set(path, { at: Date.now(), data: fn(hit.data as T), stale: false });
+}
+
 // FR-222: the same read already on its way is shared, not sent twice.
 const inFlight = new Map<string, Promise<unknown>>();
 // FR-222: reads started at launch, used once by the screen that asks next.

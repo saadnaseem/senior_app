@@ -80,7 +80,7 @@ describe('FR-259 a dose missed last night stays on Today', () => {
 });
 
 describe('FR-260 a time moved after it was given', () => {
-  it('FR-260: Start now after the old time was given says it was already given today', async () => {
+  it('FR-260: Start now that adds a time beyond the moved one says it was already given today', async () => {
     // 7 Dec 00:30 in Karachi; Metformin at 01:00.
     const advance = freezeClock(Date.parse('2026-12-06T19:30:00Z'));
     const { owner } = await setupCircle();
@@ -99,12 +99,14 @@ describe('FR-260 a time moved after it was given', () => {
       startsTomorrow: false,
       kind: 'medicine',
       name: 'Metformin',
-      times: ['03:30'],
+      times: ['03:30', '05:00'],
     });
     expect(r.status).toBe(200);
+    // 002 FR-139 (D-029): 03:30 takes over the given 01:00 dose; 05:00 is a real new dose.
     const doses = (await owner.req('GET', '/api/today')).body.doses;
-    expect(doses.map((d: { hhmm: string }) => d.hhmm)).toEqual(['01:00', '03:30']);
+    expect(doses.map((d: { hhmm: string }) => d.hhmm)).toEqual(['01:00', '05:00']);
     expect(doses[0].alsoGiven).toBeNull();
+    expect(doses[0].movedTo).toMatchObject({ hhmm: '03:30' });
     expect(doses[1].alsoGiven).toMatchObject({ hhmm: '01:00', by: 'Omar' });
   });
 

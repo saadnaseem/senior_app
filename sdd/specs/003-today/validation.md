@@ -82,4 +82,6 @@
 | FR-266 | CK-266 | ✅ | backlog.spec.ts: Today has no "Add urine" / "Add a reading" buttons; Log a reading opens the sheets; the day page still has them |
 | FR-267 | CK-267 | ✅ | backlog.spec.ts: "you 9:00 PM" is one line at 390px |
 | FR-268 | CK-268 | ✅ | backlog.spec.ts: at Largest the tab words are 18–20px and at least 4px apart |
-
+| FR-218 (label) | CK-218 | ✅ | audit-2026-12-10.test.ts timingText: 20 minutes early, 1 hour 5 minutes late, nothing within the limits |
+| FR-254 (timed unit items) | CK-254 | ✅ | custom.test.ts: Blood sugar at 08:00 is in logs; a 15:00 reading is its own entry, the dose stays open |
+| FR-263 (placement) | CK-263 | ✅ | Today.tsx: the "Nobody will be alerted" card renders before the doses; checked in the browser |

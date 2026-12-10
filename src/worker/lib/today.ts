@@ -205,6 +205,7 @@ export function buildDoses(
         record: r ? toRecord(r) : null,
         undone: u ? toUndone(u) : null,
         alsoGiven: null,
+        movedTo: d.movedTo ? { hhmm: d.movedTo.hhmm, name: d.movedTo.version.name } : null,
       };
       mine.push({ dose, version: d.version.version });
     }

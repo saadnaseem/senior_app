@@ -1,0 +1,121 @@
+// 002 FR-139 (D-029), audit 2026-12-10 finding H1: moving the time of a dose already given or
+// skipped today, starting now, never adds a second open dose today (and so never alerts).
+import { env } from 'cloudflare:test';
+import { describe, expect, it } from 'vitest';
+import { sweep } from '../../src/worker/lib/alerts';
+import { setOutbound } from '../../src/worker/lib/outbound';
+import { MIN, freezeClock, setupCircle } from './helpers';
+
+type D = { hhmm: string; name: string; record: { status: string } | null; movedTo: unknown };
+const today = async (p: { req: (m: string, u: string) => Promise<{ body: { doses: D[] } }> }) =>
+  (await p.req('GET', '/api/today')).body.doses;
+
+async function insulinAt(start: string, time: string) {
+  const advance = freezeClock(Date.parse(start));
+  const c = await setupCircle();
+  const item = (
+    await c.owner.req('POST', '/api/schedule', { kind: 'insulin', name: 'Insulin', times: [time] })
+  ).body;
+  return { ...c, item, advance };
+}
+
+const edit = (
+  owner: { req: (m: string, u: string, b?: unknown) => Promise<{ status: number }> },
+  id: string,
+  version: number,
+  name: string,
+  times: string[],
+) =>
+  owner.req('PUT', `/api/schedule/${id}`, {
+    version,
+    startsTomorrow: false,
+    kind: 'insulin',
+    name,
+    times,
+  });
+
+describe('FR-139 a moved time is the same dose', () => {
+  it('FR-139: the audit case: 11:30 PM given, retimed to 11:31 PM and renamed → one dose', async () => {
+    // 6 Dec 23:00 in Karachi; insulin at 23:30.
+    const { owner, item, advance } = await insulinAt('2026-12-06T18:00:00Z', '23:30');
+    advance(35 * MIN); // 23:35
+    const [d] = (await owner.req('GET', '/api/today')).body.doses;
+    await owner.req('POST', '/api/doses', { itemId: item.id, at: d.at, status: 'given' });
+    advance(5 * MIN); // 23:40
+    expect((await edit(owner, item.id, 1, 'Night insulin', ['23:31'])).status).toBe(200);
+    const doses = await today(owner);
+    expect(doses).toHaveLength(1);
+    expect(doses[0]).toMatchObject({
+      hhmm: '23:30',
+      record: { status: 'given' },
+      movedTo: { hhmm: '23:31', name: 'Night insulin' },
+    });
+  });
+
+  it('FR-139: moved to a time still ahead, no open dose appears and no alert is sent', async () => {
+    // 7 Dec 00:30 in Karachi; insulin at 01:00.
+    const { owner, item, advance } = await insulinAt('2026-12-06T19:30:00Z', '01:00');
+    advance(40 * MIN); // 01:10
+    const [d] = (await owner.req('GET', '/api/today')).body.doses;
+    await owner.req('POST', '/api/doses', { itemId: item.id, at: d.at, status: 'given' });
+    expect((await edit(owner, item.id, 1, 'Insulin', ['03:30'])).status).toBe(200);
+    const doses = await today(owner);
+    expect(doses.map((x) => x.hhmm)).toEqual(['01:00']);
+    expect(doses[0]!.movedTo).toMatchObject({ hhmm: '03:30' });
+    // Telegram connected: two hours past the new time, still nothing is sent.
+    const sent: string[] = [];
+    setOutbound(async (url) => {
+      sent.push(url);
+      return Response.json({ ok: true });
+    });
+    await owner.req('POST', '/api/alerts/telegram', { chatId: '-1001234', chatTitle: 'Dad care' });
+    sent.length = 0;
+    const t0 = Date.parse('2026-12-06T19:30:00Z') + 40 * MIN;
+    // 03:30 is 140 minutes after 01:10: sweep at due, overdue, and up to two hours after.
+    for (const m of [140, 170, 200, 260]) await sweep(env, t0 + m * MIN);
+    expect(sent.filter((u) => u.includes('/sendMessage'))).toEqual([]);
+  });
+
+  it('FR-139: moved twice in a day still counts once', async () => {
+    const { owner, item, advance } = await insulinAt('2026-12-06T19:30:00Z', '01:00');
+    advance(40 * MIN);
+    const [d] = (await owner.req('GET', '/api/today')).body.doses;
+    await owner.req('POST', '/api/doses', { itemId: item.id, at: d.at, status: 'given' });
+    await edit(owner, item.id, 1, 'Insulin', ['03:30']);
+    advance(5 * MIN);
+    expect((await edit(owner, item.id, 2, 'Insulin', ['04:00'])).status).toBe(200);
+    const doses = await today(owner);
+    expect(doses.map((x) => x.hhmm)).toEqual(['01:00']);
+    expect(doses[0]!.movedTo).toMatchObject({ hhmm: '04:00' });
+  });
+
+  it('FR-139: a time added beside the given one is a real second dose', async () => {
+    const { owner, item, advance } = await insulinAt('2026-12-06T19:30:00Z', '01:00');
+    advance(40 * MIN);
+    const [d] = (await owner.req('GET', '/api/today')).body.doses;
+    await owner.req('POST', '/api/doses', { itemId: item.id, at: d.at, status: 'given' });
+    await edit(owner, item.id, 1, 'Insulin', ['01:00', '03:30']);
+    const doses = await today(owner);
+    expect(doses.map((x) => x.hhmm)).toEqual(['01:00', '03:30']);
+    expect(doses[0]!.movedTo).toBeNull();
+    expect(doses[1]!.record).toBeNull();
+  });
+
+  it('FR-139: undoing the given dose brings the moved time back as an open dose', async () => {
+    const { owner, item, advance } = await insulinAt('2026-12-06T19:30:00Z', '01:00');
+    advance(40 * MIN);
+    const [d] = (await owner.req('GET', '/api/today')).body.doses;
+    const given = await owner.req('POST', '/api/doses', {
+      itemId: item.id,
+      at: d.at,
+      status: 'given',
+    });
+    await edit(owner, item.id, 1, 'Insulin', ['03:30']);
+    await owner.req('POST', `/api/doses/${given.body.record.id}/undo`);
+    const doses = await today(owner);
+    expect(doses.map((x) => [x.hhmm, x.record])).toEqual([
+      ['01:00', null],
+      ['03:30', null],
+    ]);
+  });
+});

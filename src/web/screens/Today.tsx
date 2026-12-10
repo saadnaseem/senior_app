@@ -7,6 +7,7 @@ import {
   doseState,
   quickReasons,
   durationText,
+  timingText,
   markTiming,
   type Band,
   type Dose,
@@ -367,6 +368,25 @@ export function Today() {
       {error && <Message tone="error">{error}</Message>}
       <Loading show={!data} error={loadError} onRetry={() => void load()} />
       {notice && <Message tone="success">{notice}</Message>}
+      {nobody && (
+        // FR-263 (audit 2026-12-10): when nobody at all would be alerted, it comes before the
+        // doses: a family-wide safety gap must not sit below the fold.
+        <Message tone="warning">
+          <span className="font-bold">{`Nobody will be alerted if ${dad}'s doses are late.`}</span>{' '}
+          {/* IMP-027: a 48px tap target like every other control (DESIGN.md). */}
+          <a
+            href="/alerts"
+            className="inline-flex min-h-12 items-center font-bold text-due-text underline"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/alerts');
+            }}
+          >
+            Turn on alerts
+          </a>
+        </Message>
+      )}
+
       {/* FR-264 (review finding 3): the doses come first, so Given is in reach on opening. */}
       {lateFirst && (
         <section className="mt-6" aria-labelledby="late-h">
@@ -398,15 +418,11 @@ export function Today() {
         </section>
       )}
 
-      {(alertsOff || nobody) && (
+      {alertsOff && !nobody && (
         // 007 FR-613 (IMP-077): the same amber card as the Alerts screen. FR-263: when nobody at
         // all would be alerted, every member is told so.
         <Message tone="warning">
-          <span className="font-bold">
-            {nobody
-              ? `Nobody will be alerted if ${dad}'s doses are late.`
-              : 'Alerts are off on this phone.'}
-          </span>{' '}
+          <span className="font-bold">Alerts are off on this phone.</span>{' '}
           {/* IMP-027: a 48px tap target like every other control (DESIGN.md). */}
           <a
             href="/alerts"
@@ -830,10 +846,21 @@ function DoseRow({
               r && (
                 <span className="text-muted">
                   {r.by} · {clock(r.givenAt ?? r.at)}
+                  {/* 003 FR-218 (audit 2026-12-10): given far from its time says so. */}
+                  {r.status === 'given' && timingText(dose.at, r.givenAt ?? r.at)}
                 </span>
               )
             )}
           </p>
+          {r && dose.movedTo && (
+            // 002 FR-139 (D-029): the moved time is this same dose, never a second one today.
+            <p className="mt-1 text-muted" data-moved>
+              {dose.movedTo.name !== dose.name ? `Now ${dose.movedTo.name}, at` : 'Time changed to'}{' '}
+              {formatHHMM(dose.movedTo.hhmm)} from today. This{' '}
+              {r.status === 'skipped' ? 'skip' : 'dose'} counts for {formatHHMM(dose.movedTo.hhmm)}{' '}
+              today.
+            </p>
+          )}
           {!r && dose.undone && (
             // FR-258 (review finding 1): it was marked and undone; say so before anyone gives it.
             <p className="mt-1 flex items-start gap-1.5 font-bold text-due-text" data-undone>
