@@ -13,6 +13,7 @@
 | FR-607 | MV-72 | ⏳ | real phone: Add to Home Screen opens standalone |
 | FR-613 | CK-613 | ✅ | review.spec.ts: Alerts card has the due tint, 6px left rule and one icon; improvements.spec.ts CK-56 nobody-alerted card as status; axe clean |
 | FR-614 | CK-614 | ✅ | join.spec.ts: joining as a new member shows "Get alerts on this phone?" with Turn on alerts; Not now opens Today; axe clean |
+| FR-615 | CK-615 | ✅ | push-allow.test.ts: the four services pass; localhost, IP literals, look-alike hosts, other ports, user info and http are refused; subscribe 400 for another host; unsubscribe takes any endpoint |
 | NFR-601 | OS-71 | ✅ | no push dependency in package.json |
 | NFR-602 | OS-71 | ✅ | private key only read in vapidOf |
 

@@ -27,17 +27,17 @@ async function world() {
   const push: string[] = [];
   setOutbound(async (url, init) => {
     if (url.includes('/sendMessage')) tg.push(String(init?.body ?? ''));
-    if (url.startsWith('https://push.example')) push.push(url);
+    if (url.startsWith('https://fcm.googleapis.com/fcm/send')) push.push(url);
     if (url.includes('api.telegram.org')) return Response.json({ ok: true });
     return new Response(null, { status: 201 });
   });
   await c.owner.req('POST', '/api/alerts/telegram', { chatId: '-1001234', chatTitle: 'Dad care' });
   await c.owner.req('POST', '/api/alerts/push/subscribe', {
-    endpoint: 'https://push.example/sub/o',
+    endpoint: 'https://fcm.googleapis.com/fcm/send/sub/o',
     keys,
   });
   await ayesha.req('POST', '/api/alerts/push/subscribe', {
-    endpoint: 'https://push.example/sub/a',
+    endpoint: 'https://fcm.googleapis.com/fcm/send/sub/a',
     keys,
   });
   tg.length = 0;
@@ -60,7 +60,10 @@ describe('CK-59 doses at the same time get one alert (IMP-024)', () => {
     expect(r.sent).toBe(3);
     expect(tg).toHaveLength(1);
     expect(tg[0]).toContain('3 doses at 8:00 AM are due now: Insulin, Morning pills, BP check.');
-    expect(push.sort()).toEqual(['https://push.example/sub/a', 'https://push.example/sub/o']);
+    expect(push.sort()).toEqual([
+      'https://fcm.googleapis.com/fcm/send/sub/a',
+      'https://fcm.googleapis.com/fcm/send/sub/o',
+    ]);
     expect((await run()).sent).toBe(0);
   });
 
@@ -88,7 +91,7 @@ describe('CK-59 doses at the same time get one alert (IMP-024)', () => {
     tg.length = 0;
     to(90);
     await run();
-    expect(push).toEqual(['https://push.example/sub/o']);
+    expect(push).toEqual(['https://fcm.googleapis.com/fcm/send/sub/o']);
     expect(tg).toHaveLength(1);
   });
 

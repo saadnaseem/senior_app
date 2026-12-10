@@ -1,6 +1,12 @@
 import { Hono } from 'hono';
 import { SNOOZE_MIN } from '../../shared/alerts';
-import { doseRefBody, pushSubBody, telegramBody, bpLimitBody } from '../../shared/schemas';
+import {
+  doseRefBody,
+  pushSubBody,
+  pushUnsubBody,
+  telegramBody,
+  bpLimitBody,
+} from '../../shared/schemas';
 import type { AlertSettings } from '../../shared/types';
 import { now, nowIso } from '../lib/clock';
 import { deliver, vapidOf, type SweepResult } from '../lib/alerts';
@@ -174,7 +180,7 @@ alerts.post('/push/subscribe', async (c) => {
 });
 
 alerts.post('/push/unsubscribe', async (c) => {
-  const body = await readBody(c, pushSubBody.pick({ endpoint: true }));
+  const body = await readBody(c, pushUnsubBody);
   await c.env.DB.prepare('DELETE FROM push_subscription WHERE endpoint = ? AND member_id = ?')
     .bind(body.endpoint, c.get('member').id)
     .run();

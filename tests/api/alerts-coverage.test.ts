@@ -19,7 +19,8 @@ function standIn() {
   });
   return calls;
 }
-const pushes = (calls: string[]) => calls.filter((u) => u.startsWith('https://push.example'));
+const pushes = (calls: string[]) =>
+  calls.filter((u) => u.startsWith('https://fcm.googleapis.com/fcm/send'));
 const telegram = (calls: string[]) => calls.filter((u) => u.includes('/sendMessage'));
 
 describe('CK-56 sign-out drops the phone, coverage is shown (IMP-014, IMP-013)', () => {
@@ -28,7 +29,7 @@ describe('CK-56 sign-out drops the phone, coverage is shown (IMP-014, IMP-013)',
     const { owner, token } = await setupCircle();
     const ayesha = new Phone('203.0.113.2');
     await joinAs(ayesha, token, { newName: 'Ayesha' });
-    const ep = 'https://push.example/sub/a';
+    const ep = 'https://fcm.googleapis.com/fcm/send/sub/a';
     await ayesha.req('POST', '/api/alerts/push/subscribe', { endpoint: ep, keys });
     const calls = standIn();
     expect((await ayesha.req('POST', '/api/logout', { endpoint: ep })).status).toBe(200);
@@ -42,7 +43,7 @@ describe('CK-56 sign-out drops the phone, coverage is shown (IMP-014, IMP-013)',
     const { owner, token } = await setupCircle();
     const ayesha = new Phone('203.0.113.2');
     await joinAs(ayesha, token, { newName: 'Ayesha' });
-    const ownerEp = 'https://push.example/sub/o';
+    const ownerEp = 'https://fcm.googleapis.com/fcm/send/sub/o';
     await owner.req('POST', '/api/alerts/push/subscribe', { endpoint: ownerEp, keys });
     expect((await ayesha.req('POST', '/api/logout', { endpoint: ownerEp })).status).toBe(200);
     expect((await owner.req('GET', '/api/alerts/settings')).body.push.myDevices).toBe(1);
@@ -53,7 +54,7 @@ describe('CK-56 sign-out drops the phone, coverage is shown (IMP-014, IMP-013)',
   it('007 FR-610: subscribing again with the same endpoint is an upsert, not a second phone', async () => {
     freezeClock();
     const { owner } = await setupCircle();
-    const ep = 'https://push.example/sub/o';
+    const ep = 'https://fcm.googleapis.com/fcm/send/sub/o';
     await owner.req('POST', '/api/alerts/push/subscribe', { endpoint: ep, keys });
     await owner.req('POST', '/api/alerts/push/subscribe', { endpoint: ep, keys });
     expect((await owner.req('GET', '/api/alerts/settings')).body.push.myDevices).toBe(1);
@@ -73,11 +74,11 @@ describe('CK-56 sign-out drops the phone, coverage is shown (IMP-014, IMP-013)',
     await owner.req('POST', '/api/alerts/telegram', { chatId: '-1001234', chatTitle: 'Dad care' });
     for (const n of [1, 2])
       await owner.req('POST', '/api/alerts/push/subscribe', {
-        endpoint: `https://push.example/sub/o${n}`,
+        endpoint: `https://fcm.googleapis.com/fcm/send/sub/o${n}`,
         keys,
       });
     await ayesha.req('POST', '/api/alerts/push/subscribe', {
-      endpoint: 'https://push.example/sub/a',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/sub/a',
       keys,
     });
     expect((await ayesha.req('GET', '/api/alerts/settings')).body.coverage).toEqual({
@@ -95,11 +96,11 @@ describe('CK-56 sign-out drops the phone, coverage is shown (IMP-014, IMP-013)',
     const calls = standIn();
     await owner.req('POST', '/api/alerts/telegram', { chatId: '-1001234', chatTitle: 'Dad care' });
     await owner.req('POST', '/api/alerts/push/subscribe', {
-      endpoint: 'https://push.example/sub/o',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/sub/o',
       keys,
     });
     await ayesha.req('POST', '/api/alerts/push/subscribe', {
-      endpoint: 'https://push.example/sub/a',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/sub/a',
       keys,
     });
     calls.length = 0;
@@ -107,8 +108,8 @@ describe('CK-56 sign-out drops the phone, coverage is shown (IMP-014, IMP-013)',
     const r = await owner.req('POST', '/api/alerts/test-all');
     expect(r.body).toEqual({ phones: 2, telegram: 1, failed: 0 });
     expect(pushes(calls).sort()).toEqual([
-      'https://push.example/sub/a',
-      'https://push.example/sub/o',
+      'https://fcm.googleapis.com/fcm/send/sub/a',
+      'https://fcm.googleapis.com/fcm/send/sub/o',
     ]);
     expect(telegram(calls)).toHaveLength(1);
   });

@@ -37,7 +37,8 @@ function standIn(status = 200) {
   return calls;
 }
 const telegram = (calls: Call[]) => calls.filter((c) => c.url.includes('/sendMessage'));
-const pushes = (calls: Call[]) => calls.filter((c) => c.url.startsWith('https://push.example'));
+const pushes = (calls: Call[]) =>
+  calls.filter((c) => c.url.startsWith('https://fcm.googleapis.com/fcm/send'));
 
 async function circle() {
   // 07:00 in Karachi; insulin at 08:00.
@@ -59,7 +60,7 @@ async function circle() {
     [ayesha, 2],
   ] as const) {
     await phone.req('POST', '/api/alerts/push/subscribe', {
-      endpoint: `https://push.example/sub/${n}`,
+      endpoint: `https://fcm.googleapis.com/fcm/send/sub/${n}`,
       keys: { p256dh: P256DH, auth: AUTH },
     });
   }
@@ -210,14 +211,14 @@ describe('CK-52 sweep: remind, escalate, repeat, stop', () => {
     });
     to(90);
     await run();
-    expect(pushes(calls).map((c) => c.url)).toEqual(['https://push.example/sub/1']);
+    expect(pushes(calls).map((c) => c.url)).toEqual(['https://fcm.googleapis.com/fcm/send/sub/1']);
     expect(telegram(calls)).toHaveLength(1);
   });
 
   it('FR-605: a subscription the push service says is gone is dropped', async () => {
     const { run, to } = await circle();
     setOutbound(async (url) =>
-      url.startsWith('https://push.example')
+      url.startsWith('https://fcm.googleapis.com/fcm/send')
         ? new Response(null, { status: 410 })
         : Response.json({ ok: true }),
     );
@@ -264,7 +265,7 @@ describe('CK-53 alert settings', () => {
     const { owner } = await setupCircle();
     const calls = standIn();
     await owner.req('POST', '/api/alerts/push/subscribe', {
-      endpoint: 'https://push.example/sub/1',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/sub/1',
       keys: { p256dh: P256DH, auth: AUTH },
     });
     calls.length = 0;
@@ -296,13 +297,13 @@ describe('CK-53 alert settings', () => {
       [ayesha, 2],
     ] as const) {
       await p.req('POST', '/api/alerts/push/subscribe', {
-        endpoint: `https://push.example/sub/${n}`,
+        endpoint: `https://fcm.googleapis.com/fcm/send/sub/${n}`,
         keys: { p256dh: P256DH, auth: AUTH },
       });
     }
     const r = await ayesha.req('POST', '/api/alerts/push/test');
     expect(r.body).toEqual({ sent: 1, failed: 0 });
-    expect(pushes(calls).map((c) => c.url)).toEqual(['https://push.example/sub/2']);
+    expect(pushes(calls).map((c) => c.url)).toEqual(['https://fcm.googleapis.com/fcm/send/sub/2']);
     expect(telegram(calls)).toHaveLength(0);
   });
 
@@ -317,7 +318,7 @@ describe('CK-53 alert settings', () => {
         })
       ).status,
     ).toBe(400);
-    const ep = 'https://push.example/sub/9';
+    const ep = 'https://fcm.googleapis.com/fcm/send/sub/9';
     await owner.req('POST', '/api/alerts/push/subscribe', {
       endpoint: ep,
       keys: { p256dh: P256DH, auth: AUTH },
@@ -343,7 +344,8 @@ function flaky() {
     return new Response(null, { status: 201 });
   });
   const tg = () => delivered.filter((x) => x.startsWith('telegram: '));
-  const ph = (n: number) => delivered.filter((x) => x === `https://push.example/sub/${n}`);
+  const ph = (n: number) =>
+    delivered.filter((x) => x === `https://fcm.googleapis.com/fcm/send/sub/${n}`);
   return { down, tg, ph };
 }
 
@@ -391,7 +393,7 @@ describe('CK-55 a failed delivery is retried (IMP-024)', () => {
   it('FR-409: a phone that failed is retried alone; Telegram and the other phone get it once', async () => {
     const { run, to } = await circle();
     const f = flaky();
-    f.down.push.add('https://push.example/sub/2');
+    f.down.push.add('https://fcm.googleapis.com/fcm/send/sub/2');
     to(60);
     expect(await run()).toMatchObject({ telegram: 1, push: 1, failures: 1 });
     f.down.push.clear();

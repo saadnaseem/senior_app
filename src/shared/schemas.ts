@@ -167,10 +167,38 @@ export const telegramBody = z.object({
   chatTitle: z.string().min(1).max(120),
 });
 
+/**
+ * 007 FR-615 (audit 2026-12-10 M-3, IMP-131): the browsers' own push services. A phone can only
+ * subscribe with one of these, on the standard port, so the server never posts to any other host.
+ */
+const PUSH_HOSTS = [
+  'fcm.googleapis.com',
+  'updates.push.services.mozilla.com',
+  'web.push.apple.com',
+];
+const PUSH_HOST_SUFFIXES = ['.notify.windows.com', '.push.apple.com'];
+
+export function isPushService(endpoint: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== 'https:' || u.port !== '' || u.username || u.password) return false;
+  const host = u.hostname.toLowerCase();
+  return PUSH_HOSTS.includes(host) || PUSH_HOST_SUFFIXES.some((s) => host.endsWith(s));
+}
+
+const pushEndpoint = z.string().url().max(1000).startsWith('https://');
+
 export const pushSubBody = z.object({
-  endpoint: z.string().url().max(1000).startsWith('https://'),
+  endpoint: pushEndpoint.refine(isPushService, 'Not a known push service'),
   keys: z.object({ p256dh: z.string().min(80).max(120), auth: z.string().min(16).max(40) }),
 });
+
+/** FR-601: Turn off names any endpoint the phone had, so an old one can still be removed. */
+export const pushUnsubBody = z.object({ endpoint: pushEndpoint });
 
 /** 007 FR-609: sign-out may name this phone's push endpoint so the server drops it. */
 export const logoutBody = z.object({ endpoint: z.string().max(1000).optional() });
