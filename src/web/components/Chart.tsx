@@ -252,10 +252,15 @@ export function TableView({
   head: string[];
   rows: string[][];
 }) {
+  // FR-842: a ghost-button look that says what it will do next.
+  const [open, setOpen] = useState(false);
   return (
-    <details className="mt-2">
-      <summary className="flex min-h-12 cursor-pointer items-center font-bold text-link underline">
-        Show as table
+    <details className="mt-2" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary
+        aria-expanded={open}
+        className="inline-flex min-h-12 cursor-pointer list-none items-center justify-center rounded-xl border-2 border-accent-text bg-transparent px-4 font-bold text-accent-text [&::-webkit-details-marker]:hidden"
+      >
+        {open ? 'Hide table' : 'Show as table'}
       </summary>
       <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={caption}>
         <table className="w-full text-left">

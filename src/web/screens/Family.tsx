@@ -255,7 +255,12 @@ export function Family() {
           >
             Sign out
           </Button>
-          <Button variant="ghost" className="mt-3" onClick={() => setConfirmOut(false)}>
+          <Button
+            data-autofocus
+            variant="ghost"
+            className="mt-3"
+            onClick={() => setConfirmOut(false)}
+          >
             Cancel
           </Button>
         </Sheet>
@@ -360,7 +365,7 @@ function LetInSheet({
       >
         Let in
       </Button>
-      <Button variant="ghost" className="mt-3" onClick={onClose}>
+      <Button data-autofocus variant="ghost" className="mt-3" onClick={onClose}>
         Cancel
       </Button>
     </Sheet>
@@ -509,7 +514,7 @@ function LeaveSheet({
           </Button>
         </>
       )}
-      <Button variant="ghost" className="mt-3" onClick={onClose}>
+      <Button data-autofocus variant="ghost" className="mt-3" onClick={onClose}>
         {lastAdmin ? 'Close' : 'Cancel'}
       </Button>
     </Sheet>
@@ -601,7 +606,7 @@ function ManageSheet({
         >
           Remove {member.name}
         </Button>
-        <Button variant="ghost" className="mt-4" onClick={onClose}>
+        <Button data-autofocus variant="ghost" className="mt-4" onClick={onClose}>
           Cancel
         </Button>
       </Sheet>

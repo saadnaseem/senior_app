@@ -8,6 +8,8 @@ export const REPORT_MAX_DAYS = 366;
 export const LATE_REPORT_MIN = 60;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const realDate = (d: string) => DATE_RE.test(d) && addDays(d, 0) === d;
+/** 008 FR-732 (IMP-143): a YYYY-MM-DD that is a real calendar date ("2026-02-31" is not). */
+export const realCareDate = realDate;
 
 /** FR-901: null when the range is fine, otherwise the error code. */
 export function rangeProblem(
@@ -50,6 +52,9 @@ export interface ReportItem {
   given: number;
   skipped: number;
   notMarked: number;
+  /** FR-934: the item's first and stop care dates, sent only when two rows share a name. */
+  addedOn?: string;
+  stoppedOn?: string | null;
 }
 
 export interface ReportBody {
@@ -109,4 +114,72 @@ export function shortenedRange(
 ): { start: string; days: number; wanted: number } | null {
   if (wantedFrom >= start || to < start) return null;
   return { start, days: daysInRange(start, to), wanted: daysInRange(wantedFrom, to) };
+}
+
+const utcDay = (date: string) =>
+  new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)));
+
+/** FR-932: the report's one date format, "Wed, Dec 9, 2026", for a care date. */
+export function reportDate(date: string): string {
+  return utcDay(date).toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+/** FR-934: "Dec 9" for a care date. */
+const monthDay = (date: string) =>
+  utcDay(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+/**
+ * FR-932: the zone in words ("Pacific Time"), from the browser's generic zone name; the IANA id
+ * when the browser has no name for it or does not know the zone.
+ */
+export function zoneLabel(zone: string, at: Date = new Date()): string {
+  try {
+    const name = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longGeneric' })
+      .formatToParts(at)
+      .find((p) => p.type === 'timeZoneName')?.value;
+    return name && !/^GMT/.test(name) ? name : zone;
+  } catch {
+    return zone;
+  }
+}
+
+/**
+ * FR-934: a note for each Doses-by-item row whose name another row shares, keyed by itemId:
+ * "(stopped Dec 9)" for a stopped item, otherwise "(added Dec 7)"; notes that still match get a
+ * number. Rows with a unique name get none.
+ */
+export function sameNameNotes(
+  items: Pick<ReportItem, 'itemId' | 'name' | 'addedOn' | 'stoppedOn'>[],
+): Map<string, string> {
+  const notes = new Map<string, string>();
+  const groups = new Map<string, typeof items>();
+  for (const i of items) {
+    const k = i.name.trim().toLocaleLowerCase();
+    groups.set(k, [...(groups.get(k) ?? []), i]);
+  }
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const raw = group.map((i) =>
+      i.stoppedOn
+        ? `stopped ${monthDay(i.stoppedOn)}`
+        : i.addedOn
+          ? `added ${monthDay(i.addedOn)}`
+          : '',
+    );
+    const seen = new Map<string, number>();
+    group.forEach((i, n) => {
+      const dup = raw.filter((r) => r === raw[n]).length > 1;
+      const k = (seen.get(raw[n]!) ?? 0) + 1;
+      seen.set(raw[n]!, k);
+      const text = dup ? [raw[n], `#${k}`].filter(Boolean).join(', ') : raw[n]!;
+      notes.set(i.itemId, `(${text})`);
+    });
+  }
+  return notes;
 }

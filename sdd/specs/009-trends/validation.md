@@ -17,6 +17,7 @@
 | NFR-803 | OS-92 | ✅ | no chart dependency in package.json |
 | FR-840 | CK-180, CK-181 | ✅ | trends.test.ts axisLabel; batch8.spec.ts: a 1,000,000 series shows "1M" labels inside the chart |
 | FR-841 | CK-841 | ✅ | review-2026-12-09.test.ts rangeFloor: the test app's −0.0001 and 999,999.999 start at 0 (was −500k); real negatives keep room |
+| FR-842 | CK-842 | ✅ | review-dec10.spec.ts: the control is ≥ 48px tall with a 2px border, says Hide table with aria-expanded=true when open and Show as table with false when closed |
 | FR-830 | bench | ✅ | summaries 90 days 273 ms → 5.1 ms warm, 13 ms first call in a new zone (local, Node). Cloudflare CPU on the test app: not measured |
 
 | Check | Proves | File |
@@ -28,3 +29,4 @@
 | CK-180 | batch 8 logic: text size and theme parsing, intro visits, duplicate names, number format, compact axis labels | `tests/unit/prefs.test.ts`, `names.test.ts`, `measurements.test.ts`, `trends.test.ts` |
 | CK-181 | e2e batch 8 at 390 × 844: focus to first error, chips, not found, Help, intro card, text size Largest, Dark, type radios, duplicate warning, urine empty, Trends axis; axe on each | `tests/e2e/batch8.spec.ts` |
 | OS-92 | review: query count; no chart dependency | src/worker/routes/trends.ts, package.json |
+| CK-842 | e2e: table toggle look, words and aria-expanded | tests/e2e/review-dec10.spec.ts |

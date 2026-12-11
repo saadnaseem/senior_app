@@ -127,3 +127,10 @@ export function changeText(
   const parts = fields.map((f) => `${FIELD_LABEL[f.field]} ${show(f.before)} → ${show(f.after)}`);
   return `changed ${itemName}: ${parts.join('; ')}`;
 }
+
+/**
+ * 001 FR-064 (daily review 2026-12-10): the one explanation of a bad invite link, the same whether
+ * or not this phone is signed in. Links do not expire; a new link replaces the old one.
+ */
+export const BAD_LINK_TEXT =
+  "This invite link isn't valid, or a newer link has replaced it. Ask someone in the family to send you the latest link.";

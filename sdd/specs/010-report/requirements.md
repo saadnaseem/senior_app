@@ -33,6 +33,9 @@ logged data). Needs 008.
 | FR-920 | IF the From or To date is not a usable date THEN THE report screen SHALL say which one under that field, in words ("Pick a From date on or before the To date.", "The To date can't be after today.", "A report covers up to 366 days. Pick a later From date."), and SHALL NOT ask the server until both are fixed. (improvements IMP-020) | must |
 | FR-921 | (review 2026-12-09 finding 8) THE report SHALL list each dose that was due and not marked (date, time, name, dose), and each dose given 60 minutes or more after its time (date, time, name, when given, how late, by whom). | must |
 | FR-922 | THE report SHALL show the schedule in force at the end of the range (name, dose, times) and each change made within the range (date; added, changed or stopped; name; dose and times). | should |
+| FR-932 | (daily review 2026-12-10) THE report SHALL name the time zone in words, from the browser's generic zone name ("Times are Dad's local time, Pacific Time."), falling back to the IANA id ("America/Los_Angeles") only when the browser has no name for it; and every date in the report (range, made, cut-range note, lists, tables, entry times) SHALL use one format, "Wed, Dec 9, 2026". | must |
+| FR-933 | (daily review 2026-12-10) Item names in report tables SHALL wrap inside their cell at any point and keep at least 8 characters of width, so at 300% zoom a name never shrinks to a 3-letter column. | must |
+| FR-934 | (daily review 2026-12-10) WHEN two rows of Doses by item have the same name, each SHALL carry a note telling them apart from the item's own dates: "(stopped Dec 9)" for a stopped item, otherwise "(added Dec 7)"; if the notes still match, a number is added. The item dates are fetched only when names repeat, so the usual report keeps NFR-901's 4 queries. | should |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

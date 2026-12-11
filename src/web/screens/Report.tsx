@@ -4,7 +4,10 @@ import {
   daysInRange,
   percent,
   rangeFieldProblems,
+  reportDate,
+  sameNameNotes,
   shortenedRange,
+  zoneLabel,
   type ReportBody,
 } from '../../shared/report';
 import { entryText, formatMl } from '../../shared/measurements';
@@ -15,7 +18,6 @@ import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Loading, Screen } from '../components/Screen';
-import { dateWithYear, shortDate } from '../format';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 import { serverNow } from '../clock';
@@ -119,7 +121,7 @@ export function Report() {
         </div>
         {cut ? (
           <Message>
-            {me.circle.recipientName}'s chart started on {dateWithYear(cut.start)}, so this report
+            {me.circle.recipientName}'s chart started on {reportDate(cut.start)}, so this report
             covers {dayCount(cut.days)}, not {dayCount(cut.wanted)}.
           </Message>
         ) : null}
@@ -259,12 +261,18 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
 
 const CHANGE_WORD = { add: 'Added', edit: 'Changed', stop: 'Stopped' } as const;
 
+/** FR-933: a name in a table cell wraps anywhere but never narrows below 8 characters. */
+function Name({ children }: { children: ReactNode }) {
+  return <span className="block min-w-[8ch] [overflow-wrap:anywhere]">{children}</span>;
+}
+
 function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
   const at = (iso: string) => {
     const l = utcToLocal(iso, zone);
-    return `${shortDate(l.date)}, ${formatHHMM(l.hhmm)}`;
+    return `${reportDate(l.date)}, ${formatHHMM(l.hhmm)}`;
   };
   const made = utcToLocal(data.generatedAt, zone);
+  const notes = sameNameNotes(data.items); // FR-934
   const bp = bpStats(data.bp);
   const urineAvg = data.urine.length
     ? Math.round(data.urine.reduce((n, u) => n + u.totalMl, 0) / data.urine.length)
@@ -277,12 +285,14 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
           Care report: {data.recipientName}
         </h1>
         <p className="mt-1 font-bold">
-          {dateWithYear(data.from)} to {dateWithYear(data.to)} ·{' '}
+          {reportDate(data.from)} to {reportDate(data.to)} ·{' '}
           {dayCount(daysInRange(data.from, data.to))}
         </p>
         <p className="mt-1 text-muted">
-          Times are {data.recipientName}'s local time ({zone}). Made {dateWithYear(made.date)},{' '}
-          {formatHHMM(made.hhmm)} by {data.generatedBy}, from the family's care chart.
+          {/* FR-932: the zone in words, not its IANA id. */}
+          Times are {data.recipientName}'s local time, {zoneLabel(zone, new Date(data.generatedAt))}
+          . Made {reportDate(made.date)}, {formatHHMM(made.hhmm)} by {data.generatedBy}, from the
+          family's care chart.
         </p>
       </header>
 
@@ -300,7 +310,12 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
               head={['Item', 'Due', 'Given', 'Skipped', 'Not marked']}
               rows={data.items.map((i) => [
                 <>
-                  {i.name}
+                  <Name>
+                    {i.name}
+                    {notes.has(i.itemId) && (
+                      <span className="font-normal text-muted"> {notes.get(i.itemId)}</span>
+                    )}
+                  </Name>
                   <span className="block text-muted">{percent(i.given, i.due)}%&nbsp;given</span>
                 </>,
                 i.due,
@@ -325,7 +340,7 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
                 className="break-inside-avoid border-b border-line py-2 [overflow-wrap:anywhere]"
               >
                 <span className="font-bold">
-                  {shortDate(s.date)}, {formatHHMM(s.hhmm)} · {s.name}
+                  {reportDate(s.date)}, {formatHHMM(s.hhmm)} · {s.name}
                 </span>
                 <span className="block">
                   {s.reason ? `“${s.reason}”` : 'No reason given'} · {s.by}
@@ -348,7 +363,7 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
                 className="break-inside-avoid border-b border-line py-2 [overflow-wrap:anywhere]"
               >
                 <span className="font-bold">
-                  {shortDate(n.date)}, {formatHHMM(n.hhmm)} · {n.name}
+                  {reportDate(n.date)}, {formatHHMM(n.hhmm)} · {n.name}
                 </span>
                 {n.doseText && <span className="block">{n.doseText}</span>}
               </li>
@@ -368,7 +383,7 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
                 className="break-inside-avoid border-b border-line py-2 [overflow-wrap:anywhere]"
               >
                 <span className="font-bold">
-                  {shortDate(l.date)}, {formatHHMM(l.hhmm)} · {l.name}
+                  {reportDate(l.date)}, {formatHHMM(l.hhmm)} · {l.name}
                 </span>
                 <span className="block">
                   Given at {formatHHMM(utcToLocal(l.givenAt, zone).hhmm)} ({durationText(l.minutes)}{' '}
@@ -389,7 +404,7 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
             caption="Schedule at the end of this range"
             head={['Item', 'Dose', 'Times']}
             rows={data.schedule.map((i) => [
-              i.name,
+              <Name>{i.name}</Name>,
               i.doseText ?? '—',
               i.times.map(formatHHMM).join(', '),
             ])}
@@ -405,7 +420,7 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
                   className="break-inside-avoid border-b border-line py-2 [overflow-wrap:anywhere]"
                 >
                   <span className="font-bold">
-                    {shortDate(c.date)} · {CHANGE_WORD[c.change]} {c.name}
+                    {reportDate(c.date)} · {CHANGE_WORD[c.change]} {c.name}
                   </span>
                   {c.change !== 'stop' && (
                     <span className="block">
@@ -458,7 +473,7 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
             <Table
               caption="Urine total per day"
               head={['Day', 'Total', 'Entries']}
-              rows={data.urine.map((u) => [shortDate(u.date), ml(u.totalMl), u.entries])}
+              rows={data.urine.map((u) => [reportDate(u.date), ml(u.totalMl), u.entries])}
             />
           </>
         )}

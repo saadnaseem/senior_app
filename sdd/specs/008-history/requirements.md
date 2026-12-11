@@ -37,6 +37,7 @@ Replaces the "today only" limits of 003 FR-205 (undo) and 004 FR-306/FR-307 (tim
 | FR-724 | (improvements IMP-070) All activity SHALL include schedule changes (added, changed with before → after, stopped) with who and when, in time order with everything else, paged the same way; **Show** SHALL offer **Schedule changes**, and **Which item** and **Done by** apply to them. Each opens Recent changes. | should |
 | FR-725 | (improvements IMP-091) All activity SHALL have a Search box above the lists. A search (1–60 characters, submitted with Search or Enter) SHALL keep the lines whose item name (any version), person, or note or skip reason contains the words, any case, together with the other filters, and pages keep it. "%" and "_" are plain characters. Clear filters empties it. | could |
 | FR-731 | (improvements IMP-089, review 2026-12-09) The "Which item" choices in All activity SHALL tell items with the same name apart, adding their times and "stopped" when stopped ("Pills · 8:00 AM", "Pills · 9:00 PM (stopped)"). | should |
+| FR-732 | (improvements IMP-143, daily review 2026-12-10) IF a day's address holds a date that does not exist ("/history/2026-02-31") THEN THE day screen SHALL show the heading "That date isn't valid", a sentence saying so, and a link back to History, and SHALL NOT ask the server; it SHALL NOT roll the date over to another day ("Tuesday, March 3") or offer Try again. | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

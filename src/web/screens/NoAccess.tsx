@@ -3,7 +3,7 @@ import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { Screen } from '../components/Screen';
-import { inviteTokenFrom } from '../format';
+import { BAD_LINK_TEXT, inviteTokenFrom } from '../format';
 import { navigate, useTitle } from '../router';
 
 /** FR-012 / FR-023: signed out, removed, or a link that no longer works. FR-035: next steps. */
@@ -17,7 +17,7 @@ export function NoAccess({ linkInvalid = false }: { linkInvalid?: boolean }) {
             <h1 className="text-heading font-extrabold tracking-tight">
               This link no longer works
             </h1>
-            <p className="mt-2 text-muted">Ask the family for a new one.</p>
+            <p className="mt-2">{BAD_LINK_TEXT}</p>
           </>
         ) : (
           <>

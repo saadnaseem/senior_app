@@ -253,3 +253,20 @@ export function formatHHMM(hhmm: string): string {
 export function phoneZone(): string {
   return new Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
+
+/**
+ * A zone as people say it ("Pacific Time"), not its IANA id ("America/Los_Angeles"). Falls back
+ * to the city part of the id where the runtime has no generic name. Daily review 2026-12-10.
+ */
+export function zoneName(zone: string): string {
+  try {
+    const part = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longGeneric' })
+      .formatToParts(new Date())
+      .find((p) => p.type === 'timeZoneName')?.value;
+    if (part && !/^GMT/.test(part)) return part;
+  } catch {
+    // An unknown zone falls through to the id.
+  }
+  const city = zone.split('/').at(-1);
+  return city ? `${city.replace(/_/g, ' ')} time` : zone;
+}

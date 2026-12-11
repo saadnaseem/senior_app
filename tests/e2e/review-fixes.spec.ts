@@ -23,7 +23,7 @@ test('CK-263 FR-263 Today says when nobody at all would be alerted', async ({ br
   const card = page.getByText("Nobody will be alerted if Dad's doses are late.");
   if (nobody) {
     await expect(card).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Turn on alerts' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Turn on alerts' })).toBeVisible();
   } else {
     await expect(card).toHaveCount(0);
   }

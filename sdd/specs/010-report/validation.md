@@ -21,6 +21,9 @@
 | NFR-903 | MV-101 | ⏳ | real print preview on a phone, A4 and Letter |
 | FR-930 | bench | ✅ | report 90 days 280 ms → 3.7 ms; 366 days 899 ms → 12.2 ms (local, Node, warm). Cloudflare CPU on the test app: not measured |
 | FR-931 | CK-931 | ✅ | review.spec.ts at 390 px: no sideways scroll on the page or in any table with an 80-character unbroken note; cells labelled from headers; tables stay tables at 900 px with "Not marked" on one line; axe clean |
+| FR-932 | CK-932 | ✅ | review-2026-12-10-report.test.ts: zoneLabel gives "Pacific Time" and falls back to the id; reportDate gives "Wed, Dec 9, 2026"; review-dec10.spec.ts: the report says the zone in words and shows no IANA id |
+| FR-933 | CK-933 | ✅ | review-dec10.spec.ts: item names in report tables are display:block, overflow-wrap:anywhere, min-width 8ch |
+| FR-934 | CK-934 | ✅ | review-2026-12-10-report.test.ts: sameNameNotes for a stopped and a current item with one name, three items, matching notes numbered, unique names untouched |
 
 | Check | Proves | File |
 |---|---|---|
@@ -29,3 +32,6 @@
 | CK-104 | e2e: report renders, print media hides nav and buttons and prints black, axe | tests/e2e/history.spec.ts |
 | MV-101 | manual: print preview on a phone, A4 and Letter | after deploy |
 | OS-101 | review: 3 queries | src/worker/lib/report.ts |
+| CK-932 | zone in words, one date format | tests/unit/review-2026-12-10-report.test.ts, tests/e2e/review-dec10.spec.ts |
+| CK-933 | names wrap in cells at 300% zoom | tests/e2e/review-dec10.spec.ts |
+| CK-934 | same-name notes | tests/unit/review-2026-12-10-report.test.ts |

@@ -12,10 +12,11 @@ import {
   movesToday,
   passedToday,
   stopToday,
+  stopTodayText,
   todayChange,
   type ItemKind,
 } from '../../shared/schedule';
-import { formatHHMM } from '../../shared/tz';
+import { formatHHMM, zoneName } from '../../shared/tz';
 import type { Schedule as ScheduleData, ScheduleItem, TodayBody } from '../../shared/types';
 import { ApiFailure, api, messageOf, patchShown } from '../api';
 import { Button } from '../components/Button';
@@ -26,7 +27,7 @@ import { Heading, Screen } from '../components/Screen';
 import { Sheet } from '../components/Sheet';
 import { PlusIcon } from '../components/icons';
 import { useFocusFirstError } from '../focus';
-import { navigate, useTitle } from '../router';
+import { navigate, releaseLeaveGuard, useLeaveGuard, useTitle } from '../router';
 import { useSession } from '../session';
 import { useSchedule } from './Schedule';
 import { serverNow } from '../clock';
@@ -61,6 +62,17 @@ const SUGAR = { name: 'Blood sugar', unit: 'mg/dL', min: '20', max: '600' };
 
 const list = (times: string[]) => times.map(formatHHMM).join(times.length === 2 ? ' and ' : ', ');
 
+const EMPTY: Draft = {
+  kind: null,
+  name: '',
+  times: [''],
+  doseText: '',
+  usualBy: '',
+  unit: '',
+  min: '',
+  max: '',
+};
+
 /** Add (id undefined) or edit an item: FR-103 – FR-106, FR-110, FR-111. */
 export function ItemForm({ id }: { id?: string }) {
   const { me } = useSession();
@@ -75,16 +87,7 @@ export function ItemForm({ id }: { id?: string }) {
   const [sugar, setSugar] = useState(false);
   // 002 FR-136 (IMP-096): "Exercise" was picked: an Other item kept as Exercise.
   const [exercise, setExercise] = useState(false);
-  const [draft, setDraft] = useState<Draft>({
-    kind: null,
-    name: '',
-    times: [''],
-    doseText: '',
-    usualBy: '',
-    unit: '',
-    min: '',
-    max: '',
-  });
+  const [draft, setDraft] = useState<Draft>(EMPTY);
   const [problems, setProblems] = useState<Partial<Record<keyof Draft, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<{
@@ -119,7 +122,23 @@ export function ItemForm({ id }: { id?: string }) {
   const set = (patch: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...patch }));
     setWarning(null);
+    // 003 FR-219 (daily review 2026-12-10): fixing a field takes its error away at once.
+    setProblems((p) => {
+      const keys = Object.keys(patch) as (keyof Draft)[];
+      if (!keys.some((k) => p[k] || (k === 'unit' && (p.min || p.max)))) return p;
+      const next = { ...p };
+      for (const k of keys) delete next[k];
+      if (keys.includes('min') || keys.includes('max')) {
+        delete next.min;
+        delete next.max;
+      }
+      return next;
+    });
   };
+  // 002 FR-144 (daily review 2026-12-10): typed changes are not lost without asking.
+  const base = item ? fromItem(item) : EMPTY;
+  const dirty = !pending && JSON.stringify(draft) !== JSON.stringify(base);
+  useLeaveGuard(dirty);
 
   if (id && data && !item && !data.items.some((i) => i.id === id)) {
     return (
@@ -232,6 +251,7 @@ export function ItemForm({ id }: { id?: string }) {
           ? d.items.map((i) => (i.id === saved.id ? saved : i))
           : [...d.items, saved],
       }));
+      releaseLeaveGuard();
       navigate('/schedule');
     } catch (err) {
       setPending(false);
@@ -251,7 +271,7 @@ export function ItemForm({ id }: { id?: string }) {
 
   return (
     <Screen>
-      <Heading sub={`Times are ${dad}'s time. It repeats every day.`}>
+      <Heading sub={`Times are in ${dad}'s time zone (${zoneName(zone)}). It repeats every day.`}>
         {item ? `Edit ${item.name}` : id ? 'Edit item' : 'Add an item'}
       </Heading>
       {loadError && <Message tone="error">{loadError}</Message>}
@@ -651,7 +671,6 @@ function StopSheet({ item, onClose }: { item: ScheduleItem; onClose: () => void 
   }, [item.id]);
   const marked = mine;
   const today = mine && mine !== 'failed' ? stopToday(mine, serverNow()) : null;
-  const one = (n: number, a: string, b: string) => (n === 1 ? a : b);
   return (
     <Sheet title={`Stop ${item.name}?`} onClose={onClose}>
       <p className="mt-2 text-muted">
@@ -667,32 +686,11 @@ function StopSheet({ item, onClose }: { item: ScheduleItem; onClose: () => void 
           Today&apos;s doses could not be checked. Look at Today before giving any {item.name} dose.
         </Message>
       )}
-      {today && today.dropped.length > 0 && (
-        <Message tone="error">
-          The {list(today.dropped)} {one(today.dropped.length, 'dose', 'doses')} still to come today
-          will not be on today&apos;s list.
+      {today && (
+        // Daily review 2026-12-10 (002 FR-143): one message for today, not two or three.
+        <Message tone={today.dropped.length > 0 ? 'error' : undefined}>
+          {stopTodayText(today, item.name)}
         </Message>
-      )}
-      {today && today.done && (
-        <Message>Today&apos;s doses are done. This item won&apos;t appear from tomorrow.</Message>
-      )}
-      {today && today.open.length > 0 && (
-        <p className="mt-4 font-bold">
-          The {list(today.open)} {one(today.open.length, 'dose has', 'doses have')} not been marked.{' '}
-          {one(today.open.length, 'It stays', 'They stay')} on today&apos;s list until someone marks{' '}
-          {one(today.open.length, 'it', 'them')}.
-        </p>
-      )}
-      {today && today.kept.length > 0 && (
-        <p className="mt-4">
-          {today.kept
-            .map(
-              (k) =>
-                `The ${formatHHMM(k.hhmm)} dose was already ${k.status === 'skipped' ? 'skipped' : 'given'}`,
-            )
-            .join('. ')}
-          . {one(today.kept.length, 'It stays', 'They stay')} on today&apos;s list.
-        </p>
       )}
       {error && <Message tone="error">{error}</Message>}
       <Button
@@ -708,6 +706,7 @@ function StopSheet({ item, onClose }: { item: ScheduleItem; onClose: () => void 
               ...d,
               items: d.items.filter((i) => i.id !== item.id),
             }));
+            releaseLeaveGuard();
             navigate('/schedule');
           } catch (err) {
             setPending(false);
@@ -715,9 +714,9 @@ function StopSheet({ item, onClose }: { item: ScheduleItem; onClose: () => void 
           }
         }}
       >
-        Stop {item.name}
+        Stop this item
       </Button>
-      <Button variant="ghost" className="mt-4" onClick={onClose}>
+      <Button data-autofocus variant="ghost" className="mt-4" onClick={onClose}>
         Cancel
       </Button>
     </Sheet>

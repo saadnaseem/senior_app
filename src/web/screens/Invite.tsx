@@ -42,6 +42,9 @@ export function Invite() {
         id="invite-url"
         readOnly
         value={url ?? ''}
+        // Daily review 2026-12-10 (001 FR-063): say the link is on its way, not an empty box.
+        placeholder={error ? '' : 'Loading link…'}
+        aria-busy={!url && !error}
         onFocus={(e) => e.target.select()}
         className="mt-2 block min-h-14 w-full truncate rounded-xl border-2 border-ink bg-surface px-4 font-mono text-body"
       />
@@ -49,6 +52,7 @@ export function Invite() {
         <Button
           className="mt-4"
           disabled={!url}
+          pendingLabel={!url && !error && 'Loading link…'}
           onClick={() =>
             void navigator
               .share({ title: `${me.circle.recipientName}'s care circle`, url: url! })
@@ -62,6 +66,7 @@ export function Invite() {
         variant={canShare ? 'ghost' : 'primary'}
         className="mt-4"
         disabled={!url}
+        pendingLabel={!url && !error && 'Loading link…'}
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(url!);

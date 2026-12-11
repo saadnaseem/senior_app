@@ -8,6 +8,7 @@ import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Loading, Screen, Updating } from '../components/Screen';
 import { logText, longDate, shortDate } from '../format';
+import { realCareDate } from '../../shared/report';
 import { useLive } from '../live';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
@@ -32,8 +33,35 @@ type Sheet =
     }
   | null;
 
-/** One past care day: FR-703 – FR-710. */
+/** One past care day: FR-703 – FR-710. FR-732: a date that does not exist gets its own screen. */
 export function Day({ date }: { date: string }) {
+  return realCareDate(date) ? <DayView date={date} /> : <BadDay />;
+}
+
+/** FR-732 (IMP-143): "2026-02-31" says so, with no request and no Try again. */
+function BadDay() {
+  useTitle("That date isn't valid");
+  return (
+    <Screen tabs="history">
+      <h1 className="text-heading font-extrabold tracking-tight">That date isn't valid</h1>
+      <p className="mt-2">
+        This address has a date that isn't on the calendar, so there's no day to show.
+      </p>
+      <a
+        href="/history"
+        onClick={(e) => {
+          e.preventDefault();
+          navigate('/history');
+        }}
+        className="mt-4 inline-flex min-h-12 items-center font-bold text-link underline"
+      >
+        Back to History
+      </a>
+    </Screen>
+  );
+}
+
+function DayView({ date }: { date: string }) {
   useTitle(shortDate(date));
   const { me } = useSession();
   const dad = me.circle.recipientName;

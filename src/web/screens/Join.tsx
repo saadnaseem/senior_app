@@ -9,7 +9,7 @@ import { PinInput } from '../components/PinInput';
 import { useFocusFirstError } from '../focus';
 import { Heading, Loading, Screen } from '../components/Screen';
 import { ChevronIcon } from '../components/icons';
-import { clockTime } from '../format';
+import { BAD_LINK_TEXT, clockTime } from '../format';
 import { navigate, useTitle } from '../router';
 import { NoAccess } from './NoAccess';
 
@@ -625,9 +625,7 @@ export function SignedInLink({ token }: { token: string }) {
         {state === 'invalid' ? 'This link no longer works' : 'The link could not be checked'}
       </h1>
       <p className="mt-2">
-        {state === 'invalid'
-          ? "This invite link isn't valid or has expired. Ask the family admin for a new one."
-          : 'This phone is already in the care circle.'}
+        {state === 'invalid' ? BAD_LINK_TEXT : 'This phone is already in the care circle.'}
       </p>
       <p className="mt-2 text-muted">This phone is still signed in.</p>
       <Button className="mt-6" onClick={() => navigate('/', { replace: true })}>

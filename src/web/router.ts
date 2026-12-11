@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 export function navigate(to: string, opts: { replace?: boolean } = {}): void {
+  if (!mayLeave()) return;
   if (opts.replace) history.replaceState(null, '', to);
   else history.pushState(null, '', to);
   window.dispatchEvent(new PopStateEvent('popstate'));
@@ -22,4 +23,52 @@ export function useTitle(title: string): void {
   useEffect(() => {
     document.title = `${title} · seniorApp`;
   }, [title]);
+}
+
+/**
+ * 002 FR-144 (daily review 2026-12-10): a form with typed changes asks "Discard changes?" before
+ * the app moves away from it: through `navigate` (tabs, Cancel), the phone's Back (popstate) or
+ * closing the page. One guard at a time; the form that set it releases it before its own save
+ * moves on.
+ */
+let leaveGuard: string | null = null;
+
+export function releaseLeaveGuard(): void {
+  leaveGuard = null;
+}
+
+function mayLeave(): boolean {
+  if (!leaveGuard) return true;
+  if (!window.confirm(leaveGuard)) return false;
+  leaveGuard = null;
+  return true;
+}
+
+export function useLeaveGuard(
+  dirty: boolean,
+  message = 'Discard changes? What you typed is not saved.',
+): void {
+  useEffect(() => {
+    if (!dirty) return;
+    const here = location.pathname + location.search;
+    leaveGuard = message;
+    const onPop = () => {
+      if (location.pathname + location.search === here || leaveGuard !== message) return;
+      if (!mayLeave()) {
+        // Stay: put the form's address back; the app's own listener then shows the form again.
+        history.pushState(null, '', here);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      }
+    };
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (leaveGuard) e.preventDefault();
+    };
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      if (leaveGuard === message) leaveGuard = null;
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('beforeunload', onUnload);
+    };
+  }, [dirty, message]);
 }

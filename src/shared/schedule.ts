@@ -1,5 +1,5 @@
 // Pure schedule rules shared by the Worker, the web app and (later) feature 003's Today screen.
-import { careDate, dayClock, localToUtc } from './tz';
+import { careDate, dayClock, formatHHMM, localToUtc } from './tz';
 
 export const ITEM_KINDS = ['insulin', 'medicine', 'bp', 'custom'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
@@ -268,6 +268,39 @@ export function stopToday(
   const open = sorted.filter((d) => !d.status && at(d) <= now).map((d) => d.hhmm);
   const kept = sorted.filter((d) => d.status).map((d) => ({ hhmm: d.hhmm, status: d.status! }));
   return { dropped, kept, open, done: sorted.length > 0 && !dropped.length && !open.length };
+}
+
+const listTimes = (times: string[]) =>
+  times.map(formatHHMM).join(times.length === 2 ? ' and ' : ', ');
+
+/** 002 FR-143: today's effect of stopping, in one message. */
+export function stopTodayText(
+  today: {
+    dropped: string[];
+    open: string[];
+    kept: { hhmm: string; status: string | null }[];
+    done: boolean;
+  },
+  name: string,
+): string {
+  const one = (n: number, a: string, b: string) => (n === 1 ? a : b);
+  const out: string[] = [];
+  if (today.dropped.length > 0)
+    out.push(
+      `The ${listTimes(today.dropped)} ${one(today.dropped.length, 'dose', 'doses')} still to come today will not be on today's list.`,
+    );
+  if (today.open.length > 0)
+    out.push(
+      `The ${listTimes(today.open)} ${one(today.open.length, 'dose has', 'doses have')} not been marked. ${one(today.open.length, 'It stays', 'They stay')} on today's list until someone marks ${one(today.open.length, 'it', 'them')}.`,
+    );
+  for (const k of today.kept)
+    out.push(
+      `The ${formatHHMM(k.hhmm)} dose was already ${k.status === 'skipped' ? 'skipped' : 'given'} and stays on today's list.`,
+    );
+  if (today.done && out.length === 0)
+    out.push(`Today's ${name} doses are done. It won't appear from tomorrow.`);
+  if (out.length === 0) out.push(`No ${name} dose is left today.`);
+  return out.join(' ');
 }
 
 /**

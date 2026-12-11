@@ -693,7 +693,7 @@ export function Readings({
           >
             Remove {confirm.what}
           </Button>
-          <Button variant="ghost" className="mt-3" onClick={() => setConfirm(null)}>
+          <Button data-autofocus variant="ghost" className="mt-3" onClick={() => setConfirm(null)}>
             Cancel
           </Button>
         </Sheet>

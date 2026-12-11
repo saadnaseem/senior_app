@@ -165,3 +165,19 @@ export function overBpLimit(
 export function bpLimitText(limit: { systolic: number | null; diastolic: number | null }): string {
   return `${limit.systolic ?? '–'}/${limit.diastolic ?? '–'}`;
 }
+
+/** 004 FR-341 / 012 FR-1113: the anytime Blood sugar item Today adds on first use. */
+export const SUGAR_ITEM = {
+  name: 'Blood sugar',
+  unit: 'mg/dL',
+  range: [20, 600] as [number, number],
+};
+
+/**
+ * 004 FR-341: an item that already records blood sugar as a number: its unit is mg/dL, or its
+ * name says blood sugar or glucose and it has a unit. A "Done"-only item does not count.
+ */
+export function isSugar(i: { name: string; unit?: string | null }): boolean {
+  const unit = (i.unit ?? '').trim().toLowerCase();
+  return unit === 'mg/dl' || (unit !== '' && /\b(blood sugar|glucose)\b/i.test(i.name));
+}

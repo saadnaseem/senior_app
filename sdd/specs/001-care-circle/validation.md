@@ -68,6 +68,8 @@
 | FR-061 | phones signed in before keep working | IMP-001 | CK-061 | automated | ✅ | claim.test.ts CK-061: a phone with no record is recorded by GET /api/me and can sign back in |
 | FR-030 | CSP and no framing | review note | CK-030 | automated | ✅ | backlog.spec.ts CK-030: the page has the CSP with frame-ancestors 'none'; no CSP errors on Today, History, Trends, Schedule |
 | FR-062 | Security headers | audit 2026-12-10 | CK-030 | automated | ✅ | backlog.spec.ts CK-030: HSTS, Permissions-Policy, COOP and CORP on the page; no CSP errors |
+| FR-063 | Invite loading | daily review 2026-12-10 | CK-063 | automated | ✅ | dec10-today.spec.ts: placeholder and disabled "Loading link…" while the request is held |
+| FR-064 | Bad link text | daily review 2026-12-10 | CK-064 | review | ✅ | `BAD_LINK_TEXT` used by NoAccess and the signed-in Join page |
 
 Verdicts: ⬜ not run · ✅ pass · ❌ fail · ⚠ accepted exception (with reason).
 

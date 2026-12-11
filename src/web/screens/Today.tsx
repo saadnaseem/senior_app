@@ -22,7 +22,13 @@ import {
   viewerTime,
   zonesDiffer,
 } from '../../shared/tz';
-import type { AlertSettings, TodayBody } from '../../shared/types';
+import type {
+  AlertSettings,
+  Schedule as ScheduleData,
+  ScheduleItem,
+  TodayBody,
+} from '../../shared/types';
+import { SUGAR_ITEM, isSugar } from '../../shared/measurements';
 import { ApiFailure, api, failedMessage, messageOf, peek, shown } from '../api';
 import { useShown } from '../perf';
 import { Button } from '../components/Button';
@@ -89,6 +95,34 @@ export function Today() {
     | null
   >(null);
   const [busy, setBusy] = useState<string | null>(null);
+  /** 004 FR-341: open Blood sugar, adding the anytime item first if there is none. */
+  async function logSugar() {
+    setBusy('sugar');
+    setError(null);
+    try {
+      const sched = await api<ScheduleData>('GET', '/api/schedule');
+      const found = sched.items.find((i) => i.kind === 'custom' && isSugar(i));
+      const item =
+        found ??
+        (await api<ScheduleItem>('POST', '/api/schedule', {
+          kind: 'custom',
+          name: SUGAR_ITEM.name,
+          unit: SUGAR_ITEM.unit,
+          range: SUGAR_ITEM.range,
+          times: [],
+          doseText: '',
+          usualBy: '',
+        }));
+      setSheet({
+        kind: 'value',
+        item: { itemId: item.id, name: item.name, unit: item.unit ?? null, range: item.range },
+      });
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setBusy(null);
+    }
+  }
   // FR-256 (IMP-094): the tap being saved, drawn on its row before the server answers.
   const [saving, setSaving] = useState<{
     key: string;
@@ -372,18 +406,11 @@ export function Today() {
         // FR-263 (audit 2026-12-10): when nobody at all would be alerted, it comes before the
         // doses: a family-wide safety gap must not sit below the fold.
         <Message tone="warning">
-          <span className="font-bold">{`Nobody will be alerted if ${dad}'s doses are late.`}</span>{' '}
-          {/* IMP-027: a 48px tap target like every other control (DESIGN.md). */}
-          <a
-            href="/alerts"
-            className="inline-flex min-h-12 items-center font-bold text-due-text underline"
-            onClick={(e) => {
-              e.preventDefault();
-              navigate('/alerts');
-            }}
-          >
+          <p className="font-bold">{`Nobody will be alerted if ${dad}'s doses are late.`}</p>
+          {/* Daily review 2026-12-10 (003 FR-263): the same filled 48px button as Alerts. */}
+          <Button small className="mt-3" onClick={() => navigate('/alerts')}>
             Turn on alerts
-          </a>
+          </Button>
         </Message>
       )}
 
@@ -422,18 +449,11 @@ export function Today() {
         // 007 FR-613 (IMP-077): the same amber card as the Alerts screen. FR-263: when nobody at
         // all would be alerted, every member is told so.
         <Message tone="warning">
-          <span className="font-bold">Alerts are off on this phone.</span>{' '}
-          {/* IMP-027: a 48px tap target like every other control (DESIGN.md). */}
-          <a
-            href="/alerts"
-            className="inline-flex min-h-12 items-center font-bold text-due-text underline"
-            onClick={(e) => {
-              e.preventDefault();
-              navigate('/alerts');
-            }}
-          >
+          <p className="font-bold">Alerts are off on this phone.</p>
+          {/* Daily review 2026-12-10 (003 FR-263): the same filled 48px button as Alerts. */}
+          <Button small className="mt-3" onClick={() => navigate('/alerts')}>
             Turn on alerts
-          </a>
+          </Button>
         </Message>
       )}
 
@@ -485,6 +505,21 @@ export function Today() {
               <PlusIcon />
               Urine
             </Button>
+            {!data.logs.some(isSugar) && (
+              // 004 FR-341 (audits 2026-12-10): blood sugar can be logged with nothing scheduled.
+              // The first tap adds an anytime "Blood sugar" item (mg/dL, 20 to 600), as the
+              // Schedule shortcut would (012 FR-1113), then opens its entry.
+              <Button
+                small
+                variant="ghost"
+                className="min-h-14"
+                pendingLabel={busy === 'sugar' && 'Opening…'}
+                onClick={() => void logSugar()}
+              >
+                <PlusIcon />
+                Blood sugar
+              </Button>
+            )}
             {data.logs.map((l) => (
               <Button
                 key={l.itemId}
@@ -869,7 +904,11 @@ function DoseRow({
           )}
           {!r && dose.undone && (
             // FR-258 (review finding 1): it was marked and undone; say so before anyone gives it.
-            <p className="mt-1 flex items-start gap-1.5 font-bold text-due-text" data-undone>
+            // Daily review 2026-12-10 (003 FR-258): an amber box, so it cannot be read as a caption.
+            <p
+              className="mt-2 flex items-start gap-1.5 rounded-xl border-l-[6px] border-due bg-due-tint px-3 py-2.5 font-bold text-due-text"
+              data-undone
+            >
               <span className="mt-0.5 shrink-0">
                 <AlertIcon />
               </span>
@@ -882,7 +921,10 @@ function DoseRow({
           )}
           {!r && dose.alsoGiven && (
             // FR-260 (review finding 5): moved to a new time after it was already given today.
-            <p className="mt-1 flex items-start gap-1.5 font-bold text-due-text" data-also-given>
+            <p
+              className="mt-2 flex items-start gap-1.5 rounded-xl border-l-[6px] border-due bg-due-tint px-3 py-2.5 font-bold text-due-text"
+              data-also-given
+            >
               <span className="mt-0.5 shrink-0">
                 <AlertIcon />
               </span>
@@ -915,20 +957,13 @@ function DoseRow({
       {/* FR-264: the buttons use the row's full width, so Given, Skip, Snooze and End take two
           lines, not four. */}
       {saving ? null : r ? (
-        <div className="mt-2 flex flex-wrap gap-3">
-          <Button
-            small
-            variant="ghost"
-            onClick={onUndo}
-            pendingLabel={busy && 'Undoing…'}
-            aria-label={`Undo ${label}`}
-          >
-            Undo
-          </Button>
+        // Daily review 2026-12-10 (003 FR-271): Undo sits at the far end, away from Change time.
+        <div className="mt-2 flex flex-wrap gap-x-6 gap-y-3">
           {r.status === 'given' && !r.reading && (
             <Button
               small
               variant="ghost"
+              className="min-w-28"
               onClick={onChangeTime}
               disabled={busy}
               aria-label={`Change time for ${label}`}
@@ -936,12 +971,23 @@ function DoseRow({
               Change time
             </Button>
           )}
+          <Button
+            small
+            variant="ghost"
+            className="ml-auto min-w-28"
+            onClick={onUndo}
+            pendingLabel={busy && 'Undoing…'}
+            aria-label={`Undo ${label}`}
+          >
+            Undo
+          </Button>
         </div>
       ) : (
         <div className="mt-2 flex flex-wrap gap-3">
           {dose.kind === 'bp' || (dose.kind === 'custom' && dose.unit) ? (
             <Button
               small
+              className="min-w-28"
               variant={dose.state === 'later' ? 'ghost' : undefined}
               onClick={onReading}
               disabled={busy}
@@ -954,6 +1000,7 @@ function DoseRow({
           ) : dose.kind === 'custom' ? (
             <Button
               small
+              className="min-w-28"
               variant={dose.state === 'later' ? 'ghost' : undefined}
               onClick={onGiven}
               pendingLabel={busy && 'Saving…'}
@@ -966,6 +1013,7 @@ function DoseRow({
             // 003 FR-265: a dose not due yet gets an outlined Given, so the solid button means "now".
             <Button
               small
+              className="min-w-28"
               variant={dose.state === 'later' ? 'ghost' : undefined}
               onClick={onGiven}
               pendingLabel={busy && 'Saving…'}
@@ -977,6 +1025,7 @@ function DoseRow({
           )}
           <Button
             small
+            className="min-w-28"
             variant="ghost"
             onClick={onSkip}
             disabled={busy}
@@ -987,6 +1036,7 @@ function DoseRow({
           {ringing && !snoozed && (
             <Button
               small
+              className="min-w-28"
               variant="ghost"
               onClick={onSnooze}
               disabled={busy}
@@ -998,6 +1048,7 @@ function DoseRow({
           {ringing && !dose.muted && (
             <Button
               small
+              className="min-w-28"
               variant="ghost"
               onClick={onEnd}
               disabled={busy}
@@ -1143,7 +1194,7 @@ export function UndoSheet({
       >
         Yes, undo it
       </Button>
-      <Button variant="ghost" className="mt-3" onClick={onClose}>
+      <Button data-autofocus variant="ghost" className="mt-3" onClick={onClose}>
         Cancel
       </Button>
     </Sheet>

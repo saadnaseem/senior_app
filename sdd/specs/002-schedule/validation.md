@@ -46,6 +46,9 @@
 | FR-139 | CK-139 | ✅ | moved-dose.test.ts: the audit case (11:30 PM given, retimed to 11:31 PM and renamed → one dose with movedTo); moved to a time ahead → no open dose, no Telegram alert through two hours; moved twice → one dose; an added time → a real second dose; undo → the moved time comes back open. today.test.ts CON-201; review-fixes.test.ts FR-260; audit-2026-12-10.test.ts movesToday and pairMoves; schedule.test.ts FR-117 |
 | FR-134 | CK-139 | ✅ | review-2026-12-09.test.ts: stopToday from today's doses; after a move nothing is called unmarked |
 | FR-142 | CK-142 | ✅ | api.ts patchShown; ItemForm puts the saved item into the kept Schedule list and drops a stopped one before going back |
+| FR-143 | CK-143 | ✅ | review-dec10.test.ts stopTodayText; dec10-today.spec.ts: one message, "Stop this item", Cancel focused |
+| FR-144 | CK-144 | ✅ | dec10-today.spec.ts: Cancel with typed text asks; dismiss keeps the text, accept leaves (router `useLeaveGuard`) |
+| FR-145 | CK-144 | ✅ | review-dec10.test.ts zoneName; dec10-today.spec.ts heading text |
 | FR-137 | CK-257 | ✅ | kinds.spec.ts: Schedule rows show Exercise and Insulin tags; axe clean light and dark |
 | NFR-101 | add ≤ 30 s, one screen | TG-14, TG-15 | CK-27, MV-11 | automated + manual | ✅ | e2e: one screen, well under 30 s automated; human timing (MV-11) not yet run |
 | NFR-102 | tz case table 100% | TG-11 | CK-21 | automated | ✅ | tz.test.ts: 11-case table + DST cases, 3 zones |

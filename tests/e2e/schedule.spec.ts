@@ -149,7 +149,7 @@ test('CK-27/CK-28 add, share, edit with warning, conflict, stop, recent changes'
   await owner.getByRole('button', { name: 'Stop this item' }).click();
   await expect(owner.getByRole('heading', { name: 'Stop Insulin?' })).toBeVisible();
   await axe(owner, 'stop-sheet');
-  await owner.getByRole('button', { name: 'Stop Insulin' }).click();
+  await owner.getByRole('dialog').getByRole('button', { name: 'Stop this item' }).click();
   await expect(owner.getByRole('heading', { name: 'Nothing on the schedule yet' })).toBeVisible();
 
   // FR-108: recent changes, newest first, with who and what.

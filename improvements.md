@@ -32,7 +32,7 @@ one task at a time, and ship to the test app first and to Dad's app only after t
 **Sources:** `D9` = the owner's daily review of 2026-12-09 (pasted in; R2 is its second part, the tester's "Daily senior app test"; C9 is Critiquito's check-off in it) · `U` = owner's test report (2026-12-07) · `B` = browser testing of the test app ·
 `C` = code review (read-only bug hunt) · `Q` = second tester's full pass on the test app
 (2026-12-07, pasted in by the owner; numbered Q1 to Q4 for its "fix first" bugs). · `A` = independent audit of 2026-12-10
-(numbered A-R1 to A-R10 for its health-safety risks, H/M/L for its security findings).
+(numbered A-R1 to A-R10 for its health-safety risks, H/M/L for its security findings). · `IA` = "Independent senior app analysis" (pasted in 2026-12-11; High 1–2, Medium, Low, and improvements 1–7) · `D10` = the owner's daily review of 2026-12-10 (pasted in 2026-12-11; numbered D10-1 to D10-19 for its "Worth fixing" list).
 
 ## Now working on
 
@@ -225,7 +225,7 @@ the live record; update this section when a batch lands.
 | IMP-140 | Session idle timeout and device list; invite link expiry; purge of removed readings | needs decision | | A L-4, L-5, L-7 |
 | IMP-141 | Trends: average includes extreme readings; no reading count or median; no target band | todo (count, median) · needs decision (band) | | A-R8 |
 | IMP-142 | "Recent changes" holds schedule changes only and shows "7 min ago" with no clock time | todo | | A-R9 |
-| IMP-143 | `/history/2026-02-31` shows a "March 3" heading (the server refuses the date) | todo | | A-R10 (partly confirmed) |
+| IMP-143 | `/history/2026-02-31` shows a "March 3" heading (the server refuses the date) | done (008 FR-732: "That date isn't valid", no request) | | A-R10 (partly confirmed) |
 | IMP-144 | Audit copy and layout notes (wording, labels, Undo placement, quick log) | todo (items in conflict with decisions need the owner) | | A UX |
 | IMP-145 | Audit says text 11–13 px, row buttons 28–30 px, tab bar covers rows: re-measure | todo (re-measure first) | | A UX (not confirmed in code) |
 
@@ -560,6 +560,68 @@ IMP-127's colour to the owner as one decision list.
 - **IMP-144** Audit copy and layout notes. Can do: plural band copy ("5 doses overdue"); "Pacific time" instead of "(America/Los_Angeles)" and one date format; the same dose hint on Add and Edit; move Undo away from Change time; put the "undid it, check before giving" note in an amber box with a warning icon; a larger "Show as table". **Need the owner because they reverse a decision:** "Due 9:40 PM" instead of the Later chip (FR-251 chip design); words beside the kind icons (D-027 chose icon and colour only); character counters only near the limit (FR-255 chose a live count); quick "+ BP / + Urine" under the date (FR-254/FR-264 put "Log a reading" after the doses); Snooze and End alarm only while ringing.
 - **IMP-145** Re-measure on the current build at 390 px and at desktop width, at Normal and Larger: smallest text, row button height, and whether the tab bar ever hides the last row's buttons at the end of scrolling. If the audit is right at some setting, fix there; otherwise close with the numbers. Also consider the audit's two concrete asks: make the tab bar scroll with the page at 300% zoom or below 480 px height, and whether "Larger" should be the default text size (owner).
 
+### IMP-146 to IMP-162 (independent analysis `IA` and daily review `D10`, 2026-12-11)
+
+**Audit.** Each point was checked against the code, the specs and the decisions log on branch
+`review-dec10` (from `audit-dec10`, which is on Dad's app as 6200fb08). The `IA` report repeats
+most of the 2026-12-10 audit and was largely fixed by that batch.
+
+| Finding | What the code says | Task |
+|---|---|---|
+| IA High 1: retime after Given leaves a second unmarked dose | Fixed on 2026-12-10 (D-029, 002 FR-139; moved-dose.test.ts covers the exact 11:30 → 11:31 PM rename case). The given row keeps the time and name it was given under and says "Now {name}, at 11:31 PM from today. This dose counts for 11:31 PM today." The report was probably made before that deploy | none |
+| IA High 2: alerts off for everyone; no test alert or per-person status | Partly. Today's "Nobody will be alerted" card comes first (FR-263); Alerts has a test to own phones (FR-603) and an admin test to everyone (FR-612), and "Who gets alerts" gives counts, not names. No Telegram bot on the app is a set-up step, not code. Not built: names of who has alerts on, and a set-up that cannot finish with nobody alertable | IMP-161 |
+| IA Medium: renamed/retimed item not reflected in today's marked dose | By design (FR-117, FR-139): a marked dose keeps what was given; the moved note names the new name and time | none |
+| IA Medium / improvement 3, D10-8: no blood sugar without a schedule | Confirmed: only items with a unit appear under Log a reading | IMP-146 (done) |
+| IA Medium / improvement 4: early/late Given not confirmed or labelled | Already there: FR-218 asks at 15 min early or 60 min late and the row says how early or late. Closer than that is by design | none |
+| IA Medium / improvement 5: Schedule list stale | Fixed 2026-12-10 (FR-142) | none |
+| IA Medium / improvement 7: every member edits the schedule and shares invites | By design (D-009); the decision list is IMP-134 | IMP-134 |
+| IA Medium: History shows only three day cards | Not reproduced: History pages back with "Show older days". A new test circle has only its days since the chart started | none |
+| IA Medium: alerts-off warning buried | Fixed 2026-12-10 (FR-263 placement) | none |
+| IA Low: errors stay after a field is fixed; D10 "New or minor" | Confirmed on Add and Edit item: FR-219 was not wired there | IMP-150 (done) |
+| IA Low: urine average denominator | Fixed 2026-12-10 (009 FR-803) | none |
+| IA Low: unlabelled icons, duplicate accessible names; D10-7 | Icons carry the kind's word for screen readers (D-027). Row buttons name the item ("Given: Insulin 8:00 AM"); only two items with the same name and time read alike (IMP-089 warns about those) | IMP-144 (owner) |
+| IA Low: long Today, narrow desktop column; skeleton flashes | Narrow column by design (DESIGN.md Layout). Skeletons show only on a first visit (NFR-211) | IMP-160 for skeleton shapes |
+| D10 Blocker: band colours | DESIGN.md: "Green is earned … a day with a skip gets the neutral band" (IMP-004). Changing it reverses a design decision | IMP-158 (owner) |
+| D10-1 row buttons 112px | Confirmed: Skip was about 64–73px wide. Four buttons only while a dose rings (D-015) | IMP-152 (done, width) |
+| D10-2 tab bar | Same disagreement as IMP-145 (re-measure first) | IMP-145 |
+| D10-3 Larger by default | Owner choice | IMP-159 (owner) |
+| D10-4 numbers font | IMP-082 kept mono for clock times and PINs only; DESIGN.md Typography | IMP-144 (owner) |
+| D10-5 Later chip, D10-7 icon words, D10-8 quick log under the date, D10-10 counters | Each reverses a decision (FR-251, D-027, FR-254/264, FR-255) | IMP-144 (owner) |
+| D10-6 report zone, date formats, name column at 300% | Confirmed | IMP-156 |
+| D10-9 undone note | Confirmed: plain amber text | IMP-152 (done) |
+| D10-11 alerts-off card | Confirmed: Today had a link, Alerts a button | IMP-153 (done) |
+| D10-12 Stop dialog | Confirmed: up to three messages, "Stop {name}", the dialog focused its first button | IMP-147 (done) |
+| D10-13 Undo next to Change time | Confirmed | IMP-152 (done) |
+| D10-14 "Times are test's time." | Confirmed | IMP-151 (done) |
+| D10-15 Show as table | Confirmed | IMP-157 |
+| D10-16 Sign out and Leave focus | Confirmed for every destructive sheet | IMP-148 (done) |
+| D10-17 typed text lost on Back | Confirmed | IMP-149 (done) |
+| D10-18 Loading heading and skeleton shapes | The visible "Loading…" word is NFR-210 and FR-215 (owner asked for words). Shapes per screen is fair | IMP-160 |
+| D10-19 bad-link page differs | Confirmed; the signed-in one also said links expire, which they do not | IMP-155 (done) |
+| D10 new: invite link empty for 2 s | Confirmed | IMP-154 (done) |
+| D10 new: `/history/2026-02-31` | Already IMP-143 | IMP-143 |
+| D10 new: report duplicate item names | Confirmed | IMP-156 |
+
+| ID | Task | Status | Owner | Source |
+|---|---|---|---|---|
+| IMP-146 | Blood sugar in Log a reading with nothing scheduled (adds an anytime item on first tap) | done (004 FR-341) | review-dec10 session | IA M, IA 3, D10-8 |
+| IMP-147 | Stop sheet: one message, "Stop this item", Cancel focused | done (002 FR-143) | review-dec10 session | D10-12 |
+| IMP-148 | Destructive sheets start on Cancel (undo, remove reading, stop, sign out, leave, remove member, let in) | done (003 FR-270) | review-dec10 session | D10-12, D10-16 |
+| IMP-149 | Add/Edit item: "Discard changes?" before leaving with typed changes | done (002 FR-144) | review-dec10 session | D10-17 |
+| IMP-150 | Add/Edit item: an error goes away when its field is changed | done (003 FR-219) | review-dec10 session | IA L, D10 new |
+| IMP-151 | Add/Edit item: "Times are in Dad's time zone (Pacific Time)." | done (002 FR-145) | review-dec10 session | D10-14 |
+| IMP-152 | Today rows: undone note in an amber box; Undo away from Change time; buttons 112px wide | done (003 FR-258, FR-271, FR-272) | review-dec10 session | D10-1, D10-9, D10-13 |
+| IMP-153 | Alerts-off cards on Today use the filled Turn on alerts button | done (003 FR-263) | review-dec10 session | D10-11 |
+| IMP-154 | Invite: "Loading link…" while the link loads | done (001 FR-063) | review-dec10 session | D10 new |
+| IMP-155 | One explanation of a bad invite link, signed in or not | done (001 FR-064) | review-dec10 session | D10-19 |
+| IMP-156 | Report: zone in words, one date format, names wrap at 300%, repeated item names told apart | done (010 FR-932, FR-933, FR-934; same-name notes checked by unit tests only) | review-dec10 helper | D10-6, D10 new |
+| IMP-157 | Trends: Show as table is a 48px button that toggles to Hide table | done (009 FR-842) | review-dec10 helper | D10-15 |
+| IMP-158 | Band colours: amber for partly given and skipped-only (with Review skipped), green for all given even with yesterday open, overdue headline and names on two lines, yesterday in its own amber card | needs decision: reverses DESIGN.md "neutral band for a day with a skip" (IMP-004) and IMP-127's parked colour | | D10 blocker |
+| IMP-159 | Larger text by default | needs decision | | D10-3 |
+| IMP-160 | Loading: per-screen skeleton shapes; whether the "Loading…" word is for screen readers only | todo (shapes) · needs decision (word, NFR-210) | | D10-18, IA L |
+| IMP-161 | Alerts: list who has alerts on by name; set-up cannot finish with nobody alertable unless the admin says so; connect a Telegram bot on Dad's app | todo (names) · needs decision (set-up) · owner action (bot) | | IA High 2, IA 2 |
+| IMP-162 | Fold D10-2 (tab bar padding, static bar at large text, pill) into IMP-145's re-measure | todo | | D10-2 |
+
 ### What already works (checked 2026-12-07, no task needed)
 - **Validation.** About 35 bad inputs through the API were all refused with clear errors: empty and over-long names, duplicate and invalid times, more than six times, out-of-range BP and urine, decimals, future and garbage dates, reversed and over-long report ranges.
 - **Two phones at once.** Marking the same dose from two requests gives one winner and "QA Tester already recorded this at 9:33 PM" for the other; double undo is safe.
@@ -640,3 +702,4 @@ IMP-127's colour to the owner as one decision list.
 | 2026-12-10 | improvements session (timer) | IMP-131 | Spec: 007 FR-615. `isPushService` in `src/shared/schemas.ts`: fcm.googleapis.com, updates.push.services.mozilla.com, web.push.apple.com / *.push.apple.com, *.notify.windows.com, https, default port, no user info. Subscribe refuses others (400); unsubscribe has its own body and still takes any endpoint. Not added: the check before sending, because the stored hosts on Dad's app were not looked at (a read-only D1 query was not permitted in this session); a phone on an unexpected host would silently lose alerts. Owner: run the host count, then the send-time check can go in. API tests now use fcm.googleapis.com endpoints. Gate: 442 tests (new push-allow.test.ts). |
 | 2026-12-10 | improvements session (timer) | Release (test app only) | Branch `audit-dec10` (437acf6 to the IMP-131 commit, on top of `claim-once`; not pushed, no PR): test app 6430e5ff (audit batch, IMP-126, 127, 128, 137), then 4a4dd9ae (adds IMP-131); no migrations. Read-only checks: home 200 with HSTS, Permissions-Policy, COOP, CORP and the CSP; bundle index-CgREM7R9.js has "No doses given", "last night" and "Pick or type a reason to skip"; `/api/today` and `/api/alerts/push/subscribe` 401 signed out. Did not sign in, so the screens were not looked at on the test app at phone size (e2e covers them locally). Dad's app not deployed: waiting for the owner. |
 | 2026-12-10 | improvements session (timer) | Release | Owner: "Yes, deploy". Branch `audit-dec10` (567820b): Dad's app 6200fb08; no migrations. Read-only checks: home 200 with HSTS, Permissions-Policy, COOP, CORP; same bundle as the test app (index-CgREM7R9.js) with "No doses given", "last night", "Pick or type a reason to skip"; `/api/today` and `/api/alerts/push/subscribe` 401 signed out. Did not sign in. Branch not pushed, no PR yet. |
+| 2026-12-11 | review-dec10 session | IMP-143, IMP-146 to IMP-157 | Audited the pasted independent analysis (`IA`) and daily review (`D10`) against the code (table under IMP-146). Branch `review-dec10` from `audit-dec10`. Built the confirmed fixes; spec rows first (001 FR-063, FR-064; 002 FR-143 to FR-145; 003 FR-270 to FR-272 and notes on FR-219, FR-258, FR-263; 004 FR-341; 008 FR-732; 009 FR-842; 010 FR-932 to FR-934). Gate: typecheck, lint, 457 unit/API tests; e2e 68/68 with installed Chrome (new dec10-today.spec.ts and review-dec10.spec.ts; old Stop, alerts-link and bad-link assertions updated). Not committed, not deployed; not checked on the test app at phone size. `~/.npmrc` was removed by the helper running `nvm use --delete-prefix`; the owner should restore it. Decisions for the owner: IMP-158 (band colours), IMP-159 (Larger default), IMP-160 (Loading word), IMP-161 (set-up with nobody alertable), and IMP-144's list. |

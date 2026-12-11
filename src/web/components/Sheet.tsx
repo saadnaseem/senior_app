@@ -1,6 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
-/** Bottom sheet on a native modal dialog: focus is trapped and Escape closes it. */
+/**
+ * Bottom sheet on a native modal dialog: focus is trapped and Escape closes it. A control marked
+ * `data-autofocus` (the Cancel of a destructive sheet) gets the first focus.
+ */
 export function Sheet({
   title,
   onClose,
@@ -14,6 +17,9 @@ export function Sheet({
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal();
+    // Daily review 2026-12-10 (003 FR-270): a sheet that can delete or stop something starts on
+    // its safe choice (Cancel), so a stray Enter or tap never confirms it.
+    d?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     return () => d?.close();
   }, []);
   return (

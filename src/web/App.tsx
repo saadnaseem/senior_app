@@ -7,6 +7,7 @@ import {
   useState,
   type ComponentType,
 } from 'react';
+import { realCareDate } from '../shared/report';
 import type { Me } from '../shared/types';
 import { ApiFailure, api, onSignedOut, prefetch } from './api';
 import { Button } from './components/Button';
@@ -95,7 +96,9 @@ export function startRoute(path: string): void {
     if (data) prefetch(data);
   };
   if (path === '/history') go(History, '/api/history');
-  else if (/^\/history\/\d{4}-\d{2}-\d{2}$/.test(path)) go(Day, `/api${path}`);
+  // 008 FR-732 (IMP-143): a date that does not exist asks the server nothing.
+  else if (/^\/history\/\d{4}-\d{2}-\d{2}$/.test(path))
+    go(Day, realCareDate(path.slice(9)) ? `/api${path}` : undefined);
   else if (path === '/schedule') go(Schedule, '/api/schedule');
   else if (path === '/family') go(Family, '/api/members');
   // 003 FR-222: Today is what most launches open.

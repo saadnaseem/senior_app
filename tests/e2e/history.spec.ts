@@ -150,7 +150,8 @@ test('CK-104 Doctor report: renders, prints without navigation or buttons, axe',
   const doc = page.getByRole('article', { name: /Care report: Dad/ });
   await expect(doc).toBeVisible();
   await expect(doc).toContainText(
-    new RegExp(`Times are Dad's local time \\(${ZONE}\\)\\. Made .* by Omar`),
+    // 010 FR-932: the zone in words ("Pacific Time"), the IANA id only as a fallback.
+    /Times are Dad's local time, [^.]+\. Made .* by Omar/,
   );
   await expect(doc.getByRole('heading', { name: 'Doses', exact: true })).toBeVisible();
   await expect(doc.getByRole('heading', { name: 'Urine per day' })).toBeVisible();

@@ -6,6 +6,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { formatHHMM, utcToLocal } from '../../src/shared/tz';
+import { BAD_LINK_TEXT } from '../../src/web/format';
 import { ZONE } from './zone';
 
 test.describe.configure({ mode: 'serial' });
@@ -64,15 +65,13 @@ test('CK-134 FR-134 Stop never calls a dose already given "still to come"', asyn
   await page.goto(`/schedule/${item.id}`);
   await page.getByRole('button', { name: 'Stop this item' }).click();
   const sheet = page.getByRole('dialog', { name: 'Stop Stop given QA?' });
-  await expect(
-    sheet.getByText("Today's doses are done. This item won't appear from tomorrow."),
-  ).toBeVisible();
+  // 002 FR-143 (daily review 2026-12-10): one message.
   await expect(sheet).toContainText(
-    `The ${formatHHMM(ahead.hhmm)} dose was already given. It stays on today's list.`,
+    `The ${formatHHMM(ahead.hhmm)} dose was already given and stays on today's list.`,
   );
   await expect(sheet).not.toContainText('still to come');
   await axe(page, 'stop-sheet-given');
-  await sheet.getByRole('button', { name: 'Stop Stop given QA' }).click();
+  await sheet.getByRole('button', { name: 'Stop this item' }).click();
   await expect(page).toHaveURL(/\/schedule$/);
   // The given dose is still on Today, as given.
   await page.goto('/');
@@ -92,7 +91,7 @@ test('CK-134 FR-134 Stop never calls a dose already given "still to come"', asyn
     `The ${formatHHMM(ahead.hhmm)} dose still to come today will not be on today's list.`,
   );
   await expect(sheet2).not.toContainText("Today's doses are done");
-  await sheet2.getByRole('button', { name: 'Stop Stop open QA' }).click();
+  await sheet2.getByRole('button', { name: 'Stop this item' }).click();
   await expect(page).toHaveURL(/\/schedule$/);
   await ctx.close();
 });
@@ -275,11 +274,7 @@ test('CK-055 FR-055 a bad invite link on a signed-in phone says so; a good one o
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
   const page = await ctx.newPage();
   await page.goto('/join/not-a-real-invite-token-000000');
-  await expect(
-    page.getByText(
-      "This invite link isn't valid or has expired. Ask the family admin for a new one.",
-    ),
-  ).toBeVisible();
+  await expect(page.getByText(BAD_LINK_TEXT)).toBeVisible();
   await expect(page.getByText('This phone is still signed in.')).toBeVisible();
   await axe(page, 'signed-in-bad-link');
   await page.getByRole('button', { name: 'Go to Today' }).click();

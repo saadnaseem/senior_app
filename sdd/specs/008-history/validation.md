@@ -26,6 +26,7 @@
 | FR-723 | CK-723 | ✅ | history.test.ts (unit) doseLine / doseCounts; History and Trends both call doseCounts |
 | FR-723 (wording) | CK-723 | ✅ | history.test.ts and review-2026-12-09.test.ts: "0 of 1 given so far · 12 still to do"; a finished day "12 of 13 given" |
 | FR-731 | CK-731 | ✅ | review-2026-12-09.test.ts itemChoices; review.spec.ts: two "Twin QA" items show as · 8:00 AM and · 9:00 PM |
+| FR-732 | CK-732 | ✅ | review-dec10.spec.ts: /history/2026-02-31 shows "That date isn't valid" and Back to History, no "March", no Try again, axe clean; review-2026-12-10-report.test.ts realCareDate. App.tsx startRoute skips the prefetch for it, and the e2e checks no /api/history request goes out |
 | FR-724 | CK-88 | ✅ | history.test.ts CK-88: add / edit (times 20:00 → 21:00) / stop with who and when; schedule lines page with 49 urine lines, no repeats; CK-87 what=schedule and item filter |
 | FR-725 | CK-725 | ✅ | backlog.test.ts CK-725: item name, person, reason and note found; % and _ literal; combined with Show; blank or 61 characters refused. backlog.spec.ts: search on a phone, axe clean |
 | FR-730 | bench | ✅ | `scripts/bench/doses.bench.ts`: summaries 30 days 91 ms → 2.4 ms (local, Node, warm). Cloudflare CPU on the test app: not measured (no deploy from this batch) |
@@ -37,6 +38,7 @@
 | CK-84 | e2e: History tab, today's summary, day view and log, unknown day, axe | tests/e2e/history.spec.ts |
 | CK-85 | All activity: order, paging, who/when, edit folding, cursor | tests/api/history.test.ts |
 | CK-86 | e2e: All activity from History and Recent changes, axe | tests/e2e/history.spec.ts |
+| CK-732 | invalid day address | tests/e2e/review-dec10.spec.ts, tests/unit/review-2026-12-10-report.test.ts |
 | OS-81 | review: list built from 3 queries | src/worker/lib/history.ts |
 | OS-82 | review: corrections reuse routes that notify | src/worker/routes/{today,measurements}.ts |
 | OS-83 | review: All activity built from 7 queries with LIMIT, no per-day loop | src/worker/lib/activity.ts |
