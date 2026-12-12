@@ -161,7 +161,7 @@ export function shapeFor(path: string): SkeletonShape {
   if (path === '/schedule') return 'timed';
   if (/^\/trends(\/|$)/.test(path)) return 'chart';
   if (/^\/schedule\/(new|[^/]+\/edit)/.test(path)) return 'card';
-  if (/^\/(report|export|alerts|help|invite)(\/|$)/.test(path)) return 'card';
+  if (/^\/(report|export|alerts|help|invite|welcome)(\/|$)/.test(path)) return 'card';
   return 'line';
 }
 

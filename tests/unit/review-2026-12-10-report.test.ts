@@ -107,7 +107,7 @@ describe('CK-934 item dates on the report', () => {
     ]);
     const b = body(['ZZ Insulin', 'ZZ Insulin', 'Pills']);
     await addItemDates(db, b, 'America/Los_Angeles');
-    expect(asked).toEqual([['i0', 'i1']]);
+    expect(asked).toEqual([[JSON.stringify(['i0', 'i1'])]]);
     // 05:00 UTC on the 10th is still the 9th in Los Angeles.
     expect(b.items[0]).toMatchObject({ addedOn: '2026-12-01', stoppedOn: '2026-12-09' });
     expect(b.items[1]).toMatchObject({ addedOn: '2026-12-07', stoppedOn: null });

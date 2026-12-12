@@ -73,6 +73,7 @@
 | FR-065 | Daily PIN cap | audit 2026-12-10 | CK-065 | automated | ✅ | review-dec11.test.ts: counters include a 24-hour circle cap of 60; lockedText words; api review-dec11.test.ts: tries left is the lowest counter, the 60th wrong PIN locks for 24 hours |
 | FR-066 | Origin check | audit 2026-12-10 | CK-066 | automated | ✅ | api review-dec11.test.ts: a POST with another site's Origin is 403 wrong_origin; same origin and no Origin pass |
 | FR-067 | Hidden characters | audit 2026-12-10 | CK-067 | automated | ✅ | review-dec11.test.ts: cleanText drops U+202E and turns NUL into a space; emoji joiners kept |
+| FR-068 | Shared counters and new link | review 2026-12-11 | CK-068 | automated | ✅ | api review-dec11b.test.ts: tries from a locked phone leave the circle counters alone; a lock reached by racing tries still tells admins, once; a new link or new PIN lets the family join at once |
 
 Verdicts: ⬜ not run · ✅ pass · ❌ fail · ⚠ accepted exception (with reason).
 

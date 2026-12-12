@@ -42,9 +42,9 @@ export async function addItemDates(db: D1Database, body: ReportBody, zone: strin
   const { results } = await db
     .prepare(
       `SELECT item_id, effective_from, change FROM care_item_version
-       WHERE item_id IN (${ids.map(() => '?').join(',')}) ORDER BY item_id, version`,
+       WHERE item_id IN (SELECT value FROM json_each(?)) ORDER BY item_id, version`,
     )
-    .bind(...ids)
+    .bind(JSON.stringify(ids)) // one bound value however many items (D1 allows 100)
     .all<{ item_id: string; effective_from: string; change: string }>();
   const dates = new Map<string, { addedOn: string; stoppedOn: string | null }>();
   for (const r of results) {

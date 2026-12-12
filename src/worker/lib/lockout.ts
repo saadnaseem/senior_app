@@ -20,6 +20,11 @@ export interface Counter {
   limit: number;
   /** How long its count runs before it starts again, and how long it locks. 15 minutes if unset. */
   windowMs?: number;
+  /**
+   * A counter shared by many phones. 001 FR-068: it counts a try only when the narrower counters
+   * (this phone, this network) are not locked, so one phone cannot use it up for everyone.
+   */
+  shared?: boolean;
   /** A circle-wide counter: reaching it stops everyone joining, so admins are told. */
   circle?: boolean;
 }
@@ -31,16 +36,33 @@ export function countersFor(deviceKey: string, ip: string, circleId: string): Co
   return [
     { key: deviceKey, limit: DEVICE_LIMIT },
     { key: `ip:${networkOf(ip)}`, limit: IP_LIMIT },
-    { key: `circle:${circleId}`, limit: CIRCLE_LIMIT, circle: true },
-    { key: `circle-day:${circleId}`, limit: CIRCLE_DAY_LIMIT, windowMs: DAY_MS, circle: true },
+    ...circleKeys(circleId).map((key, i) =>
+      i === 0
+        ? { key, limit: CIRCLE_LIMIT, shared: true, circle: true }
+        : { key, limit: CIRCLE_DAY_LIMIT, windowMs: DAY_MS, shared: true, circle: true },
+    ),
   ];
+}
+
+const circleKeys = (circleId: string) => [`circle:${circleId}`, `circle-day:${circleId}`];
+
+/**
+ * 001 FR-068: a new invite link or a new PIN shuts out whoever was guessing, so the family-wide
+ * counters start again and the family can join with the new link at once.
+ */
+export async function clearCircleCounters(db: D1Database, circleId: string): Promise<void> {
+  const keys = circleKeys(circleId);
+  await db
+    .prepare(`DELETE FROM pin_attempt WHERE key IN (${keys.map(() => '?').join(', ')})`)
+    .bind(...keys)
+    .run();
 }
 
 /** 001 FR-029, FR-060: setup-code tries, 5 per network and 20 in all per 15 minutes. */
 export function setupCounters(ip: string): Counter[] {
   return [
     { key: `setup:ip:${networkOf(ip)}`, limit: 5 },
-    { key: 'setup:all', limit: 20 },
+    { key: 'setup:all', limit: 20, shared: true },
   ];
 }
 
@@ -58,15 +80,41 @@ export function networkOf(ip: string): string {
 }
 
 export type Reservation =
-  { locked: true; until: Date } | { locked: false; counts: Map<string, number> };
+  | { locked: true; until: Date; circleLocked: boolean }
+  | { locked: false; counts: Map<string, number> };
 
 /**
  * Count this attempt on every counter BEFORE the PIN is checked, in one atomic statement per
  * counter, so parallel requests cannot all slip past the limit (they each see the running count).
- * A counter whose 15-minute window has passed starts again from 1.
+ * A counter whose window has passed starts again from 1. 001 FR-068: the narrower counters go
+ * first; the shared ones are counted only if none of those is locked.
  */
 export async function reserveAttempt(db: D1Database, counters: Counter[]): Promise<Reservation> {
   const t = now().getTime();
+  const counts = new Map<string, number>();
+  for (const group of [counters.filter((c) => !c.shared), counters.filter((c) => c.shared)]) {
+    if (!group.length) continue;
+    const until = await countTry(db, group, t, counts);
+    if (until) {
+      // Requests that raced past the limit lock the counter now (no-op if it is already locked).
+      const changed = await lock(
+        db,
+        group.filter((c) => (counts.get(c.key) ?? 0) > c.limit),
+        t,
+      );
+      return { locked: true, until: new Date(until), circleLocked: changed.some((c) => c.circle) };
+    }
+  }
+  return { locked: false, counts };
+}
+
+/** Adds one try to each counter; returns when the latest lock among them ends, or 0. */
+async function countTry(
+  db: D1Database,
+  counters: Counter[],
+  t: number,
+  counts: Map<string, number>,
+) {
   const nowIso = new Date(t).toISOString();
   const fresh = `window_start < ?3 AND (locked_until IS NULL OR locked_until <= ?2)`;
   const rows = await db.batch<{ key: string; failures: number; locked_until: string | null }>(
@@ -82,7 +130,6 @@ export async function reserveAttempt(db: D1Database, counters: Counter[]): Promi
         .bind(counter.key, nowIso, new Date(t - windowOf(counter)).toISOString()),
     ),
   );
-  const counts = new Map<string, number>();
   let until = 0;
   counters.forEach((counter, i) => {
     const row = rows[i]!.results[0]!;
@@ -91,22 +138,13 @@ export async function reserveAttempt(db: D1Database, counters: Counter[]): Promi
     else if (row.failures > counter.limit) until = Math.max(until, t + windowOf(counter)); // raced past
     counts.set(counter.key, row.failures);
   });
-  if (until) {
-    // Requests that raced past the limit lock the counter now (no-op if it is already locked).
-    await lock(
-      db,
-      counters.filter((c) => (counts.get(c.key) ?? 0) > c.limit),
-      t,
-    );
-    return { locked: true, until: new Date(until) };
-  }
-  return { locked: false, counts };
+  return until;
 }
 
 /**
  * A wrong PIN: lock every counter that has now reached its limit. Tries left is the lowest of the
- * counters (001 FR-065), not only the phone's; `circleLocked` says a circle-wide cap was reached
- * just now, so admins can be told once.
+ * counters (001 FR-065), not only the phone's; `circleLocked` says this try started a circle-wide
+ * lock (001 FR-068: only the request whose UPDATE locked it, so admins are told once).
  */
 export async function wrongPin(
   db: D1Database,
@@ -115,12 +153,12 @@ export async function wrongPin(
 ): Promise<{ triesLeft: number; lockedUntil: Date | null; circleLocked: boolean }> {
   const t = now().getTime();
   const full = counters.filter((c) => (counts.get(c.key) ?? 0) >= c.limit);
-  await lock(db, full, t);
+  const changed = await lock(db, full, t);
   const triesLeft = Math.min(...counters.map((c) => c.limit - (counts.get(c.key) ?? 0)));
   return {
     triesLeft: Math.max(0, triesLeft),
     lockedUntil: full.length ? new Date(t + Math.max(...full.map(windowOf))) : null,
-    circleLocked: full.some((c) => c.circle),
+    circleLocked: changed.some((c) => c.circle),
   };
 }
 
@@ -139,10 +177,11 @@ export async function rightPin(db: D1Database, counters: Counter[]): Promise<voi
   ]);
 }
 
-async function lock(db: D1Database, counters: Counter[], t: number) {
-  if (!counters.length) return;
+/** Locks each counter not already locked; returns the ones this call locked. */
+async function lock(db: D1Database, counters: Counter[], t: number): Promise<Counter[]> {
+  if (!counters.length) return [];
   const nowIso = new Date(t).toISOString();
-  await db.batch(
+  const res = await db.batch(
     counters.map((c) =>
       db
         .prepare(
@@ -152,4 +191,5 @@ async function lock(db: D1Database, counters: Counter[], t: number) {
         .bind(c.key, nowIso, new Date(t + windowOf(c)).toISOString()),
     ),
   );
+  return counters.filter((_, i) => (res[i]?.meta.changes ?? 0) > 0);
 }

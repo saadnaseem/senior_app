@@ -1,6 +1,6 @@
 // Fixes from the audit of 2026-12-10 built on 2026-12-11 (IMP-132, IMP-136, IMP-138, IMP-161).
 import { env } from 'cloudflare:test';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setClock } from '../../src/worker/lib/clock';
 import { setOutbound } from '../../src/worker/lib/outbound';
 import { MIN, Phone, enterPin, freezeClock, joinAs, setupCircle } from './helpers';
@@ -93,7 +93,7 @@ describe('CK-065 FR-065 a daily cap on wrong PINs for the whole circle (IMP-132)
     expect((await enterPin(new Phone('203.0.113.99'), c.token)).status).toBe(429);
 
     // The notice went out once: the Telegram group and the admin's phone, with no address.
-    await new Promise((r) => setTimeout(r, 50));
+    await vi.waitFor(() => expect(calls.length).toBeGreaterThanOrEqual(2));
     const tg = calls.filter((x) => x.url.includes('api.telegram.org'));
     const push = calls.filter((x) => x.url.includes('fcm.googleapis.com'));
     expect(tg).toHaveLength(1);

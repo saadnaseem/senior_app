@@ -39,7 +39,11 @@ async function page(request) {
     const type = res.headers.get('Content-Type') || '';
     if (res.ok && res.type === 'basic' && type.includes('text/html')) {
       const html = await res.clone().text();
-      await cache.put(SHELL, new Response(html, { headers: { 'Content-Type': type } }));
+      // 001 FR-062: the kept page keeps the security headers (CSP, HSTS and the rest) it came with.
+      const headers = new Headers(res.headers);
+      headers.delete('Content-Length'); // the kept body is the decoded text
+      headers.delete('Content-Encoding');
+      await cache.put(SHELL, new Response(html, { headers }));
       await prune(cache, html);
     }
     return res;

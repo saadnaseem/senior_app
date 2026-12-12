@@ -1150,11 +1150,11 @@ export function ConfirmGivenSheet({
         </p>
       )}
       {careful && (
-        <div className="mt-3 rounded-xl border-l-[6px] border-due bg-due-tint px-3 py-2.5">
+        <Message tone="warning">
           <p className="font-bold">{dose.name} is a high-alert medicine.</p>
           <p className="mt-1">{lastText}</p>
           {dose.doseText && <p className="mt-1">Dose: {dose.doseText}</p>}
-        </div>
+        </Message>
       )}
       {careful && cancel}
       <Button

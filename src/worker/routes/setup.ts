@@ -17,7 +17,7 @@ setup.get('/status', async (c) => c.json({ setupNeeded: !(await getCircle(c.env.
 setup.post('/', async (c) => {
   if (await getCircle(c.env.DB)) throw new AppError('setup_done');
   const body = await readBody(c, setupBody);
-  // 001 FR-027 (review note): wrong setup codes are limited like PINs, 5 per network and 20 in all
+  // 001 FR-029 (review note): wrong setup codes are limited like PINs, 5 per network and 20 in all
   // per 15 minutes, counted before the code is checked.
   const counters = setupCounters(c.req.header('CF-Connecting-IP') ?? 'unknown');
   const r = await reserveAttempt(c.env.DB, counters);

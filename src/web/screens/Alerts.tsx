@@ -533,17 +533,22 @@ export function Welcome() {
       .catch(today);
   }, []);
 
+  const heading = (
+    <Heading sub={`When one of ${dad}'s doses is late, this phone can ring so someone sees it.`}>
+      Get alerts on this phone?
+    </Heading>
+  );
+  // NFR-214: the heading stays up while the card skeleton loads.
   if (!state)
     return (
       <Screen>
-        <Loading show />
+        {heading}
+        <Loading show shape="card" />
       </Screen>
     );
   return (
     <Screen>
-      <Heading sub={`When one of ${dad}'s doses is late, this phone can ring so someone sees it.`}>
-        Get alerts on this phone?
-      </Heading>
+      {heading}
       {state.phone === 'needs-home-screen' ? (
         <>
           <p className="mt-4">

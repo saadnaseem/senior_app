@@ -101,8 +101,8 @@ alerts.get('/settings', async (c) => {
     },
     push: { publicKey: vapid?.publicKey ?? null, myDevices: subs?.n ?? 0 },
     coverage: {
-      phones: vapid ? (all?.phones ?? 0) : 0,
-      people: vapid ? (all?.people ?? 0) : 0,
+      phones: vapid ? all.phones : 0,
+      people: vapid ? all.people : 0,
       who: vapid ? byPerson.map((p) => ({ name: p.name, phones: p.phones })) : [],
       telegram: Boolean(c.env.TELEGRAM_BOT_TOKEN && circle.telegram_chat_id),
     },

@@ -63,7 +63,11 @@ invite.post('/pin', async (c) => {
 
   // FR-010, FR-026: the try is counted before the PIN is checked, so parallel guesses all count.
   const r = await reserveAttempt(c.env.DB, counters);
-  if (r.locked) throw new AppError('pin_locked', { retryAt: r.until.toISOString() });
+  if (r.locked) {
+    // FR-068: a family-wide lock reached by tries that raced past the limit is told too.
+    if (r.circleLocked) waitUntil(c, tellAdminsLocked(c, circle, r.until));
+    throw new AppError('pin_locked', { retryAt: r.until.toISOString() });
+  }
 
   if (!(await verifyPin(pin, circle.pin_salt, circle.pin_hash))) {
     const w = await wrongPin(c.env.DB, counters, r.counts);
