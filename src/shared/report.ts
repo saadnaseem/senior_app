@@ -183,3 +183,8 @@ export function sameNameNotes(
   }
   return notes;
 }
+
+/** 010 FR-935 (IMP-129): report lists run by care date, then by the dose's clock time. */
+export function byDateTime(a: { date: string; hhmm: string }, b: { date: string; hhmm: string }) {
+  return a.date.localeCompare(b.date) || a.hhmm.localeCompare(b.hhmm);
+}

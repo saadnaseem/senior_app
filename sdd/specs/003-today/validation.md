@@ -32,6 +32,7 @@
 | NFR-211 | CK-211 | ✅ | frame.spec.ts: after Given on Today and History's read held 1.5 s, History shows its earlier days at once with Updating… (no skeleton), then the fresh answer |
 | NFR-212 | CK-212 | ✅ | frame.spec.ts with 400 ms added per request: layout shift 0 on the first visit to Today, History, Schedule and Family (was 0.095 on Today, from the "alerts off" card landing after the doses) |
 | NFR-213 | CK-213 | ✅ | frame.spec.ts: care:boot, care:to:today/history/schedule/family measured (about 420–490 ms at 400 ms per request) and sent on going to the background (204); timings.test.ts: only known names, whole 0–60 000 ms, at most 20, signed in; log line holds name, ms and colo only |
+| NFR-214 | CK-214 | ✅ | review-dec11.spec.ts: Trends held shows `data-skeleton="chart"`; frame.spec.ts CLS under 0.1 on each tab |
 | CON-201 | CK-31 | ✅ | today.test.ts record stays with dose; start-tomorrow case |
 | CON-202 | CK-32 | ✅ | trigger blocks DELETE; undo keeps row |
 
@@ -86,6 +87,8 @@
 | FR-270 | CK-270 | ✅ | dec10-today.spec.ts: the Stop sheet opens with Cancel focused (Sheet `data-autofocus`; also Remove reading, Sign out, Leave, Remove member, Let in) |
 | FR-271 | CK-271 | ✅ | dec10-today.spec.ts: Undo is 16px or more from Change time |
 | FR-272 | CK-271 | ✅ | dec10-today.spec.ts: Skip is at least 112px wide |
+| FR-273 | CK-273 | ✅ | review-dec11.test.ts isHighAlert and lastGivenOf; review-dec11.spec.ts: an insulin dose given 3 hours early shows the box with the last dose and dose text, Cancel focused and filled |
+| FR-274 | CK-274 | ✅ | review-dec11.spec.ts: at 390 × 400 the tab bar is position static; at 390 × 844 it is sticky. Re-measure numbers in improvements.md IMP-145 |
 | FR-258 (amber box), FR-263 (button) | CK-258, CK-263 | ✅ | Today.tsx; checked in the browser |
 | FR-218 (label) | CK-218 | ✅ | audit-2026-12-10.test.ts timingText: 20 minutes early, 1 hour 5 minutes late, nothing within the limits |
 | FR-254 (timed unit items) | CK-254 | ✅ | custom.test.ts: Blood sugar at 08:00 is in logs; a 15:00 reading is its own entry, the dose stays open |

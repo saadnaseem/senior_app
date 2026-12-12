@@ -1,5 +1,5 @@
 // 010-report: one report from three queries (NFR-901), with the 008 counting rules (FR-908).
-import { LATE_REPORT_MIN, type ReportBody, type ReportItem } from '../../shared/report';
+import { LATE_REPORT_MIN, byDateTime, type ReportBody, type ReportItem } from '../../shared/report';
 import { dosesOn } from '../../shared/schedule';
 import { OVERDUE_AFTER_MS } from '../../shared/today';
 import { addDays, careDate, utcToLocal } from '../../shared/tz';
@@ -164,8 +164,9 @@ export async function buildReport(
     items: list,
     totals,
     skips,
-    notMarked,
-    late,
+    // FR-935 (IMP-129): in date and time order, not item by item within a day.
+    notMarked: notMarked.sort(byDateTime),
+    late: late.sort(byDateTime),
     ...scheduleOf(items, from, to, zone),
     bp,
     urine: [...urineByDay.values()].sort((a, b) => a.date.localeCompare(b.date)),

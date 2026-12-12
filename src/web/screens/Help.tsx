@@ -125,8 +125,9 @@ export function Help() {
           see anything. The doctor report leaves the app only if you print or send it.
         </p>
         <p className="mt-2">
-          If someone keeps typing a wrong PIN, new phones cannot join for 15 minutes. An admin can
-          stop it by making a new invite link in Family.
+          If someone keeps typing a wrong PIN, new phones cannot join for 15 minutes, or until the
+          next day after many wrong PINs; admins are told when that happens. An admin can stop it by
+          making a new invite link in Family.
         </p>
         <p className="mt-2">
           Your name can only be picked on a phone you have used before, so nobody can log as you. On

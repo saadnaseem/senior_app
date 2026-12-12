@@ -36,8 +36,14 @@ app.use('/api/*', async (c, next) => {
 });
 
 // Writes must be JSON: with SameSite=Lax cookies this blocks cross-site form posts.
+// 001 FR-066 (IMP-138): a write, or the live socket, that names another site as its Origin is
+// refused. A request with no Origin (curl, older tools) is left to the JSON and cookie rules.
 app.use('/api/*', async (c, next) => {
-  if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+  const write = c.req.method !== 'GET' && c.req.method !== 'HEAD';
+  const origin = c.req.header('Origin');
+  if ((write || c.req.path === '/api/live') && origin && origin !== new URL(c.req.url).origin)
+    throw new AppError('wrong_origin');
+  if (write) {
     const type = c.req.header('Content-Type') ?? '';
     if (!type.startsWith('application/json')) throw new AppError('unsupported');
   }

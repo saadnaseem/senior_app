@@ -37,6 +37,7 @@ export const ERRORS = {
   push_not_ready: [409, 'Phone alerts are not set up on the server yet.'],
   invalid_input: [400, 'Something in the form needs fixing.'],
   unsupported: [415, 'Send JSON.'],
+  wrong_origin: [403, 'This request came from another website.'], // 001 FR-066
   server_error: [500, 'Something went wrong on our side. Please try again.'],
 } as const satisfies Record<string, readonly [number, string]>;
 

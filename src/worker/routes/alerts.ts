@@ -80,13 +80,19 @@ alerts.get('/settings', async (c) => {
   )
     .bind(c.get('member').id)
     .first<{ n: number }>();
-  // 007 FR-612: how many phones and people in the circle would get an alert.
-  const all = await c.env.DB.prepare(
-    `SELECT COUNT(*) AS phones, COUNT(DISTINCT m.id) AS people FROM push_subscription p
-     JOIN member m ON m.id = p.member_id AND m.removed_at IS NULL WHERE m.circle_id = ?`,
+  // 007 FR-612: how many phones and people in the circle would get an alert. FR-616 (IMP-161):
+  // and who they are, by name.
+  const { results: byPerson } = await c.env.DB.prepare(
+    `SELECT m.name, COUNT(*) AS phones FROM push_subscription p
+     JOIN member m ON m.id = p.member_id AND m.removed_at IS NULL WHERE m.circle_id = ?
+     GROUP BY m.id ORDER BY m.name COLLATE NOCASE`,
   )
     .bind(circle.id)
-    .first<{ phones: number; people: number }>();
+    .all<{ name: string; phones: number }>();
+  const all = {
+    phones: byPerson.reduce((n, p) => n + p.phones, 0),
+    people: byPerson.length,
+  };
   const body: AlertSettings = {
     telegram: {
       botReady: Boolean(c.env.TELEGRAM_BOT_TOKEN),
@@ -97,6 +103,7 @@ alerts.get('/settings', async (c) => {
     coverage: {
       phones: vapid ? (all?.phones ?? 0) : 0,
       people: vapid ? (all?.people ?? 0) : 0,
+      who: vapid ? byPerson.map((p) => ({ name: p.name, phones: p.phones })) : [],
       telegram: Boolean(c.env.TELEGRAM_BOT_TOKEN && circle.telegram_chat_id),
     },
     bpLimit: { systolic: circle.bp_alert_systolic, diastolic: circle.bp_alert_diastolic },

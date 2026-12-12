@@ -41,6 +41,7 @@ export default defineConfig({
     { name: 'claim', testMatch: 'claim.spec.ts', dependencies: ['backlog'] },
     { name: 'review-dec10', testMatch: 'review-dec10.spec.ts', dependencies: ['claim'] },
     { name: 'dec10-today', testMatch: 'dec10-today.spec.ts', dependencies: ['review-dec10'] },
+    { name: 'review-dec11', testMatch: 'review-dec11.spec.ts', dependencies: ['dec10-today'] },
   ],
   webServer: {
     command: 'bash scripts/e2e-server.sh',

@@ -63,7 +63,7 @@ describe('CK-56 sign-out drops the phone, coverage is shown (IMP-014, IMP-013)',
   it('007 FR-612: coverage counts phones and people in the circle and the group', async () => {
     freezeClock();
     const { owner, token } = await setupCircle();
-    expect((await owner.req('GET', '/api/alerts/settings')).body.coverage).toEqual({
+    expect((await owner.req('GET', '/api/alerts/settings')).body.coverage).toMatchObject({
       phones: 0,
       people: 0,
       telegram: false,
@@ -81,7 +81,7 @@ describe('CK-56 sign-out drops the phone, coverage is shown (IMP-014, IMP-013)',
       endpoint: 'https://fcm.googleapis.com/fcm/send/sub/a',
       keys,
     });
-    expect((await ayesha.req('GET', '/api/alerts/settings')).body.coverage).toEqual({
+    expect((await ayesha.req('GET', '/api/alerts/settings')).body.coverage).toMatchObject({
       phones: 3,
       people: 2,
       telegram: true,

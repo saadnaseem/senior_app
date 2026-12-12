@@ -37,11 +37,12 @@ describe('CK-125 Other values', () => {
       count: 3,
       numbers: 3,
       average: 120.33,
+      median: 121,
       low: 100,
       high: 140,
     });
     expect(seriesLine(series('mg/dL', [100, 140, 121]))).toBe(
-      '3 entries · average 120.33 mg/dL · lowest 100 mg/dL · highest 140 mg/dL',
+      '3 entries · average 120.33 mg/dL · median 121 mg/dL · lowest 100 mg/dL · highest 140 mg/dL',
     );
     expect(seriesLine(series('kg', [71.4]))).toBe('1 entry · average 71.4 kg');
     expect(seriesLine(series(null, [null, null]))).toBe('2 times done');

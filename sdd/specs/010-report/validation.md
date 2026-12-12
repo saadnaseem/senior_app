@@ -24,6 +24,7 @@
 | FR-932 | CK-932 | ✅ | review-2026-12-10-report.test.ts: zoneLabel gives "Pacific Time" and falls back to the id; reportDate gives "Wed, Dec 9, 2026"; review-dec10.spec.ts: the report says the zone in words and shows no IANA id |
 | FR-933 | CK-933 | ✅ | review-dec10.spec.ts: item names in report tables are display:block, overflow-wrap:anywhere, min-width 8ch |
 | FR-934 | CK-934 | ✅ | review-2026-12-10-report.test.ts: sameNameNotes for a stopped and a current item with one name, three items, matching notes numbered, unique names untouched |
+| FR-935 | CK-935 | ✅ | review-dec11.test.ts byDateTime, and dosesOn gives no doses on the day before an item counted from today |
 
 | Check | Proves | File |
 |---|---|---|

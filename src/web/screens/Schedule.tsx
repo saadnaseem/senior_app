@@ -89,7 +89,7 @@ export function Schedule() {
       </Heading>
       <Updating show={updating} />
       {error && <Message tone="error">{error}</Message>}
-      <Loading show={!data} error={error} />
+      <Loading show={!data} error={error} shape="timed" />
 
       {data && rows.length === 0 && (
         <section className="mt-6 rounded-xl border-2 border-line bg-surface px-5 py-5">
@@ -130,7 +130,7 @@ export function Schedule() {
           onClick={go('/schedule/changes')}
           className="mt-6 inline-flex min-h-12 items-center font-bold text-link underline"
         >
-          Recent changes
+          Schedule changes
         </a>
       )}
     </Screen>

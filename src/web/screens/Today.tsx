@@ -5,6 +5,7 @@ import {
   band,
   bandLabel,
   doseState,
+  isHighAlert,
   quickReasons,
   durationText,
   timingText,
@@ -1101,6 +1102,24 @@ export function ConfirmGivenSheet({
       : early
         ? `${what} is not due for ${durationText(t!.minutes)}`
         : `${what} was due ${durationText(t?.minutes ?? 0)} ago`;
+  // FR-273 (IMP-136): insulin given early names its last dose and makes Cancel the main button.
+  const careful = early && !reading && isHighAlert(dose);
+  const last = dose.lastGiven;
+  const lastText = last
+    ? `Last given by ${last.by} at ${clock(last.at)}${
+        utcToLocal(last.at, zone).date === utcToLocal(now, zone).date ? ' today' : ' yesterday'
+      }.`
+    : 'Not given today or yesterday.';
+  const cancel = (
+    <Button
+      variant={careful ? 'primary' : 'ghost'}
+      className={careful ? 'mt-6' : 'mt-3'}
+      onClick={onClose}
+      data-autofocus={careful || undefined}
+    >
+      Cancel
+    </Button>
+  );
   return (
     <Sheet title={title} onClose={onClose}>
       {also && (
@@ -1130,7 +1149,20 @@ export function ConfirmGivenSheet({
               : 'If it was given earlier, pick the time it was given so the chart is right.'}
         </p>
       )}
-      <Button className="mt-6" onClick={onGiven} pendingLabel={pending && 'Saving…'}>
+      {careful && (
+        <div className="mt-3 rounded-xl border-l-[6px] border-due bg-due-tint px-3 py-2.5">
+          <p className="font-bold">{dose.name} is a high-alert medicine.</p>
+          <p className="mt-1">{lastText}</p>
+          {dose.doseText && <p className="mt-1">Dose: {dose.doseText}</p>}
+        </div>
+      )}
+      {careful && cancel}
+      <Button
+        variant={careful ? 'ghost' : 'primary'}
+        className={careful ? 'mt-3' : 'mt-6'}
+        onClick={onGiven}
+        pendingLabel={pending && 'Saving…'}
+      >
         {reading
           ? 'Yes, record it now'
           : also
@@ -1144,9 +1176,7 @@ export function ConfirmGivenSheet({
           Pick the time it was given
         </Button>
       )}
-      <Button variant="ghost" className="mt-3" onClick={onClose}>
-        Cancel
-      </Button>
+      {!careful && cancel}
     </Sheet>
   );
 }

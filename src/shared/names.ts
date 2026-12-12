@@ -4,8 +4,22 @@ export const RECIPIENT_NAME_MAX = 40;
 export type NameResult =
   { ok: true; name: string } | { ok: false; reason: 'empty' | 'too_long' | 'no_letters' };
 
+/**
+ * 001 FR-067 (IMP-139): control characters (NUL and the like) become spaces, and the characters
+ * that flip or isolate text direction (U+202A to U+202E, U+2066 to U+2069) are dropped, so a
+ * name or note cannot hide text or show it reversed. Joiners inside emoji are kept.
+ */
+export function cleanText(raw: string): string {
+  return raw
+    .normalize('NFC')
+    .replace(/\p{Cc}/gu, ' ')
+    .replace(/[\u202A-\u202E\u2066-\u2069]/gu, '')
+    .trim()
+    .replace(/\s+/gu, ' ');
+}
+
 export function normaliseName(raw: string): string {
-  return raw.normalize('NFC').trim().replace(/\s+/gu, ' ');
+  return cleanText(raw);
 }
 
 /** Comparison key: case-insensitive, surrounding spaces ignored (FR-008). */

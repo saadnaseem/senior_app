@@ -9,7 +9,7 @@ import { PinInput } from '../components/PinInput';
 import { useFocusFirstError } from '../focus';
 import { Heading, Loading, Screen } from '../components/Screen';
 import { ChevronIcon } from '../components/icons';
-import { BAD_LINK_TEXT, clockTime } from '../format';
+import { BAD_LINK_TEXT, lockedText } from '../format';
 import { navigate, useTitle } from '../router';
 import { NoAccess } from './NoAccess';
 
@@ -193,7 +193,7 @@ function PinStep({
       if (err instanceof ApiFailure && err.code === 'pin_locked') {
         const retryAt = String(err.data.retryAt ?? '');
         setLockedUntil(retryAt);
-        setError(`Too many tries. Try again at ${clockTime(retryAt)}.`);
+        setError(lockedText(retryAt));
       } else {
         setError(messageOf(err));
         focusError();
@@ -441,7 +441,7 @@ function ClaimStep({
       if (err instanceof ApiFailure && err.code === 'ticket_expired') return onExpired(err.message);
       setCodeError(
         err instanceof ApiFailure && err.code === 'pin_locked'
-          ? `Too many tries. Try again at ${clockTime(String(err.data.retryAt ?? ''))}.`
+          ? lockedText(String(err.data.retryAt ?? ''))
           : messageOf(err),
       );
       focusError();

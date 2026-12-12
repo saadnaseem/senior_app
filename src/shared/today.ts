@@ -58,6 +58,11 @@ export interface Dose {
    * new time is not a second dose today. The name is the item's name after the edit.
    */
   movedTo?: { hhmm: string; name: string } | null;
+  /**
+   * 003 FR-273 (IMP-136): for a high-alert item, who gave it last, today or yesterday, and when
+   * (UTC ISO); null when it was not given in that time. Absent for other items.
+   */
+  lastGiven?: { by: string; at: string } | null;
 }
 
 export interface UndoneRecord {
@@ -259,4 +264,27 @@ export function withDose<T extends { doses: Dose[]; yesterday?: { doses: Dose[] 
   if (body.yesterday?.doses.some(same))
     return { ...body, yesterday: { ...body.yesterday, doses: swap(body.yesterday.doses) } };
   return null;
+}
+
+/**
+ * 003 FR-273 (IMP-136): items where a second dose by mistake can do real harm: insulin items, and
+ * any item whose name says insulin.
+ */
+export function isHighAlert(d: { kind: string; name: string }): boolean {
+  return d.kind === 'insulin' || /insulin/i.test(d.name);
+}
+
+/**
+ * 003 FR-273: the latest live Given record of this item among the doses given (today's and
+ * yesterday's full lists), or null.
+ */
+export function lastGivenOf(itemId: string, doses: Dose[]): { by: string; at: string } | null {
+  let best: { by: string; at: string } | null = null;
+  for (const d of doses) {
+    const r = d.record;
+    if (d.itemId !== itemId || r?.status !== 'given') continue;
+    const at = r.givenAt ?? r.at;
+    if (!best || Date.parse(at) > Date.parse(best.at)) best = { by: r.by, at };
+  }
+  return best;
 }

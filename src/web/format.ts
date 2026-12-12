@@ -53,6 +53,19 @@ export function clockTime(iso: string): string {
   return new Date(iso).toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' });
 }
 
+/**
+ * 001 FR-010, FR-065 (IMP-132): the words for a PIN lock. A pause of more than an hour is the
+ * family-wide daily one, so it names the day and says who can help.
+ */
+export function lockedText(retryAt: string, now: number = Date.now()): string {
+  const at = clockTime(retryAt);
+  if (Date.parse(retryAt) - now <= 60 * 60_000) return `Too many tries. Try again at ${at}.`;
+  const sameDay = new Date(retryAt).toDateString() === new Date(now).toDateString();
+  return `Too many wrong PINs for this family, so joining is paused until ${at}${
+    sameDay ? '' : ' tomorrow'
+  }. Ask an admin in the family to help.`;
+}
+
 /** "just now", "5 min ago", "yesterday" (FR-108). */
 export function ago(iso: string, now: Date = new Date()): string {
   const min = Math.floor(Math.max(0, now.getTime() - Date.parse(iso)) / 60_000);

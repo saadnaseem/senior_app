@@ -65,6 +65,7 @@ As the owner I want to see recent schedule changes so that a wrong edit can be s
 | FR-143 | (daily review 2026-12-10) The Stop sheet SHALL say what happens to today in one message (doses still to come, open ones, marked ones), its confirm button SHALL read "Stop this item", and Cancel has the first focus (003 FR-270). | should |
 | FR-144 | (daily review 2026-12-10) WHEN Add or Edit item has changes that are not saved and the person leaves it (Cancel, a tab, the phone's Back or closing the page), THE app SHALL ask "Discard changes? What you typed is not saved." first; saving or stopping never asks. | should |
 | FR-145 | (daily review 2026-12-10) Add and Edit item SHALL say "Times are in Dad's time zone (Pacific Time). It repeats every day.", naming the zone as people say it, not its IANA id. | should |
+| FR-146 | (audit 2026-12-10 R9, IMP-142) The list of schedule changes SHALL be called "Schedule changes" (link, heading, page title and the All activity link), and each change SHALL show its clock time in Dad's zone beside "7 min ago" (with the date when it was not today). | should |
 | FR-138 | (review note) WHEN Yes, count it today (FR-132) is picked, the form SHALL also say that alerts for those doses start as soon as the item is saved. | could |
 
 ## 5. Non-functional requirements

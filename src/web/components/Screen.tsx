@@ -54,7 +54,8 @@ function Tabs({ current }: { current: Tab }) {
     <nav
       data-print-hide
       aria-label="Main"
-      className="sticky bottom-0 grid grid-cols-4 border-t-2 border-accent-text bg-surface pb-[env(safe-area-inset-bottom)]"
+      // 003 FR-274 (IMP-145): under 480px tall it scrolls with the page, so it never covers rows.
+      className="sticky bottom-0 grid grid-cols-4 [@media(max-height:479px)]:static border-t-2 border-accent-text bg-surface pb-[env(safe-area-inset-bottom)]"
     >
       {tab('today', 'Today', '/')}
       {tab('history', 'History', '/history')}
@@ -84,11 +85,18 @@ export function Loading({
   error,
   onRetry = () => window.location.reload(),
   rows = 3,
+  shape = 'dose',
 }: {
   show: boolean;
   error?: string | null;
   onRetry?: () => void;
   rows?: number;
+  /**
+   * NFR-214 (IMP-160): the grey shapes follow the screen: dose rows with a button (Today, a day),
+   * rows with a time column (Schedule), plain two-line rows (History, Family, changes), chart
+   * blocks (Trends) or a card.
+   */
+  shape?: SkeletonShape;
 }) {
   if (!show) return null;
   if (error) {
@@ -99,26 +107,62 @@ export function Loading({
     );
   }
   return (
-    <div className="mt-6" data-skeleton>
+    <div className="mt-6" data-skeleton={shape}>
       <p role="status" className="text-title font-bold">
         Loading…
       </p>
-      <ul aria-hidden="true" className="mt-4 border-t border-line">
-        {Array.from({ length: rows }, (_, i) => (
-          <li key={i} className="flex gap-4 border-b border-line bg-surface px-5 py-3">
-            <div className="w-[7.5rem] shrink-0 pt-1">
-              <div className="h-6 w-20 rounded bg-line" />
+      {shape === 'chart' ? (
+        <div aria-hidden="true">
+          {Array.from({ length: Math.min(rows, 2) }, (_, i) => (
+            <div key={i} className="mt-6">
+              <div className="h-7 w-1/2 rounded bg-line" />
+              <div className="mt-2 h-5 w-3/4 rounded bg-line/70" />
+              <div className="mt-3 h-48 rounded-xl bg-line/50" />
             </div>
-            <div className="flex-1 pt-1">
-              <div className="h-6 w-3/5 rounded bg-line" />
-              <div className="mt-2 h-5 w-2/5 rounded bg-line/70" />
-              <div className="mt-3 h-12 w-32 rounded-lg bg-line/50" />
-            </div>
-          </li>
-        ))}
-      </ul>
+          ))}
+        </div>
+      ) : shape === 'card' ? (
+        <div
+          aria-hidden="true"
+          className="mt-4 rounded-xl border-2 border-line bg-surface px-5 py-5"
+        >
+          <div className="h-7 w-1/2 rounded bg-line" />
+          <div className="mt-3 h-5 w-4/5 rounded bg-line/70" />
+          <div className="mt-2 h-5 w-3/5 rounded bg-line/70" />
+          <div className="mt-4 h-12 w-44 rounded-xl bg-line/50" />
+        </div>
+      ) : (
+        <ul aria-hidden="true" className="mt-4 border-t border-line">
+          {Array.from({ length: rows }, (_, i) => (
+            <li key={i} className="flex gap-4 border-b border-line bg-surface px-5 py-3">
+              {(shape === 'dose' || shape === 'timed') && (
+                <div className="w-[7.5rem] shrink-0 pt-1">
+                  <div className="h-6 w-20 rounded bg-line" />
+                </div>
+              )}
+              <div className="flex-1 pt-1">
+                <div className="h-6 w-3/5 rounded bg-line" />
+                <div className="mt-2 h-5 w-2/5 rounded bg-line/70" />
+                {shape === 'dose' && <div className="mt-3 h-12 w-32 rounded-lg bg-line/50" />}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
+}
+
+export type SkeletonShape = 'dose' | 'timed' | 'line' | 'chart' | 'card';
+
+/** NFR-214: which skeleton a path's screen gets while its file loads. */
+export function shapeFor(path: string): SkeletonShape {
+  if (path === '/' || /^\/history\/\d{4}-/.test(path)) return 'dose';
+  if (path === '/schedule') return 'timed';
+  if (/^\/trends(\/|$)/.test(path)) return 'chart';
+  if (/^\/schedule\/(new|[^/]+\/edit)/.test(path)) return 'card';
+  if (/^\/(report|export|alerts|help|invite)(\/|$)/.test(path)) return 'card';
+  return 'line';
 }
 
 /**
@@ -193,7 +237,7 @@ export function Frame({ path }: { path: string }) {
         />
       )}
       {tab === 'today' && path !== '/setup' && <DateLineSkeleton />}
-      <Loading show />
+      <Loading show shape={shapeFor(path)} />
     </Screen>
   );
 }

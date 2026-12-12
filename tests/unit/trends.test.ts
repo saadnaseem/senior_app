@@ -28,8 +28,8 @@ describe('CK-91 trend maths', () => {
         { takenAt: 'a', systolic: 130, diastolic: 80, pulse: null },
         { takenAt: 'b', systolic: 141, diastolic: 85, pulse: 70 },
       ]),
-    ).toEqual({ count: 2, systolic: 136, diastolic: 83 });
-    expect(bpStats([])).toEqual({ count: 0, systolic: 0, diastolic: 0 });
+    ).toMatchObject({ count: 2, systolic: 136, diastolic: 83 });
+    expect(bpStats([])).toMatchObject({ count: 0, systolic: 0, diastolic: 0 });
   });
 
   it('FR-803: urine average counts only days with entries', () => {
@@ -39,7 +39,7 @@ describe('CK-91 trend maths', () => {
         day('b', {}),
         day('c', { urineTotalMl: 1500 }),
       ]),
-    ).toEqual({ days: 2, averageMl: 1350 });
+    ).toMatchObject({ days: 2, averageMl: 1350 });
   });
 
   it('FR-804: doses due are given + skipped + not marked; share per day', () => {

@@ -1,5 +1,6 @@
 // Pure schedule rules shared by the Worker, the web app and (later) feature 003's Today screen.
 import { careDate, dayClock, formatHHMM, localToUtc } from './tz';
+import { cleanText } from './names';
 
 export const ITEM_KINDS = ['insulin', 'medicine', 'bp', 'custom'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
@@ -401,6 +402,6 @@ export function normaliseTimes(times: string[]): string[] {
 
 /** Trimmed optional text; blank becomes null. */
 export function optionalText(v: string | null | undefined): string | null {
-  const t = (v ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ');
+  const t = cleanText(v ?? ''); // 001 FR-067
   return t === '' ? null : t;
 }

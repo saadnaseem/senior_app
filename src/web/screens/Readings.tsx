@@ -17,6 +17,7 @@ import {
 } from '../../shared/measurements';
 import { addDays, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
 import { api, messageOf, shown } from '../api';
+import { longDate } from '../format';
 import type { AlertSettings } from '../../shared/types';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
@@ -42,11 +43,14 @@ const LINK_AFTER_MS = 2 * 60 * 60_000;
  */
 function useTakenAt(
   zone: string,
-  date: string,
+  opened: string,
   now: number,
   initial?: string,
   dose?: { at: string; hhmm?: string },
 ) {
+  // 004 FR-342 (IMP-130): the sheet keeps the day it was opened on, so a reading started at
+  // 11:59 PM stays on that day when Today moves to the next one at midnight.
+  const [date] = useState(opened);
   const here = utcToLocal(now, zone);
   const late =
     dose?.hhmm !== undefined &&
@@ -73,7 +77,7 @@ function useTakenAt(
   const field = (
     <div className="mt-5">
       <label htmlFor="taken-at" className="block font-bold">
-        Time
+        {here.date === date || late ? 'Time' : `Time on ${longDate(date)}`}
       </label>
       <input
         id="taken-at"

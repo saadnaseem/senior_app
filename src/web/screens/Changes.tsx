@@ -4,12 +4,21 @@ import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Heading, Loading, Screen } from '../components/Screen';
-import { ago, changeText } from '../format';
+import { ago, changeText, shortDate } from '../format';
+import { formatHHMM, utcToLocal } from '../../shared/tz';
+import { useSession } from '../session';
 import { navigate, useTitle } from '../router';
 
-/** FR-108. */
+/** FR-108. 002 FR-146 (IMP-142): called Schedule changes; each shows its clock time too. */
 export function Changes() {
-  useTitle('Recent changes');
+  useTitle('Schedule changes');
+  const { me } = useSession();
+  const zone = me.circle.timeZone;
+  const today = utcToLocal(Date.now(), zone).date;
+  const when = (at: string) => {
+    const l = utcToLocal(at, zone);
+    return `${l.date === today ? '' : `${shortDate(l.date)}, `}${formatHHMM(l.hhmm)}`;
+  };
   const [changes, setChanges] = useState<ScheduleChange[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -20,9 +29,9 @@ export function Changes() {
 
   return (
     <Screen tabs="schedule">
-      <Heading sub="The latest 50 changes to the schedule, newest first.">Recent changes</Heading>
+      <Heading sub="The latest 50 changes to the schedule, newest first.">Schedule changes</Heading>
       {error && <Message tone="error">{error}</Message>}
-      <Loading show={!changes} error={error} />
+      <Loading show={!changes} error={error} shape="line" />
       {changes && changes.length === 0 && <p className="mt-6 text-muted">No changes yet.</p>}
       {changes && changes.length > 0 && (
         <ul className="-mx-5 mt-4 border-t border-line">
@@ -32,7 +41,9 @@ export function Changes() {
                 <span className="font-bold">{c.memberName}</span>{' '}
                 {changeText(c.change, c.itemName, c.fields)}
               </p>
-              <p className="text-muted">{ago(c.at)}</p>
+              <p className="text-muted">
+                {ago(c.at)} · {when(c.at)}
+              </p>
             </li>
           ))}
         </ul>

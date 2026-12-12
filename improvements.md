@@ -88,7 +88,7 @@ the live record; update this section when a batch lands.
 | IMP-126 | **After midnight the overdue band mixes last night's open doses with today's** without saying which day | done (003 FR-269) | improvements session (timer) | A-R1 (confirmed in code) |
 | IMP-127 | **"Done for today · 13 skipped" when nothing was given**: a remote check reads it as "done" | wording done (003 FR-207) · needs decision (colour) | improvements session (timer) | A-R2 (confirmed in code) |
 | IMP-128 | Skip reason is optional, so a mis-tap and a decision look the same in the report | done (003 FR-204) | improvements session (timer) | A-R4 (confirmed in code) |
-| IMP-129 | Doctor report: days before an item existed may count as "not marked"; not-marked list not sorted by date | todo (reproduce first) | | A-R6 (not reproduced) |
+| IMP-129 | Doctor report: days before an item existed may count as "not marked"; not-marked list not sorted by date | done: lists in date and time order (010 FR-935). Counting days before an item existed did not reproduce: dosesOn gives nothing before the first version (unit test); the audit's "QA midnight pill" was most likely added on Dec 7 with Count today | review-dec11 session
 
 ### P1 — next
 
@@ -181,13 +181,13 @@ the live record; update this section when a batch lands.
 | IMP-123 | Snooze can be repeated without limit and delays the family alert | needs decision: A. at most 2 snoozes per dose; B. a snooze never delays the 30-minute overdue alert; C. leave as is | | review notes |
 | IMP-124 | "Count today" does not say alerts start at once | done (002 FR-138) | improvements session | review notes |
 | IMP-063 | No offline banner: you only learn you're offline after tapping (the tap is refused, never lost) | done (FR-220) | | M5 |
-| IMP-130 | A reading started at 11:59 PM saved at 12:00 AM under the next day | todo (reproduce first) | | A-R7 |
+| IMP-130 | A reading started at 11:59 PM saved at 12:00 AM under the next day | done (004 FR-342): the sheet keeps the day it was opened on and names it when it is not today. Not reproduced at a real midnight; e2e fakes the next day | review-dec11 session
 | IMP-131 | Push subscribe accepts any https:// URL (localhost, IP addresses, any host) | done for new subscriptions (007 FR-615); send-time check waits for the owner | | A M-3 (confirmed in code) |
-| IMP-132 | PIN guessing ceiling: no daily cap or admin notice; "tries left" shows only the phone's count | todo | | A H-1 (bypass not confirmed; see details) |
+| IMP-132 | PIN guessing ceiling: no daily cap or admin notice; "tries left" shows only the phone's count | done (001 FR-065): 60 wrong PINs a day for the whole circle pause joining for 24 hours, the Telegram group and admins' phones are told once, tries left is the lowest counter | review-dec11 session
 | IMP-133 | Anyone with link + PIN joins as a new member with no admin approval | needs decision | | A M-1 (by design, D-028) |
 | IMP-134 | Every member can read the invite link, export everything, stop medicines and delete readings | needs decision | | A M-2 (by design, D-009) |
 | IMP-135 | Doses still unmarked after the 2-hour alerts: no further escalation or daily summary | needs decision | | A-R3 |
-| IMP-136 | Insulin given early gets the same "check this is the right dose" prompt as a vitamin | todo | | A-R5 |
+| IMP-136 | Insulin given early gets the same "check this is the right dose" prompt as a vitamin | done (003 FR-273): Insulin items (and names that say insulin) given early show the last dose and dose text, Cancel first. A per-item high-alert flag is not built | review-dec11 session
 | IMP-137 | Missing headers: HSTS, Permissions-Policy, COOP, CORP; CSP allows any `wss:` host | done (001 FR-062; `wss:` kept until an older iPhone is checked) | | A L-1, L-3 (confirmed in `public/_headers`) |
 
 ### P2 — later
@@ -220,14 +220,14 @@ the live record; update this section when a batch lands.
 | IMP-043 | Stop warning lists latest-version times instead of today's | done | fork-2 (QA session) | C |
 | IMP-040 | Small items: join ticket after PIN change; phone clock in Report/ItemForm | done | improvements session | C15 |
 | IMP-125 | Clear leftover test data from the test app (items "ZZ …", "ZZ Race pill", "QA …"; members "QA Race B", "QA Bot 🤖", "QA Tester") | todo | | session reports 2026-12-07/08 |
-| IMP-138 | No Origin check on writes or on the live socket | todo | | A L-2 |
-| IMP-139 | Control and direction-flipping characters (NUL, U+202E) accepted in notes and names | todo | | A L-6 (confirmed in code) |
+| IMP-138 | No Origin check on writes or on the live socket | done (001 FR-066) | review-dec11 session
+| IMP-139 | Control and direction-flipping characters (NUL, U+202E) accepted in notes and names | done (001 FR-067): stripped rather than refused, so pasted text with hidden marks still saves | review-dec11 session
 | IMP-140 | Session idle timeout and device list; invite link expiry; purge of removed readings | needs decision | | A L-4, L-5, L-7 |
-| IMP-141 | Trends: average includes extreme readings; no reading count or median; no target band | todo (count, median) · needs decision (band) | | A-R8 |
-| IMP-142 | "Recent changes" holds schedule changes only and shows "7 min ago" with no clock time | todo | | A-R9 |
+| IMP-141 | Trends: average includes extreme readings; no reading count or median; no target band | count and median done (009 FR-843) · needs decision (target band) | review-dec11 session
+| IMP-142 | "Recent changes" holds schedule changes only and shows "7 min ago" with no clock time | done (002 FR-146) | review-dec11 session
 | IMP-143 | `/history/2026-02-31` shows a "March 3" heading (the server refuses the date) | done (008 FR-732: "That date isn't valid", no request) | | A-R10 (partly confirmed) |
 | IMP-144 | Audit copy and layout notes (wording, labels, Undo placement, quick log) | todo (items in conflict with decisions need the owner) | | A UX |
-| IMP-145 | Audit says text 11–13 px, row buttons 28–30 px, tab bar covers rows: re-measure | todo (re-measure first) | | A UX (not confirmed in code) |
+| IMP-145 | Audit says text 11–13 px, row buttons 28–30 px, tab bar covers rows: re-measure | done: re-measured on 2026-12-11 at 390 and 1280 px, Normal and Larger, on Today, Schedule, History and Family: smallest text 18 px (20 at Larger), row buttons 48 px (54 at Larger), the tab bar never covered the last button. The audit's numbers are not reproduced. The tab bar now scrolls with the page under 480 px tall (003 FR-274). Larger by default stays IMP-159 | review-dec11 session
 
 ---
 
@@ -618,9 +618,9 @@ most of the 2026-12-10 audit and was largely fixed by that batch.
 | IMP-157 | Trends: Show as table is a 48px button that toggles to Hide table | done (009 FR-842) | review-dec10 helper | D10-15 |
 | IMP-158 | Band colours: amber for partly given and skipped-only (with Review skipped), green for all given even with yesterday open, overdue headline and names on two lines, yesterday in its own amber card | needs decision: reverses DESIGN.md "neutral band for a day with a skip" (IMP-004) and IMP-127's parked colour | | D10 blocker |
 | IMP-159 | Larger text by default | needs decision | | D10-3 |
-| IMP-160 | Loading: per-screen skeleton shapes; whether the "Loading…" word is for screen readers only | todo (shapes) · needs decision (word, NFR-210) | | D10-18, IA L |
-| IMP-161 | Alerts: list who has alerts on by name; set-up cannot finish with nobody alertable unless the admin says so; connect a Telegram bot on Dad's app | todo (names) · needs decision (set-up) · owner action (bot) | | IA High 2, IA 2 |
-| IMP-162 | Fold D10-2 (tab bar padding, static bar at large text, pill) into IMP-145's re-measure | todo | | D10-2 |
+| IMP-160 | Loading: per-screen skeleton shapes; whether the "Loading…" word is for screen readers only | shapes done (003 NFR-214) · needs decision (the Loading word) | review-dec11 session
+| IMP-161 | Alerts: list who has alerts on by name; set-up cannot finish with nobody alertable unless the admin says so; connect a Telegram bot on Dad's app | names done (007 FR-616) · needs decision (set-up) · owner action (bot) | review-dec11 session
+| IMP-162 | Fold D10-2 (tab bar padding, static bar at large text, pill) into IMP-145's re-measure | done with IMP-145 (static bar on short screens; padding and pill not needed: nothing is covered) | review-dec11 session
 
 ### What already works (checked 2026-12-07, no task needed)
 - **Validation.** About 35 bad inputs through the API were all refused with clear errors: empty and over-long names, duplicate and invalid times, more than six times, out-of-range BP and urine, decimals, future and garbage dates, reversed and over-long report ranges.
@@ -704,3 +704,4 @@ most of the 2026-12-10 audit and was largely fixed by that batch.
 | 2026-12-10 | improvements session (timer) | Release | Owner: "Yes, deploy". Branch `audit-dec10` (567820b): Dad's app 6200fb08; no migrations. Read-only checks: home 200 with HSTS, Permissions-Policy, COOP, CORP; same bundle as the test app (index-CgREM7R9.js) with "No doses given", "last night", "Pick or type a reason to skip"; `/api/today` and `/api/alerts/push/subscribe` 401 signed out. Did not sign in. Branch not pushed, no PR yet. |
 | 2026-12-11 | improvements session | Release | Owner: "commit and deploy". Branch `review-dec10` (1a43a95, IMP-146 to IMP-157): test app 5ceb2dfe, then Dad's app 1aa9ea92; no migrations. Read-only checks on both: home 200 with HSTS (test app also Permissions-Policy, COOP, CORP); same bundle index-BOY4U5YY.js with "Blood sugar", "Turn on alerts" and data-autofocus; `/api/today` and `/api/schedule` 401 signed out. Did not sign in, so the screens were not looked at on either app at phone size (e2e covers them locally). Branch not pushed, no PR. |
 | 2026-12-11 | review-dec10 session | IMP-143, IMP-146 to IMP-157 | Audited the pasted independent analysis (`IA`) and daily review (`D10`) against the code (table under IMP-146). Branch `review-dec10` from `audit-dec10`. Built the confirmed fixes; spec rows first (001 FR-063, FR-064; 002 FR-143 to FR-145; 003 FR-270 to FR-272 and notes on FR-219, FR-258, FR-263; 004 FR-341; 008 FR-732; 009 FR-842; 010 FR-932 to FR-934). Gate: typecheck, lint, 457 unit/API tests; e2e 68/68 with installed Chrome (new dec10-today.spec.ts and review-dec10.spec.ts; old Stop, alerts-link and bad-link assertions updated). Not committed, not deployed; not checked on the test app at phone size. `~/.npmrc` was removed by the helper running `nvm use --delete-prefix`; the owner should restore it. Decisions for the owner: IMP-158 (band colours), IMP-159 (Larger default), IMP-160 (Loading word), IMP-161 (set-up with nobody alertable), and IMP-144's list. |
+| 2026-12-11 | review-dec11 session | IMP-129, 130, 132, 136, 138, 139, 141, 142, 145, 160, 161, 162 | Owner: "build the first group". Spec rows first (001 FR-065 to FR-067; 002 FR-146; 003 FR-273, FR-274, NFR-214; 004 FR-342; 007 FR-616; 009 FR-843; 010 FR-935) and DESIGN.md's Loading line. Gate: typecheck, lint, 473 unit/API tests; e2e 73/73 with installed Chrome (new review-dec11.spec.ts, which also re-measures for IMP-145). No migrations. |

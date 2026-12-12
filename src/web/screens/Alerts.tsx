@@ -67,7 +67,7 @@ export function Alerts() {
       </button>
       <Heading sub={`Who gets told when ${dad}'s doses are due or late.`}>Alerts</Heading>
       {error && <Message tone="error">{error}</Message>}
-      <Loading show={!settings || !phone} error={error} onRetry={() => void load()} />
+      <Loading show={!settings || !phone} error={error} onRetry={() => void load()} shape="card" />
       {notice && <Message tone="success">{notice}</Message>}
       {settings && (
         <Coverage
@@ -302,6 +302,24 @@ function Coverage({
       <p className="mt-2">
         Alerts about {dad}'s doses go to {parts.join(' and ')}.
       </p>
+      {/* FR-616 (IMP-161): who has alerts on, by name. */}
+      {coverage.who.length > 0 && (
+        <>
+          <h3 className="mt-4 font-bold">Alerts on</h3>
+          <ul className="mt-1">
+            {coverage.who.map((p) => (
+              <li key={p.name} className="break-words">
+                {p.name}
+                {p.phones > 1 && <span className="text-muted"> · {p.phones} phones</span>}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-muted">
+            Anyone not listed gets no alerts on their phone
+            {telegram ? ', only in the Telegram group' : ''}.
+          </p>
+        </>
+      )}
       {isAdmin && (
         <Button
           small

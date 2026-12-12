@@ -92,7 +92,13 @@ export interface AlertSettings {
   telegram: { botReady: boolean; chatTitle: string | null; lastError: string | null };
   push: { publicKey: string | null; myDevices: number };
   /** 007 FR-612: who would get an alert right now. */
-  coverage: { phones: number; people: number; telegram: boolean };
+  coverage: {
+    phones: number;
+    people: number;
+    telegram: boolean;
+    /** 007 FR-616 (IMP-161): the people with alerts on, by name, and how many phones each. */
+    who: { name: string; phones: number }[];
+  };
   /** 004 FR-340 (D-026): the family's BP alert limit; both null when none is set. */
   bpLimit: BpLimit;
 }

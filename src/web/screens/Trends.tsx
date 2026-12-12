@@ -80,7 +80,7 @@ export function Trends() {
         ))}
       </div>
       {error && <Message tone="error">{error}</Message>}
-      <Loading show={!data} error={error} onRetry={() => void load()} />
+      <Loading show={!data} error={error} onRetry={() => void load()} shape="chart" />
       {data && data.from !== addDays(data.to, -(range - 1)) && (
         <p className="mt-3 text-muted">The chart started on {shortDate(data.from)}.</p>
       )}
@@ -154,7 +154,9 @@ function BpSection({
     <Section
       id="bp-h"
       title="Blood pressure"
-      line={`${s.count} ${s.count === 1 ? 'reading' : 'readings'} · average ${s.systolic}/${s.diastolic}`}
+      line={`${s.count} ${s.count === 1 ? 'reading' : 'readings'} · average ${s.systolic}/${s.diastolic}${
+        s.count > 2 ? ` · median ${s.medianSystolic}/${s.medianDiastolic}` : ''
+      }`}
     >
       <p className="text-muted">Each mark runs from the bottom number to the top number.</p>
       <RangeChart
@@ -195,7 +197,9 @@ function UrineSection({ days, xLabels }: { days: DaySummary[]; xLabels: [string,
     <Section
       id="urine-h"
       title="Urine per day"
-      line={`Average ${ml(s.averageMl)} a day, over the ${s.days} ${s.days === 1 ? 'day' : 'days'} with entries`}
+      line={`Average ${ml(s.averageMl)} a day, over the ${s.days} ${s.days === 1 ? 'day' : 'days'} with entries${
+        s.days > 2 ? ` · median ${ml(s.medianMl)}` : ''
+      }`}
     >
       <BarChart
         label={`Urine total per day, ${span(xLabels)}`}

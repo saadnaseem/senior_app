@@ -18,6 +18,7 @@
 | FR-840 | CK-180, CK-181 | ✅ | trends.test.ts axisLabel; batch8.spec.ts: a 1,000,000 series shows "1M" labels inside the chart |
 | FR-841 | CK-841 | ✅ | review-2026-12-09.test.ts rangeFloor: the test app's −0.0001 and 999,999.999 start at 0 (was −500k); real negatives keep room |
 | FR-842 | CK-842 | ✅ | review-dec10.spec.ts: the control is ≥ 48px tall with a 2px border, says Hide table with aria-expanded=true when open and Show as table with false when closed |
+| FR-843 | CK-843 | ✅ | review-dec11.test.ts median; custom.test.ts seriesLine with 3 entries |
 | FR-830 | bench | ✅ | summaries 90 days 273 ms → 5.1 ms warm, 13 ms first call in a new zone (local, Node). Cloudflare CPU on the test app: not measured |
 
 | Check | Proves | File |

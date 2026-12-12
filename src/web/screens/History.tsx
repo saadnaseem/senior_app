@@ -108,7 +108,7 @@ export function History() {
         today={days?.[0]?.date ?? careDate(Date.now(), me.circle.timeZone)}
       />
       {error && <Message tone="error">{error}</Message>}
-      <Loading show={!days} error={error} onRetry={() => void load()} />
+      <Loading show={!days} error={error} onRetry={() => void load()} shape="line" />
       {days && (
         <ul className="-mx-5 mt-4 border-t border-line" aria-label="Care days">
           {days.map((d, i) => (

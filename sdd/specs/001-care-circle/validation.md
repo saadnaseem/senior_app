@@ -70,6 +70,9 @@
 | FR-062 | Security headers | audit 2026-12-10 | CK-030 | automated | ✅ | backlog.spec.ts CK-030: HSTS, Permissions-Policy, COOP and CORP on the page; no CSP errors |
 | FR-063 | Invite loading | daily review 2026-12-10 | CK-063 | automated | ✅ | dec10-today.spec.ts: placeholder and disabled "Loading link…" while the request is held |
 | FR-064 | Bad link text | daily review 2026-12-10 | CK-064 | review | ✅ | `BAD_LINK_TEXT` used by NoAccess and the signed-in Join page |
+| FR-065 | Daily PIN cap | audit 2026-12-10 | CK-065 | automated | ✅ | review-dec11.test.ts: counters include a 24-hour circle cap of 60; lockedText words; api review-dec11.test.ts: tries left is the lowest counter, the 60th wrong PIN locks for 24 hours |
+| FR-066 | Origin check | audit 2026-12-10 | CK-066 | automated | ✅ | api review-dec11.test.ts: a POST with another site's Origin is 403 wrong_origin; same origin and no Origin pass |
+| FR-067 | Hidden characters | audit 2026-12-10 | CK-067 | automated | ✅ | review-dec11.test.ts: cleanText drops U+202E and turns NUL into a space; emoji joiners kept |
 
 Verdicts: ⬜ not run · ✅ pass · ❌ fail · ⚠ accepted exception (with reason).
 

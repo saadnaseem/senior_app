@@ -36,6 +36,7 @@ logged data). Needs 008.
 | FR-932 | (daily review 2026-12-10) THE report SHALL name the time zone in words, from the browser's generic zone name ("Times are Dad's local time, Pacific Time."), falling back to the IANA id ("America/Los_Angeles") only when the browser has no name for it; and every date in the report (range, made, cut-range note, lists, tables, entry times) SHALL use one format, "Wed, Dec 9, 2026". | must |
 | FR-933 | (daily review 2026-12-10) Item names in report tables SHALL wrap inside their cell at any point and keep at least 8 characters of width, so at 300% zoom a name never shrinks to a 3-letter column. | must |
 | FR-934 | (daily review 2026-12-10) WHEN two rows of Doses by item have the same name, each SHALL carry a note telling them apart from the item's own dates: "(stopped Dec 9)" for a stopped item, otherwise "(added Dec 7)"; if the notes still match, a number is added. The item dates are fetched only when names repeat, so the usual report keeps NFR-901's 4 queries. | should |
+| FR-935 | (audit 2026-12-10 R6, IMP-129) The not-marked and late lists SHALL run in date, then clock-time order. An item SHALL add nothing to days before its first version took effect. | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

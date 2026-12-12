@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { optionalText } from '../../shared/schedule';
 import { doseBody, doseTimeBody } from '../../shared/schemas';
-import { band } from '../../shared/today';
+import { band, isHighAlert, lastGivenOf } from '../../shared/today';
 import type { TodayBody } from '../../shared/types';
 import { HORIZON_MS } from '../../shared/alerts';
 import { addDays, careDate, localToUtc } from '../../shared/tz';
@@ -72,6 +72,8 @@ today.get('/today', async (c) => {
     const s = snoozes.get(k);
     d.snooze = s && Date.parse(s.until) > t && !d.record ? s : null;
     d.muted = muted.has(k);
+    // FR-273 (IMP-136): a high-alert item's early-give check names its last dose.
+    if (isHighAlert(d)) d.lastGiven = lastGivenOf(d.itemId, [...before, ...doses]);
   }
   if (!circle.app_url) {
     await c.env.DB.prepare('UPDATE circle SET app_url = ? WHERE id = ?')

@@ -8,18 +8,31 @@ export const DEVICE_LIMIT = 5;
 export const IP_LIMIT = 20;
 export const CIRCLE_LIMIT = 30;
 export const WINDOW_MS = 15 * 60_000;
+/**
+ * 001 FR-065 (IMP-132): at most 60 wrong PINs for the whole circle in 24 hours; then joining
+ * pauses for 24 hours and admins are told. The 15-minute caps alone allow about 2,880 a day.
+ */
+export const CIRCLE_DAY_LIMIT = 60;
+export const DAY_MS = 24 * 60 * 60_000;
 
 export interface Counter {
   key: string;
   limit: number;
+  /** How long its count runs before it starts again, and how long it locks. 15 minutes if unset. */
+  windowMs?: number;
+  /** A circle-wide counter: reaching it stops everyone joining, so admins are told. */
+  circle?: boolean;
 }
+
+const windowOf = (c: Counter) => c.windowMs ?? WINDOW_MS;
 
 /** The counters one PIN attempt is checked against: the phone first. */
 export function countersFor(deviceKey: string, ip: string, circleId: string): Counter[] {
   return [
     { key: deviceKey, limit: DEVICE_LIMIT },
     { key: `ip:${networkOf(ip)}`, limit: IP_LIMIT },
-    { key: `circle:${circleId}`, limit: CIRCLE_LIMIT },
+    { key: `circle:${circleId}`, limit: CIRCLE_LIMIT, circle: true },
+    { key: `circle-day:${circleId}`, limit: CIRCLE_DAY_LIMIT, windowMs: DAY_MS, circle: true },
   ];
 }
 
@@ -55,10 +68,9 @@ export type Reservation =
 export async function reserveAttempt(db: D1Database, counters: Counter[]): Promise<Reservation> {
   const t = now().getTime();
   const nowIso = new Date(t).toISOString();
-  const windowStart = new Date(t - WINDOW_MS).toISOString();
   const fresh = `window_start < ?3 AND (locked_until IS NULL OR locked_until <= ?2)`;
   const rows = await db.batch<{ key: string; failures: number; locked_until: string | null }>(
-    counters.map(({ key }) =>
+    counters.map((counter) =>
       db
         .prepare(
           `INSERT INTO pin_attempt (key, failures, window_start, locked_until) VALUES (?1, 1, ?2, NULL)
@@ -67,23 +79,23 @@ export async function reserveAttempt(db: D1Database, counters: Counter[]): Promi
              window_start = CASE WHEN ${fresh} THEN ?2 ELSE window_start END
            RETURNING key, failures, locked_until`,
         )
-        .bind(key, nowIso, windowStart),
+        .bind(counter.key, nowIso, new Date(t - windowOf(counter)).toISOString()),
     ),
   );
   const counts = new Map<string, number>();
   let until = 0;
-  counters.forEach(({ key, limit }, i) => {
+  counters.forEach((counter, i) => {
     const row = rows[i]!.results[0]!;
     const end = row.locked_until ? Date.parse(row.locked_until) : 0;
     if (end > t) until = Math.max(until, end);
-    else if (row.failures > limit) until = Math.max(until, t + WINDOW_MS); // raced past the limit
-    counts.set(key, row.failures);
+    else if (row.failures > counter.limit) until = Math.max(until, t + windowOf(counter)); // raced past
+    counts.set(counter.key, row.failures);
   });
   if (until) {
     // Requests that raced past the limit lock the counter now (no-op if it is already locked).
     await lock(
       db,
-      counters.filter((c) => (counts.get(c.key) ?? 0) > c.limit).map((c) => c.key),
+      counters.filter((c) => (counts.get(c.key) ?? 0) > c.limit),
       t,
     );
     return { locked: true, until: new Date(until) };
@@ -91,19 +103,24 @@ export async function reserveAttempt(db: D1Database, counters: Counter[]): Promi
   return { locked: false, counts };
 }
 
-/** A wrong PIN: lock every counter that has now reached its limit. */
+/**
+ * A wrong PIN: lock every counter that has now reached its limit. Tries left is the lowest of the
+ * counters (001 FR-065), not only the phone's; `circleLocked` says a circle-wide cap was reached
+ * just now, so admins can be told once.
+ */
 export async function wrongPin(
   db: D1Database,
   counters: Counter[],
   counts: Map<string, number>,
-): Promise<{ triesLeft: number; lockedUntil: Date | null }> {
+): Promise<{ triesLeft: number; lockedUntil: Date | null; circleLocked: boolean }> {
   const t = now().getTime();
-  const full = counters.filter((c) => (counts.get(c.key) ?? 0) >= c.limit).map((c) => c.key);
+  const full = counters.filter((c) => (counts.get(c.key) ?? 0) >= c.limit);
   await lock(db, full, t);
-  const device = counters[0]!;
+  const triesLeft = Math.min(...counters.map((c) => c.limit - (counts.get(c.key) ?? 0)));
   return {
-    triesLeft: Math.max(0, device.limit - (counts.get(device.key) ?? 0)),
-    lockedUntil: full.length ? new Date(t + WINDOW_MS) : null,
+    triesLeft: Math.max(0, triesLeft),
+    lockedUntil: full.length ? new Date(t + Math.max(...full.map(windowOf))) : null,
+    circleLocked: full.some((c) => c.circle),
   };
 }
 
@@ -122,18 +139,17 @@ export async function rightPin(db: D1Database, counters: Counter[]): Promise<voi
   ]);
 }
 
-async function lock(db: D1Database, keys: string[], t: number) {
-  if (!keys.length) return;
+async function lock(db: D1Database, counters: Counter[], t: number) {
+  if (!counters.length) return;
   const nowIso = new Date(t).toISOString();
-  const until = new Date(t + WINDOW_MS).toISOString();
   await db.batch(
-    keys.map((key) =>
+    counters.map((c) =>
       db
         .prepare(
           `UPDATE pin_attempt SET failures = 0, window_start = ?2, locked_until = ?3
            WHERE key = ?1 AND (locked_until IS NULL OR locked_until <= ?2)`,
         )
-        .bind(key, nowIso, until),
+        .bind(c.key, nowIso, new Date(t + windowOf(c)).toISOString()),
     ),
   );
 }

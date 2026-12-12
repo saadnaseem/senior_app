@@ -39,6 +39,7 @@ export function seriesStats(s: CustomSeries) {
     count: s.points.length,
     numbers: xs.length,
     average: xs.length ? round(xs.reduce((a, b) => a + b, 0) / xs.length) : null,
+    median: xs.length ? round(median(xs)) : null, // 009 FR-843
     low: xs.length ? Math.min(...xs) : null,
     high: xs.length ? Math.max(...xs) : null,
   };
@@ -52,6 +53,7 @@ export function seriesLine(s: CustomSeries): string {
     `${st.count} ${st.count === 1 ? 'entry' : 'entries'}`,
     `average ${entryText(st.average, s.unit)}`,
   ];
+  if (st.numbers > 2) parts.push(`median ${entryText(st.median, s.unit)}`); // FR-843
   if (st.numbers > 1)
     parts.push(`lowest ${entryText(st.low, s.unit)}`, `highest ${entryText(st.high, s.unit)}`);
   return parts.join(' · ');
@@ -60,19 +62,33 @@ export function seriesLine(s: CustomSeries): string {
 const avg = (xs: number[]) =>
   xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0;
 
+/**
+ * 009 FR-843 (IMP-141): the middle value (the mean of the two middle ones for an even count), so
+ * one extreme reading cannot pull it the way it pulls the average.
+ */
+export function median(xs: number[]): number {
+  if (!xs.length) return 0;
+  const s = [...xs].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
+}
+
 /** FR-802. */
 export function bpStats(bp: BpPoint[]) {
   return {
     count: bp.length,
     systolic: avg(bp.map((p) => p.systolic)),
     diastolic: avg(bp.map((p) => p.diastolic)),
+    medianSystolic: Math.round(median(bp.map((p) => p.systolic))),
+    medianDiastolic: Math.round(median(bp.map((p) => p.diastolic))),
   };
 }
 
 /** FR-803: average over days that have urine entries. */
 export function urineStats(days: DaySummary[]) {
   const withData = days.filter((d) => d.urineTotalMl > 0);
-  return { days: withData.length, averageMl: avg(withData.map((d) => d.urineTotalMl)) };
+  const totals = withData.map((d) => d.urineTotalMl);
+  return { days: withData.length, averageMl: avg(totals), medianMl: Math.round(median(totals)) };
 }
 
 /**

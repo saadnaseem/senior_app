@@ -126,7 +126,7 @@ export function Report() {
           </Message>
         ) : null}
         {error && <Message tone="error">{error}</Message>}
-        <Loading show={!data && !bad} error={error} onRetry={() => void load()} />
+        <Loading show={!data && !bad} error={error} onRetry={() => void load()} shape="card" />
         <Button className="mt-4" disabled={!data} onClick={() => window.print()}>
           Print or save as PDF
         </Button>

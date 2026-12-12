@@ -30,6 +30,7 @@
 | FR-335 | CK-335 | ✅ | review-2026-12-09.test.ts urineUnusual; review.spec.ts: 1,900 asks, a new number asks again, "Yes, save 1,800 mL" saves, 300 never asks |
 | FR-340 | CK-340 | ✅ | review-fixes.test.ts: off by default (a 210/125 tells nobody); a member who is not admin is refused (403); 180/120 set; 150/90 sends nothing, 160/125 sends "Dad's blood pressure was recorded as 160/125 by Ayesha at 7:00 AM. That is at or above the family's alert limit of 180/120."; off again sends nothing. review-fixes.spec.ts: set on Alerts, the BP sheet says so at 121 and not at 95; axe clean |
 | FR-341 | CK-341 | ✅ | review-dec10.test.ts isSugar; dec10-today.spec.ts: 123 mg/dL logged with no sugar item, one anytime item added and reused |
+| FR-342 | CK-342 | ✅ | review-dec11.spec.ts: a BP sheet on yesterday's page says "Time on …" and saves to that day; the day is held in `useTakenAt` state, so a midnight change of the page's date does not move it (code review; the midnight switch itself is not driven in e2e) |
 
 | Check | Proves | File |
 |---|---|---|

@@ -49,6 +49,7 @@
 | FR-143 | CK-143 | ✅ | review-dec10.test.ts stopTodayText; dec10-today.spec.ts: one message, "Stop this item", Cancel focused |
 | FR-144 | CK-144 | ✅ | dec10-today.spec.ts: Cancel with typed text asks; dismiss keeps the text, accept leaves (router `useLeaveGuard`) |
 | FR-145 | CK-144 | ✅ | review-dec10.test.ts zoneName; dec10-today.spec.ts heading text |
+| FR-146 | CK-146 | ✅ | schedule.spec.ts follows the Schedule changes link; review-dec11.spec.ts: the heading and a clock time on each change |
 | FR-137 | CK-257 | ✅ | kinds.spec.ts: Schedule rows show Exercise and Insulin tags; axe clean light and dark |
 | NFR-101 | add ≤ 30 s, one screen | TG-14, TG-15 | CK-27, MV-11 | automated + manual | ✅ | e2e: one screen, well under 30 s automated; human timing (MV-11) not yet run |
 | NFR-102 | tz case table 100% | TG-11 | CK-21 | automated | ✅ | tz.test.ts: 11-case table + DST cases, 3 zones |

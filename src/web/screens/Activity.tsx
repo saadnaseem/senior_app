@@ -269,7 +269,7 @@ function isOlder(e: ActivityEntry, than: ActivityEntry): boolean {
 
 function ActivityRow({ entry: e, zone }: { entry: ActivityEntry; zone: string }) {
   const when = utcToLocal(e.at, zone);
-  // FR-724: a schedule change opens Recent changes; everything else opens its care day.
+  // FR-724: a schedule change opens Schedule changes; everything else opens its care day.
   const href = e.kind === 'schedule' ? '/schedule/changes' : `/history/${e.date}`;
   const text =
     e.kind === 'schedule'
@@ -290,7 +290,7 @@ function ActivityRow({ entry: e, zone }: { entry: ActivityEntry; zone: string })
         }}
         className="inline-flex min-h-12 items-center font-bold text-link underline"
       >
-        {e.kind === 'schedule' ? 'Open Recent changes' : `Open ${shortDate(e.date)}`}
+        {e.kind === 'schedule' ? 'Open Schedule changes' : `Open ${shortDate(e.date)}`}
       </a>
     </>
   );

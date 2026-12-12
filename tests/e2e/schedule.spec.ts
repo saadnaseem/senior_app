@@ -153,7 +153,7 @@ test('CK-27/CK-28 add, share, edit with warning, conflict, stop, recent changes'
   await expect(owner.getByRole('heading', { name: 'Nothing on the schedule yet' })).toBeVisible();
 
   // FR-108: recent changes, newest first, with who and what.
-  await owner.getByRole('link', { name: 'Recent changes' }).click();
+  await owner.getByRole('link', { name: 'Schedule changes' }).click();
   const items = owner.getByRole('listitem');
   await expect(items).toHaveText([
     /^Omar stopped Insulin/,

@@ -21,7 +21,16 @@ import {
 import { AppError, readBody } from '../lib/http';
 import { countersFor, reserveAttempt, rightPin, setupCounters, wrongPin } from '../lib/lockout';
 import { membersOnPhone, phoneHash, REQUEST_MS } from '../lib/phone';
-import { currentSessionHash, endSession, startSession, type AppEnv } from '../lib/session';
+import {
+  currentSessionHash,
+  endSession,
+  startSession,
+  waitUntil,
+  type AppEnv,
+} from '../lib/session';
+import { deliver } from '../lib/alerts';
+import { formatHHMM, utcToLocal } from '../../shared/tz';
+import type { CircleRow } from '../lib/db';
 
 export const invite = new Hono<AppEnv>();
 
@@ -58,6 +67,8 @@ invite.post('/pin', async (c) => {
 
   if (!(await verifyPin(pin, circle.pin_salt, circle.pin_hash))) {
     const w = await wrongPin(c.env.DB, counters, r.counts);
+    // FR-065 (IMP-132): a family-wide pause is told to the admins once, when it starts.
+    if (w.circleLocked && w.lockedUntil) waitUntil(c, tellAdminsLocked(c, circle, w.lockedUntil));
     if (w.lockedUntil) throw new AppError('pin_locked', { retryAt: w.lockedUntil.toISOString() });
     const left = `${w.triesLeft} ${w.triesLeft === 1 ? 'try' : 'tries'} left.`;
     throw new AppError('pin_wrong', { triesLeft: w.triesLeft }, `That PIN isn't right. ${left}`);
@@ -223,3 +234,28 @@ invite.post('/owner', async (c) => {
   await rightPin(c.env.DB, counters);
   return signIn(c, m.id);
 });
+
+/**
+ * 001 FR-065 (IMP-132): too many wrong PINs paused joining for the whole family. The Telegram
+ * group and each admin's phones are told, with when it ends and what to do. Nothing about who
+ * tried or from where is sent.
+ */
+async function tellAdminsLocked(c: Context<AppEnv>, circle: CircleRow, until: Date) {
+  try {
+    const when = utcToLocal(until.getTime(), circle.time_zone);
+    const today = utcToLocal(now().getTime(), circle.time_zone).date;
+    const at = `${formatHHMM(when.hhmm)}${when.date === today ? '' : ' tomorrow'}`;
+    const text = {
+      title: 'Joining is paused',
+      body: `Joining is paused until ${at}: someone entered the wrong PIN for ${circle.recipient_name}'s care chart many times. If that was not family, an admin can make a new invite link in Family.`,
+      urgent: false,
+    };
+    const result = { open: 0, sent: 0, retried: 0, telegram: 0, push: 0, pushGone: 0, failures: 0 };
+    const t = now().getTime();
+    await deliver(c.env, circle, null, text, t, result, undefined, true);
+    const admins = (await activeMembers(c.env.DB, circle.id)).filter((m) => m.is_admin === 1);
+    for (const a of admins) await deliver(c.env, circle, null, text, t, result, a.id);
+  } catch (err) {
+    console.error(JSON.stringify({ event: 'pin_lock_notice_failed', error: String(err) }));
+  }
+}

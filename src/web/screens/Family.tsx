@@ -98,7 +98,7 @@ export function Family() {
       </Button>
       {notice && <Message tone="success">{notice}</Message>}
       {error && <Message tone="error">{error}</Message>}
-      <Loading show={!members} error={error} onRetry={() => void load()} />
+      <Loading show={!members} error={error} onRetry={() => void load()} shape="line" />
 
       {/* 001 FR-059 (IMP-001): phones asking to sign in under an existing name. */}
       {isAdmin && requests.list.length > 0 && (
