@@ -270,8 +270,9 @@ export function Today() {
   const live = (list: Dose[]) =>
     list.map((d) => ({ ...d, state: doseState(Date.parse(d.at), d.record, now) }));
   const doses = live(data?.doses ?? []);
-  // FR-217: still open from yesterday (inside the alert window), counted in the band.
-  const lateDoses = live(data?.yesterday?.doses ?? []);
+  // FR-217: still open from yesterday (inside the alert window), counted in the band. FR-259
+  // (owner 2026-12-14): yesterday's never-marked doses are left off Today; History has them.
+  const lateDoses = live((data?.yesterday?.doses ?? []).filter((d) => !d.missed));
   const lateKeys = new Set(lateDoses.map(key));
   const status = data ? band(doses, lateDoses) : null;
   // FR-264 (review finding 3): what needs doing now (overdue, then due) leads the list, then the
@@ -426,7 +427,7 @@ export function Today() {
     <li
       key={key(d)}
       data-edge={kindShown(d.kind, d.exercise)}
-      className={`border-b border-line px-5 py-3 ${kindEdge(kindShown(d.kind, d.exercise))} ${d.state === 'later' ? 'bg-later-tint' : 'bg-surface'}`}
+      className={`rounded-xl border border-line shadow-sm px-3 py-3 ${kindEdge(kindShown(d.kind, d.exercise))} ${rowTint(pendingDose(d, saving.get(key(d)) ?? null).state)}`}
     >
       <DoseRow
         dose={pendingDose(d, saving.get(key(d)) ?? null)}
@@ -576,7 +577,13 @@ export function Today() {
 
   return (
     <Screen tabs="today">
-      {status ? <StatusBand band={status} label={bandLabel(dad)} /> : <BandSkeleton />}
+      {/* FR-207 (owner 2026-12-14): no red band (the overdue row is red instead) and no
+          "Nothing due yet" band (the rows say it). */}
+      {!status ? (
+        <BandSkeleton />
+      ) : (
+        bandShown(status) && <StatusBand band={status} label={bandLabel(dad)} />
+      )}
       {/* 003 FR-282: a tight header, so Log a reading and the doses sit high on the screen. */}
       <header className="mt-4">
         <h1 className="text-title font-extrabold tracking-tight">{dad}</h1>
@@ -629,14 +636,14 @@ export function Today() {
             Still open from yesterday
           </h2>
           <p className="mt-1 text-muted">Marking these records them on yesterday's chart.</p>
-          <ul className="-mx-5 mt-2 border-t border-line" aria-label="Doses from yesterday">
+          <ul className="-mx-3 mt-2 flex flex-col gap-3" aria-label="Doses from yesterday">
             {lateDoses.map(row)}
           </ul>
         </section>
       )}
 
       {doses.length > 0 && (
-        <ul className="-mx-5 mt-4 border-t border-line" aria-label="Today's doses">
+        <ul className="-mx-3 mt-4 flex flex-col gap-3" aria-label="Today's doses">
           {shownDoses.map(row)}
         </ul>
       )}
@@ -647,7 +654,7 @@ export function Today() {
             Still open from yesterday
           </h2>
           <p className="mt-1 text-muted">Marking these records them on yesterday's chart.</p>
-          <ul className="-mx-5 mt-2 border-t border-line" aria-label="Doses from yesterday">
+          <ul className="-mx-3 mt-2 flex flex-col gap-3" aria-label="Doses from yesterday">
             {lateDoses.map(row)}
           </ul>
         </section>
@@ -905,6 +912,17 @@ function HowThisWorks({ dad, onDismiss }: { dad: string; onDismiss: () => void }
   );
 }
 
+/** FR-207 (owner 2026-12-14): the band is left out while a dose is overdue and on "Nothing due yet". */
+const bandShown = (b: Band) => b.tone !== 'overdue' && b.headline !== 'Nothing due yet';
+
+/** FR-251, FR-283 (owner 2026-12-14): the card's colour says its state: red overdue, amber due now,
+ * pale blue later, white once given or skipped. */
+function rowTint(state: Dose['state']): string {
+  if (state === 'overdue') return 'bg-over-tint';
+  if (state === 'due') return 'bg-due-tint';
+  return state === 'later' ? 'bg-later-tint' : 'bg-surface';
+}
+
 const BAND_STYLE: Record<Band['tone'], string> = {
   overdue: 'bg-over text-white',
   due: 'bg-due text-[#14201b]',
@@ -969,8 +987,8 @@ export function Chip({ dose, past = false }: { dose: Dose; past?: boolean }) {
       );
     case 'overdue':
       return (
-        // FR-251 (IMP-086): outlined, so the solid red band stays the main alarm.
-        <span className="inline-flex items-center gap-1.5 rounded-lg border-2 border-over-text bg-surface px-2 font-bold text-over-text">
+        // FR-251 (owner 2026-12-14): solid red, on a red-tinted row: the row is the alarm now.
+        <span className="inline-flex items-center gap-1.5 rounded-lg bg-over px-2 font-bold text-white">
           <AlertIcon /> {past ? 'Not marked' : 'Overdue'}
         </span>
       );
@@ -1048,7 +1066,7 @@ function DoseRow({
     ringing && dose.snooze && Date.parse(dose.snooze.until) > now ? dose.snooze : null;
   return (
     <div>
-      <div className="flex gap-4">
+      <div className="flex gap-3">
         <div className={`${TIME_COL} pt-0.5`}>
           <p className="font-mono text-title font-bold whitespace-nowrap tabular-nums">
             {formatHHMM(dose.hhmm)}

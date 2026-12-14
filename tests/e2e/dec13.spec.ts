@@ -6,9 +6,18 @@ test.describe.configure({ mode: 'serial' });
 const OWNER_STATE = '.wrangler/e2e/owner.json';
 
 async function axe(page: Page, what: string) {
+  // The tab bar is fixed: scanned mid-page, a card's buttons can sit behind it, which a reader
+  // scrolls past. At the bottom nothing is (the screen keeps room for the bar); then scroll back.
+  await page.waitForLoadState('networkidle');
+  const scrollY = await page.evaluate(() => {
+    const y = window.scrollY;
+    window.scrollTo(0, document.body.scrollHeight);
+    return y;
+  });
   const r = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
+  await page.evaluate((y) => window.scrollTo(0, y), scrollY);
   const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   expect(
     bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`),
@@ -192,6 +201,8 @@ test('CK-277b FR-277 with reduced motion the tab changes without sliding', async
   const { ctx, page, touch } = await touchPage(browser, 'reduce');
   await page.goto('/');
   await expect(page.locator('nav a[aria-current="page"]')).toHaveText('Today');
+  // Flaked when the swipe began while Today was still loading.
+  await page.waitForLoadState('networkidle');
   await touch('touchStart', 300);
   for (const x of [290, 250, 200, 150]) await touch('touchMove', x);
   const moved = await page.evaluate(

@@ -14,9 +14,18 @@ const circle = () =>
   };
 
 async function axe(page: Page, screen: string) {
+  // The tab bar is fixed: scanned mid-page, a card's buttons can sit behind it, which a reader
+  // scrolls past. At the bottom nothing is (the screen keeps room for the bar); then scroll back.
+  await page.waitForLoadState('networkidle');
+  const scrollY = await page.evaluate(() => {
+    const y = window.scrollY;
+    window.scrollTo(0, document.body.scrollHeight);
+    return y;
+  });
   const r = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
+  await page.evaluate((y) => window.scrollTo(0, y), scrollY);
   const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   expect(bad.map((v) => `${screen}: ${v.id} ${v.help}`)).toEqual([]);
 }
@@ -79,7 +88,7 @@ test('CK-057 CK-058 CK-059 a new phone asks, the admin lets it in, it signs in b
     timeout: 10_000,
   });
   await stranger.getByRole('button', { name: 'Not now' }).click();
-  await expect(stranger.getByRole('region', { name: 'How Dad is doing today' })).toBeVisible();
+  await expect(stranger.getByRole('heading', { level: 1, name: 'Dad', exact: true })).toBeVisible();
   await stranger.goto('/family');
   await expect(stranger.getByText('You · active now')).toBeVisible();
   await ownerCtx.close();

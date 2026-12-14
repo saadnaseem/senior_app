@@ -648,12 +648,12 @@ function EntryList({
   edge: Edge;
 }) {
   return (
-    <ul className="-mx-5 mt-2 border-t border-line" aria-label={label}>
+    <ul className="-mx-3 mt-2 flex flex-col gap-3" aria-label={label}>
       {entries.map((m) => (
         <li
           key={m.id}
           data-edge={edge}
-          className={`flex min-h-[72px] items-start gap-4 border-b border-line bg-surface px-5 py-3 ${kindEdge(edge)}`}
+          className={`flex min-h-[72px] items-start gap-3 rounded-xl border border-line shadow-sm bg-surface px-3 py-3 ${kindEdge(edge)}`}
         >
           <span
             className={`${TIME_COL} font-mono text-title font-bold whitespace-nowrap tabular-nums`}

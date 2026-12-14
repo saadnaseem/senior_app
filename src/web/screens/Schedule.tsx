@@ -111,9 +111,12 @@ export function Schedule() {
             <PlusIcon />
             Add an item
           </Button>
-          <ul className="-mx-5 mt-4 border-t border-line">
+          <ul className="-mx-3 mt-4 flex flex-col gap-3">
             {rows.map(({ item, hhmm }) => (
-              <li key={`${item.id}-${hhmm}`} className="border-b border-line">
+              <li
+                key={`${item.id}-${hhmm}`}
+                className="overflow-hidden rounded-xl border border-line shadow-sm bg-surface"
+              >
                 <Row
                   item={item}
                   hhmm={hhmm}
@@ -161,7 +164,7 @@ function Row({
       onClick={go(href)}
       data-edge={kindShown(item.kind, item.exercise)}
       // 003 FR-283: the kind's coloured edge, as on Today.
-      className={`flex min-h-[72px] items-start gap-4 px-5 py-3 ${kindEdge(kindShown(item.kind, item.exercise))}`}
+      className={`flex min-h-[72px] items-start gap-3 px-3 py-3 ${kindEdge(kindShown(item.kind, item.exercise))}`}
     >
       {/* 003 FR-232: as wide as Today's time column, so "12:59 PM" stays on one line. */}
       <div className="w-[7.5rem] shrink-0 pt-0.5">

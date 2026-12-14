@@ -8,9 +8,18 @@ const OWNER_STATE = '.wrangler/e2e/owner.json';
 
 async function axe(page: Page, screen: string) {
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  // The tab bar is fixed: scanned mid-page, a card's buttons can sit behind it, which a reader
+  // scrolls past. At the bottom nothing is (the screen keeps room for the bar); then scroll back.
+  await page.waitForLoadState('networkidle');
+  const scrollY = await page.evaluate(() => {
+    const y = window.scrollY;
+    window.scrollTo(0, document.body.scrollHeight);
+    return y;
+  });
   const r = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
+  await page.evaluate((y) => window.scrollTo(0, y), scrollY);
   const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   expect(
     bad.map(

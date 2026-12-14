@@ -91,7 +91,7 @@ export function alertText(
       if (isLast(minutesLate))
         return {
           title: `Last alert: ${what} still not marked`,
-          body: `${dad}: ${what} is 2 hours late and still not marked. This is the last alert. It stays on Today until someone marks it.`,
+          body: `${dad}: ${what} is 2 hours late and still not marked. This is the last alert. It stays on the chart until someone marks it.`,
           urgent: true,
         };
       return {

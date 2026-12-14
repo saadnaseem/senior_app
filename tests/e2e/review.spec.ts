@@ -18,9 +18,18 @@ const MIN = 60_000;
 
 async function axe(page: Page, screen: string) {
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  // The tab bar is fixed: scanned mid-page, a card's buttons can sit behind it, which a reader
+  // scrolls past. At the bottom nothing is (the screen keeps room for the bar); then scroll back.
+  await page.waitForLoadState('networkidle');
+  const scrollY = await page.evaluate(() => {
+    const y = window.scrollY;
+    window.scrollTo(0, document.body.scrollHeight);
+    return y;
+  });
   const r = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
+  await page.evaluate((y) => window.scrollTo(0, y), scrollY);
   const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   expect(
     bad.map(
@@ -96,7 +105,7 @@ test('CK-134 FR-134 Stop never calls a dose already given "still to come"', asyn
   await ctx.close();
 });
 
-test('CK-086 FR-251 an overdue chip is outlined; FR-254 log a reading from the top', async ({
+test('CK-086 FR-251 an overdue chip is solid red on a red row; FR-254 log a reading from the top', async ({
   browser,
 }) => {
   const past = local(-90 * MIN);
@@ -118,9 +127,10 @@ test('CK-086 FR-251 an overdue chip is outlined; FR-254 log a reading from the t
     const s = getComputedStyle(e);
     return { border: s.borderTopWidth, bg: s.backgroundColor, color: s.color };
   });
-  expect(style.border).toBe('2px');
-  expect(style.bg).toBe('rgb(255, 255, 255)');
-  expect(style.color).toBe('rgb(164, 35, 28)');
+  // Owner 2026-12-14: no red band; the chip is solid red and the row is tinted red.
+  expect(style.bg).toBe('rgb(164, 35, 28)');
+  expect(style.color).toBe('rgb(255, 255, 255)');
+  expect(await row.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(252, 224, 220)');
 
   // FR-264 (review finding 3): the overdue dose's Given button is on the first screen;
   // FR-254, FR-282: while a dose is overdue the reading buttons follow the doses.

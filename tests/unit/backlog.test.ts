@@ -9,7 +9,7 @@ describe('CK-413 the 2-hour alert says it is the last', () => {
   it('FR-413: one dose at 120 min reads "Last alert", at 105 min "Still not marked"', () => {
     expect(alertText(d, 'still', 120, 'Dad')).toEqual({
       title: 'Last alert: Insulin 8:00 AM still not marked',
-      body: 'Dad: Insulin 8:00 AM is 2 hours late and still not marked. This is the last alert. It stays on Today until someone marks it.',
+      body: 'Dad: Insulin 8:00 AM is 2 hours late and still not marked. This is the last alert. It stays on the chart until someone marks it.',
       urgent: true,
     });
     expect(alertText(d, 'still', 105, 'Dad').title).toBe('Still not marked: Insulin 8:00 AM');

@@ -112,8 +112,8 @@ export function Help() {
           At each dose time, phones with alerts on get a reminder. If nobody marks the dose within
           30 minutes, everyone is told it is overdue. After that a reminder comes every 15 minutes
           until the dose is 2 hours late; that last one says it is the last. The dose stays on Today
-          until someone marks it. Marking it Given or Skipped stops the alerts. Turn alerts on for
-          your phone in Family, then Alerts.
+          until someone marks it or the day ends; after that it is on History. Marking it Given or
+          Skipped stops the alerts. Turn alerts on for your phone in Family, then Alerts.
         </p>
       </Part>
 

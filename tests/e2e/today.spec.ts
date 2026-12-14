@@ -18,9 +18,18 @@ async function axe(page: Page, screen: string) {
   // At the end of the page the sticky tab bar sits below the content instead of over it;
   // axe otherwise flags whichever button the bar happens to cover at this scroll position.
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  // The tab bar is fixed: scanned mid-page, a card's buttons can sit behind it, which a reader
+  // scrolls past. At the bottom nothing is (the screen keeps room for the bar); then scroll back.
+  await page.waitForLoadState('networkidle');
+  const scrollY = await page.evaluate(() => {
+    const y = window.scrollY;
+    window.scrollTo(0, document.body.scrollHeight);
+    return y;
+  });
   const r = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
+  await page.evaluate((y) => window.scrollTo(0, y), scrollY);
   const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   expect(
     bad.map(
@@ -60,7 +69,8 @@ test('CK-35 two phones: given, skip with reason and undo show on the other withi
   const rows = owner.getByRole('listitem');
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText(formatHHMM(later));
-  await expect(owner.getByText('Nothing due yet')).toBeVisible();
+  // FR-207 (owner 2026-12-14): no "Nothing due yet" band.
+  await expect(owner.getByText('Nothing due yet')).toHaveCount(0);
   // 003 FR-282: with nothing due, Log a reading comes before the doses.
   const quickTop = (await owner.getByRole('region', { name: 'Log a reading' }).boundingBox())!.y;
   const listTop = (await owner.getByRole('list', { name: "Today's doses" }).boundingBox())!.y;
@@ -399,7 +409,7 @@ test('CK-36 NFR-204: Today usable within 2 s on a slow 4G phone', async ({ brows
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const t0 = Date.now();
   await page.goto('/', { waitUntil: 'commit' });
-  await expect(page.getByRole('region', { name: 'How Dad is doing today' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Dad', exact: true })).toBeVisible();
   const ms = Date.now() - t0;
   console.log(`today screen usable after ${ms} ms (throttled)`);
   expect(ms).toBeLessThanOrEqual(2000);

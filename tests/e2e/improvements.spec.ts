@@ -8,9 +8,18 @@ const OWNER_STATE = '.wrangler/e2e/owner.json';
 
 async function axe(page: Page, screen: string) {
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  // The tab bar is fixed: scanned mid-page, a card's buttons can sit behind it, which a reader
+  // scrolls past. At the bottom nothing is (the screen keeps room for the bar); then scroll back.
+  await page.waitForLoadState('networkidle');
+  const scrollY = await page.evaluate(() => {
+    const y = window.scrollY;
+    window.scrollTo(0, document.body.scrollHeight);
+    return y;
+  });
   const r = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
+  await page.evaluate((y) => window.scrollTo(0, y), scrollY);
   const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   expect(
     bad.map(
@@ -93,7 +102,7 @@ test('CK-128 FR-1112 Blood sugar shortcut sets limits; -5 is refused', async ({ 
   await ctx.close();
 });
 
-test('CK-40 IMP-049 an overdue dose: red band and chip, in light and dark, axe clean', async ({
+test('CK-40 IMP-049 FR-207 FR-251 an overdue dose: no band, a red row and chip, light and dark, axe clean', async ({
   browser,
 }) => {
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -127,7 +136,14 @@ test('CK-40 IMP-049 an overdue dose: red band and chip, in light and dark, axe c
       await r.fulfill({ json: body });
     });
     await page.goto('/');
-    await expect(page.getByText(/overdue/i).first()).toBeVisible();
+    const chip = page.getByText('Overdue', { exact: true }).first();
+    await expect(chip).toBeVisible();
+    // Owner 2026-12-14: no red band; the row is red and the chip solid red.
+    await expect(page.getByRole('region', { name: 'How Dad is doing today' })).toHaveCount(0);
+    const row = page.locator('li', { hasText: 'Late pills' });
+    expect(await row.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(
+      colorScheme === 'light' ? 'rgb(252, 224, 220)' : 'rgb(63, 22, 19)',
+    );
     await axe(page, `today-overdue-${colorScheme}`);
     await ctx.close();
   }
@@ -174,5 +190,72 @@ test("CK-206 NFR-206 the app opens with no signal; Dad's data is never kept", as
   await ctx.setOffline(false);
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('list', { name: "Today's doses" })).toBeVisible();
+  await ctx.close();
+});
+
+test('CK-207b FR-207 no "Nothing due yet" band on Today', async ({ browser }) => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', storageState: OWNER_STATE });
+  const page = await ctx.newPage();
+  await page.route('**/api/today', async (r) => {
+    const body = await (await r.fetch()).json();
+    const at = new Date(Date.now() + 3 * 3600_000).toISOString();
+    body.doses = [
+      {
+        itemId: 'x-later',
+        kind: 'medicine',
+        name: 'Later pills',
+        doseText: null,
+        usualBy: null,
+        unit: null,
+        range: null,
+        hhmm: '23:59',
+        at,
+        state: 'later',
+        record: null,
+      },
+    ];
+    body.yesterday = null;
+    await r.fulfill({ json: body });
+  });
+  await page.goto('/');
+  await expect(page.getByText('Later pills')).toBeVisible();
+  await expect(page.getByText('Nothing due yet')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'How Dad is doing today' })).toHaveCount(0);
+  await ctx.close();
+});
+
+test("CK-259b FR-259 yesterday's never-marked doses are not on Today", async ({ browser }) => {
+  const ctx = await browser.newContext({ serviceWorkers: 'block', storageState: OWNER_STATE });
+  const page = await ctx.newPage();
+  await page.route('**/api/today', async (r) => {
+    const body = await (await r.fetch()).json();
+    const prev = new Date(Date.now() - 20 * 3600_000);
+    body.yesterday = {
+      date: prev.toISOString().slice(0, 10),
+      doses: [
+        {
+          itemId: 'x-missed',
+          kind: 'medicine',
+          name: 'Forgotten pills',
+          doseText: null,
+          usualBy: null,
+          unit: null,
+          range: null,
+          hhmm: '10:00',
+          at: prev.toISOString(),
+          state: 'overdue',
+          record: null,
+          missed: true,
+        },
+      ],
+    };
+    await r.fulfill({ json: body });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Dad', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'History' })).toBeVisible();
+  await expect(page.getByText('Forgotten pills')).toHaveCount(0);
+  await expect(page.getByText('Still open from yesterday')).toHaveCount(0);
+  await expect(page.getByText(/Not marked yesterday/)).toHaveCount(0);
   await ctx.close();
 });

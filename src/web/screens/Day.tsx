@@ -205,12 +205,12 @@ function DayView({ date }: { date: string }) {
         <p className="mt-6 text-muted">Nothing was on the schedule this day.</p>
       )}
       {data && data.doses.length > 0 && (
-        <ul className="-mx-5 mt-4 border-t border-line" aria-label="Doses this day">
+        <ul className="-mx-3 mt-4 flex flex-col gap-3" aria-label="Doses this day">
           {data.doses.map((d) => (
             <li
               key={key(d)}
               data-edge={kindShown(d.kind, d.exercise)}
-              className={`border-b border-line px-5 py-3 ${kindEdge(kindShown(d.kind, d.exercise))}`}
+              className={`rounded-xl border border-line shadow-sm bg-surface px-3 py-3 ${kindEdge(kindShown(d.kind, d.exercise))}`}
             >
               <PastDoseRow
                 dose={d}
@@ -382,7 +382,7 @@ function PastDoseRow({
   const late = r && careDate(r.at, zone) > date;
   const open = !r && Date.parse(dose.at) <= now;
   return (
-    <div className="flex gap-4">
+    <div className="flex gap-3">
       <p
         className={`${TIME_COL} pt-0.5 font-mono text-title font-bold whitespace-nowrap tabular-nums`}
       >

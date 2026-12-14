@@ -16,9 +16,18 @@ const now = () => utcToLocal(Date.now(), ZONE);
 
 async function axe(page: Page, screen: string) {
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  // The tab bar is fixed: scanned mid-page, a card's buttons can sit behind it, which a reader
+  // scrolls past. At the bottom nothing is (the screen keeps room for the bar); then scroll back.
+  await page.waitForLoadState('networkidle');
+  const scrollY = await page.evaluate(() => {
+    const y = window.scrollY;
+    window.scrollTo(0, document.body.scrollHeight);
+    return y;
+  });
   const r = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
+  await page.evaluate((y) => window.scrollTo(0, y), scrollY);
   const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   expect(
     bad.map(
@@ -45,7 +54,7 @@ async function join(page: Page, name: string) {
   await page.getByLabel('Your name').fill(name);
   await page.getByRole('button', { name: 'Join as a new member' }).click();
   await page.getByRole('button', { name: 'Not now' }).click(); // 007 FR-614
-  await expect(page.getByRole('region', { name: 'How Dad is doing today' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Dad', exact: true })).toBeVisible();
 }
 
 test('CK-035 FR-035 signed out: next steps, and a pasted link opens Join', async ({ browser }) => {
