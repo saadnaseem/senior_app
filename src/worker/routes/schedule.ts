@@ -1,3 +1,4 @@
+import { limitsFrom, type AsNeededLimits } from '../../shared/asNeeded';
 import { Hono } from 'hono';
 import { validateName } from '../../shared/names';
 import {
@@ -44,10 +45,12 @@ interface Row {
   effective_from: string;
   unit: string | null;
   value_range: string | null;
+  gap_hours: number | null;
+  max_per_day: number | null;
 }
 
 const LATEST = `
-  SELECT i.id, ${KIND_SQL} AS kind, i.is_exercise, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.unit, v.value_range
+  SELECT i.id, ${KIND_SQL} AS kind, i.is_exercise, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.unit, v.value_range, v.gap_hours, v.max_per_day
   FROM care_item i
   JOIN care_item_version v ON v.item_id = i.id
    AND v.version = (SELECT MAX(version) FROM care_item_version WHERE item_id = i.id)
@@ -63,6 +66,7 @@ const toItem = (r: Row): ScheduleItem => ({
   usualBy: r.usual_by,
   unit: r.unit,
   range: parseRange(r.value_range),
+  asNeeded: limitsFrom(r.kind, JSON.parse(r.times) as string[], r.gap_hours, r.max_per_day),
   times: JSON.parse(r.times) as string[],
   startsAt: r.effective_from,
   todayTimes: JSON.parse(r.times) as string[],
@@ -89,6 +93,7 @@ function state(
     usualBy?: string | null;
     unit?: string | null;
     range?: [number | null, number | null] | null;
+    asNeeded?: AsNeededLimits | null;
     times: string[];
   },
   kind: ItemKind,
@@ -96,7 +101,9 @@ function state(
   const v = validateName(body.name, ITEM_NAME_MAX);
   if (!v.ok) throw new AppError('invalid_input', { fields: ['name'] });
   // 012 FR-1101: only custom items may have no times; only they have a unit.
-  if (kind !== 'custom' && body.times.length === 0) {
+  // 013 FR-1301: a Medicine with no times is as needed, and must say so.
+  const asNeeded = kind === 'medicine' && body.times.length === 0 ? (body.asNeeded ?? null) : null;
+  if (kind !== 'custom' && body.times.length === 0 && !asNeeded) {
     throw new AppError('invalid_input', { fields: ['times'] });
   }
   return {
@@ -106,6 +113,7 @@ function state(
     times: normaliseTimes(body.times),
     unit: kind === 'custom' ? optionalText(body.unit) : null,
     range: kind === 'custom' && optionalText(body.unit) ? checkRange(body.range ?? null) : null,
+    asNeeded: asNeeded && { gapHours: asNeeded.gapHours, maxPerDay: asNeeded.maxPerDay },
   };
 }
 
@@ -142,8 +150,8 @@ const insertVersion = (
   db
     .prepare(
       `INSERT INTO care_item_version
-        (item_id, version, name, dose_text, usual_by, times, effective_from, changed_by, change, saved_at, unit, value_range)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (item_id, version, name, dose_text, usual_by, times, effective_from, changed_by, change, saved_at, unit, value_range, gap_hours, max_per_day)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       itemId,
@@ -158,6 +166,8 @@ const insertVersion = (
       nowIso(),
       s.unit,
       rangeJson(s.range),
+      s.asNeeded?.gapHours ?? null,
+      s.asNeeded?.maxPerDay ?? null,
     );
 
 // FR-101
@@ -247,6 +257,16 @@ schedule.put('/:id', async (c) => {
   const item = await current(c.env.DB, circle.id, c.req.param('id'));
   if (body.version !== item.version) throw new AppError('schedule_conflict', { item });
   const s = state(body, item.kind);
+  // 013 FR-1307: set times and as needed do not switch by an edit.
+  if (Boolean(item.asNeeded) !== Boolean(s.asNeeded)) {
+    throw new AppError(
+      'invalid_input',
+      { fields: ['times'] },
+      item.asNeeded
+        ? 'An as-needed medicine cannot get set times. Stop it and add it again.'
+        : 'A medicine with set times cannot become as needed. Stop it and add it again.',
+    );
+  }
   if (diffVersions(item, s).length === 0) return c.json(item);
   if (!body.startsTomorrow) await refuseIfMarkedDoseDropped(c.env.DB, circle, item.id, s.times);
   try {

@@ -1,3 +1,4 @@
+import { kindEdge, kindShown } from '../components/KindTag';
 import { useCallback, useEffect, useState } from 'react';
 import type { DayBody, LogEntry } from '../../shared/history';
 import type { Dose } from '../../shared/today';
@@ -7,17 +8,18 @@ import { useShown } from '../perf';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Loading, Screen, Updating } from '../components/Screen';
-import { logText, longDate, shortDate } from '../format';
+import { logText, longDate, noticeTone, shortDate } from '../format';
 import { realCareDate } from '../../shared/report';
 import { useLive } from '../live';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 import { BpSheet, ReadingLines, Readings, TIME_COL, UrineSheet, ValueSheet } from './Readings';
-import { Chip, SkipSheet, TimeSheet } from './Today';
+import { Chip, SkipSheet, TimeSheet, UndoSheet } from './Today';
 import { syncClock } from '../clock';
 
 type Sheet =
   | { kind: 'skip'; dose: Dose }
+  | { kind: 'undo'; dose: Dose }
   | { kind: 'time'; dose: Dose }
   | { kind: 'bp'; dose?: Dose }
   | { kind: 'urine' }
@@ -75,6 +77,8 @@ function DayView({ date }: { date: string }) {
   // FR-206: an action's error stays until the next action; a refresh only clears its own.
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // IMP-182: a day outside the chart cannot be tried again; the way on is back to History.
+  const [unknown, setUnknown] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -85,10 +89,14 @@ function DayView({ date }: { date: string }) {
       setOffset(Date.parse(body.now) - Date.now());
       syncClock(body.now);
       setData(body);
+      setUnknown(false);
       setLoadError(null);
     } catch (err) {
       setLoadError(messageOf(err));
-      if (err instanceof ApiFailure && err.code === 'day_unknown') setData(null);
+      if (err instanceof ApiFailure && err.code === 'day_unknown') {
+        setData(null);
+        setUnknown(true);
+      }
     } finally {
       setUpdating(false);
     }
@@ -116,7 +124,8 @@ function DayView({ date }: { date: string }) {
       setSheet(null);
       if (done) setNotice(done);
     } catch (err) {
-      setError(failedMessage(dose, err));
+      setError(failedMessage(dose, err, me.member.id));
+      setSheet(null); // T13b (live QA 2): the error is on the page, not hidden behind the sheet.
     } finally {
       await load();
       setBusy(null);
@@ -124,6 +133,9 @@ function DayView({ date }: { date: string }) {
   }
   const mark = (dose: Dose, body: object) =>
     act(dose, () => api('POST', '/api/doses', { itemId: dose.itemId, at: dose.at, ...body }));
+  // 004 FR-343: a reading moved to another day is not on this page, so say where it went.
+  const savedOn = (day?: string) =>
+    setNotice(day && day !== date ? `Saved on ${longDate(day)}. It is on that day's page.` : null);
   const undo = (dose: Dose) =>
     act(
       dose,
@@ -171,9 +183,22 @@ function DayView({ date }: { date: string }) {
         </Button>
       </nav>
       {loadError && <Message tone="error">{loadError}</Message>}
-      {error && <Message tone="error">{error}</Message>}
-      <Loading show={!data} error={loadError} onRetry={() => void load()} />
-      {notice && <Message tone="success">{notice}</Message>}
+      {error && (
+        <Message tone="error" reveal>
+          {error}
+        </Message>
+      )}
+      <Loading
+        show={!data}
+        error={loadError}
+        onRetry={unknown ? () => navigate('/history') : () => void load()}
+        retryLabel={unknown ? 'Back to History' : undefined}
+      />
+      {notice && (
+        <Message tone={noticeTone(notice)} reveal>
+          {notice}
+        </Message>
+      )}
       {data && !data.editable && <Message>Days more than 30 days ago are view only.</Message>}
 
       {data && data.doses.length === 0 && (
@@ -182,7 +207,11 @@ function DayView({ date }: { date: string }) {
       {data && data.doses.length > 0 && (
         <ul className="-mx-5 mt-4 border-t border-line" aria-label="Doses this day">
           {data.doses.map((d) => (
-            <li key={key(d)} className="border-b border-line px-5 py-3">
+            <li
+              key={key(d)}
+              data-edge={kindShown(d.kind, d.exercise)}
+              className={`border-b border-line px-5 py-3 ${kindEdge(kindShown(d.kind, d.exercise))}`}
+            >
               <PastDoseRow
                 dose={d}
                 date={date}
@@ -202,7 +231,9 @@ function DayView({ date }: { date: string }) {
                       : setSheet({ kind: 'time', dose: d })
                 }
                 onSkip={() => setSheet({ kind: 'skip', dose: d })}
-                onUndo={() => void undo(d)}
+                // 008 FR-734 (IMP-188): a past day's record is always older than 5 minutes, so
+                // Undo asks first, naming who recorded it and when (as 003 FR-258 on Today).
+                onUndo={() => setSheet({ kind: 'undo', dose: d })}
                 onChangeTime={() => setSheet({ kind: 'time', dose: d })}
               />
             </li>
@@ -233,9 +264,7 @@ function DayView({ date }: { date: string }) {
 
       {sheet?.kind === 'bp' && (
         <BpSheet
-          title={
-            sheet.dose ? `${sheet.dose.name} ${formatHHMM(sheet.dose.hhmm)}` : `Add a reading ${on}`
-          }
+          title={sheet.dose ? `${sheet.dose.name} ${formatHHMM(sheet.dose.hhmm)}` : 'Add a reading'}
           zone={zone}
           date={date}
           now={now}
@@ -245,8 +274,9 @@ function DayView({ date }: { date: string }) {
               : undefined
           }
           onClose={() => setSheet(null)}
-          onSaved={async () => {
+          onSaved={async (day) => {
             setSheet(null);
+            savedOn(day);
             await load();
           }}
         />
@@ -256,7 +286,7 @@ function DayView({ date }: { date: string }) {
           title={
             sheet.dose
               ? `${sheet.dose.name} ${formatHHMM(sheet.dose.hhmm)}`
-              : `Add ${sheet.item.name} ${on}`
+              : `Add ${sheet.item.name}`
           }
           item={sheet.item}
           zone={zone}
@@ -264,8 +294,9 @@ function DayView({ date }: { date: string }) {
           now={now}
           dose={sheet.dose ? { itemId: sheet.dose.itemId, at: sheet.dose.at } : undefined}
           onClose={() => setSheet(null)}
-          onSaved={async () => {
+          onSaved={async (day) => {
             setSheet(null);
+            savedOn(day);
             await load();
           }}
         />
@@ -276,10 +307,21 @@ function DayView({ date }: { date: string }) {
           date={date}
           now={now}
           onClose={() => setSheet(null)}
-          onSaved={async () => {
+          onSaved={async (day) => {
             setSheet(null);
+            savedOn(day);
             await load();
           }}
+        />
+      )}
+      {sheet?.kind === 'undo' && sheet.dose.record && (
+        <UndoSheet
+          dose={sheet.dose}
+          zone={zone}
+          mine={sheet.dose.record.byId === me.member.id}
+          pending={busy === key(sheet.dose)}
+          onClose={() => setSheet(null)}
+          onUndo={() => void undo(sheet.dose)}
         />
       )}
       {sheet?.kind === 'skip' && (

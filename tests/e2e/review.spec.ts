@@ -122,8 +122,8 @@ test('CK-086 FR-251 an overdue chip is outlined; FR-254 log a reading from the t
   expect(style.bg).toBe('rgb(255, 255, 255)');
   expect(style.color).toBe('rgb(164, 35, 28)');
 
-  // FR-264 (review finding 3): the doses come first, and the overdue dose's Given button is on
-  // the first screen; FR-254: the reading buttons follow the doses and open the same sheets.
+  // FR-264 (review finding 3): the overdue dose's Given button is on the first screen;
+  // FR-254, FR-282: while a dose is overdue the reading buttons follow the doses.
   const given = row.getByRole('button', { name: /^Given: Overdue QA/ });
   const g = (await given.boundingBox())!;
   expect(g.y + g.height).toBeLessThanOrEqual(page.viewportSize()!.height);

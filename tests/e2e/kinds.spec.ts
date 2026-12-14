@@ -46,6 +46,8 @@ test('CK-257 FR-136 Exercise is a choice; FR-257/FR-137 kind tags on Today and S
   const walkRow = page.getByRole('link', { name: /Kinds QA walk/ }).first();
   await expect(walkRow.locator('[data-kind="exercise"]')).toHaveText('Exercise');
   await expect(page.locator('[data-kind="insulin"]').first()).toHaveText('Insulin');
+  // 003 FR-283 (D-033): the row has its kind's coloured edge.
+  await expect(walkRow).toHaveAttribute('data-edge', 'exercise');
   await axe(page, 'schedule-tags');
 
   // FR-257: Today shows the tag beside the name, and the chip still carries the status.
@@ -55,6 +57,21 @@ test('CK-257 FR-136 Exercise is a choice; FR-257/FR-137 kind tags on Today and S
   await expect(row.locator('[data-kind="exercise"]')).toHaveText('Exercise');
   await expect(row.locator('[data-kind="exercise"] .sr-only')).toHaveText('Exercise');
   await expect(row).toContainText(formatHHMM(ahead.hhmm));
+  // FR-283: an 8px edge in the kind's colour on every dose row; kinds differ, never a status.
+  const edges = await page.locator('[data-edge]').evaluateAll((els) =>
+    els.map((e) => ({
+      edge: e.getAttribute('data-edge'),
+      width: getComputedStyle(e).borderLeftWidth,
+      color: getComputedStyle(e).borderLeftColor,
+    })),
+  );
+  expect(edges.find((e) => e.edge === 'exercise')).toBeTruthy();
+  for (const e of edges) expect(e.width).toBe('8px');
+  const byKind = new Map(edges.map((e) => [e.edge, e.color]));
+  expect(new Set(byKind.values()).size).toBe(byKind.size);
+  for (const c of byKind.values()) {
+    expect(['rgb(31, 107, 69)', 'rgb(245, 185, 58)', 'rgb(164, 35, 28)']).not.toContain(c);
+  }
   const kinds = await page.locator('[data-kind]').evaluateAll((els) =>
     els.map((e) => ({
       kind: e.getAttribute('data-kind'),

@@ -18,7 +18,7 @@ Replaces the "today only" limits of 003 FR-205 (undo) and 004 FR-306/FR-307 (tim
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-701 | THE History tab SHALL list care days from today back to the day the chart started, newest first, 30 at a time with "Show older days". | must |
-| FR-702 | Each day in the list SHALL show: doses given, skipped and not marked (out of the day's total; a dose counts as not marked once overdue, D-014), the urine total and the number of BP readings. A day with doses not marked SHALL say so with the overdue colour, an icon and words. | must |
+| FR-702 | Each day in the list SHALL show: doses given, skipped and not marked (out of the day's total; a dose counts as not marked once overdue, D-014), the urine total and the number of BP readings, only when there are any ("Urine 1,200 mL · 2 BP readings"; a day with neither says "No readings", never "Urine 0 mL · 0 BP" — IMP-196d). A day with doses not marked SHALL say so with the overdue colour, an icon and words. | must |
 | FR-703 | WHEN a member opens a past day, THE system SHALL show that day's doses as scheduled on that day (the schedule version in force then), each Given, Skipped or Not marked with who and when, plus BP readings and urine entries with the total. | must |
 | FR-704 | THE day SHALL show a log of everything recorded for it, oldest first: marked given / skipped, undone, reading or urine added / removed / changed / put back (004 FR-312, FR-313), each with who and the date and time it was done. Undone and removed entries stay in the log. | must |
 | FR-705 | An entry recorded after its care day ended SHALL be marked "added later" in the log and on the row. | must |
@@ -38,6 +38,8 @@ Replaces the "today only" limits of 003 FR-205 (undo) and 004 FR-306/FR-307 (tim
 | FR-725 | (improvements IMP-091) All activity SHALL have a Search box above the lists. A search (1–60 characters, submitted with Search or Enter) SHALL keep the lines whose item name (any version), person, or note or skip reason contains the words, any case, together with the other filters, and pages keep it. "%" and "_" are plain characters. Clear filters empties it. | could |
 | FR-731 | (improvements IMP-089, review 2026-12-09) The "Which item" choices in All activity SHALL tell items with the same name apart, adding their times and "stopped" when stopped ("Pills · 8:00 AM", "Pills · 9:00 PM (stopped)"). | should |
 | FR-732 | (improvements IMP-143, daily review 2026-12-10) IF a day's address holds a date that does not exist ("/history/2026-02-31") THEN THE day screen SHALL show the heading "That date isn't valid", a sentence saying so, and a link back to History, and SHALL NOT ask the server; it SHALL NOT roll the date over to another day ("Tuesday, March 3") or offer Try again. | must |
+| FR-733 | (audit 2026-12-13, IMP-166, IMP-182) Notes. FR-725: the search is a plain "contains" and SHALL work for all 60 characters in any script (it failed with a server error past 50 bytes). A day outside the chart SHALL offer "Back to History", not "Try again". | must |
+| FR-734 | (T13 IMP-188) On a past day, Undo SHALL always ask first, naming who recorded the entry and when, as 003 FR-258 does on Today (every record on a past day is older than 5 minutes); Cancel leaves it as it is. | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

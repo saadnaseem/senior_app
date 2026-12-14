@@ -297,7 +297,8 @@ export async function customSeries(
     .prepare(
       `SELECT e.item_id, e.value, e.unit, e.note, e.taken_at,
               (SELECT v.name FROM care_item_version v WHERE v.item_id = e.item_id
-               ORDER BY v.version DESC LIMIT 1) AS name
+               ORDER BY v.version DESC LIMIT 1) AS name,
+              (SELECT i.is_custom = 0 FROM care_item i WHERE i.id = e.item_id) AS is_med
        FROM custom_entry e
        WHERE e.circle_id = ? AND e.care_date BETWEEN ? AND ? AND e.removed_at IS NULL
        ORDER BY e.taken_at, e.rowid`,
@@ -310,13 +311,20 @@ export async function customSeries(
       note: string | null;
       taken_at: string;
       name: string;
+      is_med: number;
     }>();
   const series = new Map<string, CustomSeries>();
   for (const r of results) {
     const key = `${r.item_id}|${r.unit ?? ''}`;
     let s = series.get(key);
     if (!s) {
-      s = { itemId: r.item_id, name: r.name, unit: r.unit, points: [] };
+      s = {
+        itemId: r.item_id,
+        name: r.name,
+        unit: r.unit,
+        ...(r.is_med ? { given: true } : {}),
+        points: [],
+      };
       series.set(key, s);
     }
     s.points.push({ takenAt: r.taken_at, value: r.value, note: r.note });

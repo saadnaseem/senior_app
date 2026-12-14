@@ -559,7 +559,16 @@ function ManageSheet({
     try {
       await api('DELETE', `/api/members/${member.id}`);
       if (changePin) {
-        await api('POST', '/api/circle/pin', { newPin });
+        // IMP-178: the removal is done; a PIN change that fails is said as that, not as a
+        // failed removal (a second try could only fail: the member is gone).
+        try {
+          await api('POST', '/api/circle/pin', { newPin });
+        } catch {
+          await onDone(
+            `${member.name} was removed, but the PIN was not changed. Change it in Invite someone.`,
+          );
+          return;
+        }
         await onDone(`${member.name} was removed. The new PIN is ${newPin}. Tell the family.`);
       } else {
         await onDone(`${member.name} was removed.`);

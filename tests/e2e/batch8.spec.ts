@@ -143,10 +143,8 @@ test('CK-181 FR-331 BP labels; FR-250 focus on Systolic; FR-330 urine empty; FR-
     }
     // FR-251: five states, five different icons.
     expect(new Set(icons).size).toBe(5);
-    await expect(
-      page.getByRole('region', { name: 'Urine today' }).getByText('Nothing logged yet.'),
-    ).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Urine today' })).not.toContainText('0 mL');
+    // 003 FR-282: Today leaves an empty reading section out (no "0 mL" either).
+    await expect(page.getByRole('region', { name: 'Urine today' })).toHaveCount(0);
     await axe(page, `today-chips-${colorScheme}`);
 
     if (colorScheme === 'light') {

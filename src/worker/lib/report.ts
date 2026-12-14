@@ -190,12 +190,14 @@ function scheduleOf(
     const inForce = [...item.versions]
       .filter((v) => careDate(Date.parse(v.effectiveFrom), zone) <= to)
       .sort((a, b) => b.version - a.version)[0];
-    if (inForce && inForce.change !== 'stop' && inForce.times.length)
+    // 013: an as-needed medicine is listed too, with its limits.
+    if (inForce && inForce.change !== 'stop' && (inForce.times.length || inForce.asNeeded))
       schedule.push({
         name: inForce.name,
         kind: item.kind,
         doseText: inForce.doseText,
         times: inForce.times,
+        ...(inForce.asNeeded ? { asNeeded: inForce.asNeeded } : {}),
       });
     for (const v of item.versions) {
       const date = careDate(Date.parse(v.effectiveFrom), zone);

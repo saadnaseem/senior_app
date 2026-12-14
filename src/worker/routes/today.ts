@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { optionalText } from '../../shared/schedule';
-import { doseBody, doseTimeBody } from '../../shared/schemas';
-import { band, isHighAlert, lastGivenOf } from '../../shared/today';
-import type { TodayBody } from '../../shared/types';
+import { doseBody, doseTimeBody, giveAllBody } from '../../shared/schemas';
+import { band, canGiveAll, EARLY_CONFIRM_MIN, isHighAlert, lastGivenOf } from '../../shared/today';
+import type { GiveAllResult, TodayBody } from '../../shared/types';
 import { HORIZON_MS } from '../../shared/alerts';
 import { addDays, careDate, localToUtc } from '../../shared/tz';
 import { now, nowIso } from '../lib/clock';
@@ -11,10 +11,12 @@ import { notify } from '../lib/hub';
 import { AppError, readBody } from '../lib/http';
 import { currentSessionHash, readAhead, requireCookie, type AppEnv } from '../lib/session';
 import {
+  buildDoses,
   doseFromRows,
   doseTaken,
   dosesFor,
   findDose,
+  liveRecords,
   liveRecordsStmt,
   loadItems,
   type RecordRow,
@@ -150,6 +152,96 @@ today.post('/doses', async (c) => {
   }
   notify(c, circle.id);
   return c.json(doseFromRows(items, records, circle, dose.itemId, dose.at, date, t), 201);
+});
+
+// 003 FR-276 (D-030): Give all for one time. Each dose gets its own record (its own Undo); a dose
+// someone else marked meanwhile is left as theirs and named in the answer.
+today.post('/doses/all', async (c) => {
+  await requireCookie(c);
+  const body = await readBody(c, giveAllBody);
+  const t = now().getTime();
+  const first = Date.parse(body.doses[0]!.at);
+  if (Number.isNaN(first) || body.doses.some((d) => Date.parse(d.at) !== first)) {
+    throw new AppError('invalid_input', { fields: ['doses'] });
+  }
+  const {
+    auth: { circle, member: me },
+    result: { date, items, records },
+  } = await readAhead(c, async (circle) => {
+    const date = careDate(first, circle.time_zone);
+    const [items, records] = await Promise.all([
+      loadItems(c.env.DB, circle.id),
+      liveRecords(c.env.DB, circle.id, date),
+    ]);
+    return { date, items, records };
+  });
+  if (date > careDate(t, circle.time_zone)) throw new AppError('dose_unknown');
+  checkEditable(date, circle, t); // 008 FR-707
+  const listed = buildDoses(items, records, circle, date, t);
+  const ids = [...new Set(body.doses.map((d) => d.itemId))];
+  if (ids.length !== body.doses.length) throw new AppError('invalid_input', { fields: ['doses'] });
+  const doses = ids.map((id) => {
+    const d = listed.find((x) => x.itemId === id && Date.parse(x.at) === first);
+    if (!d) throw new AppError('dose_unknown');
+    return d;
+  });
+  // Already marked ones are reported below; anything else must be safe to give together.
+  // IMP-171: the same rule the row applies (FR-276): due, not well early, and not one of
+  // yesterday's doses left "Not marked" (those are marked one by one, on their own day).
+  const today = careDate(t, circle.time_zone);
+  const tooEarly = first - t >= EARLY_CONFIRM_MIN * 60_000;
+  const missed = date < today && t - first > HORIZON_MS;
+  if (doses.some((d) => !d.record && (tooEarly || missed || !canGiveAll(d)))) {
+    throw new AppError('invalid_input', { fields: ['doses'] }, 'Mark these one by one.');
+  }
+  let givenAt = new Date(t).toISOString();
+  if (body.givenAt) {
+    const g = Date.parse(body.givenAt);
+    const dayStart = localToUtc(date, '00:00', circle.time_zone);
+    if (Number.isNaN(g) || g > t + 60_000 || g < dayStart) {
+      throw new AppError('invalid_input', { fields: ['givenAt'] });
+    }
+    givenAt = new Date(Math.min(g, t)).toISOString();
+  }
+  const ts = nowIso();
+  const mine = new Map(doses.filter((d) => !d.record).map((d) => [d.itemId, crypto.randomUUID()]));
+  const back = await c.env.DB.batch([
+    // INSERT OR IGNORE: the live-record index turns a dose marked meanwhile into a no-op.
+    ...doses
+      .filter((d) => mine.has(d.itemId))
+      .map((d) =>
+        c.env.DB.prepare(
+          `INSERT OR IGNORE INTO dose_record
+            (id, circle_id, item_id, scheduled_at, care_date, status, reason, given_at, recorded_by, recorded_at)
+           VALUES (?, ?, ?, ?, ?, 'given', NULL, ?, ?, ?)`,
+        ).bind(mine.get(d.itemId)!, circle.id, d.itemId, d.at, date, givenAt, me.id, ts),
+      ),
+    liveRecordsStmt(c.env.DB, circle.id, date),
+  ]);
+  const rows = back.at(-1)!.results as RecordRow[];
+  if (mine.size) notify(c, circle.id);
+  const after = doses.map((d) => doseFromRows(items, rows, circle, d.itemId, d.at, date, t));
+  const result: GiveAllResult = {
+    doses: after,
+    // IMP-171: a repeat of the caller's own Give all (a double tap, a retry) is not "someone
+    // else marked it": their own given records are left out.
+    alreadyMarked: after
+      .filter(
+        (d) =>
+          d.record &&
+          d.record.id !== mine.get(d.itemId) &&
+          !(d.record.byId === me.id && d.record.status === 'given'),
+      )
+      .map((d) => ({
+        itemId: d.itemId,
+        name: d.name,
+        hhmm: d.hhmm,
+        by: d.record!.by,
+        status: d.record!.status,
+      })),
+  };
+  const wrote = after.some((d) => d.record && d.record.id === mine.get(d.itemId));
+  return c.json(result, wrote ? 201 : 200);
 });
 
 // FR-205

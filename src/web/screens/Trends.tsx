@@ -310,14 +310,18 @@ function CustomSection({
             at: Date.parse(p.takenAt),
             lo: p.value!,
             hi: p.value!,
-            words: `${when(p.takenAt)}: ${entryText(p.value, s.unit)}`,
+            words: `${when(p.takenAt)}: ${s.given ? 'Given' : entryText(p.value, s.unit)}`,
           }))}
         />
       )}
       <TableView
         caption={`${s.name} entries`}
         head={['When', s.unit ? 'Value' : 'Entry', 'Note']}
-        rows={s.points.map((p) => [when(p.takenAt), entryText(p.value, s.unit), p.note ?? '–'])}
+        rows={s.points.map((p) => [
+          when(p.takenAt),
+          s.given ? 'Given' : entryText(p.value, s.unit),
+          p.note ?? '–',
+        ])}
       />
     </Section>
   );

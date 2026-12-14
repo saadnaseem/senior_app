@@ -1,3 +1,4 @@
+import { limitsText, type AsNeededLimits } from './asNeeded';
 // Pure schedule rules shared by the Worker, the web app and (later) feature 003's Today screen.
 import { careDate, dayClock, formatHHMM, localToUtc } from './tz';
 import { cleanText } from './names';
@@ -36,6 +37,8 @@ export interface VersionState {
   unit: string | null;
   /** 012 FR-1112: lowest and highest number accepted (custom items with a unit only). */
   range?: ValueRange;
+  /** 013 FR-1301 (D-031): an as-needed medicine's limits (a medicine with no times); else null. */
+  asNeeded?: AsNeededLimits | null;
 }
 
 /** [lowest, highest]; either may be null. null = no limits of its own. */
@@ -332,7 +335,7 @@ export function compareRows(
 }
 
 export interface FieldChange {
-  field: 'name' | 'doseText' | 'usualBy' | 'times' | 'unit' | 'range';
+  field: 'name' | 'doseText' | 'usualBy' | 'times' | 'unit' | 'range' | 'asNeeded';
   before: string | string[] | null;
   after: string | string[] | null;
 }
@@ -351,6 +354,12 @@ export function diffVersions(prev: VersionState | null, next: VersionState): Fie
   const after = rangeText(next.range ?? null);
   if (prev && before !== after) out.push({ field: 'range', before, after });
   else if (!prev && after) out.push({ field: 'range', before: null, after });
+  // 013 FR-1307: limits as words.
+  if (prev?.asNeeded || next.asNeeded) {
+    const b = prev?.asNeeded ? limitsText(prev.asNeeded) : null;
+    const a = next.asNeeded ? limitsText(next.asNeeded) : null;
+    if (prev && b !== a) out.push({ field: 'asNeeded', before: b, after: a });
+  }
   return out;
 }
 

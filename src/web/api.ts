@@ -164,8 +164,15 @@ export function messageOf(err: unknown): string {
 }
 
 /** FR-206: a refused dose says plainly that this tap did not count, and who already did it. */
-export function failedMessage(dose: { name: string; hhmm: string }, err: unknown): string {
+export function failedMessage(
+  dose: { name: string; hhmm: string },
+  err: unknown,
+  meId?: string,
+): string {
   const what = `${dose.name} ${formatHHMM(dose.hhmm)}`;
+  // T13b (live QA 9): a second quick tap (or another phone of the same person) is not "someone".
+  if (err instanceof ApiFailure && err.code === 'dose_taken' && meId && err.data.byId === meId)
+    return `${what} was already marked by you. Nothing more was saved.`;
   if (err instanceof ApiFailure && err.code === 'dose_taken')
     return `Not saved: ${err.message} Check with them before giving ${what} again.`;
   return `${what}: ${messageOf(err)}`;

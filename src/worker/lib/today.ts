@@ -1,3 +1,4 @@
+import { limitsFrom } from '../../shared/asNeeded';
 import {
   dosesOn,
   parseRange,
@@ -34,7 +35,7 @@ export interface ItemHistory {
 export async function loadItems(db: D1Database, circleId: string): Promise<ItemHistory[]> {
   const { results } = await db
     .prepare(
-      `SELECT i.id, ${KIND_SQL} AS kind, i.is_exercise, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.change, v.unit, v.value_range
+      `SELECT i.id, ${KIND_SQL} AS kind, i.is_exercise, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.change, v.unit, v.value_range, v.gap_hours, v.max_per_day
        FROM care_item i JOIN care_item_version v ON v.item_id = i.id
        WHERE i.circle_id = ? ORDER BY i.created_at, i.rowid, v.version`,
     )
@@ -52,6 +53,8 @@ export async function loadItems(db: D1Database, circleId: string): Promise<ItemH
       change: ItemVersion['change'];
       unit: string | null;
       value_range: string | null;
+      gap_hours: number | null;
+      max_per_day: number | null;
     }>();
   const byId = new Map<string, ItemHistory>();
   for (const r of results) {
@@ -70,6 +73,7 @@ export async function loadItems(db: D1Database, circleId: string): Promise<ItemH
       change: r.change,
       unit: r.unit,
       range: parseRange(r.value_range),
+      asNeeded: limitsFrom(r.kind, JSON.parse(r.times) as string[], r.gap_hours, r.max_per_day),
     });
   }
   return [...byId.values()];
@@ -327,15 +331,16 @@ export async function doseTaken(
 ): Promise<AppError> {
   const prev = await db
     .prepare(
-      `SELECT r.recorded_at, m.name FROM dose_record r JOIN member m ON m.id = r.recorded_by
+      `SELECT r.recorded_at, r.recorded_by, m.name FROM dose_record r JOIN member m ON m.id = r.recorded_by
        WHERE r.item_id = ? AND r.scheduled_at = ? AND r.undone_at IS NULL`,
     )
     .bind(itemId, at)
-    .first<{ recorded_at: string; name: string }>();
+    .first<{ recorded_at: string; recorded_by: string; name: string }>();
   const when = prev ? formatHHMM(utcToLocal(prev.recorded_at, circle.time_zone).hhmm) : '';
   return new AppError(
     'dose_taken',
-    { by: prev?.name ?? null },
+    // T13b (live QA 9): who, so a phone can tell its own earlier tap from someone else's.
+    { by: prev?.name ?? null, byId: prev?.recorded_by ?? null },
     prev ? `${prev.name} already recorded this at ${when}.` : undefined,
   );
 }

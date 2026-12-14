@@ -1,3 +1,4 @@
+import type { AsNeededLimits } from './asNeeded';
 // 010-report: the doctor report.
 import type { ItemKind } from './schedule';
 import type { BpPoint, CustomSeries } from './trends';
@@ -79,7 +80,14 @@ export interface ReportBody {
     by: string;
   }[];
   /** FR-922: the schedule in force at the end of the range, and the changes made within it. */
-  schedule: { name: string; kind: ItemKind; doseText: string | null; times: string[] }[];
+  schedule: {
+    name: string;
+    kind: ItemKind;
+    doseText: string | null;
+    times: string[];
+    /** 013: an as-needed medicine's limits. */
+    asNeeded?: AsNeededLimits | null;
+  }[];
   changes: {
     date: string;
     name: string;
@@ -93,7 +101,14 @@ export interface ReportBody {
   custom: CustomSeries[];
 }
 
-export const percent = (given: number, due: number) => (due ? Math.round((given / due) * 100) : 0);
+/** IMP-180: whole percent, but never "100%" with a dose missed, nor "0%" with one given. */
+export const percent = (given: number, due: number) => {
+  if (!due) return 0;
+  const p = Math.round((given / due) * 100);
+  if (given < due && p >= 100) return 99;
+  if (given > 0 && p <= 0) return 1;
+  return p;
+};
 
 /** Days from `from` to `to`, both included. */
 export function daysInRange(from: string, to: string): number {

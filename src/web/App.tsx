@@ -68,7 +68,10 @@ const Welcome = onDemand(() => import('./screens/Alerts'), 'Welcome');
 const Changes = onDemand(() => import('./screens/Changes'), 'Changes');
 const Help = onDemand(() => import('./screens/Help'), 'Help');
 const Invite = onDemand(() => import('./screens/Invite'), 'Invite');
-const ItemForm = onDemand<{ id?: string }>(() => import('./screens/ItemForm'), 'ItemForm');
+const ItemForm = onDemand<{ id?: string; reading?: boolean }>(
+  () => import('./screens/ItemForm'),
+  'ItemForm',
+);
 const Setup = onDemand<{ onDone: () => Promise<void> }>(() => import('./screens/Setup'), 'Setup');
 const Trends = onDemand(() => import('./screens/Trends'), 'Trends');
 const Export = onDemand(() => import('./screens/Export'), 'Export');
@@ -100,6 +103,8 @@ export function startRoute(path: string): void {
   else if (/^\/history\/\d{4}-\d{2}-\d{2}$/.test(path))
     go(Day, realCareDate(path.slice(9)) ? `/api${path}` : undefined);
   else if (path === '/schedule') go(Schedule, '/api/schedule');
+  // 004 FR-346.
+  else if (path === '/readings/new') go(ItemForm, '/api/schedule');
   else if (path === '/family') go(Family, '/api/members');
   // 003 FR-222: Today is what most launches open.
   else if (path === '/' || path === '/index.html') {
@@ -210,6 +215,8 @@ export function App() {
   else if (dayPath) screen = <Day key={dayPath[1]} date={dayPath[1]!} />;
   else if (path === '/schedule') screen = <Schedule />;
   else if (path === '/schedule/new') screen = <ItemForm key="new" />;
+  // 004 FR-346: Today's "Add new" reading.
+  else if (path === '/readings/new') screen = <ItemForm key="reading" reading />;
   else if (path === '/schedule/changes') screen = <Changes />;
   else if (itemPath) screen = <ItemForm key={itemPath[1]} id={itemPath[1]} />;
   else if (path === '/' || path === '/index.html') screen = <Today />;

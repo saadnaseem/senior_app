@@ -1,15 +1,17 @@
-import { KindTag } from '../components/KindTag';
+import { KindTag, kindEdge, kindShown } from '../components/KindTag';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   REASON_MAX,
   band,
   bandLabel,
+  canGiveAll,
   doseState,
   isHighAlert,
   quickReasons,
   durationText,
   timingText,
   markTiming,
+  offerOnTime,
   type Band,
   type Dose,
   withDose,
@@ -25,6 +27,7 @@ import {
 } from '../../shared/tz';
 import type {
   AlertSettings,
+  GiveAllResult,
   Schedule as ScheduleData,
   ScheduleItem,
   TodayBody,
@@ -38,12 +41,14 @@ import { Message } from '../components/Message';
 import { BandSkeleton, DateLineSkeleton, Loading, Screen, Updating } from '../components/Screen';
 import { Sheet } from '../components/Sheet';
 import { AlertIcon, BellIcon, CheckIcon, ClockIcon, PlusIcon, SkipIcon } from '../components/icons';
+import { clearReadingNext, readingNext } from '../handoff';
 import { latestOnly, useLive } from '../live';
 import { pushState } from '../push';
+import { AsNeededSection, AsNeededSheet, isPrn, type Prn } from './AsNeeded';
 import { BpSheet, ReadingLines, Readings, TIME_COL, UrineSheet, ValueSheet } from './Readings';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
-import { longDate } from '../format';
+import { longDate, noticeTone } from '../format';
 import { serverNow, syncClock } from '../clock';
 import { KEYS, introAfterVisit, introVisible, readPref, writePref } from '../prefs';
 
@@ -51,7 +56,6 @@ import { KEYS, introAfterVisit, introVisible, readPref, writePref } from '../pre
 /** 003 FR-258: undoing an entry older than this, or someone else's, asks first. */
 const UNDO_ASK_MS = 5 * 60_000;
 let lastAlertsOff = false;
-let lastNobody = false;
 let alertsChecked = false;
 
 export function Today() {
@@ -81,6 +85,8 @@ export function Today() {
     | { kind: 'check-reading'; dose: Dose }
     | { kind: 'undo'; dose: Dose }
     | { kind: 'given-at'; dose: Dose }
+    | { kind: 'give-all'; at: string }
+    | { kind: 'prn'; item: Prn }
     | { kind: 'bp'; dose?: Dose }
     | { kind: 'urine' }
     | {
@@ -95,10 +101,19 @@ export function Today() {
       }
     | null
   >(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  // IMP-174: every request in flight, by row. One slot lost the first row's "Saving…" (and
+  // opened its buttons again) when a second row was tapped before the first had answered.
+  const [busy, setBusySet] = useState<ReadonlySet<string>>(() => new Set());
+  const setBusy = (k: string, on: boolean) =>
+    setBusySet((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(k);
+      else next.delete(k);
+      return next;
+    });
   /** 004 FR-341: open Blood sugar, adding the anytime item first if there is none. */
   async function logSugar() {
-    setBusy('sugar');
+    setBusy('sugar', true);
     setError(null);
     try {
       const sched = await api<ScheduleData>('GET', '/api/schedule');
@@ -121,19 +136,25 @@ export function Today() {
     } catch (err) {
       setError(messageOf(err));
     } finally {
-      setBusy(null);
+      setBusy('sugar', false);
     }
   }
   // FR-256 (IMP-094): the tap being saved, drawn on its row before the server answers.
-  const [saving, setSaving] = useState<{
-    key: string;
-    status: 'given' | 'skipped';
-    reason: string | null;
-  } | null>(null);
+  const [saving, setSavingMap] = useState<
+    ReadonlyMap<string, { key: string; status: 'given' | 'skipped'; reason: string | null }>
+  >(() => new Map());
+  const setSaving = (
+    k: string,
+    v: { key: string; status: 'given' | 'skipped'; reason: string | null } | null,
+  ) =>
+    setSavingMap((prev) => {
+      const next = new Map(prev);
+      if (v) next.set(k, v);
+      else next.delete(k);
+      return next;
+    });
   // NFR-212: what this phone found last time, so a return visit does not jump when it is known.
   const [alertsOff, setAlertsOff] = useState(lastAlertsOff);
-  // FR-263 (review finding 6): no phone and no Telegram group would get an alert.
-  const [nobody, setNobody] = useState(lastNobody);
   // 003 FR-252: "How this works" for a member's first visits on this phone.
   const introKey = KEYS.intro(me.member.id);
   const [intro, setIntro] = useState(() => introVisible(readPref(introKey)));
@@ -151,16 +172,14 @@ export function Today() {
     const cap = setTimeout(known, 800);
     void (async () => {
       try {
-        type Settings = Pick<AlertSettings, 'push' | 'coverage'>;
+        type Settings = Pick<AlertSettings, 'push'>;
         // NFR-212: the answer started at launch, if it has landed, so the doses do not wait.
         const s =
           peek<Settings>('/api/alerts/settings') ??
           (await api<Settings>('GET', '/api/alerts/settings'));
         const p = await pushState();
         lastAlertsOff = Boolean(s.push.publicKey) && (p === 'off' || p === 'needs-home-screen');
-        lastNobody = s.coverage.phones === 0 && !s.coverage.telegram;
         setAlertsOff(lastAlertsOff);
-        setNobody(lastNobody);
       } catch {
         // Not worth an error on the main screen.
       } finally {
@@ -170,6 +189,23 @@ export function Today() {
     })();
     return () => clearTimeout(cap);
   }, []);
+
+  // T13b (live QA 19): a "No connection" error goes once the connection is back.
+  useEffect(() => {
+    const back = () => setError((e) => (e && /No connection/.test(e) ? null : e));
+    window.addEventListener('online', back);
+    return () => window.removeEventListener('online', back);
+  }, []);
+
+  // 004 FR-346: a reading type just added from "Add new" opens its entry once Today has it.
+  // Waits for the whole first screen (data), which the sheet reads.
+  useEffect(() => {
+    const id = readingNext();
+    const item = id && data?.logs.find((l) => l.itemId === id);
+    if (!item) return;
+    clearReadingNext();
+    setSheet({ kind: 'value', item });
+  }, [data]);
 
   // FR-221: when refreshes overlap, only the newest one is shown.
   const load = useMemo(
@@ -191,6 +227,8 @@ export function Today() {
     [],
   );
   /** FR-221: show the saved dose at once; the rest of the screen refreshes in the background. */
+  // 003 FR-275 (D-030): a dose just marked given 15-59 minutes late offers "It was on time".
+  const [onTimeFix, setOnTimeFix] = useState<Dose | null>(null);
   const show = (dose: Dose | null | undefined) => {
     if (dose?.itemId && dose.at) setData((prev) => (prev && withDose(prev, dose)) ?? prev);
     void load();
@@ -248,15 +286,63 @@ export function Today() {
   const mine = phoneZone();
   const showMine = zonesDiffer(zone, mine, now);
   const dad = me.circle.recipientName;
+  // 003 FR-276 (D-030): times with 2 or more open doses that can be given together, once due
+  // (not well early, FR-218). The button sits on that time's first row.
+  const slot = (at: string) => doses.filter((d) => d.at === at);
+  const giveAllAt = new Set(
+    [...new Set(doses.map((d) => d.at))].filter(
+      (at) =>
+        slot(at).filter(canGiveAll).length >= 2 &&
+        markTiming(Date.parse(at), now)?.kind !== 'early',
+    ),
+  );
+  const giveAllRow = new Set(
+    [...giveAllAt].map((at) => key(shownDoses.find((d) => d.at === at && canGiveAll(d))!)),
+  );
+
+  async function giveAll(at: string, onTime: boolean) {
+    const list = slot(at).filter(canGiveAll);
+    setBusy(`all|${at}`, true);
+    setNotice(null);
+    setError(null);
+    setOnTimeFix(null);
+    try {
+      const r = await api<GiveAllResult>('POST', '/api/doses/all', {
+        doses: list.map((d) => ({ itemId: d.itemId, at: d.at })),
+        ...(onTime ? { givenAt: at } : {}),
+      });
+      setSheet(null);
+      setData((prev) => r.doses.reduce((p, d) => (p && withDose(p, d)) ?? p, prev));
+      const mine = r.doses.filter((d) => !r.alreadyMarked.some((m) => m.itemId === d.itemId));
+      setNotice(
+        [
+          mine.length ? `Marked given: ${mine.map((d) => d.name).join(', ')}.` : '',
+          ...r.alreadyMarked.map(
+            (m) =>
+              `${m.by} already marked ${m.name} ${m.status === 'given' ? 'given' : 'skipped'}.`,
+          ),
+        ]
+          .filter(Boolean)
+          .join(' '),
+      );
+      void load();
+    } catch (err) {
+      setError(messageOf(err));
+      void load();
+    } finally {
+      setBusy(`all|${at}`, false);
+    }
+  }
 
   async function record(
     dose: Dose,
     status: 'given' | 'skipped',
     extra: { reason?: string; givenAt?: string } = {},
   ) {
-    setBusy(key(dose));
-    setSaving({ key: key(dose), status, reason: extra.reason ?? null });
+    setBusy(key(dose), true);
+    setSaving(key(dose), { key: key(dose), status, reason: extra.reason ?? null });
     setNotice(null);
+    setOnTimeFix(null);
     setError(null);
     try {
       const saved = await api<Dose>('POST', '/api/doses', {
@@ -267,37 +353,42 @@ export function Today() {
       });
       setSheet(null);
       show(saved);
+      const r = saved.record;
+      setOnTimeFix(
+        status === 'given' && !extra.givenAt && r && offerOnTime(saved.at, r.givenAt ?? r.at)
+          ? saved
+          : null,
+      );
     } catch (err) {
-      setError(failedMessage(dose, err));
-      if (err instanceof ApiFailure && err.code === 'dose_taken') {
-        setSheet(null);
-        void load();
-      }
+      setError(failedMessage(dose, err, me.member.id));
+      // T13b (live QA 2): the error is on the page, so the sheet closes to show it.
+      setSheet(null);
+      if (err instanceof ApiFailure && err.code === 'dose_taken') void load();
     } finally {
-      setSaving(null);
-      setBusy(null);
+      setSaving(key(dose), null);
+      setBusy(key(dose), false);
     }
   }
 
   async function undo(dose: Dose) {
     if (!dose.record) return;
-    setBusy(key(dose));
+    setBusy(key(dose), true);
     setError(null);
     try {
       const saved = await api<Dose>('POST', `/api/doses/${dose.record.id}/undo`);
       setNotice(`${dose.name} ${formatHHMM(dose.hhmm)} is open again.`);
       show(saved);
     } catch (err) {
-      setError(failedMessage(dose, err));
+      setError(failedMessage(dose, err, me.member.id));
       void load();
     } finally {
-      setBusy(null);
+      setBusy(key(dose), false);
     }
   }
 
   // FR-406 / FR-407: alarm controls on a ringing dose.
   async function alarm(dose: Dose, action: 'snooze' | 'end') {
-    setBusy(key(dose));
+    setBusy(key(dose), true);
     setNotice(null);
     setError(null);
     try {
@@ -309,38 +400,40 @@ export function Today() {
       setError(messageOf(err));
       void load();
     } finally {
-      setBusy(null);
+      setBusy(key(dose), false);
     }
   }
 
   async function changeTime(dose: Dose, givenAt: string) {
     if (!dose.record) return;
-    setBusy(key(dose));
+    setBusy(key(dose), true);
     setError(null);
     try {
       // FR-216: one step on the server, so a failure leaves the dose as it was.
       const saved = await api<Dose>('POST', `/api/doses/${dose.record.id}/time`, { givenAt });
       setSheet(null);
+      setOnTimeFix(null);
       show(saved);
     } catch (err) {
       setError(messageOf(err));
       void load();
     } finally {
-      setBusy(null);
+      setBusy(key(dose), false);
     }
   }
 
   const row = (d: (typeof doses)[number]) => (
     <li
       key={key(d)}
-      className={`border-b border-line px-5 py-3 ${d.state === 'later' ? 'bg-later-tint' : 'bg-surface'}`}
+      data-edge={kindShown(d.kind, d.exercise)}
+      className={`border-b border-line px-5 py-3 ${kindEdge(kindShown(d.kind, d.exercise))} ${d.state === 'later' ? 'bg-later-tint' : 'bg-surface'}`}
     >
       <DoseRow
-        dose={pendingDose(d, saving)}
-        saving={saving?.key === key(d)}
+        dose={pendingDose(d, saving.get(key(d)) ?? null)}
+        saving={saving.has(key(d))}
         zone={zone}
         mine={showMine ? viewerTime(dateOf(d), d.hhmm, zone, mine) : null}
-        busy={busy === key(d)}
+        busy={busy.has(key(d))}
         now={now}
         onSnooze={() => void alarm(d, 'snooze')}
         onEnd={() => void alarm(d, 'end')}
@@ -367,6 +460,18 @@ export function Today() {
         }
         onChangeTime={() => setSheet({ kind: 'time', dose: d })}
       />
+      {giveAllRow.has(key(d)) && (
+        <Button
+          small
+          variant="ghost"
+          className="mt-3"
+          disabled={busy.size > 0}
+          onClick={() => setSheet({ kind: 'give-all', at: d.at })}
+        >
+          <CheckIcon />
+          Give all {formatHHMM(d.hhmm)} ({slot(d.at).filter(canGiveAll).length})
+        </Button>
+      )}
     </li>
   );
 
@@ -384,13 +489,99 @@ export function Today() {
         })
       : setSheet({ kind: 'bp', dose: d });
 
+  // 004 FR-343: a reading saved on an earlier day is not on Today, so say where it went.
+  const savedOn = (day?: string) => {
+    setError(null);
+    setNotice(
+      day && data && day !== data.date
+        ? `Saved on ${longDate(day)}. It is in History.`
+        : // T13b (live QA 7): the new entry is further down, out of view; say it was saved.
+          'Saved. It is in the readings further down.',
+    );
+  };
+
+  // 003 FR-282: a dose overdue or due now (today's or last night's) goes above the reading
+  // buttons, so its Given is on the first screen at every text size (FR-264).
+  // T13b (live QA 4): a name with a long word, or a long name, takes the whole row rather than
+  // being cut mid-word in half a row.
+  const wide = (name: string) => name.length > 22 || name.split(/\s+/).some((w) => w.length > 12);
+  const needsNow = lateFirst || shownDoses.some((d) => rank(d) < 2);
+  const readingGrid = data && (
+    // 003 FR-254, FR-282 (D-032): one tap to log a reading, straight after opening Today.
+    <section className="mt-5" aria-labelledby="quick-h">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 id="quick-h" className="text-title font-bold">
+          Log a reading
+        </h2>
+        {/* 004 FR-346: any other reading for Dad, added like a Schedule item. */}
+        <Button
+          small
+          variant="ghost"
+          className="min-h-14"
+          aria-label="Add new reading type"
+          onClick={() => navigate('/readings/new')}
+        >
+          <PlusIcon />
+          Add new
+        </Button>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <Button
+          small
+          variant="ghost"
+          className="min-h-14 w-full px-2! text-center leading-tight hyphens-auto [overflow-wrap:normal]"
+          onClick={() => setSheet({ kind: 'bp' })}
+        >
+          Blood pressure
+        </Button>
+        <Button
+          small
+          variant="ghost"
+          className="min-h-14 w-full px-2! text-center leading-tight hyphens-auto [overflow-wrap:normal]"
+          onClick={() => setSheet({ kind: 'urine' })}
+        >
+          Urine
+        </Button>
+        {!data.logs.some(isSugar) && (
+          // 004 FR-341 (audits 2026-12-10): blood sugar can be logged with nothing scheduled.
+          // The first tap adds an anytime "Blood sugar" item (mg/dL, 20 to 600), as the
+          // Schedule shortcut would (012 FR-1113), then opens its entry.
+          <Button
+            small
+            variant="ghost"
+            className="min-h-14 w-full px-2! text-center leading-tight hyphens-auto [overflow-wrap:normal]"
+            pendingLabel={busy.has('sugar') && 'Opening…'}
+            onClick={() => void logSugar()}
+          >
+            Blood sugar
+          </Button>
+        )}
+        {data.logs
+          // Review of FR-282: a medicine (as needed now or before) is never a reading.
+          .filter((l) => !isPrn(l) && !l.medicine)
+          .map((l) => (
+            <Button
+              key={l.itemId}
+              small
+              variant="ghost"
+              className={`min-h-14 w-full px-2! text-center leading-tight hyphens-auto break-words ${wide(l.name) ? 'col-span-2' : ''}`}
+              onClick={() => setSheet({ kind: 'value', item: l })}
+            >
+              <span className="min-w-0 break-words">{l.name}</span>
+            </Button>
+          ))}
+      </div>
+    </section>
+  );
+
   return (
     <Screen tabs="today">
       {status ? <StatusBand band={status} label={bandLabel(dad)} /> : <BandSkeleton />}
-      <header className="mt-6">
-        <h1 className="text-heading font-extrabold tracking-tight">{dad}</h1>
+      {/* 003 FR-282: a tight header, so Log a reading and the doses sit high on the screen. */}
+      <header className="mt-4">
+        <h1 className="text-title font-extrabold tracking-tight">{dad}</h1>
         {data ? (
-          <p className="mt-1 text-muted">
+          <p className="text-muted">
             {/* 003 FR-223 (IMP-072): Dad's own clock and place, so every phone agrees on "now". */}
             {longDate(data.date)} · {formatHHMM(utcToLocal(now, zone).hhmm)} in {placeName(zone)}
           </p>
@@ -400,22 +591,38 @@ export function Today() {
       </header>
       <Updating show={updating} />
       {loadError && <Message tone="error">{loadError}</Message>}
-      {error && <Message tone="error">{error}</Message>}
+      {error && (
+        <Message tone="error" reveal>
+          {error}
+        </Message>
+      )}
       <Loading show={!data} error={loadError} onRetry={() => void load()} />
-      {notice && <Message tone="success">{notice}</Message>}
-      {nobody && (
-        // FR-263 (audit 2026-12-10): when nobody at all would be alerted, it comes before the
-        // doses: a family-wide safety gap must not sit below the fold.
-        <Message tone="warning">
-          <p className="font-bold">{`Nobody will be alerted if ${dad}'s doses are late.`}</p>
-          {/* Daily review 2026-12-10 (003 FR-263): the same filled 48px button as Alerts. */}
-          <Button small className="mt-3" onClick={() => navigate('/alerts')}>
-            Turn on alerts
+      {notice && (
+        <Message tone={noticeTone(notice)} reveal>
+          {notice}
+        </Message>
+      )}
+      {onTimeFix?.record && (
+        // 003 FR-275 (D-030): Given marked at once; one tap puts it at the dose's own time.
+        <Message tone="success" reveal>
+          <span>
+            {onTimeFix.name} marked {onTimeFix.kind === 'custom' ? 'done' : 'given'} at{' '}
+            {formatHHMM(utcToLocal(onTimeFix.record.givenAt ?? onTimeFix.record.at, zone).hhmm)}.
+          </span>{' '}
+          <Button
+            small
+            variant="ghost"
+            className="mt-2"
+            pendingLabel={busy.has(key(onTimeFix)) && 'Saving…'}
+            onClick={() => void changeTime(onTimeFix, onTimeFix.at)}
+          >
+            It was on time: {formatHHMM(onTimeFix.hhmm)}
           </Button>
         </Message>
       )}
+      {!needsNow && readingGrid}
 
-      {/* FR-264 (review finding 3): the doses come first, so Given is in reach on opening. */}
+      {/* FR-264, FR-282: the doses come next, so Given is in reach on opening. */}
       {lateFirst && (
         <section className="mt-6" aria-labelledby="late-h">
           <h2 id="late-h" className="text-title font-bold">
@@ -446,9 +653,12 @@ export function Today() {
         </section>
       )}
 
-      {alertsOff && !nobody && (
-        // 007 FR-613 (IMP-077): the same amber card as the Alerts screen. FR-263: when nobody at
-        // all would be alerted, every member is told so.
+      {/* FR-264, FR-282: while a dose needs doing now, it comes before the reading buttons. */}
+      {needsNow && readingGrid}
+
+      {alertsOff && (
+        // 007 FR-613 (IMP-077): the same amber card as the Alerts screen. FR-263 (owner
+        // 2026-12-14): the "Nobody will be alerted" card is not on Today; Alerts says it (FR-612).
         <Message tone="warning">
           <p className="font-bold">Alerts are off on this phone.</p>
           {/* Daily review 2026-12-10 (003 FR-263): the same filled 48px button as Alerts. */}
@@ -468,7 +678,18 @@ export function Today() {
         />
       )}
 
-      {data && doses.length === 0 && (
+      {data && (
+        // 013 FR-1303 (D-031): as-needed medicines, after the doses.
+        <AsNeededSection
+          items={data.logs.filter(isPrn)}
+          zone={zone}
+          date={data.date}
+          now={now}
+          onGive={(item) => setSheet({ kind: 'prn', item })}
+        />
+      )}
+
+      {data && doses.length === 0 && !data.logs.some(isPrn) && (
         <section className="mt-6 rounded-xl border-2 border-line bg-surface px-5 py-5">
           <h2 className="text-title font-bold">Nothing on the schedule yet</h2>
           <p className="mt-2 text-muted">
@@ -478,62 +699,6 @@ export function Today() {
           <Button className="mt-5" onClick={() => navigate('/schedule')}>
             Set up the schedule
           </Button>
-        </section>
-      )}
-
-      {data && (
-        // 003 FR-254 (IMP-081): readings without scrolling past every dose.
-        <section className="mt-5" aria-labelledby="quick-h">
-          <h2 id="quick-h" className="font-bold">
-            Log a reading
-          </h2>
-          <div className="mt-2 flex flex-wrap gap-3">
-            <Button
-              small
-              variant="ghost"
-              className="min-h-14"
-              onClick={() => setSheet({ kind: 'bp' })}
-            >
-              <PlusIcon />
-              Blood pressure
-            </Button>
-            <Button
-              small
-              variant="ghost"
-              className="min-h-14"
-              onClick={() => setSheet({ kind: 'urine' })}
-            >
-              <PlusIcon />
-              Urine
-            </Button>
-            {!data.logs.some(isSugar) && (
-              // 004 FR-341 (audits 2026-12-10): blood sugar can be logged with nothing scheduled.
-              // The first tap adds an anytime "Blood sugar" item (mg/dL, 20 to 600), as the
-              // Schedule shortcut would (012 FR-1113), then opens its entry.
-              <Button
-                small
-                variant="ghost"
-                className="min-h-14"
-                pendingLabel={busy === 'sugar' && 'Opening…'}
-                onClick={() => void logSugar()}
-              >
-                <PlusIcon />
-                Blood sugar
-              </Button>
-            )}
-            {data.logs.map((l) => (
-              <Button
-                key={l.itemId}
-                small
-                variant="ghost"
-                className="min-h-14 max-w-full"
-                onClick={() => setSheet({ kind: 'value', item: l })}
-              >
-                <PlusIcon />
-                <span className="min-w-0 break-words">{l.name}</span>
-              </Button>
-            ))}
-          </div>
         </section>
       )}
 
@@ -552,6 +717,7 @@ export function Today() {
           onChanged={load}
           onError={setError}
           addButtons={false}
+          hideEmpty
         />
       )}
 
@@ -572,8 +738,9 @@ export function Today() {
               : undefined
           }
           onClose={() => setSheet(null)}
-          onSaved={async () => {
+          onSaved={async (day) => {
             setSheet(null);
+            savedOn(day);
             await load();
           }}
         />
@@ -591,8 +758,9 @@ export function Today() {
               : undefined
           }
           onClose={() => setSheet(null)}
-          onSaved={async () => {
+          onSaved={async (day) => {
             setSheet(null);
+            savedOn(day);
             await load();
           }}
         />
@@ -603,8 +771,9 @@ export function Today() {
           date={data!.date}
           now={now}
           onClose={() => setSheet(null)}
-          onSaved={async () => {
+          onSaved={async (day) => {
             setSheet(null);
+            savedOn(day);
             await load();
           }}
         />
@@ -613,9 +782,10 @@ export function Today() {
         <ConfirmGivenSheet
           dose={sheet.dose}
           now={now}
-          pending={busy === key(sheet.dose)}
+          pending={busy.has(key(sheet.dose))}
           onClose={() => setSheet(null)}
           onGiven={() => void record(sheet.dose, 'given')}
+          onOnTime={() => void record(sheet.dose, 'given', { givenAt: sheet.dose.at })}
           onPickTime={() => setSheet({ kind: 'given-at', dose: sheet.dose })}
         />
       )}
@@ -635,13 +805,37 @@ export function Today() {
           dose={sheet.dose}
           zone={zone}
           mine={sheet.dose.record.byId === me.member.id}
-          pending={busy === key(sheet.dose)}
+          pending={busy.has(key(sheet.dose))}
           onClose={() => setSheet(null)}
           onUndo={() => {
             const d = sheet.dose;
             setSheet(null);
             void undo(d);
           }}
+        />
+      )}
+      {sheet?.kind === 'prn' && (
+        <AsNeededSheet
+          dad={dad}
+          item={sheet.item}
+          zone={zone}
+          date={data!.date}
+          now={now}
+          onClose={() => setSheet(null)}
+          onSaved={async (text) => {
+            setSheet(null);
+            setNotice(text);
+            await load();
+          }}
+        />
+      )}
+      {sheet?.kind === 'give-all' && (
+        <GiveAllSheet
+          doses={slot(sheet.at)}
+          now={now}
+          pending={busy.has(`all|${sheet.at}`)}
+          onClose={() => setSheet(null)}
+          onGive={(onTime) => void giveAll(sheet.at, onTime)}
         />
       )}
       {sheet?.kind === 'given-at' && (
@@ -651,7 +845,7 @@ export function Today() {
           zone={zone}
           date={dateOf(sheet.dose)}
           now={now}
-          pending={busy === key(sheet.dose)}
+          pending={busy.has(key(sheet.dose))}
           onClose={() => setSheet(null)}
           onSave={(iso) => void record(sheet.dose, 'given', { givenAt: iso })}
         />
@@ -659,7 +853,7 @@ export function Today() {
       {sheet?.kind === 'skip' && (
         <SkipSheet
           dose={sheet.dose}
-          pending={busy === key(sheet.dose)}
+          pending={busy.has(key(sheet.dose))}
           onClose={() => setSheet(null)}
           onSkip={(reason) => void record(sheet.dose, 'skipped', { reason })}
         />
@@ -671,7 +865,7 @@ export function Today() {
           zone={zone}
           date={dateOf(sheet.dose)}
           now={now}
-          pending={busy === key(sheet.dose)}
+          pending={busy.has(key(sheet.dose))}
           onClose={() => setSheet(null)}
           onSave={(iso) => void changeTime(sheet.dose, iso)}
         />
@@ -872,9 +1066,13 @@ function DoseRow({
           )}
         </div>
         <div className="min-w-0 flex-1">
-          {/* FR-257 (D-025, D-027): the kind icon stays on the name's first line. */}
-          <p className="flex items-start gap-2">
-            <span className="min-w-0 text-title font-bold break-words">{dose.name}</span>
+          {/* FR-257 (D-025, D-027): the kind icon stays on the name's first line. IMP-168: a word
+              is never cut to make room for it; when the longest word and the icon do not fit on
+              one line the icon goes under the name. */}
+          <p className="flex flex-wrap items-start gap-x-2 gap-y-1">
+            <span className="max-w-full flex-1 basis-0 text-title font-bold break-words">
+              {dose.name}
+            </span>
             <KindTag kind={dose.kind} exercise={dose.exercise} />
           </p>
           {dose.doseText && <p className="break-words text-muted">{dose.doseText}</p>}
@@ -903,42 +1101,6 @@ function DoseRow({
               today.
             </p>
           )}
-          {!r && dose.undone && (
-            // FR-258 (review finding 1): it was marked and undone; say so before anyone gives it.
-            // Daily review 2026-12-10 (003 FR-258): an amber box, so it cannot be read as a caption.
-            <p
-              className="mt-2 flex items-start gap-1.5 rounded-xl border-l-[6px] border-due bg-due-tint px-3 py-2.5 font-bold text-due-text"
-              data-undone
-            >
-              <span className="mt-0.5 shrink-0">
-                <AlertIcon />
-              </span>
-              <span>
-                {dose.undone.by} marked this {dose.undone.status} at{' '}
-                {clock(dose.undone.givenAt ?? dose.undone.at)}; {dose.undone.undoneBy} undid it at{' '}
-                {clock(dose.undone.undoneAt)}. Check before giving.
-              </span>
-            </p>
-          )}
-          {!r && dose.alsoGiven && (
-            // FR-260 (review finding 5): moved to a new time after it was already given today.
-            <p
-              className="mt-2 flex items-start gap-1.5 rounded-xl border-l-[6px] border-due bg-due-tint px-3 py-2.5 font-bold text-due-text"
-              data-also-given
-            >
-              <span className="mt-0.5 shrink-0">
-                <AlertIcon />
-              </span>
-              <span>
-                Already given today at{' '}
-                {dose.alsoGiven.givenAt
-                  ? clock(dose.alsoGiven.givenAt)
-                  : formatHHMM(dose.alsoGiven.hhmm)}{' '}
-                by {dose.alsoGiven.by} (the {formatHHMM(dose.alsoGiven.hhmm)} dose, before its time
-                changed).
-              </span>
-            </p>
-          )}
           {snoozed && (
             <p className="mt-1 flex items-center gap-1.5 font-bold text-muted">
               <ClockIcon /> Snoozed by {snoozed.by} until {clock(snoozed.until)}
@@ -955,6 +1117,45 @@ function DoseRow({
           )}
         </div>
       </div>
+      {/* T13b (live QA 1, 3): the amber notes use the row's full width, like the buttons, so they
+          are a line or two, not ten, and the Given below stays on the first screen. */}
+      {!r && dose.undone && (
+        // FR-258 (review finding 1): it was marked and undone; say so before anyone gives it.
+        // Daily review 2026-12-10 (003 FR-258): an amber box, so it cannot be read as a caption.
+        <p
+          className="mt-2 flex items-start gap-1.5 rounded-xl border-l-[6px] border-due bg-due-tint px-3 py-2.5 font-bold text-due-text"
+          data-undone
+        >
+          <span className="mt-0.5 shrink-0">
+            <AlertIcon />
+          </span>
+          <span>
+            {dose.undone.undoneBy === dose.undone.by
+              ? `${dose.undone.by} marked this ${dose.undone.status} at ${clock(dose.undone.givenAt ?? dose.undone.at)}, then undid it at ${clock(dose.undone.undoneAt)}.`
+              : `${dose.undone.by} marked this ${dose.undone.status} at ${clock(dose.undone.givenAt ?? dose.undone.at)}; ${dose.undone.undoneBy} undid it at ${clock(dose.undone.undoneAt)}.`}{' '}
+            Check before giving.
+          </span>
+        </p>
+      )}
+      {!r && dose.alsoGiven && (
+        // FR-260 (review finding 5): moved to a new time after it was already given today.
+        <p
+          className="mt-2 flex items-start gap-1.5 rounded-xl border-l-[6px] border-due bg-due-tint px-3 py-2.5 font-bold text-due-text"
+          data-also-given
+        >
+          <span className="mt-0.5 shrink-0">
+            <AlertIcon />
+          </span>
+          <span>
+            Already given today at{' '}
+            {dose.alsoGiven.givenAt
+              ? clock(dose.alsoGiven.givenAt)
+              : formatHHMM(dose.alsoGiven.hhmm)}{' '}
+            by {dose.alsoGiven.by} (the {formatHHMM(dose.alsoGiven.hhmm)} dose, before its time
+            changed).
+          </span>
+        </p>
+      )}
       {/* FR-264: the buttons use the row's full width, so Given, Skip, Snooze and End take two
           lines, not four. */}
       {saving ? null : r ? (
@@ -1076,6 +1277,7 @@ export function ConfirmGivenSheet({
   reading = false,
   onClose,
   onGiven,
+  onOnTime,
   onPickTime,
 }: {
   dose: Dose;
@@ -1084,6 +1286,8 @@ export function ConfirmGivenSheet({
   reading?: boolean;
   onClose: () => void;
   onGiven: () => void;
+  /** 003 FR-275: record it at the dose's own time. */
+  onOnTime?: () => void;
   onPickTime: () => void;
 }) {
   const { me } = useSession();
@@ -1129,13 +1333,21 @@ export function ConfirmGivenSheet({
           {me.circle.recipientName} has really had a second dose.
         </p>
       )}
-      {undone && (
-        <p className="mt-2">
-          {undone.by} marked it given at {clock(undone.givenAt ?? undone.at)}, and {undone.undoneBy}{' '}
-          undid it at {clock(undone.undoneAt)}. Check with them that it was not given before you
-          give it.
-        </p>
-      )}
+      {undone &&
+        // T13b (live QA 9): names on a family are unique (001), so "you" is never someone else.
+        (undone.by === me.member.name && undone.undoneBy === me.member.name ? (
+          <p className="mt-2">
+            You marked it given at {clock(undone.givenAt ?? undone.at)} and undid it at{' '}
+            {clock(undone.undoneAt)}. Give it only if it was not given then.
+          </p>
+        ) : (
+          <p className="mt-2">
+            {undone.by === me.member.name ? 'You' : undone.by} marked it given at{' '}
+            {clock(undone.givenAt ?? undone.at)}, and{' '}
+            {undone.undoneBy === me.member.name ? 'you' : undone.undoneBy} undid it at{' '}
+            {clock(undone.undoneAt)}. Check with them that it was not given before you give it.
+          </p>
+        ))}
       {(early || late) && (
         <p className="mt-2">
           {also || undone
@@ -1171,12 +1383,75 @@ export function ConfirmGivenSheet({
               ? 'Yes, given now'
               : 'Given just now'}
       </Button>
+      {late && onOnTime && (
+        // 003 FR-275 (D-030): Now / On time / Pick a time.
+        <Button variant="ghost" className="mt-3" onClick={onOnTime} disabled={pending}>
+          Given on time ({formatHHMM(dose.hhmm)})
+        </Button>
+      )}
       {late && (
         <Button variant="ghost" className="mt-3" onClick={onPickTime}>
           Pick the time it was given
         </Button>
       )}
       {!careful && cancel}
+    </Sheet>
+  );
+}
+
+/**
+ * 003 FR-276 (D-030): Give all for one time. Lists each dose that will be marked, and those to
+ * mark one by one (insulin, readings, numbers, doses given before), so nothing is given blind.
+ */
+export function GiveAllSheet({
+  doses,
+  now,
+  pending,
+  onClose,
+  onGive,
+}: {
+  doses: Dose[];
+  now: number;
+  pending: boolean;
+  onClose: () => void;
+  onGive: (onTime: boolean) => void;
+}) {
+  const all = doses.filter(canGiveAll);
+  const apart = doses.filter((d) => !d.record && !canGiveAll(d));
+  const time = formatHHMM(all[0]?.hhmm ?? doses[0]!.hhmm);
+  const late = offerOnTime(doses[0]!.at, new Date(now).toISOString());
+  return (
+    <Sheet title={`Give all ${time}?`} onClose={onClose}>
+      <p className="mt-2">Each one is marked given now, with its own Undo.</p>
+      <ul className="mt-3 space-y-2" aria-label={`Doses at ${time}`}>
+        {all.map((d) => (
+          <li key={d.itemId} className="rounded-xl border-2 border-line px-4 py-3">
+            <span className="font-bold">{d.name}</span>
+            {d.doseText && <span className="block text-muted">{d.doseText}</span>}
+          </li>
+        ))}
+      </ul>
+      {apart.length > 0 && (
+        <>
+          <p className="mt-4 font-bold">Mark these one by one</p>
+          <ul className="mt-1 list-disc pl-6">
+            {apart.map((d) => (
+              <li key={d.itemId}>{d.name}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <Button className="mt-6" onClick={() => onGive(false)} pendingLabel={pending && 'Saving…'}>
+        Yes, all given now
+      </Button>
+      {late && (
+        <Button variant="ghost" className="mt-3" disabled={pending} onClick={() => onGive(true)}>
+          All given on time ({time})
+        </Button>
+      )}
+      <Button variant="ghost" className="mt-3" onClick={onClose}>
+        Cancel
+      </Button>
     </Sheet>
   );
 }
@@ -1341,6 +1616,12 @@ export function TimeSheet({
       >
         Save time
       </Button>
+      {Date.parse(dose.at) <= now && dose.record?.givenAt !== dose.at && (
+        // 003 FR-275 (D-030): one tap for "it was given at its time".
+        <Button variant="ghost" className="mt-4" disabled={pending} onClick={() => onSave(dose.at)}>
+          On time ({formatHHMM(dose.hhmm)})
+        </Button>
+      )}
       <Button variant="ghost" className="mt-4" onClick={onClose}>
         Cancel
       </Button>

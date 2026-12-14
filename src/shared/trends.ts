@@ -1,6 +1,7 @@
 // 009-trends: the numbers behind the charts. Numbers only, no judgement (FR-808).
 import { doseCounts, type DaySummary } from './history';
 import { entryText, formatNumber } from './measurements';
+import { percent } from './report';
 
 export const RANGES = [7, 30, 90] as const;
 export type Range = (typeof RANGES)[number];
@@ -19,6 +20,8 @@ export interface CustomSeries {
   itemId: string;
   name: string;
   unit: string | null;
+  /** 013 FR-1304: an as-needed medicine's doses (entries read "Given"). */
+  given?: boolean;
   points: { takenAt: string; value: number | null; note: string | null }[];
 }
 
@@ -34,7 +37,11 @@ export interface TrendsBody {
 /** FR-1108: count, average, lowest and highest of the numbered entries. */
 export function seriesStats(s: CustomSeries) {
   const xs = s.points.map((p) => p.value).filter((v): v is number => v !== null);
-  const round = (v: number) => Math.round(v * 100) / 100;
+  const lo = xs.length ? Math.min(...xs) : 0;
+  const hi = xs.length ? Math.max(...xs) : 0;
+  // 2 decimals, kept inside lowest and highest (IMP-180): the average of 1.125 and 1.125 was
+  // printed as 1.13, above the highest.
+  const round = (v: number) => Math.min(hi, Math.max(lo, Math.round(v * 100) / 100));
   return {
     count: s.points.length,
     numbers: xs.length,
@@ -48,7 +55,8 @@ export function seriesStats(s: CustomSeries) {
 /** "4 entries · average 120 mg/dL · lowest 98 · highest 140", or "3 times done". */
 export function seriesLine(s: CustomSeries): string {
   const st = seriesStats(s);
-  if (st.average === null) return `${st.count} ${st.count === 1 ? 'time' : 'times'} done`;
+  if (st.average === null)
+    return `${st.count} ${st.count === 1 ? 'time' : 'times'} ${s.given ? 'given' : 'done'}`;
   const parts = [
     `${st.count} ${st.count === 1 ? 'entry' : 'entries'}`,
     `average ${entryText(st.average, s.unit)}`,
@@ -110,7 +118,7 @@ export function doseStats(days: DaySummary[]) {
     skipped,
     notMarked,
     due,
-    percent: due ? Math.round((given / due) * 100) : 0,
+    percent: percent(given, due),
   };
 }
 

@@ -53,6 +53,18 @@ test('CK-84 History tab: today’s summary, the day view with its log, unknown d
   await expect(page.getByRole('button', { name: 'Previous day' })).toBeDisabled();
   await axe(page, 'day');
 
+  // FR-734 (IMP-188): Undo on a day page always asks first; Cancel leaves the record.
+  const undo = page
+    .getByRole('list', { name: 'Doses this day' })
+    .getByRole('button', { name: /^Undo / });
+  if ((await undo.count()) > 0) {
+    await undo.first().click();
+    await expect(page.getByRole('dialog').getByRole('heading', { name: /^Undo / })).toBeVisible();
+    await expect(page.getByRole('dialog')).toContainText(/ marked .* at \d{1,2}:\d{2} [AP]M/);
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+    await expect(undo.first()).toBeVisible();
+  }
+
   // FR-708: a day before the chart started.
   await page.goto(`/history/${addDays(today, -1)}`);
   await expect(page.getByText('That day is not in the care chart.')).toBeVisible();

@@ -1,17 +1,24 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { api, isUnreachable, onConnectionChange } from '../api';
 import { navigate } from '../router';
+import { slideIn, useTabSwipe } from '../swipe';
 import { Button } from './Button';
 import { FamilyTabIcon, HistoryTabIcon, ScheduleTabIcon, TodayTabIcon } from './icons';
 
 export function Screen({ children, tabs }: { children: ReactNode; tabs?: Tab }) {
+  const main = useRef<HTMLElement>(null);
+  // 003 FR-277: after a swipe, this tab's page slides in from the side.
+  useLayoutEffect(() => slideIn(main.current), []);
   return (
     <div
       data-screen
-      className="mx-auto flex min-h-dvh max-w-[480px] flex-col md:max-w-[600px] bg-paper"
+      // overflow-x-clip: a page sliding sideways never makes the window scroll sideways.
+      className="mx-auto flex min-h-dvh max-w-[480px] flex-col overflow-x-clip md:max-w-[600px] bg-paper"
     >
       <OfflineBanner />
-      <main className="flex-1 px-5 pt-6 pb-8">{children}</main>
+      <main ref={main} className="flex-1 px-5 pt-6 pb-8">
+        {children}
+      </main>
       {tabs && <Tabs current={tabs} />}
     </div>
   );
@@ -20,6 +27,7 @@ export function Screen({ children, tabs }: { children: ReactNode; tabs?: Tab }) 
 export type Tab = 'today' | 'history' | 'schedule' | 'family';
 
 function Tabs({ current }: { current: Tab }) {
+  useTabSwipe(); // 003 FR-277
   const ICON = {
     today: TodayTabIcon,
     history: HistoryTabIcon,
@@ -55,7 +63,7 @@ function Tabs({ current }: { current: Tab }) {
       data-print-hide
       aria-label="Main"
       // 003 FR-274 (IMP-145): under 480px tall it scrolls with the page, so it never covers rows.
-      className="sticky bottom-0 grid grid-cols-4 [@media(max-height:479px)]:static border-t-2 border-accent-text bg-surface pb-[env(safe-area-inset-bottom)]"
+      className="sticky bottom-0 z-10 grid grid-cols-4 [@media(max-height:479px)]:static border-t-2 border-accent-text bg-surface pb-[env(safe-area-inset-bottom)]"
     >
       {tab('today', 'Today', '/')}
       {tab('history', 'History', '/history')}
@@ -84,12 +92,14 @@ export function Loading({
   show,
   error,
   onRetry = () => window.location.reload(),
+  retryLabel = 'Try again',
   rows = 3,
   shape = 'dose',
 }: {
   show: boolean;
   error?: string | null;
   onRetry?: () => void;
+  retryLabel?: string;
   rows?: number;
   /**
    * NFR-214 (IMP-160): the grey shapes follow the screen: dose rows with a button (Today, a day),
@@ -102,7 +112,7 @@ export function Loading({
   if (error) {
     return (
       <Button variant="ghost" className="mt-4" onClick={onRetry}>
-        Try again
+        {retryLabel}
       </Button>
     );
   }

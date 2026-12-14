@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { duplicateName, nameProblem, validateName } from '../../shared/names';
+import { GAP_HOURS, MAX_PER_DAY } from '../../shared/asNeeded';
 import {
   DEFAULT_NAME,
   DOSE_TEXT_MAX,
@@ -28,6 +29,7 @@ import { Sheet } from '../components/Sheet';
 import { PlusIcon } from '../components/icons';
 import { useFocusFirstError } from '../focus';
 import { navigate, releaseLeaveGuard, useLeaveGuard, useTitle } from '../router';
+import { openReadingNext } from '../handoff';
 import { useSession } from '../session';
 import { useSchedule } from './Schedule';
 import { serverNow } from '../clock';
@@ -42,6 +44,10 @@ interface Draft {
   /** 012 FR-1112: as typed. */
   min: string;
   max: string;
+  /** 013 FR-1301: a medicine given as needed, and its limits as typed. */
+  asNeeded: boolean;
+  gap: string;
+  perDay: string;
 }
 
 const fromItem = (i: ScheduleItem): Draft => ({
@@ -53,6 +59,9 @@ const fromItem = (i: ScheduleItem): Draft => ({
   unit: i.unit ?? '',
   min: i.range?.[0] === null || !i.range ? '' : String(i.range[0]),
   max: i.range?.[1] === null || !i.range ? '' : String(i.range[1]),
+  asNeeded: Boolean(i.asNeeded),
+  gap: i.asNeeded?.gapHours?.toString() ?? '',
+  perDay: i.asNeeded?.maxPerDay?.toString() ?? '',
 });
 
 const numOrNull = (s: string) => (s.trim() === '' ? null : Number(s.trim().replace(',', '.')));
@@ -71,10 +80,27 @@ const EMPTY: Draft = {
   unit: '',
   min: '',
   max: '',
+  asNeeded: false,
+  gap: '',
+  perDay: '',
 };
 
+/**
+ * 004 FR-346: Today's "Add new" reading page: an Other item with no times (it never alerts),
+ * with picks for the usual readings.
+ */
+const READING: Draft = { ...EMPTY, kind: 'custom', times: [] };
+const READING_PICKS = [
+  { label: 'Blood sugar', name: 'Blood sugar', unit: 'mg/dL', min: '20', max: '600' },
+  { label: 'Temperature', name: 'Temperature', unit: '°F', min: '90', max: '110' },
+  { label: 'Oxygen', name: 'Oxygen', unit: '%', min: '50', max: '100' },
+  { label: 'Pulse', name: 'Pulse', unit: 'beats a minute', min: '20', max: '250' },
+  { label: 'Weight', name: 'Weight', unit: 'kg', min: '20', max: '300' },
+  { label: 'Pain', name: 'Pain', unit: 'out of 10', min: '0', max: '10' },
+];
+
 /** Add (id undefined) or edit an item: FR-103 – FR-106, FR-110, FR-111. */
-export function ItemForm({ id }: { id?: string }) {
+export function ItemForm({ id, reading = false }: { id?: string; reading?: boolean }) {
   const { me } = useSession();
   const dad = me.circle.recipientName;
   const { data, error: loadError } = useSchedule();
@@ -87,7 +113,7 @@ export function ItemForm({ id }: { id?: string }) {
   const [sugar, setSugar] = useState(false);
   // 002 FR-136 (IMP-096): "Exercise" was picked: an Other item kept as Exercise.
   const [exercise, setExercise] = useState(false);
-  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [draft, setDraft] = useState<Draft>(reading ? READING : EMPTY);
   const [problems, setProblems] = useState<Partial<Record<keyof Draft, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<{
@@ -106,7 +132,7 @@ export function ItemForm({ id }: { id?: string }) {
   const [pending, setPending] = useState(false);
   const [stopping, setStopping] = useState(false);
   const { ref: formRef, focusError } = useFocusFirstError();
-  useTitle(id ? 'Edit item' : 'Add an item');
+  useTitle(id ? 'Edit item' : reading ? 'Add a reading' : 'Add an item');
 
   // Fill the form once the item has loaded.
   useEffect(() => {
@@ -136,7 +162,7 @@ export function ItemForm({ id }: { id?: string }) {
     });
   };
   // 002 FR-144 (daily review 2026-12-10): typed changes are not lost without asking.
-  const base = item ? fromItem(item) : EMPTY;
+  const base = item ? fromItem(item) : reading ? READING : EMPTY;
   const dirty = !pending && JSON.stringify(draft) !== JSON.stringify(base);
   useLeaveGuard(dirty);
 
@@ -161,7 +187,16 @@ export function ItemForm({ id }: { id?: string }) {
         v.reason === 'empty' && draft.kind === 'medicine'
           ? 'Give this set of medicines a name, like "Morning pills".'
           : nameProblem(v.reason, ITEM_NAME_MAX);
-    if (draft.times.some((t) => !t)) p.times = 'Pick a time, or remove the empty one.';
+    const prn = draft.kind === 'medicine' && draft.asNeeded;
+    if (prn) {
+      // 013 FR-1301.
+      const whole = (v: string, lo: number, hi: number) =>
+        v.trim() === '' || (/^\d+$/.test(v.trim()) && +v >= lo && +v <= hi);
+      if (!whole(draft.gap, GAP_HOURS.min, GAP_HOURS.max))
+        p.gap = `Enter whole hours, ${GAP_HOURS.min} to ${GAP_HOURS.max}, or leave it empty.`;
+      if (!whole(draft.perDay, MAX_PER_DAY.min, MAX_PER_DAY.max))
+        p.perDay = `Enter ${MAX_PER_DAY.min} to ${MAX_PER_DAY.max}, or leave it empty.`;
+    } else if (draft.times.some((t) => !t)) p.times = 'Pick a time, or remove the empty one.';
     else if (draft.kind !== 'custom' && draft.times.length === 0)
       p.times = 'Add at least one time.';
     else if (new Set(draft.times).size !== draft.times.length)
@@ -180,7 +215,7 @@ export function ItemForm({ id }: { id?: string }) {
       p.usualBy = `Up to ${USUAL_BY_MAX} characters.`;
     setProblems(p);
     // FR-135 (IMP-075): a passed time on a new item needs an answer, never a silent default.
-    const passed = item ? [] : passedToday(draft.times, serverNow(), zone).passed;
+    const passed = item || prn ? [] : passedToday(draft.times, serverNow(), zone).passed;
     const countMissing =
       passed.length > 0 && countToday === null
         ? `Choose whether to count today's ${list(passed)} ${passed.length === 1 ? 'dose' : 'doses'}.`
@@ -194,7 +229,8 @@ export function ItemForm({ id }: { id?: string }) {
   async function save(when: 'ask' | 'now' | 'tomorrow') {
     setError(null);
     if (!check()) return;
-    if (item && when === 'ask') {
+    const prn = draft.kind === 'medicine' && draft.asNeeded;
+    if (item && when === 'ask' && !prn) {
       const change = todayChange(item.todayTimes, draft.times, serverNow(), zone);
       if (change) {
         // FR-110: a dose already marked today makes "Start now" risky (it can add a dose).
@@ -219,7 +255,16 @@ export function ItemForm({ id }: { id?: string }) {
     setPending(true);
     const fields = {
       name: draft.name,
-      times: draft.times,
+      times: prn ? [] : draft.times,
+      // 013 FR-1301.
+      ...(prn
+        ? {
+            asNeeded: {
+              gapHours: draft.gap.trim() ? Number(draft.gap) : null,
+              maxPerDay: draft.perDay.trim() ? Number(draft.perDay) : null,
+            },
+          }
+        : {}),
       doseText: draft.kind === 'custom' ? '' : draft.doseText,
       usualBy: draft.usualBy,
       unit: draft.kind === 'custom' ? draft.unit : '',
@@ -241,7 +286,9 @@ export function ItemForm({ id }: { id?: string }) {
             ...(exercise && draft.kind === 'custom' ? { exercise: true } : {}),
             // FR-132: only meaningful while a time has passed today.
             countToday:
-              countToday === true && passedToday(draft.times, serverNow(), zone).passed.length > 0,
+              !prn &&
+              countToday === true &&
+              passedToday(draft.times, serverNow(), zone).passed.length > 0,
             ...fields,
           });
       // FR-142: the list shows the saved item at once, never the one from before.
@@ -252,7 +299,11 @@ export function ItemForm({ id }: { id?: string }) {
           : [...d.items, saved],
       }));
       releaseLeaveGuard();
-      navigate('/schedule');
+      if (reading) {
+        // FR-346: back to Today, with the new reading's entry open.
+        openReadingNext(saved.id);
+        navigate('/');
+      } else navigate('/schedule');
     } catch (err) {
       setPending(false);
       setWarning(null);
@@ -269,10 +320,20 @@ export function ItemForm({ id }: { id?: string }) {
   // 002 FR-151: a warning, never a refusal.
   const twin = duplicateName(draft.name, data?.items ?? [], item?.id);
 
+  const back = () => navigate(reading ? '/' : '/schedule');
+  // 004 FR-346: names already on the list, so a pick is not offered twice.
+  const have = new Set((data?.items ?? []).map((i) => i.name.toLocaleLowerCase('en')));
+
   return (
     <Screen>
-      <Heading sub={`Times are in ${dad}'s time zone (${zoneName(zone)}). It repeats every day.`}>
-        {item ? `Edit ${item.name}` : id ? 'Edit item' : 'Add an item'}
+      <Heading
+        sub={
+          reading
+            ? 'For anything else to note on any day. It never sends alerts; change or stop it on the Schedule.'
+            : `Times are in ${dad}'s time zone (${zoneName(zone)}). It repeats every day.`
+        }
+      >
+        {item ? `Edit ${item.name}` : id ? 'Edit item' : reading ? 'Add a reading' : 'Add an item'}
       </Heading>
       {loadError && <Message tone="error">{loadError}</Message>}
       {/* 002 FR-133 (IMP-072): an edit page says it is loading, never "Add an item". */}
@@ -292,7 +353,27 @@ export function ItemForm({ id }: { id?: string }) {
             void save('ask');
           }}
         >
-          {item ? (
+          {reading ? (
+            <fieldset className="mt-5">
+              <legend className="font-bold">Pick one, or type your own below</legend>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {READING_PICKS.filter((p) => !have.has(p.name.toLocaleLowerCase('en'))).map((p) => (
+                  <Button
+                    key={p.name}
+                    small
+                    variant={draft.name === p.name ? 'primary' : 'ghost'}
+                    aria-pressed={draft.name === p.name}
+                    className="min-h-14 w-full px-2! text-center leading-tight"
+                    onClick={() =>
+                      set({ name: p.name, unit: p.unit, min: p.min, max: p.max, times: [] })
+                    }
+                  >
+                    {p.label}
+                  </Button>
+                ))}
+              </div>
+            </fieldset>
+          ) : item ? (
             <p className="mt-5 text-muted">
               <span className="font-bold text-ink">
                 {item.exercise ? 'Exercise' : KIND_LABEL[item.kind]}
@@ -351,13 +432,15 @@ export function ItemForm({ id }: { id?: string }) {
           <Field
             label="Name"
             hint={
-              draft.kind === 'medicine'
-                ? 'For example "Morning pills" or "Night tablets".'
-                : exercise
-                  ? 'For example "Morning walk" or "Physio exercises".'
-                  : draft.kind === 'custom'
-                    ? 'What is it? For example "Blood sugar", "Weight" or "Walk".'
-                    : undefined
+              reading
+                ? 'For example "Temperature" or "Oxygen".'
+                : draft.kind === 'medicine'
+                  ? 'For example "Morning pills" or "Night tablets".'
+                  : exercise
+                    ? 'For example "Morning walk" or "Physio exercises".'
+                    : draft.kind === 'custom'
+                      ? 'What is it? For example "Blood sugar", "Weight" or "Walk".'
+                      : undefined
             }
             value={draft.name}
             onChange={(e) => set({ name: e.target.value })}
@@ -368,15 +451,19 @@ export function ItemForm({ id }: { id?: string }) {
             <Message>There is already an item called {twin}. You can still save it.</Message>
           )}
 
-          {draft.kind === 'custom' && !item && !exercise && draft.name !== SUGAR.name && (
-            <Button
-              variant="ghost"
-              className="mt-5"
-              onClick={() => set({ ...SUGAR, times: draft.times })}
-            >
-              Use Blood sugar (mg/dL, 20 to 600)
-            </Button>
-          )}
+          {draft.kind === 'custom' &&
+            !item &&
+            !reading &&
+            !exercise &&
+            draft.name !== SUGAR.name && (
+              <Button
+                variant="ghost"
+                className="mt-5"
+                onClick={() => set({ ...SUGAR, times: draft.times })}
+              >
+                Use Blood sugar (mg/dL, 20 to 600)
+              </Button>
+            )}
 
           {draft.kind === 'custom' && (
             <Field
@@ -417,13 +504,54 @@ export function ItemForm({ id }: { id?: string }) {
             </p>
           )}
 
-          <Times
-            times={draft.times}
-            optional={draft.kind === 'custom'}
-            error={problems.times}
-            onChange={(times) => set({ times })}
-          />
-          {!item && (
+          {draft.kind === 'medicine' &&
+            (item ? (
+              item.asNeeded && <p className="mt-5 font-bold">Given as needed</p>
+            ) : (
+              // 013 FR-1301: set times or as needed, chosen when adding.
+              <Choice
+                legend="When is it given?"
+                name="when-given"
+                options={[
+                  { value: 'times', label: 'At set times' },
+                  { value: 'prn', label: 'As needed, like a painkiller' },
+                ]}
+                value={draft.asNeeded ? 'prn' : 'times'}
+                onChange={(v) => set({ asNeeded: v === 'prn' })}
+              />
+            ))}
+          {draft.kind === 'medicine' && draft.asNeeded ? (
+            <>
+              <p className="mt-2 text-muted">
+                No reminders. Today shows when it was last given and by whom, and asks first if it
+                is given again too soon.
+              </p>
+              <div className="grid grid-cols-2 gap-x-3">
+                <Field
+                  label="At least … hours apart (optional)"
+                  inputMode="numeric"
+                  value={draft.gap}
+                  onChange={(e) => set({ gap: e.target.value.replace(/\D/g, '').slice(0, 2) })}
+                  error={problems.gap}
+                />
+                <Field
+                  label="At most … a day (optional)"
+                  inputMode="numeric"
+                  value={draft.perDay}
+                  onChange={(e) => set({ perDay: e.target.value.replace(/\D/g, '').slice(0, 2) })}
+                  error={problems.perDay}
+                />
+              </div>
+            </>
+          ) : reading ? null : (
+            <Times
+              times={draft.times}
+              optional={draft.kind === 'custom'}
+              error={problems.times}
+              onChange={(times) => set({ times })}
+            />
+          )}
+          {!item && !reading && !(draft.kind === 'medicine' && draft.asNeeded) && (
             <StartsTomorrow
               times={draft.times}
               zone={zone}
@@ -450,14 +578,16 @@ export function ItemForm({ id }: { id?: string }) {
               error={problems.doseText}
             />
           )}
-          <Field
-            label="Usually done by (optional)"
-            hint='Like "Mom" or "the caretaker". Everyone still gets reminders.'
-            value={draft.usualBy}
-            onChange={(e) => set({ usualBy: e.target.value })}
-            limit={USUAL_BY_MAX}
-            error={problems.usualBy}
-          />
+          {!reading && (
+            <Field
+              label="Usually done by (optional)"
+              hint='Like "Mom" or "the caretaker". Everyone still gets reminders.'
+              value={draft.usualBy}
+              onChange={(e) => set({ usualBy: e.target.value })}
+              limit={USUAL_BY_MAX}
+              error={problems.usualBy}
+            />
+          )}
 
           {warning ? (
             <WhenToStart
@@ -469,10 +599,10 @@ export function ItemForm({ id }: { id?: string }) {
             />
           ) : (
             <Button type="submit" className="mt-6" pendingLabel={pending && 'Saving…'}>
-              {item ? 'Save changes' : 'Add to the schedule'}
+              {item ? 'Save changes' : reading ? 'Add and log it now' : 'Add to the schedule'}
             </Button>
           )}
-          <Button variant="ghost" className="mt-4" onClick={() => navigate('/schedule')}>
+          <Button variant="ghost" className="mt-4" onClick={back}>
             Cancel
           </Button>
           {item && (

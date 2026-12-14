@@ -165,7 +165,9 @@ function bandWithout(today: Dose[], yesterday: Dose[]): Band {
       headline,
       detail: due.length
         ? `Also due now: ${named(due)}`
-        : 'Give it and tap Given, or tap Skip with a reason.',
+        : overdueToday.length + overdueNight.length > 1
+          ? 'Give each one and tap Given, or tap Skip with a reason.'
+          : 'Give it and tap Given, or tap Skip with a reason.',
     };
     if (overdueToday.length && overdueNight.length) {
       b.lastNight =
@@ -238,6 +240,27 @@ export function markTiming(
 export function timingText(doseAt: string, givenAt: string): string {
   const t = markTiming(Date.parse(doseAt), Date.parse(givenAt));
   return t ? ` · ${durationText(t.minutes)} ${t.kind}` : '';
+}
+
+/**
+ * 003 FR-275 (D-030): a dose marked given this late gets the one-tap "on time" choice. Same
+ * threshold as an early dose asking first (FR-218).
+ */
+export const ON_TIME_AFTER_MIN = EARLY_CONFIRM_MIN;
+export function offerOnTime(doseAt: string, givenAt: string): boolean {
+  return Date.parse(givenAt) - Date.parse(doseAt) >= ON_TIME_AFTER_MIN * 60_000;
+}
+
+/**
+ * 003 FR-276 (D-030): whether "Give all" may mark this open dose with the others at its time. Only
+ * a medicine or an Other item with nothing to enter; never insulin or other high-alert medicine,
+ * a BP check, an item that needs a number, or a dose given before (undone, or at an earlier time).
+ */
+export function canGiveAll(d: Dose): boolean {
+  if (d.record || d.missed || d.alsoGiven || d.undone?.status === 'given') return false;
+  if (isHighAlert(d)) return false;
+  if (d.kind === 'custom') return !d.unit;
+  return d.kind === 'medicine';
 }
 
 /** "20 minutes", "1 hour 5 minutes", "3 hours". */

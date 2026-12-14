@@ -138,7 +138,7 @@ The type of an item cannot change after it is added (stop it and add another), s
 - `src/shared/names.ts` style for validation helpers.
 
 ## 11. Out of scope
-- Weekday or as-needed schedules (owner chose every day only).
+- Weekday schedules (owner chose every day only). As-needed medicines: added in 013 (D-031).
 - Per-medicine items, stock / refill tracking, photos of pills.
 - Instructions notes (owner did not choose them).
 - Routing reminders to the "usually done by" person (feature 005 reminds everyone).

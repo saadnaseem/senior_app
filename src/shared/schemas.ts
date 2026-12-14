@@ -1,3 +1,4 @@
+import { GAP_HOURS, MAX_PER_DAY } from './asNeeded';
 import { z } from 'zod';
 import { PIN_RE } from './pin';
 import { MEMBER_NAME_MAX, RECIPIENT_NAME_MAX, validateName } from './names';
@@ -32,6 +33,21 @@ const name = (max: number) =>
     .refine((v) => validateName(v, max).ok, { message: 'name' });
 
 export const pin = z.string().regex(PIN_RE, 'pin');
+
+/**
+ * IMP-172: an instant, as the app sends it: a full date and time with its zone ("Z" or an
+ * offset), and a day that exists. Date.parse alone also takes "2026-12-06 10:00" (read in the
+ * server's zone), "Dec 13 2026", "12" and 30 February (read as 2 March).
+ */
+const INSTANT_RE = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
+export function isInstant(v: string): boolean {
+  const m = INSTANT_RE.exec(v);
+  if (!m || Number.isNaN(Date.parse(v))) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const day = new Date(Date.UTC(y, mo - 1, d));
+  return day.getUTCMonth() === mo - 1 && day.getUTCDate() === d;
+}
+const instant = z.string().max(40).refine(isInstant, 'time');
 
 export const setupBody = z.object({
   setupCode: z.string().min(1).max(200),
@@ -98,6 +114,14 @@ const itemFields = {
     .tuple([z.number().finite().nullable(), z.number().finite().nullable()])
     .nullable()
     .optional(),
+  // 013 FR-1301: an as-needed medicine (no times) and its limits.
+  asNeeded: z
+    .object({
+      gapHours: z.number().int().min(GAP_HOURS.min).max(GAP_HOURS.max).nullable(),
+      maxPerDay: z.number().int().min(MAX_PER_DAY.min).max(MAX_PER_DAY.max).nullable(),
+    })
+    .nullable()
+    .optional(),
   times,
 };
 
@@ -118,14 +142,14 @@ export const stopItemBody = z.object({ version: z.number().int().min(1) });
 
 export const doseBody = z.object({
   itemId: z.string().min(1).max(64),
-  at: z.string().min(1).max(40),
+  at: instant,
   status: z.enum(['given', 'skipped']),
   reason: optional(REASON_MAX),
-  givenAt: z.string().max(40).optional(),
+  givenAt: instant.optional(),
 });
 
 const int = z.number().int().min(-100000).max(100000);
-const takenAt = z.string().max(40).optional();
+const takenAt = instant.optional();
 
 export const measurementBody = z.discriminatedUnion('kind', [
   z.object({
@@ -135,7 +159,7 @@ export const measurementBody = z.discriminatedUnion('kind', [
     pulse: int.nullable().optional(),
     note: optional(NOTE_MAX), // 004 FR-320
     takenAt,
-    dose: z.object({ itemId: z.string().min(1).max(64), at: z.string().min(1).max(40) }).optional(),
+    dose: z.object({ itemId: z.string().min(1).max(64), at: instant }).optional(),
   }),
   z.object({ kind: z.literal('urine'), volumeMl: int, note: optional(NOTE_MAX), takenAt }),
   z.object({
@@ -144,23 +168,45 @@ export const measurementBody = z.discriminatedUnion('kind', [
     value: z.number().finite().nullable(),
     note: optional(NOTE_MAX),
     takenAt,
-    dose: z.object({ itemId: z.string().min(1).max(64), at: z.string().min(1).max(40) }).optional(),
+    // 013 FR-1306: the family saw the as-needed check and chose to give it.
+    confirmed: z.boolean().optional(),
+    dose: z.object({ itemId: z.string().min(1).max(64), at: instant }).optional(),
   }),
 ]);
 
 /** 003 FR-216. */
-export const doseTimeBody = z.object({ givenAt: z.string().min(1).max(40) });
+/** 003 FR-276: Give all for one time; every dose is the same care day. */
+export const giveAllBody = z.object({
+  doses: z
+    .array(z.object({ itemId: z.string().min(1).max(64), at: instant }))
+    .min(2)
+    .max(30), // the schedule's most items (002 FR-131)
+  givenAt: instant.optional(),
+});
+
+export const doseTimeBody = z.object({ givenAt: instant });
 
 export const doseRefBody = z.object({
   itemId: z.string().min(1).max(64),
-  at: z.string().min(1).max(40),
+  at: instant,
+});
+
+/** 006 FR-508: the evening summary's hour, or null to turn it off. */
+export const summaryBody = z.object({
+  hour: z.number().int().min(18).max(23).nullable(),
 });
 
 /** 004 FR-340: a limit for either number, or neither (off). */
-export const bpLimitBody = z.object({
-  systolic: z.number().int().min(100).max(300).nullable(),
-  diastolic: z.number().int().min(50).max(200).nullable(),
-});
+export const bpLimitBody = z
+  .object({
+    systolic: z.number().int().min(100).max(300).nullable(),
+    diastolic: z.number().int().min(50).max(200).nullable(),
+  })
+  // IMP-173: "100/200 or higher" is a mistyped limit that would alert on every reading.
+  .refine((b) => b.systolic === null || b.diastolic === null || b.diastolic < b.systolic, {
+    path: ['diastolic'],
+    message: 'The bottom limit should be lower than the top one.',
+  });
 
 export const telegramBody = z.object({
   chatId: z.string().regex(/^-?\d{1,20}$/),

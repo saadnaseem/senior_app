@@ -1,3 +1,4 @@
+import type { AsNeededLimits } from './asNeeded';
 import type { LogItem, Measurement } from './measurements';
 import type { FieldChange, ItemKind } from './schedule';
 import type { Band, Dose } from './today';
@@ -52,6 +53,8 @@ export interface ScheduleItem {
   unit: string | null;
   /** 012 FR-1112. */
   range: [number | null, number | null] | null;
+  /** 013 FR-1301: an as-needed medicine's limits; null for every other item. */
+  asNeeded: AsNeededLimits | null;
   times: string[];
   /** Set when the latest change starts later than now (FR-110 "Start tomorrow"). */
   startsAt: string | null;
@@ -88,6 +91,18 @@ export interface TodayBody {
   logs: LogItem[];
 }
 
+/** 003 FR-276: what Give all did: each dose after, and those someone else had marked meanwhile. */
+export interface GiveAllResult {
+  doses: Dose[];
+  alreadyMarked: {
+    itemId: string;
+    name: string;
+    hhmm: string;
+    by: string;
+    status: 'given' | 'skipped';
+  }[];
+}
+
 export interface AlertSettings {
   telegram: { botReady: boolean; chatTitle: string | null; lastError: string | null };
   push: { publicKey: string | null; myDevices: number };
@@ -101,6 +116,8 @@ export interface AlertSettings {
   };
   /** 004 FR-340 (D-026): the family's BP alert limit; both null when none is set. */
   bpLimit: BpLimit;
+  /** 006 FR-508 (D-030): the evening summary's local hour (18-23), or null when it is off. */
+  summaryHour: number | null;
 }
 
 export interface BpLimit {

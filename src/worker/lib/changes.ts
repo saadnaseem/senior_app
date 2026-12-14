@@ -1,3 +1,4 @@
+import { limitsFrom } from '../../shared/asNeeded';
 // 002 FR-108 and 008 FR-724 (IMP-070): schedule changes, as Recent changes and All activity show them.
 import { diffVersions, parseRange } from '../../shared/schedule';
 import type { ItemKind } from '../../shared/schedule';
@@ -10,7 +11,8 @@ export const CHANGE_AT = 'COALESCE(v.saved_at, v.effective_from)';
 export const CHANGE_COLUMNS = `${CHANGE_AT} AS at, v.item_id, v.version, v.change, v.name, v.dose_text,
   v.usual_by, v.times, v.unit, v.value_range, ${KIND_SQL} AS kind, m.name AS member_name,
   p.name AS p_name, p.dose_text AS p_dose_text, p.usual_by AS p_usual_by, p.times AS p_times,
-  p.unit AS p_unit, p.value_range AS p_range`;
+  p.unit AS p_unit, p.value_range AS p_range, v.gap_hours, v.max_per_day,
+  p.gap_hours AS p_gap, p.max_per_day AS p_max`;
 
 export const CHANGE_FROM = `FROM care_item_version v
   JOIN care_item i ON i.id = v.item_id
@@ -36,6 +38,10 @@ export interface ChangeRow {
   p_times: string | null;
   p_unit: string | null;
   p_range: string | null;
+  gap_hours: number | null;
+  max_per_day: number | null;
+  p_gap: number | null;
+  p_max: number | null;
 }
 
 export function toChange(r: ChangeRow): ScheduleChange {
@@ -46,6 +52,7 @@ export function toChange(r: ChangeRow): ScheduleChange {
     times: JSON.parse(r.times) as string[],
     unit: r.unit,
     range: parseRange(r.value_range),
+    asNeeded: limitsFrom(r.kind, JSON.parse(r.times) as string[], r.gap_hours, r.max_per_day),
   };
   const prev =
     r.p_name === null
@@ -57,6 +64,7 @@ export function toChange(r: ChangeRow): ScheduleChange {
           times: JSON.parse(r.p_times ?? '[]') as string[],
           unit: r.p_unit,
           range: parseRange(r.p_range),
+          asNeeded: limitsFrom(r.kind, JSON.parse(r.p_times ?? '[]') as string[], r.p_gap, r.p_max),
         };
   return {
     at: r.at,

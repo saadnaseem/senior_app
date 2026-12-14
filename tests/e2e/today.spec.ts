@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { formatHHMM, utcToLocal } from '../../src/shared/tz';
+import { addDays, formatHHMM, utcToLocal } from '../../src/shared/tz';
+import { longDate } from '../../src/web/format';
 import { ZONE } from './zone';
 
 test.describe.configure({ mode: 'serial' });
@@ -60,6 +61,10 @@ test('CK-35 two phones: given, skip with reason and undo show on the other withi
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText(formatHHMM(later));
   await expect(owner.getByText('Nothing due yet')).toBeVisible();
+  // 003 FR-282: with nothing due, Log a reading comes before the doses.
+  const quickTop = (await owner.getByRole('region', { name: 'Log a reading' }).boundingBox())!.y;
+  const listTop = (await owner.getByRole('list', { name: "Today's doses" }).boundingBox())!.y;
+  expect(quickTop).toBeLessThan(listTop);
   // 003 FR-223 (IMP-072): Dad's own time and place in the header.
   await expect(owner.locator('main header').first()).toContainText(/ · \d{1,2}:\d{2} [AP]M in \S/);
   await axe(owner, 'today');
@@ -157,10 +162,8 @@ test('CK-44 urine in 3 taps with a live total; BP reading; remove', async ({ bro
   const other = await otherCtx.newPage();
   await owner.goto('/');
   await other.goto('/');
-  // 004 FR-330: no "0 mL from 0 entries" before the first entry.
-  await expect(
-    owner.getByRole('region', { name: 'Urine today' }).getByText('Nothing logged yet.'),
-  ).toBeVisible();
+  // 004 FR-330, 003 FR-282: no "0 mL from 0 entries"; Today leaves the empty section out.
+  await expect(owner.getByRole('region', { name: 'Urine today' })).toHaveCount(0);
 
   // NFR-301: Add urine → 200 mL is two taps after opening Today.
   await owner
@@ -246,6 +249,98 @@ test('CK-44 urine in 3 taps with a live total; BP reading; remove', async ({ bro
   await edit.getByRole('button', { name: 'Save changes' }).click();
   await expect(otherBp.getByText('134/84', { exact: true })).toBeVisible({ timeout: 3_000 });
   await expect(owner.getByText('132/84', { exact: true })).toHaveCount(0);
+});
+
+test('CK-343 FR-343 a reading from Today can go on an earlier day', async ({ browser }) => {
+  const ctx = await browser.newContext({ storageState: OWNER_STATE });
+  const page = await ctx.newPage();
+  const today = utcToLocal(Date.now(), ZONE).date;
+  const yesterday = addDays(today, -1);
+  const start = addDays(today, -3);
+  // A new family has no earlier days (the server refuses them), so the page is told the chart
+  // started 3 days ago, and the save is answered here. The server's own rule is 008 FR-706.
+  await page.route('**/api/me', async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    body.circle.startDate = start;
+    await route.fulfill({ response: res, json: body });
+  });
+  let sent: { takenAt?: string } | null = null;
+  await page.route('**/api/measurements', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    sent = route.request().postDataJSON();
+    await route.fulfill({ status: 201, json: { id: 'x', kind: 'urine', volumeMl: 150 } });
+  });
+  await page.goto('/');
+  const sheet = page.getByRole('dialog');
+  await page
+    .getByRole('region', { name: 'Log a reading' })
+    .getByRole('button', { name: 'Urine', exact: true })
+    .click();
+  // The day comes first and is today unless changed.
+  const day = sheet.getByLabel('Day', { exact: true });
+  await expect(day).toHaveValue(today);
+  await sheet.getByLabel('Other amount (mL)').fill('150');
+
+  // A future day, and a day before the chart started, are refused.
+  await day.fill(addDays(today, 1));
+  await sheet.getByRole('button', { name: 'Add amount' }).click();
+  await expect(sheet).toContainText('That day has not happened yet.');
+  await day.fill(addDays(start, -1));
+  await sheet.getByRole('button', { name: 'Add amount' }).click();
+  await expect(sheet).toContainText(`Pick a day from ${longDate(start)}, when the chart started.`);
+  expect(sent).toBeNull();
+
+  // Yesterday at 9:30 AM in Dad's time: sent as that moment, and Today says where it went.
+  await day.fill(yesterday);
+  // A past day starts with no time, so a one-tap amount cannot save it at the clock time unseen.
+  await expect(sheet.getByLabel(/^Time/)).toHaveValue('');
+  await sheet.getByRole('button', { name: '200 mL' }).click();
+  await expect(sheet).toContainText('Pick a time.');
+  expect(sent).toBeNull();
+  await sheet.getByLabel(/^Time/).fill('09:30');
+  await axe(page, 'urine-sheet-day');
+  await sheet.getByRole('button', { name: 'Add amount' }).click();
+  await expect(page.getByText(`Saved on ${longDate(yesterday)}. It is in History.`)).toBeVisible();
+  const at = utcToLocal(Date.parse(sent!.takenAt!), ZONE);
+  expect([at.date, at.hhmm]).toEqual([yesterday, '09:30']);
+  await ctx.close();
+});
+
+test('CK-346 FR-346 Add new: a reading type added from Today, then logged', async ({ browser }) => {
+  const ctx = await browser.newContext({ storageState: OWNER_STATE });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  const quick = page.getByRole('region', { name: 'Log a reading' });
+  await quick.getByRole('button', { name: 'Add new reading type' }).click();
+  await expect(page.getByRole('heading', { name: 'Add a reading', level: 1 })).toBeVisible();
+  // No times: it never reminds or alerts.
+  await expect(page.getByText(/Times are in/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Pulse', exact: true }).click();
+  await expect(page.getByLabel('Name')).toHaveValue('Pulse');
+  await expect(page.getByLabel('Unit (optional)')).toHaveValue('beats a minute');
+  await axe(page, 'add-reading');
+  await page.getByRole('button', { name: 'Add and log it now' }).click();
+
+  // Back on Today with its entry open.
+  const sheet = page.getByRole('dialog', { name: 'Add Pulse' });
+  await expect(sheet).toBeVisible();
+  await sheet.getByLabel('Pulse (beats a minute)').fill('72');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText('72 beats a minute').first()).toBeVisible();
+  await expect(quick.getByRole('button', { name: /Pulse/ })).toBeVisible();
+
+  // Already on the list, so not offered again.
+  await quick.getByRole('button', { name: 'Add new reading type' }).click();
+  await expect(page.getByRole('button', { name: 'Oxygen', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pulse', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('heading', { name: 'Dad' })).toBeVisible();
+  // FR-346: it is a Schedule item from then on, where it can be stopped.
+  await page.goto('/schedule');
+  await expect(page.getByText('Pulse', { exact: true }).first()).toBeVisible();
+  await ctx.close();
 });
 
 test('CK-54 a ringing dose: Snooze for everyone, End on this phone; Alerts screen', async ({

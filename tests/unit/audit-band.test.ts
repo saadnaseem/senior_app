@@ -30,7 +30,7 @@ describe('CK-269 audit 2026-12-10: the band after midnight (IMP-126)', () => {
     expect(band([todayLate], [night])).toEqual({
       tone: 'overdue',
       headline: 'Insulin 12:00 AM is overdue',
-      detail: 'Give it and tap Given, or tap Skip with a reason.',
+      detail: 'Give each one and tap Given, or tap Skip with a reason.',
       lastNight: 'From last night: Night pill 10:30 PM last night is overdue',
     });
     expect(

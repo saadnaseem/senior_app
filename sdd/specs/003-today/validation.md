@@ -77,7 +77,7 @@
 | FR-260 | CK-260 | ✅ | review-fixes.test.ts: Metformin 01:00 given at 01:56, moved to 03:30 with Start now → the 03:30 dose says already given at the 01:00 dose by Omar; a second time of the same schedule (08:00 / 20:00) says nothing |
 | FR-261 | CK-261 | ✅ | today.test.ts (unit): Metformin 1:00 AM overdue with Insulin 2:40 AM due → "Also due now: Insulin 2:40 AM" |
 | FR-262 | CK-262 | ✅ | review-fixes.test.ts: undoing a BP check completed by 130/85 removes the reading (Today's BP list empty) |
-| FR-263 | CK-263 | ✅ | review-fixes.spec.ts: with no phone and no Telegram group, Today says "Nobody will be alerted if Dad's doses are late." with Turn on alerts |
+| FR-263 | CK-263 | ✅ | review-fixes.spec.ts: with no phone and no Telegram group, Today does not show "Nobody will be alerted" (owner 2026-12-14); Alerts says it (CK-56) |
 | FR-264 | CK-264 | ✅ | review.spec.ts: on a 390 × 844 phone the overdue dose's Given button is on the first screen, and Log a reading follows the doses |
 | FR-265 | CK-265 | ✅ | backlog.spec.ts: a Later dose's Given is outlined; a due dose's is solid |
 | FR-266 | CK-266 | ✅ | backlog.spec.ts: Today has no "Add urine" / "Add a reading" buttons; Log a reading opens the sheets; the day page still has them |
@@ -92,4 +92,11 @@
 | FR-258 (amber box), FR-263 (button) | CK-258, CK-263 | ✅ | Today.tsx; checked in the browser |
 | FR-218 (label) | CK-218 | ✅ | audit-2026-12-10.test.ts timingText: 20 minutes early, 1 hour 5 minutes late, nothing within the limits |
 | FR-254 (timed unit items) | CK-254 | ✅ | custom.test.ts: Blood sugar at 08:00 is in logs; a 15:00 reading is its own entry, the dose stays open |
-| FR-263 (placement) | CK-263 | ✅ | Today.tsx: the "Nobody will be alerted" card renders before the doses; checked in the browser |
+| FR-263 (placement) | CK-263 | ✅ | Superseded 2026-12-14: the card is no longer on Today |
+| FR-275 | CK-275 | ✅ | give-all.test.ts: offered from 15 minutes late; Given then On time moves given_at to the dose time; Given on time in one write |
+| FR-276 | CK-276 | ✅ | give-all.test.ts: only medicines and plain Other items; one record each with its own Undo; insulin, BP, undone refused with nothing written; someone else's mark kept and named; on time; mixed times refused |
+| FR-277 | CK-277 | ✅ | swipe.test.ts: order, ends, sub-pages, short / vertical / slow moves; dec13.spec.ts: real touch swipes in Chrome at 390 × 844 go Today → History → Schedule → Family and back; none past the end, from the screen edge, mostly vertical, or with a sheet open; tapping a tab still works |
+| FR-275, FR-276 (edge cases) | CK-275b | ✅ | edge-dec13.test.ts: on time across midnight; 25 doses at one time; my own earlier mark reported; one dose refused; no session 401. dec13.spec.ts: 20 minutes late, It was on time sets given_at to the dose time. FR-277: zoomed-in pages and two-finger moves never change tab (swipe.ts) |
+| FR-277 (slide) | CK-277, CK-277b | ✅ | swipe.test.ts: direction lock at 10px, 35% / 70px in 0.8 s / flick, resistance ends. dec13.spec.ts: mid-swipe the page is 100px over and the tab bar did not move; past Family it moves 25px and slides back; a short slow drag slides back; the window never scrolls sideways; reduced motion changes tab with no movement. Frames at 40, 90, 150 ms after release show the old page leaving beside the new one |
+| FR-282 | CK-086, CK-264, CK-44, CK-181 | ⏳ | review.spec.ts: Log a reading comes before Today's doses and the overdue Given is still on the first screen; today.spec.ts, batch8.spec.ts, custom.spec.ts: no empty reading section on Today; checked in the browser at 375 × 812 |
+| FR-283 | CK-283 | ⏳ | kinds.spec.ts: each row carries its kind's edge (data-edge, 8px left border) on Today, Schedule and the reading lists; checked in the browser, light and dark |

@@ -10,7 +10,12 @@
 | FR-504 | CK-53 | ✅ | member gets 403 on groups and connect |
 | FR-505 | CK-52 | ✅ | message contains the app link |
 | NFR-501 | OS-61 | ✅ | token read only in telegram.ts URL; not in any response |
-| all | MV-61 | ⏳ | real bot + real group after deploy |
+| FR-506 | CK-54 | ✅ | sent at 9:00 PM local, not 8:59; once a day; two sweeps at once send once |
+| FR-507 | CK-54 | ✅ | exact text: doses, skip reason, not marked, still to come, BP latest + count, urine, Other entries, link; quiet day line |
+| FR-508 | CK-54 | ✅ | default 21; admin sets 20 or off; member 403; 17 refused |
+| FR-509 | CK-54 | ✅ | failure recorded and shown, retried at 9:05, skipped after the hour |
+| all | CK-54 | evening summary: text, timing, once, admin setting, retry | tests/api/summary.test.ts |
+| MV-61 | ⏳ | real bot + real group after deploy |
 
 | Check | Proves | File |
 |---|---|---|

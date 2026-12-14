@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { AlertIcon, CheckIcon, WarnIcon } from './icons';
 
 type Tone = 'error' | 'info' | 'success' | 'warning';
@@ -15,16 +15,28 @@ export function Message({
   tone = 'info',
   children,
   id,
+  reveal = false,
 }: {
   tone?: Tone;
   children: ReactNode;
   id?: string;
+  /** IMP-181: the result of a tap; it comes into view when it appears. */
+  reveal?: boolean;
 }) {
+  // IMP-181: the result of a tap is no use out of sight. A failed tap far down Today wrote its
+  // reason at the top of the page; a message marked `reveal` comes into view when it appears
+  // (the nearest edge, so one already on screen does not move). Nothing moves on page load.
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!reveal) return;
+    ref.current?.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
+  }, [reveal]);
   return (
     <div
+      ref={ref}
       id={id}
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`mt-4 flex items-start gap-2.5 rounded-xl px-4 py-3.5 ${tones[tone]}`}
+      className={`mt-4 flex scroll-mt-4 scroll-mb-24 items-start gap-2.5 rounded-xl px-4 py-3.5 ${tones[tone]}`}
     >
       {tone === 'error' && <AlertIcon />}
       {tone === 'success' && <CheckIcon />}

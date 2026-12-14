@@ -1,4 +1,5 @@
-import { KindTag } from '../components/KindTag';
+import { limitsText } from '../../shared/asNeeded';
+import { KindTag, kindEdge, kindShown } from '../components/KindTag';
 import { useCallback, useEffect, useState } from 'react';
 import { compareRows } from '../../shared/schedule';
 import { careDate, formatHHMM, phoneZone, viewerTime, zonesDiffer } from '../../shared/tz';
@@ -149,16 +150,28 @@ function Row({
   const details = [
     item.doseText,
     item.unit && `in ${item.unit}`,
+    item.asNeeded && limitsText(item.asNeeded),
     item.usualBy && `usually ${item.usualBy}`,
     item.startsAt && 'new times start tomorrow',
   ].filter(Boolean);
   const href = `/schedule/${item.id}`;
   return (
-    <a href={href} onClick={go(href)} className="flex min-h-[72px] items-start gap-4 px-5 py-3">
+    <a
+      href={href}
+      onClick={go(href)}
+      data-edge={kindShown(item.kind, item.exercise)}
+      // 003 FR-283: the kind's coloured edge, as on Today.
+      className={`flex min-h-[72px] items-start gap-4 px-5 py-3 ${kindEdge(kindShown(item.kind, item.exercise))}`}
+    >
       {/* 003 FR-232: as wide as Today's time column, so "12:59 PM" stays on one line. */}
       <div className="w-[7.5rem] shrink-0 pt-0.5">
         <p className="font-mono text-title font-bold whitespace-nowrap tabular-nums">
-          {hhmm ? formatHHMM(hhmm) : <span className="font-sans">Anytime</span>}
+          {hhmm ? (
+            formatHHMM(hhmm)
+          ) : (
+            // 013 FR-1302: an as-needed medicine says so.
+            <span className="font-sans">{item.asNeeded ? 'As needed' : 'Anytime'}</span>
+          )}
         </p>
         {mine && (
           <p className="text-muted tabular-nums">
@@ -169,9 +182,12 @@ function Row({
         )}
       </div>
       <div className="min-w-0 flex-1">
-        {/* FR-257 (D-025, D-027): the kind icon stays on the name's first line. */}
-        <p className="flex items-start gap-2">
-          <span className="min-w-0 text-title font-bold break-words">{item.name}</span>
+        {/* FR-257 (D-025, D-027): the kind icon stays on the name's first line. IMP-168: a word is
+            never cut to make room for it. */}
+        <p className="flex flex-wrap items-start gap-x-2 gap-y-1">
+          <span className="max-w-full flex-1 basis-0 text-title font-bold break-words">
+            {item.name}
+          </span>
           <KindTag kind={item.kind} exercise={item.exercise} />
         </p>
         {details.length > 0 && <p className="break-words text-muted">{details.join(' · ')}</p>}

@@ -3,7 +3,9 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 type Variant = 'primary' | 'ghost' | 'danger' | 'danger-solid';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent text-on-accent border-accent',
+  // IMP-176: the edge is the accent text colour: the same blue in light; in dark #9cc4f2, so the
+  // button's boundary is 3:1 or more on surface as well as paper (it was 2.73:1 on a sheet).
+  primary: 'bg-accent text-on-accent border-accent-text',
   ghost: 'bg-transparent text-accent-text border-accent-text',
   danger: 'bg-transparent text-over-text border-over-text',
   'danger-solid': 'bg-over text-white border-over',

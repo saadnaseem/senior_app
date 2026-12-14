@@ -45,7 +45,17 @@ export function lastActive(iso: string | null, now: Date = new Date()): string {
   const days = Math.floor(hours / 24);
   if (days === 1) return 'Active yesterday';
   if (days < 30) return `Active ${days} days ago`;
-  return `Active ${new Date(iso).toLocaleDateString('en', { day: 'numeric', month: 'short' })}`;
+  return `Active ${dayMonth(iso, now)}`;
+}
+
+/** "Dec 13", or "Dec 13, 2025" when it was another year (IMP-180: it read as this year's). */
+function dayMonth(iso: string, now: Date): string {
+  const d = new Date(iso);
+  return d.toLocaleDateString('en', {
+    day: 'numeric',
+    month: 'short',
+    ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  });
 }
 
 /** Clock time on this phone, e.g. "8:15 PM". */
@@ -76,7 +86,7 @@ export function ago(iso: string, now: Date = new Date()): string {
   const days = Math.floor(hours / 24);
   if (days === 1) return 'yesterday';
   if (days < 30) return `${days} days ago`;
-  return new Date(iso).toLocaleDateString('en', { day: 'numeric', month: 'short' });
+  return dayMonth(iso, now);
 }
 
 const utcDate = (date: string) => {
@@ -121,6 +131,7 @@ const FIELD_LABEL: Record<FieldChange['field'], string> = {
   times: 'times',
   unit: 'unit',
   range: 'limits',
+  asNeeded: 'as-needed limits',
 };
 
 function show(v: FieldChange['before']): string {
@@ -147,3 +158,11 @@ export function changeText(
  */
 export const BAD_LINK_TEXT =
   "This invite link isn't valid, or a newer link has replaced it. Ask someone in the family to send you the latest link.";
+
+/**
+ * T13b (live QA 8, DESIGN.md): green is only for a dose that was given. "Open again", "Alarm off"
+ * and "Saved on …" are neutral information.
+ */
+export function noticeTone(text: string): 'success' | 'info' {
+  return /^Marked given\b|\bgiven at \d/.test(text) ? 'success' : 'info';
+}

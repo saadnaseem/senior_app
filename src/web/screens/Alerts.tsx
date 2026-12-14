@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { bpLimitText } from '../../shared/measurements';
+import { SUMMARY_HOURS, hourText } from '../../shared/summary';
+import { Choice } from '../components/Choice';
 import type { AlertSettings, BpLimit } from '../../shared/types';
 import { Field } from '../components/Field';
 import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Heading, Loading, Screen } from '../components/Screen';
+import { Sheet } from '../components/Sheet';
 import { pushState, resync, turnOff, turnOn, type PushState } from '../push';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
@@ -21,6 +24,8 @@ export function Alerts() {
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [groups, setGroups] = useState<{ id: string; title: string }[] | null>(null);
+  // 006 FR-510 (IMP-185): disconnecting stops the whole family's Telegram alerts, so it asks.
+  const [confirmOff, setConfirmOff] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -150,22 +155,56 @@ export function Alerts() {
             {tg.lastError && (
               <Message tone="error">The last message did not send: {tg.lastError}</Message>
             )}
+            {settings && (
+              <SummarySection
+                dad={dad}
+                hour={settings.summaryHour}
+                isAdmin={isAdmin}
+                onSaved={(hour) => {
+                  setSettings({ ...settings, summaryHour: hour });
+                  setNotice(
+                    hour === null
+                      ? 'The evening summary is off.'
+                      : `The evening summary goes to ${tg.chatTitle} at ${hourText(hour)}.`,
+                  );
+                }}
+              />
+            )}
             {isAdmin && (
-              <Button
-                small
-                variant="danger"
-                className="mt-4"
-                pendingLabel={pending === 'tg-off' && 'Disconnecting…'}
-                onClick={() =>
-                  run('tg-off', async () => {
-                    await api('DELETE', '/api/alerts/telegram');
-                    setNotice('Telegram group disconnected.');
-                    await load();
-                  })
-                }
-              >
+              <Button small variant="danger" className="mt-4" onClick={() => setConfirmOff(true)}>
                 Disconnect group
               </Button>
+            )}
+            {confirmOff && (
+              <Sheet title={`Disconnect ${tg.chatTitle}?`} onClose={() => setConfirmOff(false)}>
+                <p className="mt-3">
+                  The family's Telegram group will get no more alerts and no evening summary. Phones
+                  with alerts on still get theirs. You can connect it again here.
+                </p>
+                <Button
+                  variant="danger-solid"
+                  className="mt-6"
+                  pendingLabel={pending === 'tg-off' && 'Disconnecting…'}
+                  onClick={() =>
+                    // Closed either way: a failure is written on the page behind the sheet.
+                    void run('tg-off', async () => {
+                      await api('DELETE', '/api/alerts/telegram');
+                      setNotice('Telegram group disconnected.');
+                      await load();
+                    }).then(() => setConfirmOff(false))
+                  }
+                >
+                  Disconnect {tg.chatTitle}
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="mt-3"
+                  onClick={() => setConfirmOff(false)}
+                  data-autofocus
+                >
+                  Cancel
+                </Button>
+              </Sheet>
             )}
           </>
         )}
@@ -379,8 +418,8 @@ function PhonePart({
     case 'blocked':
       return (
         <p className="mt-2">
-          Alerts are blocked for this app in the phone's settings. Allow notifications for Care
-          chart there, then come back.
+          Alerts are blocked for this app in the phone's settings. Allow notifications for seniorApp
+          there, then come back.
         </p>
       );
     case 'off':
@@ -420,6 +459,61 @@ function PhonePart({
  * 004 FR-340 (D-026, review finding 10): the family's own blood pressure alert limit. Off until an
  * admin sets it; the app suggests no number and says nothing about what a reading means.
  */
+/** 006 FR-508 (D-030): the evening summary to the Telegram group; admins pick the hour or turn it off. */
+function SummarySection({
+  dad,
+  hour,
+  isAdmin,
+  onSaved,
+}: {
+  dad: string;
+  hour: number | null;
+  isAdmin: boolean;
+  onSaved: (hour: number | null) => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const options = [
+    ...SUMMARY_HOURS.map((h) => ({ value: String(h), label: hourText(h) })),
+    { value: 'off', label: 'Off' },
+  ];
+  return (
+    <div className="mt-5 border-t border-line pt-4">
+      <h3 className="font-bold">Evening summary</h3>
+      <p className="mt-1">
+        {hour === null
+          ? 'Off.'
+          : `Every day at ${hourText(hour)} (${dad}'s time), one message to the group: doses given, skipped and not marked, and the day's readings.`}
+      </p>
+      {!isAdmin && <p className="mt-1 text-muted">An admin can change this.</p>}
+      {isAdmin && (
+        <Choice
+          legend="Send it at"
+          name="summary-hour"
+          options={options}
+          value={hour === null ? 'off' : String(hour)}
+          error={error ?? undefined}
+          onChange={async (v) => {
+            if (pending) return;
+            setPending(true);
+            setError(null);
+            try {
+              const r = await api<{ summaryHour: number | null }>('POST', '/api/alerts/summary', {
+                hour: v === 'off' ? null : Number(v),
+              });
+              onSaved(r.summaryHour);
+            } catch (err) {
+              setError(messageOf(err));
+            } finally {
+              setPending(false);
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
 function BpLimitSection({
   dad,
   limit,

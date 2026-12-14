@@ -1,3 +1,4 @@
+import type { AsNeededLimits, Given } from './asNeeded';
 // Limits for readings (004). The app records numbers and never judges them (FR-309).
 
 export const BP = { sysMin: 50, sysMax: 260, diaMin: 30, diaMax: 160, pulseMin: 30, pulseMax: 220 };
@@ -28,6 +29,15 @@ export interface LogItem {
   unit: string | null;
   /** 012 FR-1112. */
   range?: [number | null, number | null] | null;
+  /**
+   * 013 FR-1303 (D-031): an as-needed medicine's limits, and its doses in the 24 hours before now
+   * (or the end of a past day), newest first. Absent for Other items.
+   */
+  asNeeded?: (AsNeededLimits & { recent: Given[] }) | null;
+  /** 013: a medicine's entries (as needed, even after it stopped) read "Given". */
+  medicine?: boolean;
+  /** 013: its dose text ("500 mg"). */
+  doseText?: string | null;
   entries: Measurement[];
 }
 
@@ -48,8 +58,9 @@ export function valueProblem(
     return `Enter a number in ${unit}.`;
   const [lo, hi] = range ?? [null, null];
   if ((lo !== null && value < lo) || (hi !== null && value > hi)) {
-    if (lo !== null && hi !== null) return `Enter ${lo} to ${hi} ${unit}.`;
-    return lo !== null ? `Enter ${lo} ${unit} or more.` : `Enter up to ${hi} ${unit}.`;
+    const n = (v: number) => formatNumber(v); // FR-332: "1,000 to 5,000 mL"
+    if (lo !== null && hi !== null) return `Enter ${n(lo)} to ${n(hi)} ${unit}.`;
+    return lo !== null ? `Enter ${n(lo)} ${unit} or more.` : `Enter up to ${n(hi!)} ${unit}.`;
   }
   return null;
 }

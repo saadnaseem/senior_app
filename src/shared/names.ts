@@ -8,14 +8,23 @@ export type NameResult =
  * 001 FR-067 (IMP-139): control characters (NUL and the like) become spaces, and the characters
  * that flip or isolate text direction (U+202A to U+202E, U+2066 to U+2069) are dropped, so a
  * name or note cannot hide text or show it reversed. Joiners inside emoji are kept.
+ * IMP-194: invisible and blank-looking characters are dropped too (see below).
  */
 export function cleanText(raw: string): string {
-  return raw
-    .normalize('NFC')
-    .replace(/\p{Cc}/gu, ' ')
-    .replace(/[\u202A-\u202E\u2066-\u2069]/gu, '')
-    .trim()
-    .replace(/\s+/gu, ' ');
+  return (
+    raw
+      .normalize('NFC')
+      .replace(/\p{Cc}/gu, ' ')
+      .replace(/[\u202A-\u202E\u2066-\u2069]/gu, '')
+      // IMP-194: invisible characters that would make a second "Ali" or a blank-looking name:
+      // zero-width space, word joiner, BOM, soft hyphen, direction marks, Mongolian vowel
+      // separator and the Hangul fillers. The joiners (U+200C, U+200D) stay inside text, where
+      // Urdu, Persian and emoji need them, but not at either end.
+      .replace(/[\u200B\u200E\u200F\u2060-\u2064\uFEFF\u00AD\u180E\u115F\u1160\u3164\uFFA0]/gu, '')
+      .trim()
+      .replace(/^[\u200C\u200D\s]+|[\u200C\u200D\s]+$/gu, '')
+      .replace(/\s+/gu, ' ')
+  );
 }
 
 export function normaliseName(raw: string): string {

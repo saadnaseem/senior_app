@@ -170,11 +170,18 @@ describe('CK-32 today and dose records', () => {
 
   it('FR-212: a dose not on the schedule is refused', async () => {
     const { owner, item } = await circleWithInsulin();
-    for (const at of ['2026-12-06T04:00:00Z', 'nonsense', '2026-12-07T03:00:00Z']) {
+    for (const at of ['2026-12-06T04:00:00Z', '2026-12-07T03:00:00Z']) {
       const r = await owner.req('POST', '/api/doses', { itemId: item.id, at, status: 'given' });
       expect(r.status).toBe(404);
       expect(r.body.error.code).toBe('dose_unknown');
     }
+    // IMP-172: not an instant at all is refused as bad input.
+    const bad = await owner.req('POST', '/api/doses', {
+      itemId: item.id,
+      at: 'nonsense',
+      status: 'given',
+    });
+    expect(bad.status).toBe(400);
   });
 
   it('CON-201/002 FR-110: after 08:00 is given, moving it to 09:00 "from tomorrow" keeps today to one dose', async () => {

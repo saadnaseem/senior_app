@@ -26,8 +26,17 @@ const ICONS: Record<Shown, () => React.JSX.Element> = {
   // A capsule.
   medicine: () => (
     <svg {...svg}>
-      <rect x="2.8" y="8.2" width="18.4" height="7.6" rx="3.8" transform="rotate(-45 12 12)" />
-      <path d="M8.6 8.6l6.8 6.8" />
+      {/* IMP-184: one half filled, so it reads as a capsule and not as a chain link. */}
+      <g transform="rotate(-45 12 12)">
+        <rect x="2.8" y="8.2" width="18.4" height="7.6" rx="3.8" />
+        <path
+          d="M12 8.2h5.4a3.8 3.8 0 0 1 0 7.6H12z"
+          fill="currentColor"
+          fillOpacity="0.35"
+          stroke="none"
+        />
+        <path d="M12 8.2v7.6" />
+      </g>
     </svg>
   ),
   // A syringe.
@@ -84,4 +93,22 @@ export function KindTag({ kind, exercise }: { kind: ItemKind; exercise?: boolean
       <span className="sr-only">{word}</span>
     </span>
   );
+}
+
+/**
+ * 003 FR-283 (D-033): an 8px bar down a row's left edge in its kind's colour, so medicine,
+ * insulin, exercise, BP, urine and Other rows tell apart while scrolling. The left padding drops
+ * by 8px so the row's text stays in line with the rest of the page. Never a status.
+ */
+export type Edge = Shown | 'urine';
+const EDGE: Record<Edge, string> = {
+  medicine: 'border-l-edge-med',
+  insulin: 'border-l-edge-ins',
+  exercise: 'border-l-edge-ex',
+  bp: 'border-l-edge-bp',
+  custom: 'border-l-edge-other',
+  urine: 'border-l-edge-urine',
+};
+export function kindEdge(edge: Edge): string {
+  return `border-l-8 pl-3 ${EDGE[edge]}`;
 }

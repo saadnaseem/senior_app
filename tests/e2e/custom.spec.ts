@@ -43,7 +43,7 @@ test('CK-126 Other items: add with a unit and no time, log a value; a timed one 
   // FR-1103/FR-1104/FR-1105: its own section on Today; the entry shows Dad's time and who.
   await page.goto('/');
   const section = page.getByRole('region', { name: 'Blood sugar today' });
-  await expect(section).toContainText('Nothing logged yet.');
+  await expect(section).toHaveCount(0); // 003 FR-282: shown once something is logged
   await page
     .getByRole('region', { name: 'Log a reading' })
     .getByRole('button', { name: 'Blood sugar', exact: true })

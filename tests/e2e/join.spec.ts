@@ -116,6 +116,9 @@ test('CK-12 setup → invite → join on a second phone → removal signs them o
   expect(joinSeconds).toBeLessThan(30);
   expect(apiUrls.join('\n')).toContain('/api/invite/pin');
   expect(apiUrls.filter((u) => u.includes(token))).toEqual([]);
+  // Scanned at the bottom, so no button sits under the fixed tab bar (a scan artifact, IMP-085;
+  // which button lands there depends on the hour and the zone's name).
+  await guest.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await axe(guest, 'today');
 
   // FR-013: the owner sees Sara in the list.

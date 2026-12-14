@@ -1,5 +1,5 @@
-// Review 2026-12-09 findings 6 and 10 on a phone: Today says when nobody would be alerted
-// (003 FR-263); the family's BP alert limit is set on Alerts and said in the BP sheet (004 FR-340).
+// Review 2026-12-09 findings 6 and 10 on a phone: Today no longer says when nobody would be
+// alerted (003 FR-263, owner 2026-12-14); the family's BP alert limit is set on Alerts and said in the BP sheet (004 FR-340).
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -14,19 +14,12 @@ async function axe(page: Page, screen: string) {
   expect(bad.map((v) => `${screen}: ${v.id} ${v.help}`)).toEqual([]);
 }
 
-test('CK-263 FR-263 Today says when nobody at all would be alerted', async ({ browser }) => {
+test('CK-263 FR-263 Today does not show the Nobody will be alerted card', async ({ browser }) => {
   const ctx = await browser.newContext({ storageState: OWNER_STATE, serviceWorkers: 'block' });
   const page = await ctx.newPage();
   await page.goto('/');
-  const s = await (await page.request.get('/api/alerts/settings')).json();
-  const nobody = s.coverage.phones === 0 && !s.coverage.telegram;
-  const card = page.getByText("Nobody will be alerted if Dad's doses are late.");
-  if (nobody) {
-    await expect(card).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Turn on alerts' })).toBeVisible();
-  } else {
-    await expect(card).toHaveCount(0);
-  }
+  await expect(page.getByRole('region', { name: 'How Dad is doing today' })).toBeVisible();
+  await expect(page.getByText(/Nobody will be alerted/)).toHaveCount(0);
   await ctx.close();
 });
 

@@ -8,6 +8,7 @@ import {
   type LogItem,
   type Measurement,
 } from '../../shared/measurements';
+import { RECENT_MS, asNeededCheck, checkText } from '../../shared/asNeeded';
 import { optionalText, versionAt } from '../../shared/schedule';
 import { measurementBody } from '../../shared/schemas';
 import { addDays, careDate, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
@@ -78,15 +79,36 @@ export async function dayMeasurements(
       .all<EntryRow>(),
     loadItems(db, circleId),
   ]);
+  const end = Math.min(t, localToUtc(addDays(date, 1), '00:00', circle.time_zone) - 1);
+  // 013 FR-1303: as-needed doses in the 24 hours before the day's end (they may be yesterday's).
+  const asNeededItems = items.filter((i) => {
+    const v = versionAt(i.versions, end);
+    return v?.asNeeded && i.kind === 'medicine';
+  });
+  const recent = asNeededItems.length
+    ? (
+        await db
+          .prepare(
+            `SELECT e.item_id, e.taken_at, m.name AS by_name FROM custom_entry e
+             JOIN member m ON m.id = e.recorded_by
+             WHERE e.circle_id = ? AND e.removed_at IS NULL AND e.taken_at >= ? AND e.taken_at <= ?
+             ORDER BY e.taken_at DESC`,
+          )
+          .bind(circleId, new Date(end - RECENT_MS).toISOString(), new Date(end).toISOString())
+          .all<{ item_id: string; taken_at: string; by_name: string }>()
+      ).results
+    : [];
   const all = results.map(toMeasurement);
   const urine = all.filter((m) => m.kind === 'urine');
   // FR-1103: custom items with no times in force on this day, plus any with entries.
   // 003 FR-254 (audit 2026-12-10): and timed ones with a unit (Blood sugar at 8 AM can still
   // take a reading at 3 PM from "Log a reading").
-  const end = Math.min(t, localToUtc(addDays(date, 1), '00:00', circle.time_zone) - 1);
   const logs: LogItem[] = [];
   for (const item of items) {
-    if (item.kind !== 'custom') continue;
+    // 013 FR-1303: as-needed medicines are logged like Other items with no times.
+    const prn = asNeededItems.includes(item);
+    const had = custom.results.some((e) => e.item_id === item.id);
+    if (item.kind !== 'custom' && !prn && !(item.kind === 'medicine' && had)) continue;
     const entries = custom.results.filter((e) => e.item_id === item.id);
     const v = versionAt(item.versions, end);
     const loggable = v !== null && (v.times.length === 0 || v.unit !== null);
@@ -97,6 +119,19 @@ export async function dayMeasurements(
       name,
       unit: v ? v.unit : (item.versions.at(-1)?.unit ?? null),
       range: (v ?? item.versions.at(-1))?.range ?? null,
+      ...(item.kind === 'medicine' ? { medicine: true } : {}),
+      // 013: only while it is in force (a stopped one keeps its entries, with no Given button).
+      ...(prn && v?.asNeeded
+        ? {
+            doseText: v.doseText,
+            asNeeded: {
+              ...v.asNeeded,
+              recent: recent
+                .filter((r) => r.item_id === item.id)
+                .map((r) => ({ takenAt: r.taken_at, by: r.by_name })),
+            },
+          }
+        : {}),
       entries: entries.map((e) => toEntry(e, name)),
     });
   }
@@ -144,6 +179,40 @@ const toEntry = (e: EntryRow, name: string): Measurement => ({
   note: e.note,
 });
 
+/**
+ * 013 FR-1306: the as-needed doses near `at` (by others too), and the check they raise.
+ * `except` leaves out the entry being edited (IMP-187).
+ */
+async function asNeededNear(
+  db: D1Database,
+  itemId: string,
+  limits: Parameters<typeof asNeededCheck>[0],
+  at: number,
+  today: string,
+  except?: string,
+) {
+  const lo = new Date(at - RECENT_MS).toISOString();
+  const hi = new Date(at + RECENT_MS).toISOString();
+  const { results: near } = await db
+    .prepare(
+      `SELECT e.id, e.taken_at, e.care_date, m.name AS by_name FROM custom_entry e
+       JOIN member m ON m.id = e.recorded_by
+       WHERE e.item_id = ? AND e.removed_at IS NULL AND e.taken_at >= ? AND e.taken_at <= ?`,
+    )
+    .bind(itemId, lo, hi)
+    .all<{ id: string; taken_at: string; care_date: string; by_name: string }>();
+  const given = near
+    .filter((r) => r.id !== except)
+    .map((r) => ({ takenAt: r.taken_at, by: r.by_name, day: r.care_date }));
+  const check = asNeededCheck(limits, given, at, (g) =>
+    given.some((x) => x === g && x.day === today),
+  );
+  return { check, count: near.length, lo, hi };
+}
+
+/** 004 FR-345: how old a BP reading may be and still send the over-the-limit alert. */
+const BP_ALERT_RECENT_MS = 6 * 60 * 60_000;
+
 // FR-301, FR-302, FR-305, FR-306, FR-308
 measurements.post('/', async (c) => {
   const circle = c.get('circle');
@@ -164,7 +233,7 @@ measurements.post('/', async (c) => {
   if (body.kind === 'custom') {
     // 012 FR-1104 – FR-1107: the item must exist then; its unit at that moment is copied in.
     const item = (await loadItems(c.env.DB, circle.id)).find(
-      (i) => i.id === body.itemId && i.kind === 'custom',
+      (i) => i.id === body.itemId && (i.kind === 'custom' || i.kind === 'medicine'),
     );
     // An entry from before the item was added (a picked earlier time, or "now" rounded down to the
     // minute just after adding it) uses the first version; after a stop there is none.
@@ -175,6 +244,23 @@ measurements.post('/', async (c) => {
         ? first
         : versionAt(item.versions, Date.parse(takenAt));
     if (!item || !v) throw new AppError('item_not_found');
+    // 013: a medicine takes entries only while it is as needed, and they have no number.
+    if (item.kind === 'medicine' && !v.asNeeded) throw new AppError('item_not_found');
+    if (v.asNeeded && body.value !== null) {
+      throw new AppError('invalid_input', { fields: ['value'] });
+    }
+    // 013 FR-1306: the server checks again, so a dose given on another phone is never missed.
+    const guard =
+      v.asNeeded && !body.confirmed && !body.dose
+        ? await asNeededNear(c.env.DB, item.id, v.asNeeded, Date.parse(takenAt), today)
+        : null;
+    if (guard?.check) {
+      throw new AppError(
+        'as_needed_check',
+        { check: guard.check },
+        `${v.name}: ${checkText(guard.check, t, circle.time_zone)}`,
+      );
+    }
     const problem = valueProblem(body.value, v.unit, v.range ?? null);
     if (problem) throw new AppError('invalid_input', { fields: ['value'] }, problem);
     const note = optionalText(body.note);
@@ -183,7 +269,53 @@ measurements.post('/', async (c) => {
         (id, circle_id, item_id, value, unit, note, taken_at, care_date, recorded_by, recorded_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(id, circle.id, item.id, body.value, v.unit, note, takenAt, today, me.id, ts);
-    if (!body.dose) {
+    if (guard) {
+      // IMP-186: written only if nobody added a dose near this time since the check, so two
+      // phones giving it at the same moment cannot both pass the gap or the daily limit.
+      const res = await c.env.DB.prepare(
+        `INSERT INTO custom_entry
+          (id, circle_id, item_id, value, unit, note, taken_at, care_date, recorded_by, recorded_at)
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+         WHERE (SELECT COUNT(*) FROM custom_entry WHERE item_id = ? AND removed_at IS NULL
+                AND taken_at >= ? AND taken_at <= ?) = ?`,
+      )
+        .bind(
+          id,
+          circle.id,
+          item.id,
+          body.value,
+          v.unit,
+          note,
+          takenAt,
+          today,
+          me.id,
+          ts,
+          item.id,
+          guard.lo,
+          guard.hi,
+          guard.count,
+        )
+        .run();
+      if (!res.meta.changes) {
+        const again = await asNeededNear(
+          c.env.DB,
+          item.id,
+          v.asNeeded!,
+          Date.parse(takenAt),
+          today,
+        );
+        const check = again.check;
+        if (check) {
+          throw new AppError(
+            'as_needed_check',
+            { check },
+            `${v.name}: ${checkText(check, t, circle.time_zone)}`,
+          );
+        }
+        // Something near changed but raises no check (an entry was removed): try once more.
+        throw new AppError('conflict_retry');
+      }
+    } else if (!body.dose) {
       await entry.run();
     } else {
       // FR-1104: the entry completes a scheduled dose of this item, atomically.
@@ -299,7 +431,10 @@ measurements.post('/', async (c) => {
     // 004 FR-340 (D-026, review finding 10): at or above the family's own limit, everyone with
     // alerts on is told, in plain words: what was recorded, by whom, when. No advice.
     const limit = { systolic: circle.bp_alert_systolic, diastolic: circle.bp_alert_diastolic };
-    if (overBpLimit(body.systolic, body.diastolic, limit)) {
+    // 004 FR-345 (review of FR-343): only a reading taken in the last 6 hours alerts. One added
+    // for an earlier time or day is history, and an urgent alert would read as a crisis now.
+    const recent = t - Date.parse(takenAt) <= BP_ALERT_RECENT_MS;
+    if (recent && overBpLimit(body.systolic, body.diastolic, limit)) {
       const dad = circle.recipient_name;
       const when = formatHHMM(utcToLocal(takenAt, circle.time_zone).hhmm);
       const reading = `${body.systolic}/${body.diastolic}`;
@@ -700,6 +835,26 @@ measurements.put('/:id', async (c) => {
     const p = valueProblem(body.value, old.unit, old.unit ? range : null);
     if (p) throw new AppError('invalid_input', { fields: ['value'] }, p);
     v.value = old.unit ? body.value : null;
+    // IMP-187 (013 FR-1306): moving an as-needed dose to another time is checked like a new one.
+    const limits = versionAt(versions, Date.parse(takenAt))?.asNeeded;
+    if (limits && takenAt !== old.taken_at && !body.confirmed && old.item_id) {
+      const { check } = await asNeededNear(
+        db,
+        old.item_id,
+        limits,
+        Date.parse(takenAt),
+        day,
+        old.id,
+      );
+      if (check) {
+        const name = versionAt(versions, Date.parse(takenAt))?.name ?? 'It';
+        throw new AppError(
+          'as_needed_check',
+          { check },
+          `${name}: ${checkText(check, t, circle.time_zone)}`,
+        );
+      }
+    }
   }
   // 004 FR-320 / 012 FR-1105: the note is replaced with what was typed; empty removes it.
   v.note = optionalText(body.note);

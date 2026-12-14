@@ -9,6 +9,7 @@ import { alerts } from './routes/alerts';
 import { history } from './routes/history';
 import { measurements } from './routes/measurements';
 import { sweep } from './lib/alerts';
+import { sendSummary } from './lib/summary';
 import type { Env } from './env';
 import { members } from './routes/members';
 import { exportData } from './routes/export';
@@ -94,6 +95,12 @@ export default {
     ctx.waitUntil(
       sweep(env).catch((err: Error) =>
         console.error(JSON.stringify({ event: 'sweep_failed', message: err.message })),
+      ),
+    );
+    // 006 FR-506 (D-030): the evening summary, on its own so a failure never stops the sweep.
+    ctx.waitUntil(
+      sendSummary(env).catch((err: Error) =>
+        console.error(JSON.stringify({ event: 'summary_failed', message: err.message })),
       ),
     );
   },

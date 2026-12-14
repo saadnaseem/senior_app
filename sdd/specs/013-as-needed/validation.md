@@ -1,0 +1,16 @@
+# Validation — 013-as-needed
+
+| ID | Check | Verdict | Evidence |
+|---|---|---|---|
+| FR-1301 | CK-1301 | ✅ | as-needed.test.ts: no-times medicine needs asNeeded; insulin, BP, 30 h refused; dec13.spec.ts: form adds it with limits (axe clean) |
+| FR-1302 | CK-1302 | ✅ | as-needed.test.ts: no dose rows; 12 hours of sweeps send nothing; Schedule shows "As needed" and the limits (dec13.spec.ts) |
+| FR-1303 | CK-1303 | ✅ | as-needed.test.ts: recent lists who and when, yesterday's too; dec13.spec.ts: Last given, "1 today · at most 4 · next from" |
+| FR-1304 | CK-1304 | ✅ | as-needed.test.ts: entry saved, number refused, report series `given`, History day lists it |
+| FR-1305 | CK-1305 | ✅ | as-needed.test.ts: gap, daily limit, no-gap hour, yesterday, picked earlier time; dec13.spec.ts: sheet asks, Cancel leads (axe clean) |
+| FR-1306 | CK-1306 | ✅ | as-needed.test.ts: 409 `as_needed_check` with words; confirmed saves; two phones a minute apart |
+| FR-1307 | CK-1307 | ✅ | as-needed.test.ts: limits edit and show in changes; switching to set times refused |
+| FR-1308 | CK-1308 | ✅ | as-needed.test.ts: summary line "Paracetamol (as needed): given at 2:10 PM, 7:10 PM" |
+| NFR-1301 | migration | ✅ | 0015 only adds two nullable columns |
+| NFR-1302 | axe | ✅ | dec13.spec.ts: form, check sheet, Give all sheet |
+| FR-276 (UI) | CK-276 | ✅ | dec13.spec.ts: Give all (2) on a due slot, sheet lists each, notice names them |
+| edge cases | CK-1309 | ✅ | edge-dec13.test.ts: exactly the gap is fine, a minute less asks; limit is per care day; confirmed saves past the limit; a stopped one keeps its doses as "Given" with no card; doctor report lists it with limits; the other carer's name in the check; e2e: gap 30 refused on the form |

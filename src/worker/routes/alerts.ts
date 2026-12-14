@@ -6,6 +6,7 @@ import {
   pushUnsubBody,
   telegramBody,
   bpLimitBody,
+  summaryBody,
 } from '../../shared/schemas';
 import type { AlertSettings } from '../../shared/types';
 import { now, nowIso } from '../lib/clock';
@@ -107,8 +108,19 @@ alerts.get('/settings', async (c) => {
       telegram: Boolean(c.env.TELEGRAM_BOT_TOKEN && circle.telegram_chat_id),
     },
     bpLimit: { systolic: circle.bp_alert_systolic, diastolic: circle.bp_alert_diastolic },
+    summaryHour: circle.summary_hour,
   };
   return c.json(body);
+});
+
+// 006 FR-508 (D-030): an admin turns the evening summary on or off and picks its hour.
+alerts.post('/summary', requireAdmin, async (c) => {
+  const circle = c.get('circle');
+  const body = await readBody(c, summaryBody);
+  await c.env.DB.prepare('UPDATE circle SET summary_hour = ? WHERE id = ?')
+    .bind(body.hour, circle.id)
+    .run();
+  return c.json({ summaryHour: body.hour });
 });
 
 // 004 FR-340 (D-026): an admin sets the family's BP alert limit, or turns it off (both null).

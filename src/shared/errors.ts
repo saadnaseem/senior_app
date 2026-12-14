@@ -20,6 +20,8 @@ export const ERRORS = {
   item_not_found: [404, 'That item has been stopped.'],
   schedule_full: [409, 'The schedule has 30 items, which is the most it can hold.'], // 002 FR-131: the route names the recipient
   dose_taken: [409, 'Someone already recorded this dose.'],
+  as_needed_check: [409, 'It was given a short time ago. Check before giving it again.'], // 013 FR-1306
+  conflict_retry: [409, 'Someone saved at the same moment. Please try again.'], // IMP-186
   dose_unknown: [404, 'That dose is not on the schedule.'],
   record_gone: [409, 'That was already undone.'],
   measurement_gone: [409, 'That entry was already removed.'],

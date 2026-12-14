@@ -61,7 +61,8 @@ export function History() {
     olderLoaded.current = true;
     try {
       const body = await api<HistoryBody>('GET', `/api/history?before=${days.at(-1)!.date}`);
-      setDays([...days, ...body.days]);
+      // IMP-177: from the latest list, not this function's copy: a live refresh may have landed.
+      setDays((prev) => [...(prev ?? []), ...body.days]);
       setMore(body.more);
     } catch (err) {
       setError(messageOf(err));
@@ -183,6 +184,15 @@ function GoToDay({ start, today }: { start: string; today: string }) {
   );
 }
 
+/** 008 FR-702: "Urine 1,200 mL · 2 BP readings", or "No readings". */
+function readingsLine(day: DaySummary): string {
+  const parts = [
+    day.urineTotalMl > 0 && `Urine ${formatMl(day.urineTotalMl)}`,
+    day.bpCount > 0 && `${day.bpCount} BP ${day.bpCount === 1 ? 'reading' : 'readings'}`,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : 'No readings';
+}
+
 function DayRow({ day, today }: { day: DaySummary; today: boolean }) {
   const href = today ? '/' : `/history/${day.date}`;
   const doses = doseLine(day); // FR-723: the same count as Trends
@@ -197,10 +207,8 @@ function DayRow({ day, today }: { day: DaySummary; today: boolean }) {
     >
       <span className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="text-title font-bold">{today ? 'Today' : shortDate(day.date)}</span>
-        <span className="text-muted">
-          Urine <span className="tabular-nums">{formatMl(day.urineTotalMl)}</span> · {day.bpCount}{' '}
-          BP
-        </span>
+        {/* FR-702 (IMP-196d): only what was logged; never "Urine 0 mL · 0 BP". */}
+        <span className="text-muted tabular-nums">{readingsLine(day)}</span>
       </span>
       <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
         <span>{doses}</span>

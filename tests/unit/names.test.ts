@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duplicateName, nameKey, validateName } from '../../src/shared/names';
+import { cleanText, duplicateName, nameKey, validateName } from '../../src/shared/names';
 
 describe('FR-008: member name rules', () => {
   it('FR-008: trims and collapses inner spaces', () => {
@@ -49,5 +49,21 @@ describe('CK-180 FR-151: duplicate item names warn', () => {
     expect(duplicateName('Insulin', items, 'a')).toBeNull();
     expect(duplicateName('Night pills', items)).toBeNull();
     expect(duplicateName('   ', items)).toBeNull();
+  });
+});
+
+describe('IMP-194 (001 FR-067) invisible characters', () => {
+  it('a zero-width space, BOM or direction mark does not make a second name', () => {
+    for (const odd of ['Ali\u200B', '\uFEFFAli', 'A\u200Eli', 'Ali\u200D', '\u2060Ali\u00AD']) {
+      expect(nameKey(odd)).toBe(nameKey('Ali'));
+    }
+  });
+  it('a Hangul filler alone is not a name', () => {
+    expect(validateName('\u3164').ok).toBe(false);
+    expect(validateName('\u3164\u3164 ').ok).toBe(false);
+  });
+  it('joiners inside Urdu and emoji are kept', () => {
+    expect(cleanText('می\u200Cخواهم')).toBe('می\u200Cخواهم');
+    expect(cleanText('👨\u200D👩\u200D👧')).toBe('👨\u200D👩\u200D👧');
   });
 });

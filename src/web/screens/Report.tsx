@@ -1,3 +1,4 @@
+import { limitsText } from '../../shared/asNeeded';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   dayCount,
@@ -95,7 +96,8 @@ export function Report() {
             </button>
           ))}
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-3">
+        {/* IMP-169: side by side only where both dates fit whole; on a phone the year was cut. */}
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <DateField
             label="From"
             value={from}
@@ -406,7 +408,9 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
             rows={data.schedule.map((i) => [
               <Name>{i.name}</Name>,
               i.doseText ?? '—',
-              i.times.map(formatHHMM).join(', '),
+              i.asNeeded
+                ? `As needed · ${limitsText(i.asNeeded).toLowerCase()}`
+                : i.times.map(formatHHMM).join(', '),
             ])}
           />
         )}
@@ -483,7 +487,7 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
         <Part
           key={`${s.itemId}|${s.unit}`}
           id={`r-custom-${n}`}
-          title={s.unit ? `${s.name} (${s.unit})` : s.name}
+          title={s.unit ? `${s.name} (${s.unit})` : s.given ? `${s.name} (as needed)` : s.name}
         >
           <p className="mt-1">{seriesLine(s)}</p>
           <Table
@@ -496,7 +500,7 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
                   <span className="block text-muted [overflow-wrap:anywhere]">“{p.note}”</span>
                 )}
               </>,
-              entryText(p.value, s.unit),
+              s.given ? 'Given' : entryText(p.value, s.unit),
             ])}
           />
         </Part>

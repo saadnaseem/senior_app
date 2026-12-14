@@ -13,6 +13,10 @@ export interface CircleRow {
   /** 004 FR-340 (D-026): null when the family set no limit. */
   bp_alert_systolic: number | null;
   bp_alert_diastolic: number | null;
+  /** 006 FR-506 (D-030): local hour of the evening summary; null = off. */
+  summary_hour: number | null;
+  /** 006 FR-506: the care date whose summary went out. */
+  summary_sent_date: string | null;
 }
 
 export interface MemberRow {

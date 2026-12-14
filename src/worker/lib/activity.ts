@@ -140,9 +140,10 @@ export async function activity(
 ): Promise<{ entries: ActivityEntry[]; more: boolean; next?: string }> {
   const zone = circle.time_zone;
   const c = cursor ?? { at: '9999', key: '' };
-  const like = filter.q?.trim()
-    ? `%${filter.q.trim().replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`
-    : null;
+  // FR-725: plain "contains", any case. Not LIKE: D1 refuses a LIKE pattern over 50 bytes, so a
+  // long search (or a short one in Arabic or Urdu) failed with a server error (IMP-166).
+  const like = filter.q?.trim() || null;
+  const has = (col: string) => `instr(lower(${col}), lower(?)) > 0`;
   const head = [circle.id, startDate(circle), c.at, c.at, c.key];
   // FR-722: each kind of line runs only if the filter can match it; its conditions are bound.
   const run = <T>(
@@ -158,11 +159,9 @@ export async function activity(
     const more: string[] = [];
     // FR-725: the search matches who did it, a note or reason, or the item's name (any version).
     if (like) {
-      const parts = [...text, 'm.name'].map((col) => `${col} LIKE ? ESCAPE '\\'`);
+      const parts = [...text, 'm.name'].map(has);
       if (item)
-        parts.push(
-          `${item} IN (SELECT item_id FROM care_item_version WHERE name LIKE ? ESCAPE '\\')`,
-        );
+        parts.push(`${item} IN (SELECT item_id FROM care_item_version WHERE ${has('name')})`);
       extra += ` AND (${parts.join(' OR ')})`;
       more.push(...parts.map(() => like));
     }
@@ -198,7 +197,7 @@ export async function activity(
     filter.who ? ' AND v.changed_by = ?' : '',
     filter.item ? ' AND v.item_id = ?' : '',
     like
-      ? ` AND (m.name LIKE ? ESCAPE '\\' OR v.item_id IN (SELECT item_id FROM care_item_version WHERE name LIKE ? ESCAPE '\\'))`
+      ? ` AND (${has('m.name')} OR v.item_id IN (SELECT item_id FROM care_item_version WHERE ${has('name')}))`
       : '',
   ].join('');
   const changes: Promise<ChangeRow[]> = schedule

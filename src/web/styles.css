@@ -29,6 +29,13 @@
   --kind-ins-tint: #fbeaf0;
   --kind-ex: #0b5f75;
   --kind-ex-tint: #e0f2f7;
+  /* 003 FR-283 (D-033): row edge colours, brighter than the tag colours so kinds stand apart. */
+  --edge-med: #6a5acd;
+  --edge-ins: #c2185b;
+  --edge-ex: #0e8fa8;
+  --edge-bp: #2b3646;
+  --edge-urine: #8b5e34;
+  --edge-other: #7a8794;
   color-scheme: light;
 }
 
@@ -61,6 +68,12 @@
     --kind-ins-tint: #4b1528;
     --kind-ex: #9fdceb;
     --kind-ex-tint: #0b3442;
+    --edge-med: #a99cf2;
+    --edge-ins: #f08cb0;
+    --edge-ex: #5cc8e0;
+    --edge-bp: #e2e8f0;
+    --edge-urine: #d9a66b;
+    --edge-other: #7f8c9b;
     color-scheme: dark;
   }
 }
@@ -91,6 +104,12 @@
   --kind-ins-tint: #4b1528;
   --kind-ex: #9fdceb;
   --kind-ex-tint: #0b3442;
+  --edge-med: #a99cf2;
+  --edge-ins: #f08cb0;
+  --edge-ex: #5cc8e0;
+  --edge-bp: #e2e8f0;
+  --edge-urine: #d9a66b;
+  --edge-other: #7f8c9b;
   color-scheme: dark;
 }
 
@@ -121,6 +140,12 @@
   --color-kind-ins-tint: var(--kind-ins-tint);
   --color-kind-ex: var(--kind-ex);
   --color-kind-ex-tint: var(--kind-ex-tint);
+  --color-edge-med: var(--edge-med);
+  --color-edge-ins: var(--edge-ins);
+  --color-edge-ex: var(--edge-ex);
+  --color-edge-bp: var(--edge-bp);
+  --color-edge-urine: var(--edge-urine);
+  --color-edge-other: var(--edge-other);
 
   /* IMP-090: Atkinson covers Latin only; names in Arabic, Urdu or other scripts fall back to the
      phone's own fonts, never empty boxes. */
