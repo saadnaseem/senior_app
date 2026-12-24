@@ -66,18 +66,27 @@ history.get('/activity', async (c) => {
   ].filter((f): f is string => Boolean(f));
   if (bad.length) throw new AppError('invalid_input', { fields: bad });
   const filter: ActivityFilter = { what: what as ActivityWhat | undefined, item, who, q };
-  const [page, items, people] = await Promise.all([
+  const [page, items, people, used] = await Promise.all([
     activity(c.env.DB, circle, cursor, undefined, filter),
     loadItems(c.env.DB, circle.id),
     c.env.DB.prepare('SELECT id, name FROM member WHERE circle_id = ? ORDER BY name_key')
       .bind(circle.id)
       .all<{ id: string; name: string }>(),
+    // FR-736: stopped items that were ever used. One index look-up per item, not a scan.
+    c.env.DB.prepare(
+      `SELECT i.id FROM care_item i WHERE i.circle_id = ? AND i.stopped_at IS NOT NULL
+         AND (EXISTS (SELECT 1 FROM dose_record r WHERE r.item_id = i.id AND r.undone_at IS NULL)
+           OR EXISTS (SELECT 1 FROM custom_entry e WHERE e.item_id = i.id))`,
+    )
+      .bind(circle.id)
+      .all<{ id: string }>(),
   ]);
+  const usedIds = new Set(used.results.map((r) => r.id));
   const body: ActivityBody = {
     ...page,
     timeZone: circle.time_zone,
     choices: {
-      items: itemChoices(items, formatHHMM), // FR-731
+      items: itemChoices(items, formatHHMM, (id) => usedIds.has(id) || id === item), // FR-731, FR-736
       people: people.results,
     },
   };
