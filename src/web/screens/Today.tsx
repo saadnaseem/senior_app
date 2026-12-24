@@ -622,12 +622,13 @@ export function Today() {
       )}
       {/* 003 FR-282: a tight header, so Log a reading and the doses sit high on the screen. */}
       <header className="mt-4">
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="min-w-0 text-title font-extrabold tracking-tight break-words">{dad}</h1>
-          {/* 015 FR-1501 (D-041): in the name's row, so the doses stay high on the screen. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <h1 className="max-w-full text-title font-extrabold tracking-tight break-words">{dad}</h1>
+          {/* 015 FR-1501 (D-041): in the name's row, so the doses stay high on the screen;
+              under it where both do not fit (NFR-220). */}
           <a
             href="/emergency"
-            className="inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-xl border-2 border-accent-text px-3 font-bold text-accent-text"
+            className="inline-flex min-h-12 max-w-full flex-wrap items-center gap-x-1.5 rounded-xl border-2 border-accent-text px-2 font-bold text-accent-text"
             onClick={(e) => {
               e.preventDefault();
               navigate('/emergency');
