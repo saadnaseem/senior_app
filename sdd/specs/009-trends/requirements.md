@@ -17,7 +17,7 @@ charts use ink); D-019. Roadmap Phase 3, feature 009. Needs 004, 008.
 |---|---|---|
 | FR-801 | THE Trends screen SHALL offer ranges of 7, 30 and 90 days ending today, in one row above the charts (default 30). A range never starts before the chart started. | must |
 | FR-802 | THE blood pressure chart SHALL draw each reading as one mark from the bottom number to the top number at the time it was taken, on one mmHg axis, with a summary line "{n} readings · average {top}/{bottom}". | must |
-| FR-803 | THE urine chart SHALL draw one bar per day for the day's total, with a summary line "Average {x} mL a day, over the {n} days with entries" (audit 2026-12-10: the line names its denominator). | must |
+| FR-803 | THE urine chart SHALL draw one bar per day for the day's total, with a summary line "Average {x} mL a day, over the {n} days with entries" (audit 2026-12-10: the line names its denominator). *(IMP-290)* Today's bar is drawn, but today's part-day total SHALL NOT be in the average, the median or the day count; the line ends with "{x} mL so far today". | must |
 | FR-804 | THE doses chart SHALL draw one bar per day for the share of that day's doses that were given (days with no doses due have no bar), with a summary line "{given} of {due} doses given ({p}%) · {skipped} skipped · {notMarked} not marked". | must |
 | FR-805 | WHEN a member taps a mark, THE chart SHALL show that mark's date (and time for BP) and values in words above it. | must |
 | FR-806 | Each chart SHALL have a "Show as table" view listing the same values. | must |

@@ -9,7 +9,7 @@ import {
   seriesStats,
   type CustomSeries,
   doseStats,
-  urineStats,
+  urineLine,
   type Range,
   type TrendsBody,
 } from '../../shared/trends';
@@ -88,7 +88,7 @@ export function Trends() {
       {data && (
         <>
           <BpSection data={data} zone={zone} xLabels={xLabels(data)} />
-          <UrineSection days={data.days} xLabels={xLabels(data)} />
+          <UrineSection days={data.days} today={data.to} xLabels={xLabels(data)} />
           <DoseSection days={data.days} xLabels={xLabels(data)} />
           {data.custom.map((s, n) => (
             <CustomSection
@@ -185,22 +185,24 @@ function BpSection({
   );
 }
 
-function UrineSection({ days, xLabels }: { days: DaySummary[]; xLabels: [string, string] }) {
-  const s = urineStats(days);
-  if (s.days === 0)
+function UrineSection({
+  days,
+  today,
+  xLabels,
+}: {
+  days: DaySummary[];
+  today: string;
+  xLabels: [string, string];
+}) {
+  const line = urineLine(days, today);
+  if (!line)
     return (
       <Section id="urine-h" title="Urine per day" line="No urine entries in this range.">
         {null}
       </Section>
     );
   return (
-    <Section
-      id="urine-h"
-      title="Urine per day"
-      line={`Average ${ml(s.averageMl)} a day, over the ${s.days} ${s.days === 1 ? 'day' : 'days'} with entries${
-        s.days > 2 ? ` · median ${ml(s.medianMl)}` : ''
-      }`}
-    >
+    <Section id="urine-h" title="Urine per day" line={line}>
       <BarChart
         label={`Urine total per day, ${span(xLabels)}`}
         format={axisLabel}

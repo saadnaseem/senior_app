@@ -145,7 +145,8 @@ test('CK-94 Trends: ranges, tap to read, table view, axe', async ({ browser }) =
 
   // FR-803 / FR-805: the urine chart reads out a tapped day in words.
   const urine = page.getByRole('region', { name: 'Urine per day' });
-  await expect(urine).toContainText(/Average [\d,]+ mL a day/);
+  // IMP-290: the only entries are today's, so there is no daily average yet.
+  await expect(urine).toContainText(/[\d,]+ mL so far today/);
   await expect(urine.getByText('Tap the chart to read a value.')).toBeVisible();
   await urine.getByTestId('chart-slot').last().click();
   await expect(urine.getByText(/: [\d,]+ mL$/)).toBeVisible();
