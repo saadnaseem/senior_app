@@ -10,6 +10,7 @@ import { DoseCard, DoseRow } from '../components/dose/DoseRow';
 import { DoseSheets, type DoseSheet } from '../components/dose/DoseSheets';
 import { AsNeededGrid, ReadingGrid } from '../components/dose/ReadingGrid';
 import { ReadingSheets, readingFor, type ReadingSheet } from '../components/dose/ReadingSheets';
+import { savedOn } from '../components/dose/saved';
 import { useDoseActions } from '../components/dose/useDoseActions';
 import { logText, longDate, shortDate } from '../format';
 import { realCareDate } from '../../shared/report';
@@ -89,14 +90,6 @@ function DayView({ date }: { date: string }) {
   const today = careDate(now, zone);
   const on = `on ${shortDate(date)}`;
   const go = (d: string) => navigate(d >= today ? '/' : `/history/${d}`);
-
-  // 004 FR-343: a reading moved to another day is not on this page, so say where it went.
-  const savedOn = (day?: string) =>
-    setNotice(
-      day && day !== date
-        ? { tone: 'info', text: `Saved on ${longDate(day)}. It is on that day's page.` }
-        : null,
-    );
 
   return (
     <Screen tabs="history">
@@ -218,9 +211,10 @@ function DayView({ date }: { date: string }) {
         dateOf={() => date}
         now={now}
         onClose={() => setSheet(null)}
-        onSaved={async (day) => {
+        onSaved={async (day, what) => {
           setSheet(null);
-          savedOn(day);
+          const text = savedOn('day', date, day, what);
+          setNotice(text ? { tone: 'info', text } : null);
           await load();
         }}
       />

@@ -42,8 +42,8 @@ export function ReadingSheets({
   dateOf: (dose?: Dose) => string;
   now: number;
   onClose: () => void;
-  /** `day`: the care day it was saved on (004 FR-343). */
-  onSaved: (day?: string) => Promise<void>;
+  /** `day`: the care day it was saved on (004 FR-343); `what`: the value saved (FR-343). */
+  onSaved: (day?: string, what?: string) => Promise<void>;
 }) {
   const s = sheet as ReadingSheet | null;
   if (s?.kind === 'urine')

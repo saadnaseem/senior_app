@@ -41,6 +41,7 @@ import { DoseSheets, type DoseSheet } from '../components/dose/DoseSheets';
 import { ReadingGrid } from '../components/dose/ReadingGrid';
 import { ReadingSheets, readingFor, type ReadingSheet } from '../components/dose/ReadingSheets';
 import { ConfirmGivenSheet, GiveAllSheet } from '../components/dose/sheets';
+import { savedOn } from '../components/dose/saved';
 import { useDoseActions } from '../components/dose/useDoseActions';
 import { clearReadingNext, readingNext } from '../handoff';
 import { latestOnly, useLive } from '../live';
@@ -296,19 +297,6 @@ export function Today() {
     </DoseCard>
   );
 
-  // 004 FR-343: a reading saved on an earlier day is not on Today, so say where it went.
-  const savedOn = (day?: string) => {
-    setError(null);
-    setNotice({
-      tone: 'info',
-      text:
-        day && data && day !== data.date
-          ? `Saved on ${longDate(day)}. It is in History.`
-          : // T13b (live QA 7): the new entry is further down, out of view; say it was saved.
-            'Saved. It is in the readings further down.',
-    });
-  };
-
   // 003 FR-282: a dose overdue or due now (today's or last night's) goes above the reading
   // buttons, so its Given is on the first screen at every text size (FR-264).
   const needsNow = lateFirst || shownDoses.some((d) => doseRank(d) < 2);
@@ -511,9 +499,10 @@ export function Today() {
         dateOf={(dose) => (dose ? dateOf(dose) : data!.date)}
         now={now}
         onClose={() => setSheet(null)}
-        onSaved={async (day) => {
+        onSaved={async (day, what) => {
           setSheet(null);
-          savedOn(day);
+          setError(null);
+          setNotice({ tone: 'info', text: savedOn('today', data?.date, day, what)! });
           await load();
         }}
       />

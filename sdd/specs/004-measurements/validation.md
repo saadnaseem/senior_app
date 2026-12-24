@@ -34,6 +34,7 @@
 | FR-340 (IMP-245) | CK-340 | ✅ | alerts-delivery.test.ts: an edit to over the limit alerts once, further edits still over do not, under and over again does; an edit of a reading from over 6 hours ago does not; a Telegram failure is retried by the sweep; a reading removed meanwhile is not |
 | FR-346 | CK-346 | ⏳ | today.spec.ts: Add new opens "Add a reading"; picking Pulse fills unit and limits; saving lands on Today with "Add Pulse" open; the value saves and shows; Pulse is in the grid and no longer offered as a pick; axe; checked in the browser |
 | FR-343 | CK-343 | ⏳ | today.spec.ts: the Day field defaults to today; tomorrow and a day before the chart started are refused; yesterday 9:30 AM is sent as that moment and Today says "Saved on …" (the save is answered by the test, as a new family has no earlier days; the server side is 008 FR-706); checked in the browser |
+| FR-343 (the value) | CK-343 | ⏳ | saved.test.ts: Today and a day page, same day and another day, with and without the value; the sheets that send the value come with app-web's change |
 
 | Check | Proves | File |
 |---|---|---|
