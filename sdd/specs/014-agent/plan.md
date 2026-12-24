@@ -33,8 +33,18 @@
   URL must match the address). The `agents` package is not needed: the MCP SDK's
   `WebStandardStreamableHTTPServerTransport`, stateless with JSON answers, runs in the Worker as is.
   Without `OAUTH_KV` bound (Dad's app) the Worker serves exactly what it did before.
-### TG-1401 — Data [satisfies: FR-1401, FR-1404, FR-1423, FR-1431, NFR-1406]
-- [ ] migration 0016, shared types
+### TG-1409 — Safety layer, before any write tool [satisfies: FR-1401, FR-1405, FR-1434, FR-1435; parts of FR-1402, FR-1403, FR-1411] (IMP-281, IMP-282)
+- [x] migration 0020; `src/worker/lib/agents.ts`: is this connection alive, count a tool call
+- [x] `/mcp`: the connection, member, PIN and setting checked in D1 on every call; tool errors with code and words
+- [x] token endpoint: `tokenExchangeCallback` refuses a dead connection with `invalid_grant`, which also deletes the grant.
+  `refreshTokenTTL` set to 90 days: the library's default for the first refresh token is 30
+- [x] registration counters in front of the library; only 014's own addresses go through it
+- [x] Family → AI assistants: the switch, how to connect, the list with Disconnect
+- [x] `get_day`: real dates only, as-needed limits and last dose, wording
+- The page's policy leaves out `form-action`: Chrome applies it to the redirect after the form, which goes to the
+  assistant's own address, so it would block Allow. The page escapes everything the client sent and allows no script.
+### TG-1401 — Data [satisfies: FR-1404, FR-1423, FR-1431, NFR-1406]
+- [ ] the rest of the tables (a later migration), shared types
 ### TG-1402 — Shared write path [satisfies: FR-1432]
 - [ ] move dose, Give all, reading and undo logic into lib functions; routes call them; existing tests stay green
 ### TG-1403 — Names, times, wording [satisfies: FR-1413, FR-1414, FR-1420–FR-1422, FR-1430]

@@ -22,8 +22,8 @@ import { timings } from './routes/timings';
 import { hubFor } from './lib/hub';
 import { requireSession } from './lib/session';
 import { connect } from './routes/connect';
-import { mcpHandler } from './mcp/server';
-import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
+import { agents } from './routes/agents';
+import { agentFetch, isAgentPath } from './mcp/oauth';
 
 export { CircleHub } from './lib/hub';
 
@@ -71,6 +71,7 @@ app.route('/api/trends', trends);
 app.route('/api/report', report);
 app.route('/api/export', exportData);
 app.route('/api/timings', timings);
+app.route('/api/agents', agents);
 app.route('/api', today);
 
 // FR-208: live updates. The session is checked here; the hub only holds sockets.
@@ -94,40 +95,12 @@ app.onError((err, c) => {
   return errorResponse(c, new AppError('server_error'));
 });
 
-const DAY_S = 86_400;
-
-/** 014 (D-034): one provider per address the app is served at (the resource URL must match). */
-const providers = new Map<string, OAuthProvider<Env>>();
-function providerFor(origin: string): OAuthProvider<Env> {
-  let p = providers.get(origin);
-  if (!p) {
-    p = new OAuthProvider<Env>({
-      apiRoute: '/mcp',
-      apiHandler: mcpHandler,
-      defaultHandler: { fetch: app.fetch as ExportedHandlerFetchHandler<Env> },
-      authorizeEndpoint: '/oauth/authorize',
-      tokenEndpoint: '/oauth/token',
-      clientRegistrationEndpoint: '/oauth/register',
-      scopesSupported: ['log'],
-      accessTokenTTL: 3600, // FR-1404
-      refreshTokenIdleTTL: 90 * DAY_S, // FR-1404: 90 days from last use
-      resourceMetadata: {
-        resource: `${origin}/mcp`,
-        authorization_servers: [origin],
-        bearer_methods_supported: ['header'],
-        resource_name: "Dad's care chart",
-      },
-    });
-    providers.set(origin, p);
-  }
-  return p;
-}
-
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext) {
-    // Without the KV namespace (Dad's app until 014 ships) nothing changes: no /mcp, no OAuth.
-    if (!env.OAUTH_KV) return app.fetch(request, env, ctx);
-    return providerFor(new URL(request.url).origin).fetch(request, env, ctx);
+    // 014 FR-1435: only the assistants' own addresses go through the OAuth library.
+    return isAgentPath(new URL(request.url).pathname)
+      ? agentFetch(request, env, ctx, app.fetch)
+      : app.fetch(request, env, ctx);
   },
   // 005: the reminder / escalation sweep, every minute.
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {

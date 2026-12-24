@@ -30,6 +30,7 @@ me.get('/me', requireSession, async (c) => {
       startDate: careDate(circle.created_at, circle.time_zone),
     },
     now: nowIso(),
+    ...(c.env.OAUTH_KV ? { assistants: true as const } : {}), // 014 FR-1435
   };
   return c.json(body);
 });

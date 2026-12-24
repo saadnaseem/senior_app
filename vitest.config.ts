@@ -8,6 +8,8 @@ export default defineConfig(async () => {
       cloudflareTest({
         wrangler: { configPath: './wrangler.jsonc' },
         miniflare: {
+          // 014: bound on the test app only; FR-1435's tests take it away again.
+          kvNamespaces: ['OAUTH_KV'],
           bindings: {
             TEST_MIGRATIONS: migrations,
             SETUP_CODE: 'test-setup-code',

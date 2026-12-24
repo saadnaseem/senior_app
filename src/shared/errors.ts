@@ -37,6 +37,9 @@ export const ERRORS = {
   not_ringing: [409, 'That dose is not due yet.'],
   telegram_not_ready: [409, 'The Telegram bot is not set up on the server yet.'],
   push_not_ready: [409, 'Phone alerts are not set up on the server yet.'],
+  agents_off: [403, 'AI assistants are turned off for this family.'], // 014 FR-1401
+  agent_gone: [404, 'That assistant is already disconnected.'], // 014 FR-1405
+  rate_limited: [429, 'Too many calls in a minute. Wait a moment, then try again.'], // 014 FR-1434
   invalid_input: [400, 'Something in the form needs fixing.'],
   unsupported: [415, 'Send JSON.'],
   wrong_origin: [403, 'This request came from another website.'], // 001 FR-066

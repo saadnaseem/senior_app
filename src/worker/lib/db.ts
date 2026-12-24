@@ -17,6 +17,8 @@ export interface CircleRow {
   summary_hour: number | null;
   /** 006 FR-506: the care date whose summary went out. */
   summary_sent_date: string | null;
+  /** 014 FR-1401: 1 when an admin turned AI assistants on. */
+  agents_enabled: number;
 }
 
 export interface MemberRow {
