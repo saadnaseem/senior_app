@@ -164,6 +164,53 @@ test('CK-56 FR-612 Alerts says plainly when nobody would be alerted; axe clean',
   await ctx.close();
 });
 
+test('CK-511 006 FR-511, 007 FR-616 Alerts with and without a bot; a phone not receiving', async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({ storageState: OWNER_STATE });
+  const page = await ctx.newPage();
+  let botReady = false;
+  let who: object[] = [];
+  // The real answer, with the parts this server cannot be put into by hand.
+  await page.route('**/api/alerts/settings', async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    body.telegram.botReady = botReady;
+    body.coverage = { ...body.coverage, phones: 0, people: 0, telegram: false, who };
+    await route.fulfill({ response: res, json: body });
+  });
+  const warning = page.getByRole('status').filter({ hasText: 'Nobody will be alerted' });
+
+  // No bot: nobody is told to connect a group that cannot be connected.
+  await page.goto('/alerts');
+  await expect(warning).toHaveText(
+    'Nobody will be alerted when a dose is late. Turn on alerts on at least one phone below.',
+  );
+  await expect(
+    page.getByText('Telegram alerts are not set up for this app yet.', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/bot token/)).toHaveCount(0);
+
+  // A bot, no group, and one phone that stopped getting alerts.
+  botReady = true;
+  who = [
+    {
+      name: 'Sara',
+      phones: 0,
+      devices: [{ lastSentAt: '2026-12-06T04:15:00.000Z', notReceiving: true }],
+    },
+  ];
+  await page.reload();
+  await expect(warning).toHaveText(
+    'Nobody will be alerted when a dose is late. Turn on alerts on at least one phone below, or ask an admin to connect the family Telegram group.',
+  );
+  await expect(page.getByRole('button', { name: 'Find my group' })).toBeVisible();
+  await expect(page.getByText(/^Not receiving alerts\. Last alert sent /)).toBeVisible();
+  await axe(page, 'alerts-not-receiving');
+  await page.screenshot({ path: 'test-results/alerts-not-receiving.png', fullPage: true });
+  await ctx.close();
+});
+
 test("CK-206 NFR-206 the app opens with no signal; Dad's data is never kept", async ({
   browser,
 }) => {
