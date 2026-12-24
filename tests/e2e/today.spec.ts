@@ -386,7 +386,7 @@ test('CK-54 a ringing dose: Snooze for everyone, End on this phone; Alerts scree
   await page.getByRole('button', { name: 'Turn on alerts' }).click();
   await expect(page.getByRole('heading', { name: 'Alerts', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Turn on alerts' })).toBeVisible();
-  await expect(page.getByText('Telegram is not set up for this app yet.')).toBeVisible();
+  await expect(page.getByText('Telegram alerts are not set up for this app yet.')).toBeVisible();
   await axe(page, 'alerts');
 
   await page.goto('/');

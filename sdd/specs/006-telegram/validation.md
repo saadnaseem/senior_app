@@ -9,7 +9,7 @@
 | FR-503 | CK-53 | ✅ | HTTP 500 recorded and shown in settings; sweep finishes |
 | FR-504 | CK-53 | ✅ | member gets 403 on groups and connect |
 | FR-505 | CK-52 | ✅ | message contains the app link |
-| FR-511 | CK-511 | ⏳ | improvements.spec.ts: both states of the "Nobody" card and the Telegram card; axe |
+| FR-511 | CK-511 | ✅ | improvements.spec.ts: both states of the "Nobody" card and the Telegram card; axe |
 | NFR-502 | CK-N502 | ✅ | alerts-delivery.test.ts: an error naming the URL reads `bot***` in settings, both tables, the log and the groups answer |
 | NFR-501 | OS-61 | ✅ | token read only in telegram.ts URL; not in any response |
 | FR-506 | CK-54 | ✅ | sent at 9:00 PM local, not 8:59; once a day; two sweeps at once send once |
