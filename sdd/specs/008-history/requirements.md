@@ -72,7 +72,7 @@ Codes: `too_old` 409, `day_unknown` 404 "That day is not in the care chart." (`u
 | Item stopped last week | its doses still show on the days it ran | FR-703 |
 | Yesterday's dose marked given today | Given, "added later", log line dated today | FR-705 |
 | Corrected, then undone, then marked again | log shows all three; summary uses the live one | FR-704 |
-| 23:00 insulin given at 00:15 | record it on that day at 23:59 or note it in a skip reason (cross-midnight times out of scope) | FR-706 |
+| 23:00 insulin given at 00:15 | record it on that day with its real time, 00:15; it is saved as the next day's 00:15 (003 FR-284, 2026-12-23) | FR-706 |
 | Yesterday's reading changed today | All activity: one "Changed" line at today's time, for yesterday, added later | FR-711 |
 | Three things recorded in the same second, page boundary between them | each shows exactly once | FR-711 |
 | Two phones correct the same dose | the second gets 003's `dose_taken` naming who | FR-706 |

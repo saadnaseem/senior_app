@@ -24,6 +24,12 @@ migrations/0003_today.sql · src/shared/today.ts · src/worker/lib/today.ts · s
 - [x] band, rows, chips, Given / Skip / Undo, given-at sheet, empty state
 ### TG-35 — e2e [satisfies: NFR-201–NFR-204]
 - [x] two phones, live update timing, axe, throttled load
+### TG-36 — Review 2026-12-23, Today and its sheets [satisfies: FR-206, FR-218, FR-256, FR-284–FR-289, NFR-220]
+- [x] IMP-252, IMP-291: `givenAtAllowed` and `givenInstant` in src/shared/today.ts, used by the sheet and by all three write routes
+- [x] IMP-266: Cancel first on an early Given
+- [x] IMP-265: `.entry`, `.chip`, `.tab-bar` in styles.css; one narrow layout for every row list
+- [x] IMP-253: time limits in src/web/api.ts; neutral "Saving…" chip
+- [x] IMP-258, IMP-259: src/web/sheetHistory.ts, errors inside sheets, focus on the heading
 
 ## 4. Risks
 | Risk | Mitigation |

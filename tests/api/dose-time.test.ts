@@ -74,3 +74,67 @@ describe('CK-37 change time', () => {
     expect(again.body.error.code).toBe('record_gone');
   });
 });
+
+describe('CK-284 the given time across midnight', () => {
+  const at = (s: string) => new Date(`${s}+05:00`).toISOString(); // Karachi
+  /** One dose at `time` on 6 December, with the clock at `now`. */
+  async function night(time: string, now: string) {
+    const start = Date.parse('2026-12-04T12:00:00Z');
+    const advance = freezeClock(start);
+    const c = await setupCircle();
+    const item = (
+      await c.owner.req('POST', '/api/schedule', {
+        kind: 'medicine',
+        name: 'Night pills',
+        times: [time],
+      })
+    ).body;
+    advance(Date.parse(at(now)) - start);
+    return { ...c, dose: { itemId: item.id, at: at(`2026-12-06T${time}`) } };
+  }
+
+  it('FR-284: givenAt 20 hours before the dose is refused and nothing is saved', async () => {
+    const { owner, dose } = await night('22:00', '2026-12-07T00:31');
+    const wrong = at('2026-12-06T00:30');
+    const r = await owner.req('POST', '/api/doses', { ...dose, status: 'given', givenAt: wrong });
+    expect(r.status).toBe(400);
+    expect(r.body.error).toMatchObject({ code: 'invalid_input', fields: ['givenAt'] });
+    const all = await owner.req('POST', '/api/doses/all', { doses: [dose], givenAt: wrong });
+    expect(all.status).toBe(400);
+    const day = (await owner.req('GET', '/api/history/2026-12-06')).body;
+    expect(day.doses[0].record).toBeNull();
+
+    const good = at('2026-12-07T00:30');
+    const g = await owner.req('POST', '/api/doses', { ...dose, status: 'given', givenAt: good });
+    expect(g.body.record.givenAt).toBe(good);
+    const re = await owner.req('POST', `/api/doses/${g.body.record.id}/time`, { givenAt: wrong });
+    expect(re.status).toBe(400);
+    // It stays on its own day.
+    expect((await owner.req('GET', '/api/history/2026-12-06')).body.doses[0].record.givenAt).toBe(
+      good,
+    );
+  });
+
+  it('FR-216: a 00:10 dose may be recorded as given at 23:55 the evening before', async () => {
+    const { owner, dose } = await night('00:10', '2026-12-06T00:20');
+    const before = at('2026-12-05T23:55');
+    const g = await owner.req('POST', '/api/doses', { ...dose, status: 'given' });
+    expect(g.status).toBe(201);
+    const r = await owner.req('POST', `/api/doses/${g.body.record.id}/time`, { givenAt: before });
+    expect(r.status).toBe(200);
+    expect(r.body.record.givenAt).toBe(before);
+    const far = await owner.req('POST', `/api/doses/${r.body.record.id}/time`, {
+      givenAt: at('2026-12-05T22:00'),
+    });
+    expect(far.status).toBe(400);
+  });
+
+  it('FR-284: "given now" stays allowed however early, and can be corrected before it is due', async () => {
+    const { owner, dose } = await night('23:00', '2026-12-06T09:00');
+    const g = await owner.req('POST', '/api/doses', { ...dose, status: 'given' });
+    expect(g.status).toBe(201);
+    const earlier = at('2026-12-06T08:15');
+    const r = await owner.req('POST', `/api/doses/${g.body.record.id}/time`, { givenAt: earlier });
+    expect(r.body.record.givenAt).toBe(earlier);
+  });
+});

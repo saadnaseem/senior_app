@@ -72,6 +72,7 @@ test('CK-84 History tab: today’s summary, the day view with its log, unknown d
     await expect(page.getByRole('dialog')).toContainText(/ marked .* at \d{1,2}:\d{2} [AP]M/);
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
     await expect(undo.first()).toBeVisible();
+    await page.waitForFunction(() => !history.state?.sheet); // 003 FR-287: the sheet's step is gone
   }
 
   // FR-708: a day before the chart started.

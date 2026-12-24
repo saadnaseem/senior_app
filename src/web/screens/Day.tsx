@@ -1,9 +1,9 @@
 import { kindEdge, kindShown } from '../components/KindTag';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DayBody, LogEntry } from '../../shared/history';
-import type { Dose } from '../../shared/today';
+import { timingText, type Dose } from '../../shared/today';
 import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
-import { ApiFailure, api, failedMessage, messageOf, shown } from '../api';
+import { ApiFailure, api, failedMessage, isFinal, messageOf, shown } from '../api';
 import { useShown } from '../perf';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
@@ -80,7 +80,15 @@ function DayView({ date }: { date: string }) {
   // IMP-182: a day outside the chart cannot be tried again; the way on is back to History.
   const [unknown, setUnknown] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<Sheet>(null);
+  const [sheet, openSheet] = useState<Sheet>(null);
+  // 003 FR-206 (IMP-258): a failed save says so in its own sheet, which stays open.
+  const [sheetError, setSheetError] = useState<string | null>(null);
+  const sheetNow = useRef<Sheet>(null);
+  const setSheet = (s: Sheet) => {
+    sheetNow.current = s;
+    setSheetError(null);
+    openSheet(s);
+  };
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -116,16 +124,23 @@ function DayView({ date }: { date: string }) {
   const go = (d: string) => navigate(d >= today ? '/' : `/history/${d}`);
 
   async function act(dose: Dose, fn: () => Promise<unknown>, done?: string) {
+    const from = sheetNow.current;
     setBusy(key(dose));
     setNotice(null);
     setError(null);
+    setSheetError(null);
     try {
       await fn();
-      setSheet(null);
+      if (from === sheetNow.current) setSheet(null); // not one opened since
       if (done) setNotice(done);
     } catch (err) {
-      setError(failedMessage(dose, err, me.member.id));
-      setSheet(null); // T13b (live QA 2): the error is on the page, not hidden behind the sheet.
+      const message = failedMessage(dose, err, me.member.id);
+      if (from && from === sheetNow.current && !isFinal(err)) setSheetError(message);
+      else {
+        // T13b (live QA 2): the error is on the page, not hidden behind the sheet.
+        setError(message);
+        if (from === sheetNow.current) setSheet(null);
+      }
     } finally {
       await load();
       setBusy(null);
@@ -210,7 +225,7 @@ function DayView({ date }: { date: string }) {
             <li
               key={key(d)}
               data-edge={kindShown(d.kind, d.exercise)}
-              className={`rounded-xl border border-line shadow-sm bg-surface px-3 py-3 ${kindEdge(kindShown(d.kind, d.exercise))}`}
+              className={`entry rounded-xl border border-line shadow-sm bg-surface px-3 py-3 ${kindEdge(kindShown(d.kind, d.exercise))}`}
             >
               <PastDoseRow
                 dose={d}
@@ -321,6 +336,7 @@ function DayView({ date }: { date: string }) {
           mine={sheet.dose.record.byId === me.member.id}
           pending={busy === key(sheet.dose)}
           onClose={() => setSheet(null)}
+          error={sheetError}
           onUndo={() => void undo(sheet.dose)}
         />
       )}
@@ -329,13 +345,15 @@ function DayView({ date }: { date: string }) {
           dose={sheet.dose}
           pending={busy === key(sheet.dose)}
           onClose={() => setSheet(null)}
+          error={sheetError}
           onSkip={(reason) => void mark(sheet.dose, { status: 'skipped', reason })}
         />
       )}
       {sheet?.kind === 'time' && (
         <TimeSheet
           dad={dad}
-          dayText={on}
+          past
+          failed={sheetError}
           dose={sheet.dose}
           zone={zone}
           date={date}
@@ -382,13 +400,13 @@ function PastDoseRow({
   const late = r && careDate(r.at, zone) > date;
   const open = !r && Date.parse(dose.at) <= now;
   return (
-    <div className="flex gap-3">
+    <div className="entry-main">
       <p
         className={`${TIME_COL} pt-0.5 font-mono text-title font-bold whitespace-nowrap tabular-nums`}
       >
         {formatHHMM(dose.hhmm)}
       </p>
-      <div className="min-w-0 flex-1">
+      <div className="entry-text">
         <p className="text-title font-bold break-words">{dose.name}</p>
         {dose.doseText && <p className="break-words text-muted">{dose.doseText}</p>}
         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -396,6 +414,8 @@ function PastDoseRow({
           {r && (
             <span className="text-muted">
               {r.by} · {clock(r.givenAt ?? r.at)}
+              {/* 003 FR-285: a time across midnight reads wrong without how late or early. */}
+              {r.status === 'given' && timingText(dose.at, r.givenAt ?? r.at)}
             </span>
           )}
           {late && <span className="font-bold text-muted">Added later</span>}

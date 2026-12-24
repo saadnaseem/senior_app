@@ -36,7 +36,7 @@ export function Message({
       ref={ref}
       id={id}
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`mt-4 flex scroll-mt-4 scroll-mb-24 items-start gap-2.5 rounded-xl px-4 py-3.5 ${tones[tone]}`}
+      className={`message mt-4 flex scroll-mt-4 scroll-mb-24 items-start gap-2.5 rounded-xl px-4 py-3.5 ${tones[tone]}`}
     >
       {tone === 'error' && <AlertIcon />}
       {tone === 'success' && <CheckIcon />}

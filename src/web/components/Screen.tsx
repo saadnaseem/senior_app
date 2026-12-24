@@ -1,12 +1,49 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { api, isUnreachable, onConnectionChange } from '../api';
 import { navigate } from '../router';
 import { slideIn, useTabSwipe } from '../swipe';
 import { Button } from './Button';
 import { FamilyTabIcon, HistoryTabIcon, ScheduleTabIcon, TodayTabIcon } from './icons';
 
+/** 003 FR-288: the page whose heading had the focus; the first page opened is left alone. */
+let landed = typeof location === 'undefined' ? '' : location.pathname;
+let moved = false;
+
+/**
+ * 003 FR-288 (IMP-259): after a move to another screen, focus goes to its heading. A screen can
+ * be drawn twice on the way (the frame while its file loads, then itself), and the first one takes
+ * the focus with it when it goes, so each new one asks again.
+ */
+function useHeadingFocus(main: RefObject<HTMLElement | null>) {
+  const done = useRef(false);
+  useEffect(() => {
+    if (location.pathname !== landed) {
+      landed = location.pathname;
+      moved = true;
+      done.current = false;
+    }
+    if (!moved || done.current) return;
+    const h1 = main.current?.querySelector<HTMLElement>('h1');
+    if (!h1) return; // drawn later, once its data is here
+    done.current = true;
+    const at = document.activeElement;
+    // A field or a sheet that already has the focus keeps it.
+    if (at?.closest('dialog[open]') || (at !== h1 && main.current?.contains(at))) return;
+    h1.tabIndex = -1;
+    h1.focus({ preventScroll: true });
+  });
+}
+
 export function Screen({ children, tabs }: { children: ReactNode; tabs?: Tab }) {
   const main = useRef<HTMLElement>(null);
+  useHeadingFocus(main);
   // 003 FR-277: after a swipe, this tab's page slides in from the side.
   useLayoutEffect(() => slideIn(main.current), []);
   return (
@@ -53,8 +90,8 @@ function Tabs({ current }: { current: Tab }) {
       >
         <Icon filled={current === key} />
         {/* 003 FR-268: the words are 18px, and stop at 20px at the larger text sizes, so "Schedule" and
-            "Family" never touch. */}
-        <span className="text-[min(1.125rem,20px)]">{label}</span>
+            "Family" never touch (styles.css .tab-word). */}
+        <span className="tab-word">{label}</span>
       </a>
     );
   };
@@ -63,7 +100,7 @@ function Tabs({ current }: { current: Tab }) {
       data-print-hide
       aria-label="Main"
       // 003 FR-274 (IMP-145): under 480px tall it scrolls with the page, so it never covers rows.
-      className="sticky bottom-0 z-10 grid grid-cols-4 [@media(max-height:479px)]:static border-t-2 border-accent-text bg-surface pb-[env(safe-area-inset-bottom)]"
+      className="tab-bar sticky bottom-0 z-10 [@media(max-height:479px)]:static border-t-2 border-accent-text bg-surface pb-[env(safe-area-inset-bottom)]"
     >
       {tab('today', 'Today', '/')}
       {tab('history', 'History', '/history')}

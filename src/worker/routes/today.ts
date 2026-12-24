@@ -1,10 +1,17 @@
 import { Hono } from 'hono';
 import { optionalText } from '../../shared/schedule';
 import { doseBody, doseTimeBody, giveAllBody } from '../../shared/schemas';
-import { band, canGiveAll, EARLY_CONFIRM_MIN, isHighAlert, lastGivenOf } from '../../shared/today';
+import {
+  band,
+  canGiveAll,
+  EARLY_CONFIRM_MIN,
+  givenAtAllowed,
+  isHighAlert,
+  lastGivenOf,
+} from '../../shared/today';
 import type { GiveAllResult, TodayBody } from '../../shared/types';
 import { HORIZON_MS, sweepAgeMin } from '../../shared/alerts';
-import { addDays, careDate, localToUtc } from '../../shared/tz';
+import { addDays, careDate } from '../../shared/tz';
 import { now, nowIso } from '../lib/clock';
 import { isUniqueViolation } from '../lib/db';
 import { notify } from '../lib/hub';
@@ -116,8 +123,8 @@ today.post('/doses', async (c) => {
   let givenAt: string | null = null;
   if (body.status === 'given') {
     const g = body.givenAt ? Date.parse(body.givenAt) : t;
-    const dayStart = localToUtc(date, '00:00', circle.time_zone);
-    if (Number.isNaN(g) || g > t + 60_000 || g < dayStart) {
+    // FR-284: only a picked time has limits; "given now" is as early as the person confirmed.
+    if (body.givenAt && !givenAtAllowed(dose.at, date, g, circle.time_zone, t)) {
       throw new AppError('invalid_input', { fields: ['givenAt'] });
     }
     givenAt = new Date(Math.min(g, t)).toISOString();
@@ -198,8 +205,7 @@ today.post('/doses/all', async (c) => {
   let givenAt = new Date(t).toISOString();
   if (body.givenAt) {
     const g = Date.parse(body.givenAt);
-    const dayStart = localToUtc(date, '00:00', circle.time_zone);
-    if (Number.isNaN(g) || g > t + 60_000 || g < dayStart) {
+    if (!givenAtAllowed(doses[0]!.at, date, g, circle.time_zone, t)) {
       throw new AppError('invalid_input', { fields: ['givenAt'] });
     }
     givenAt = new Date(Math.min(g, t)).toISOString();
@@ -336,8 +342,7 @@ today.post('/doses/:id/time', async (c) => {
   if (rec.status !== 'given') throw new AppError('invalid_input', { fields: ['givenAt'] });
   checkEditable(rec.care_date, circle, t);
   const g = Date.parse(body.givenAt);
-  const dayStart = localToUtc(rec.care_date, '00:00', circle.time_zone);
-  if (Number.isNaN(g) || g > t + 60_000 || g < dayStart) {
+  if (!givenAtAllowed(rec.scheduled_at, rec.care_date, g, circle.time_zone, t)) {
     throw new AppError('invalid_input', { fields: ['givenAt'] });
   }
   const givenAt = new Date(Math.min(g, t)).toISOString();

@@ -65,6 +65,7 @@ test('CK-266 FR-266 Today has one way to add a reading; the day page keeps its A
     .click();
   await expect(page.getByRole('dialog', { name: 'Add urine' })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await page.waitForFunction(() => !history.state?.sheet); // 003 FR-287: the sheet's step is gone
   // The circle starts today in this run, so today's own day page stands for a past one.
   await page.goto(`/history/${utcToLocal(Date.now(), ZONE).date}`);
   await expect(page.getByRole('button', { name: 'Add urine' })).toBeVisible();
