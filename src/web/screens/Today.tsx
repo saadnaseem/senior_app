@@ -59,6 +59,7 @@ const SWEEP_STALE_MIN = SWEEP_STALE_MS / 60_000;
 
 /** Today's checklist: FR-201 – FR-213. */
 let lastAlertsOff = false;
+let lastNobodyAlerted = false;
 let alertsChecked = false;
 
 type TodaySheet =
@@ -141,6 +142,7 @@ export function Today() {
   }
   // NFR-212: what this phone found last time, so a return visit does not jump when it is known.
   const [alertsOff, setAlertsOff] = useState(lastAlertsOff);
+  const [nobodyAlerted, setNobodyAlerted] = useState(lastNobodyAlerted);
   // 003 FR-252: "How this works" for a member's first visits on this phone.
   const introKey = KEYS.intro(me.member.id);
   const [intro, setIntro] = useState(() => introVisible(readPref(introKey)));
@@ -158,7 +160,7 @@ export function Today() {
     const cap = setTimeout(known, 800);
     void (async () => {
       try {
-        type Settings = Pick<AlertSettings, 'push'>;
+        type Settings = Pick<AlertSettings, 'push' | 'coverage'>;
         // NFR-212: the answer started at launch, if it has landed, so the doses do not wait.
         const s =
           peek<Settings>('/api/alerts/settings') ??
@@ -166,6 +168,9 @@ export function Today() {
         const p = await pushState();
         lastAlertsOff = Boolean(s.push.publicKey) && (p === 'off' || p === 'needs-home-screen');
         setAlertsOff(lastAlertsOff);
+        // 005 FR-415 (IMP-183): with no phone and no group to alert, there is no alarm to act on.
+        lastNobodyAlerted = s.coverage.phones === 0 && !s.coverage.telegram;
+        setNobodyAlerted(lastNobodyAlerted);
       } catch {
         // Not worth an error on the main screen.
       } finally {
@@ -261,6 +266,7 @@ export function Today() {
         mine={showMine ? viewerTime(dateOf(d), d.hhmm, zone, mine) : null}
         busy={busy.has(key(d))}
         now={now}
+        alarms={!nobodyAlerted}
         onSnooze={() => void actions.alarm(d, 'snooze')}
         onEnd={() => void actions.alarm(d, 'end')}
         onGiven={() =>
