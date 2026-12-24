@@ -96,6 +96,7 @@ export function DoseRow({
   busy,
   now,
   past,
+  alarms = true,
   onSnooze,
   onEnd,
   onGiven,
@@ -112,6 +113,8 @@ export function DoseRow({
   now: number;
   /** 003 FR-291: on a History day: no alarm controls, and no buttons on a view-only day. */
   past?: { date: string; editable: boolean };
+  /** 005 FR-415: false while nobody would be alerted, so Snooze and End alarm are not offered. */
+  alarms?: boolean;
   onSnooze?: () => void;
   onEnd?: () => void;
   onGiven: () => void;
@@ -319,7 +322,7 @@ export function DoseRow({
           >
             Skip
           </Button>
-          {ringing && !snoozed && (
+          {alarms && ringing && !snoozed && (
             <Button
               small
               className="min-w-28"
@@ -331,7 +334,7 @@ export function DoseRow({
               Snooze 10 min
             </Button>
           )}
-          {ringing && !dose.muted && (
+          {alarms && ringing && !dose.muted && (
             <Button
               small
               className="min-w-28"

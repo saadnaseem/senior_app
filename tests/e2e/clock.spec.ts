@@ -11,6 +11,7 @@ import {
 } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { localToUtc } from '../../src/shared/tz';
+import { onePhoneAlerted } from './alerted';
 
 const ZONE = 'America/New_York';
 const OWNER_STATE = '.wrangler/e2e-clock/owner.json';
@@ -283,7 +284,7 @@ test('CK-278 FR-278 FR-279 FR-294 each row waits for its own answer; a failure i
   await ctx.close();
 });
 
-test('CK-408 FR-408 NFR-201 a ringing dose offers Given, Skip, Snooze and End alarm; Given is one tap', async ({
+test('CK-408 CK-415 FR-408 FR-415 NFR-201 a ringing dose offers Given, Skip, and Snooze and End alarm when someone is alerted; Given is one tap', async ({
   browser,
 }) => {
   const { ctx, page } = await phone(browser);
@@ -298,7 +299,11 @@ test('CK-408 FR-408 NFR-201 a ringing dose offers Given, Skip, Snooze and End al
   await setNow(page, at(FRI, '10:00'));
   await page.reload();
   await expect(ten.getByText('Due now')).toBeVisible();
-  expect(await names(ten)).toEqual(['Given', 'Skip', 'Snooze 10 min', 'End alarm']);
+  // FR-415: no phone here has alerts on and there is no group, so there is no alarm to act on.
+  await expect.poll(() => names(ten)).toEqual(['Given', 'Skip']);
+  await onePhoneAlerted(page);
+  await page.reload();
+  await expect.poll(() => names(ten)).toEqual(['Given', 'Skip', 'Snooze 10 min', 'End alarm']);
   expect(await names(evening)).toEqual(['Given', 'Skip']);
   // End alarm quiets this phone only; the dose stays open.
   await ten.getByRole('button', { name: /^End alarm/ }).click();

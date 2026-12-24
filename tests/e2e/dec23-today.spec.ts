@@ -8,6 +8,7 @@ import { addDays, localToUtc, utcToLocal } from '../../src/shared/tz';
 import { longDate } from '../../src/web/format';
 import { layoutFaults } from './layout';
 import { ZONE } from './zone';
+import { onePhoneAlerted } from './alerted';
 
 const OWNER_STATE = '.wrangler/e2e/owner.json';
 const today = utcToLocal(Date.now(), ZONE).date;
@@ -382,6 +383,7 @@ test('CK-277 005 FR-408 Snooze and End go once the last alert is out', async ({ 
     [121, 0],
   ] as const) {
     const { ctx, page } = await todayWith(browser, after(min), { doses: [pills] });
+    await onePhoneAlerted(page); // FR-415
     await page.goto('/');
     await expect(page.getByRole('button', givenLabel)).toBeVisible();
     await expect(page.getByRole('button', { name: /^Snooze / })).toHaveCount(count);

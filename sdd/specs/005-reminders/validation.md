@@ -19,6 +19,7 @@
 | FR-409 (IMP-237, IMP-246) | CK-409 | ✅ | died after claiming at 08:00: nothing at 08:01, one Telegram message and one push at 08:02; outcome lost after sending: repeated once; one failing alert does not stop the others; a failed combined alert is retried as one message naming the doses still open |
 | FR-413 (IMP-289) | CK-413 | ✅ | a snooze-over at 120 min says it is the last alert, at 119 min it does not |
 | FR-414 | CK-414 | ✅ | unit: aborted at 5 s, also when the body stalls; API: with Telegram hanging the phone has its push before the sweep ends and `pending` is `["telegram"]`; one call only after a timeout or a 429 |
+| FR-415 | CK-415 | ✅ | clock.spec.ts CK-408: with no phone and no group, a ringing dose shows Given and Skip only; told that one phone has alerts on, Snooze and End alarm too |
 | NFR-403 | CK-N403 | ✅ | 5 min after a sweep 200, 6 min 503; Today carries the age; never swept: 200 and null; a failed sweep is not counted; database down: 503. The Today card is not built (batch 2) |
 | NFR-404 | CK-N404 | ✅ | EXPLAIN QUERY PLAN of every statement of a sweep, its retries and the prune: no scan except `circle` (one row) |
 | NFR-405 | CK-N404 | ✅ | through the cron handler: kept until 7 days, then gone at 10:17 UTC; the dose record stays |

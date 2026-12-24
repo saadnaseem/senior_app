@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { addDays, formatHHMM, utcToLocal } from '../../src/shared/tz';
 import { longDate } from '../../src/web/format';
 import { ZONE } from './zone';
+import { onePhoneAlerted } from './alerted';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -367,6 +368,7 @@ test('CK-54 a ringing dose: Snooze for everyone, End on this phone; Alerts scree
   const data = { kind: 'medicine', name: 'Evening pills', times: [at] };
   expect((await ctx.request.post('/api/schedule', { data })).status()).toBe(201);
   const label = `Evening pills ${formatHHMM(at)}`;
+  await onePhoneAlerted(page); // 005 FR-415
 
   await page.goto('/');
   // FR-207: Snooze and End are offered only once the dose is ringing.
