@@ -191,3 +191,11 @@ export function isSugar(i: { name: string; unit?: string | null }): boolean {
   const unit = (i.unit ?? '').trim().toLowerCase();
   return unit === 'mg/dl' || (unit !== '' && /\b(blood sugar|glucose)\b/i.test(i.name));
 }
+
+/** 004 FR-348 (IMP-274): what was saved, for "Saved 130/85.". Other entries say their name too. */
+export const savedWords = {
+  bp: (systolic: number, diastolic: number) => `${systolic}/${diastolic}`,
+  urine: (ml: number) => formatMl(ml),
+  custom: (name: string, value: number | null, unit: string | null) =>
+    unit ? `${name} ${entryText(value, unit)}` : name,
+};

@@ -6,6 +6,7 @@ import {
   formatMl,
   formatNumber,
   reading,
+  savedWords,
   urineProblem,
 } from '../../src/shared/measurements';
 
@@ -59,6 +60,17 @@ describe('CK-180 FR-332: one number format', () => {
     expect(formatMl(4250)).toBe('4,250 mL');
     expect(formatMl(200)).toBe('200 mL');
     expect(entryText(1200, 'kg')).toBe('1,200 kg');
+  });
+});
+
+describe('CK-348 what the saved message names (IMP-274)', () => {
+  it('FR-348: the numbers, the amount, or the name with its value', () => {
+    expect(savedWords.bp(130, 85)).toBe('130/85');
+    expect(savedWords.urine(300)).toBe('300 mL');
+    expect(savedWords.urine(1250)).toBe('1,250 mL');
+    expect(savedWords.custom('Blood sugar', 123, 'mg/dL')).toBe('Blood sugar 123 mg/dL');
+    // An item with no unit has no value: its name says it all.
+    expect(savedWords.custom('Walk', null, null)).toBe('Walk');
   });
 });
 

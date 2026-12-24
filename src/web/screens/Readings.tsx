@@ -8,6 +8,7 @@ import {
   entryText,
   formatMl,
   reading,
+  savedWords,
   urineProblem,
   urineUnusual,
   valueProblem,
@@ -285,7 +286,7 @@ export function BpSheet({
               takenAt: t.iso,
               dose: dose && { itemId: dose.itemId, at: dose.at },
             });
-            await onSaved(time.day(), `${num(sys)}/${num(dia)}`);
+            await onSaved(time.day(), savedWords.bp(num(sys)!, num(dia)!));
           } catch (e2) {
             setError(messageOf(e2));
             setPending(false);
@@ -420,7 +421,7 @@ export function UrineSheet({
         note: note.trim() || null,
         takenAt: t.iso,
       });
-      await onSaved(time.day(), formatMl(volumeMl!));
+      await onSaved(time.day(), savedWords.urine(volumeMl!));
     } catch (e) {
       setError(messageOf(e));
       setPending(null);
@@ -578,7 +579,7 @@ export function ValueSheet({
               dose: dose && { itemId: dose.itemId, at: dose.at },
               ...(check ? { confirmed: true } : {}),
             });
-            await onSaved(time.day(), unit ? `${item.name} ${entryText(n, unit)}` : item.name);
+            await onSaved(time.day(), savedWords.custom(item.name, n, unit));
           } catch (e2) {
             if (e2 instanceof ApiFailure && e2.code === 'as_needed_check') setCheck(e2.message);
             else setError(messageOf(e2));
