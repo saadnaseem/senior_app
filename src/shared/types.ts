@@ -33,6 +33,8 @@ export interface JoinRequest {
   memberId: string;
   memberName: string;
   createdAt: string;
+  /** FR-069: "iPhone", "Android phone", "Computer"; null when unknown. */
+  device: string | null;
 }
 
 export interface PinOk {

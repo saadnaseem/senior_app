@@ -208,20 +208,24 @@ schedule.post('/', async (c) => {
   )
     .bind(circle.id)
     .first<{ n: number }>();
-  if ((count?.n ?? 0) >= MAX_ITEMS) {
-    // 002 FR-131 (IMP-051): the recipient's own name.
-    throw new AppError(
+  // 002 FR-131 (IMP-051): the recipient's own name.
+  const full = () =>
+    new AppError(
       'schedule_full',
       {},
       `${circle.recipient_name}'s schedule has ${MAX_ITEMS} items, which is the most it can hold.`,
     );
-  }
+  if ((count?.n ?? 0) >= MAX_ITEMS) throw full();
 
   const id = crypto.randomUUID();
   const at = nowIso();
-  await c.env.DB.batch([
+  // FR-114 (IMP-250): the count is in the insert, so two adds at once cannot pass the limit. Refused
+  // there, the first version has no item to belong to and the whole batch is undone.
+  const add = c.env.DB.batch([
     c.env.DB.prepare(
-      'INSERT INTO care_item (id, circle_id, kind, is_custom, is_exercise, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      `INSERT INTO care_item (id, circle_id, kind, is_custom, is_exercise, created_at, created_by)
+       SELECT ?, ?, ?, ?, ?, ?, ?
+        WHERE (SELECT COUNT(*) FROM care_item WHERE circle_id = ? AND stopped_at IS NULL) < ?`,
     ).bind(
       id,
       circle.id,
@@ -230,6 +234,8 @@ schedule.post('/', async (c) => {
       body.kind === 'custom' && body.exercise ? 1 : 0, // 002 FR-136
       at,
       me.id,
+      circle.id,
+      MAX_ITEMS,
     ),
     // FR-132: "count today" makes the first version start at the beginning of Dad's care day,
     // so today's passed times are on Today (overdue). Otherwise they start tomorrow (FR-109).
@@ -247,6 +253,9 @@ schedule.post('/', async (c) => {
       'add',
     ),
   ]);
+  await add.catch((err: unknown) => {
+    throw /FOREIGN KEY constraint failed/i.test(String(err)) ? full() : err;
+  });
   return c.json(await current(c.env.DB, circle.id, id), 201);
 });
 

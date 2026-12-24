@@ -75,9 +75,12 @@ test('CK-057 CK-058 CK-059 a new phone asks, the admin lets it in, it signs in b
   await owner.goto('/family');
   await expect(owner.getByRole('heading', { name: 'Waiting to sign in' })).toBeVisible();
   await expect(owner.getByText('A new phone wants to sign in as Omar')).toBeVisible();
+  // FR-069 (IMP-268): which phone and when, and, for the admin's own name, a question.
+  await expect(owner.getByText(/^\S.* · \d{1,2}:\d{2} [AP]M · just now$/)).toBeVisible();
+  await expect(owner.getByText('Is this you on a new phone?')).toBeVisible();
   await owner.getByRole('button', { name: 'Let in: Omar' }).click();
   const sheet = owner.getByRole('dialog', { name: 'Let this phone in as Omar?' });
-  await expect(sheet.getByText('Only do this if Omar told you it is their phone.')).toBeVisible();
+  await expect(sheet.getByText('Only do this if it is your own new phone')).toBeVisible();
   await axe(owner, 'let-in sheet');
   await sheet.getByRole('button', { name: 'Let in', exact: true }).click();
   await expect(owner.getByText("Done. Omar's phone signs in by itself")).toBeVisible();

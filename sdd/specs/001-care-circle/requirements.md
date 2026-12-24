@@ -54,7 +54,7 @@ As an admin I want to remove someone and change the PIN or link so that a depart
 | FR-021 | IF a non-admin attempts an admin action THEN THE system SHALL refuse it. | must |
 | FR-022 | WHEN a signed-in member opens the invite screen, THE system SHALL show the link with copy and share actions. | must |
 | FR-023 | IF an invite link is invalid or regenerated THEN THE system SHALL show "This link no longer works — ask the family for a new one" and reveal nothing about the circle. | must |
-| FR-024 | IF the circle already has 20 active members THEN THE system SHALL refuse new members. | could |
+| FR-024 | IF the circle already has 20 active members THEN THE system SHALL refuse new members, also when several join at the same moment (the count is part of the insert, IMP-250). | could |
 | FR-025 | WHILE a PIN is being typed, THE system SHALL show a dot for each digit, not the digit, unless the person taps "Show PIN"; and SHALL check the PIN only when they tap Continue, not by itself at the sixth digit (improvements IMP-002). | must |
 | FR-026 | THE system SHALL count each PIN try before checking it, atomically, against the phone (FR-010), its network (20 wrong in 15 minutes; IPv6 counted per /64) and the whole circle (30 wrong in 15 minutes), and SHALL refuse further tries while any of them is locked. A correct PIN resets the phone's count. *(Added 2026-12-07 from code review: parallel or cookieless guesses could get past FR-010.)* | must |
 | FR-027 | WHEN a PIN is tried, THE join screen SHALL clear any earlier message and show the server's answer ("That PIN isn't right. 4 tries left."), whatever was shown before; typing clears the message too. (improvements IMP-050) | must |
@@ -68,6 +68,7 @@ As an admin I want to remove someone and change the PIN or link so that a depart
 | FR-066 | (audit 2026-12-10 L-2, IMP-138) WHEN a request that changes something (any method but GET and HEAD), or the live socket, carries an `Origin` that is not the app's own, THE system SHALL refuse it with 403 `wrong_origin` before anything else. A request with no `Origin` is left to the JSON-only and SameSite rules. | should |
 | FR-067 | (audit 2026-12-10 L-6, IMP-139) Every name, note, reason, dose text and unit SHALL be saved without control characters (NUL and the like become a space) and without the characters that flip or isolate text direction (U+202A to U+202E, U+2066 to U+2069). Joiners inside emoji are kept. *(T13 IMP-194: also without invisible or blank-looking characters — zero-width space, word joiner, BOM, soft hyphen, direction marks, Hangul fillers — so "Ali" with a hidden character is the same name as "Ali"; the joiners U+200C and U+200D stay inside text for Urdu, Persian and emoji, but not at either end.)* | should |
 | FR-068 | (review 2026-12-11) A try from a phone or network that is already locked SHALL NOT count toward the circle-wide counters of FR-026 and FR-065, so one phone cannot pause joining for the family by itself. WHEN a circle-wide counter locks, however it was reached, the admins SHALL be told exactly once (FR-065's notice), even if several tries arrive together. WHEN an admin makes a new invite link (FR-018) or sets a new PIN (FR-017), THE system SHALL clear the circle-wide counters, so the family can join again with the new link at once. | must |
+| FR-069 | (N18, IMP-268) A request to sign in (FR-058, FR-059) SHALL also say what kind of phone asks ("iPhone", "Android phone", "Computer", from the browser's own description, left out when unknown) and its clock time: "iPhone · 9:10 PM · 5 min ago". WHEN the name is the admin's own THEN it SHALL ask "Is this you on a new phone?", and Let in SHALL say to do it only with that phone in hand. Where the phone is (city) is neither stored nor shown: the owner has not decided. | must |
 | FR-050 | THE Family screen SHALL have a "This phone" section with a text-size choice (Normal, Larger, Largest). The choice SHALL be kept on this phone only (not sent to the server), applied before the first screen draws, and SHALL scale every text size and the controls with it (Larger 112.5%, Largest 125% of Normal) without sideways scrolling at 390 px (improvements IMP-028). | should |
 | FR-051 | THE "This phone" section SHALL also offer Light, Dark or Automatic (default), kept on this phone only. Automatic follows the phone's setting (as before); Light and Dark use DESIGN.md's palettes whatever the phone says (improvements IMP-028). | should |
 | FR-052 | THE Family screen SHALL link to a Help screen (`/help`) that says in plain words what Given, Skip, Undo, Change time and Snooze do, how alerts reach phones, and who sees what; it SHALL work for every member and end with a button back to Today (improvements IMP-030). | should |
@@ -116,7 +117,7 @@ POST /api/invite/join           {token, joinTicket, memberId | newName} -> sessi
 POST /api/invite/request        {token, joinTicket, memberId} -> {requestId, adminNames}      (FR-058)
 POST /api/invite/request/check  {token, requestId} -> {state} | 201 session cookie           (FR-058)
 POST /api/invite/owner          {token, joinTicket, memberId, setupCode} -> session cookie   (FR-060)
-GET  /api/members/requests      (admin) -> [{id,memberId,memberName,createdAt}]              (FR-059)
+GET  /api/members/requests      (admin) -> [{id,memberId,memberName,createdAt,device}]       (FR-059, FR-069)
 POST /api/members/requests/:id  {letIn: boolean} (admin)                                     (FR-059)
 GET  /api/me                    -> {member, circle:{recipientName,timeZone}}
 GET  /api/members               -> [{id,name,isAdmin,lastSeenAt}]
@@ -133,7 +134,7 @@ POST /api/logout
 | member | id, circle_id, name, is_admin, created_at, last_seen_at (null), removed_at (null) |
 | session | id_hash (SHA-256 of the cookie's session id), member_id, created_at, last_used_at, revoked_at (null) |
 | member_phone | member_id, phone_hash (SHA-256 of the phone mark), created_at (FR-056) |
-| join_request | id, member_id, phone_hash, created_at, decided_at (null), decision (null / approved / declined / used) (FR-058) |
+| join_request | id, member_id, phone_hash, created_at, decided_at (null), decision (null / approved / declined / used) (FR-058), device (null; FR-069) |
 
 | Code | HTTP | User-facing message |
 |---|---|---|
