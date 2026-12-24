@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react';
+import { afterSheetStep, onSheetStep } from './sheetHistory';
 
 export function navigate(to: string, opts: { replace?: boolean } = {}): void {
   if (!mayLeave()) return;
-  if (opts.replace) history.replaceState(null, '', to);
+  afterSheetStep(() => move(to, opts));
+}
+
+function move(to: string, opts: { replace?: boolean }): void {
+  // 003 FR-287: moving on from an open sheet takes the place of the sheet's step.
+  if (opts.replace || onSheetStep()) history.replaceState(null, '', to);
   else history.pushState(null, '', to);
   window.dispatchEvent(new PopStateEvent('popstate'));
   window.scrollTo(0, 0);

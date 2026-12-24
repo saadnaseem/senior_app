@@ -260,6 +260,7 @@ test('CK-181 FR-050 Largest text and FR-051 Dark on this phone; 390 px still fit
   await noSideways(page);
   await axe(page, 'urine-sheet-largest-dark');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await page.waitForFunction(() => !history.state?.sheet); // 003 FR-287: the sheet's step is gone
 
   // Light on a dark phone; then back to Normal and Automatic.
   await page.goto('/family');

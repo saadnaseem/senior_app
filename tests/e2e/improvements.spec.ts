@@ -65,6 +65,7 @@ test('CK-15 FR-028 Sign out asks first; Cancel keeps you signed in', async ({ br
   await axe(page, 'sign-out-sheet');
   await sheet.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.waitForFunction(() => !history.state?.sheet); // 003 FR-287: the sheet's step is gone
   await page.reload();
   await expect(page.getByRole('button', { name: 'Sign out on this phone' })).toBeVisible();
   await ctx.close();

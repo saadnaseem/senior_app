@@ -65,6 +65,7 @@ test('CK-340 FR-340 an admin sets the BP alert limit; the BP sheet says so befor
   ).toBeVisible();
   await axe(page, 'bp-sheet-over-limit');
   await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await page.waitForFunction(() => !history.state?.sheet); // 003 FR-287: the sheet's step is gone
 
   // Turn it off again for the specs after this one.
   await page.goto('/alerts');
