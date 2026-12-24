@@ -3,11 +3,12 @@ import { useRef, useState } from 'react';
 import {
   NOTE_MAX,
   QUICK_VOLUMES,
-  bpProblem,
+  bpProblems,
   bpUnusual,
   entryText,
   formatMl,
   reading,
+  savedWords,
   urineProblem,
   urineUnusual,
   valueProblem,
@@ -19,6 +20,7 @@ import {
 import { addDays, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
 import { ApiFailure, api, messageOf, shown } from '../api';
 import { longDate } from '../format';
+import { newId } from '../live';
 import { CORRECTION_DAYS } from '../../shared/history';
 import { useSession } from '../session';
 import type { AlertSettings } from '../../shared/types';
@@ -32,9 +34,14 @@ import { useFocusFirstError } from '../focus';
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
 const str = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n));
 
-/** FR-313: an edit replaces the entry; a new one is added. */
-const saveEntry = (edit: Measurement | undefined, body: object) =>
-  edit ? api('PUT', `/api/measurements/${edit.id}`, body) : api('POST', '/api/measurements', body);
+/**
+ * FR-313: an edit replaces the entry; a new one is added. FR-347 (IMP-247): every try from one open
+ * sheet carries the same `requestId`, so a save that got no answer and is tried again is one entry.
+ */
+const saveEntry = (edit: Measurement | undefined, requestId: string, body: object) =>
+  edit
+    ? api('PUT', `/api/measurements/${edit.id}`, body)
+    : api('POST', '/api/measurements', { ...body, requestId });
 
 /** 004 FR-314: a reading for a check from the day before may be taken up to 2 hours after it. */
 const LINK_AFTER_MS = 2 * 60 * 60_000;
@@ -174,9 +181,7 @@ function useTakenAt(
 
 /** 004 FR-320: the note limit, as 012 FR-1105. */
 const noteProblem = (note: string) =>
-  [...note.trim()].length > NOTE_MAX
-    ? { field: 'note' as const, message: `Note: up to ${NOTE_MAX} characters.` }
-    : null;
+  [...note.trim()].length > NOTE_MAX ? `Note: up to ${NOTE_MAX} characters.` : null;
 
 /** 004 FR-320: an optional note on a BP reading or urine entry. */
 function NoteField({
@@ -219,14 +224,16 @@ export function BpSheet({
   dose?: { itemId: string; at: string; hhmm?: string };
   edit?: Measurement;
   onClose: () => void;
-  /** 004 FR-343: the day the entry was saved on, when the person picked it. */
-  onSaved: (day?: string) => Promise<void>;
+  /** The day the entry was saved on (004 FR-343) and what was saved, "130/85" (FR-348). */
+  onSaved: (day: string | undefined, what: string) => Promise<void>;
 }) {
   const [sys, setSys] = useState(str(edit?.systolic));
   const [dia, setDia] = useState(str(edit?.diastolic));
   const [pulse, setPulse] = useState(str(edit?.pulse));
   const [note, setNote] = useState(edit?.note ?? '');
-  const [problem, setProblem] = useState<{ field: string; message: string } | null>(null);
+  // FR-308 (IMP-274): every field that is wrong, at once.
+  const [problems, setProblems] = useState<Partial<Record<string, string>>>({});
+  const [requestId] = useState(newId);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const pastDose = dose?.hhmm && utcToLocal(now, zone).date !== date ? dose.hhmm : undefined;
@@ -238,7 +245,7 @@ export function BpSheet({
     edit ? undefined : dose,
     !edit,
   );
-  const err = (f: string) => (problem?.field === f ? problem.message : null);
+  const err = (f: string) => problems[f] ?? null;
   const { ref, focusError } = useFocusFirstError();
   // FR-334: the reading the person was asked to check; changing any number asks again.
   const typed = reading({ systolic: num(sys), diastolic: num(dia), pulse: num(pulse) });
@@ -255,9 +262,13 @@ export function BpSheet({
         onSubmit={async (e) => {
           e.preventDefault();
           setError(null);
-          const p = bpProblem(num(sys), num(dia), num(pulse)) ?? noteProblem(note);
-          setProblem(p);
-          if (p) return focusError();
+          const tooLong = noteProblem(note);
+          const p = {
+            ...bpProblems(num(sys), num(dia), num(pulse)),
+            ...(tooLong ? { note: tooLong } : {}),
+          };
+          setProblems(p);
+          if (Object.keys(p).length) return focusError();
           const t = time.iso();
           if (t.error !== undefined) return (setError(t.error), focusError());
           if (bpUnusual(num(sys), num(dia), num(pulse)) && !asking) {
@@ -266,7 +277,7 @@ export function BpSheet({
           }
           setPending(true);
           try {
-            await saveEntry(edit, {
+            await saveEntry(edit, requestId, {
               kind: 'bp',
               systolic: num(sys),
               diastolic: num(dia),
@@ -275,7 +286,7 @@ export function BpSheet({
               takenAt: t.iso,
               dose: dose && { itemId: dose.itemId, at: dose.at },
             });
-            await onSaved(time.day());
+            await onSaved(time.day(), savedWords.bp(num(sys)!, num(dia)!));
           } catch (e2) {
             setError(messageOf(e2));
             setPending(false);
@@ -363,11 +374,12 @@ export function UrineSheet({
   now: number;
   edit?: Measurement;
   onClose: () => void;
-  /** 004 FR-343: the day the entry was saved on, when the person picked it. */
-  onSaved: (day?: string) => Promise<void>;
+  /** The day the entry was saved on (004 FR-343) and what was saved, "130/85" (FR-348). */
+  onSaved: (day: string | undefined, what: string) => Promise<void>;
 }) {
   const [custom, setCustom] = useState(str(edit?.volumeMl));
   const [note, setNote] = useState(edit?.note ?? '');
+  const [requestId] = useState(newId);
   const [noteError, setNoteError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // 003 FR-250: a typed amount that is refused shows under its field, which gets focus.
@@ -391,7 +403,7 @@ export function UrineSheet({
     setError(null);
     setAmountError(null);
     const n = noteProblem(note);
-    setNoteError(n?.message ?? null);
+    setNoteError(n);
     if (n) return focusError();
     const p = urineProblem(volumeMl);
     if (p) return which === 'custom' ? (setAmountError(p), focusError()) : setError(p);
@@ -403,8 +415,13 @@ export function UrineSheet({
     }
     setPending(which);
     try {
-      await saveEntry(edit, { kind: 'urine', volumeMl, note: note.trim() || null, takenAt: t.iso });
-      await onSaved(time.day());
+      await saveEntry(edit, requestId, {
+        kind: 'urine',
+        volumeMl,
+        note: note.trim() || null,
+        takenAt: t.iso,
+      });
+      await onSaved(time.day(), savedWords.urine(volumeMl!));
     } catch (e) {
       setError(messageOf(e));
       setPending(null);
@@ -506,10 +523,11 @@ export function ValueSheet({
   dose?: { itemId: string; at: string; hhmm?: string };
   edit?: Measurement;
   onClose: () => void;
-  /** 004 FR-343: the day the entry was saved on, when the person picked it. */
-  onSaved: (day?: string) => Promise<void>;
+  /** The day the entry was saved on (004 FR-343) and what was saved, "130/85" (FR-348). */
+  onSaved: (day: string | undefined, what: string) => Promise<void>;
 }) {
   const [value, setValue] = useState(str(edit?.value));
+  const [requestId] = useState(newId);
   const [note, setNote] = useState(edit?.note ?? '');
   const [problem, setProblem] = useState<string | null>(null);
   const [noteError, setNoteError] = useState<string | null>(null);
@@ -552,7 +570,7 @@ export function ValueSheet({
           if (t.error !== undefined) return (setError(t.error), focusError());
           setPending(true);
           try {
-            await saveEntry(edit, {
+            await saveEntry(edit, requestId, {
               kind: 'custom',
               itemId: item.itemId,
               value: n,
@@ -561,7 +579,7 @@ export function ValueSheet({
               dose: dose && { itemId: dose.itemId, at: dose.at },
               ...(check ? { confirmed: true } : {}),
             });
-            await onSaved(time.day());
+            await onSaved(time.day(), savedWords.custom(item.name, n, unit));
           } catch (e2) {
             if (e2 instanceof ApiFailure && e2.code === 'as_needed_check') setCheck(e2.message);
             else setError(messageOf(e2));

@@ -84,25 +84,24 @@ export const entryText = (value: number | null | undefined, unit: string | null 
 
 type BpField = 'systolic' | 'diastolic' | 'pulse';
 
-/** FR-301/FR-308: the first problem with a reading, or null. */
-export function bpProblem(
+/** FR-301/FR-308 (IMP-274): what is wrong with each field; empty when the reading is fine. */
+export function bpProblems(
   systolic: number | null,
   diastolic: number | null,
   pulse: number | null,
-): { field: BpField; message: string } | null {
-  const whole = (n: number | null) => n !== null && Number.isInteger(n);
-  if (!whole(systolic) || systolic! < BP.sysMin || systolic! > BP.sysMax)
-    return { field: 'systolic', message: `Top number: ${BP.sysMin} to ${BP.sysMax}.` };
-  if (!whole(diastolic) || diastolic! < BP.diaMin || diastolic! > BP.diaMax)
-    return { field: 'diastolic', message: `Bottom number: ${BP.diaMin} to ${BP.diaMax}.` };
-  if (systolic! <= diastolic!)
-    return { field: 'diastolic', message: 'The top number should be higher than the bottom one.' };
-  if (pulse !== null && (!whole(pulse) || pulse < BP.pulseMin || pulse > BP.pulseMax))
-    return {
-      field: 'pulse',
-      message: `Pulse: ${BP.pulseMin} to ${BP.pulseMax}, or leave it empty.`,
-    };
-  return null;
+): Partial<Record<BpField, string>> {
+  const inside = (n: number | null, min: number, max: number) =>
+    n !== null && Number.isInteger(n) && n >= min && n <= max;
+  const p: Partial<Record<BpField, string>> = {};
+  if (!inside(systolic, BP.sysMin, BP.sysMax))
+    p.systolic = `Top number: ${BP.sysMin} to ${BP.sysMax}.`;
+  if (!inside(diastolic, BP.diaMin, BP.diaMax))
+    p.diastolic = `Bottom number: ${BP.diaMin} to ${BP.diaMax}.`;
+  if (!p.systolic && !p.diastolic && systolic! <= diastolic!)
+    p.diastolic = 'The top number should be higher than the bottom one.';
+  if (pulse !== null && !inside(pulse, BP.pulseMin, BP.pulseMax))
+    p.pulse = `Pulse: ${BP.pulseMin} to ${BP.pulseMax}, or leave it empty.`;
+  return p;
 }
 
 /**
@@ -192,3 +191,11 @@ export function isSugar(i: { name: string; unit?: string | null }): boolean {
   const unit = (i.unit ?? '').trim().toLowerCase();
   return unit === 'mg/dl' || (unit !== '' && /\b(blood sugar|glucose)\b/i.test(i.name));
 }
+
+/** 004 FR-348 (IMP-274): what was saved, for "Saved 130/85.". Other entries say their name too. */
+export const savedWords = {
+  bp: (systolic: number, diastolic: number) => `${systolic}/${diastolic}`,
+  urine: (ml: number) => formatMl(ml),
+  custom: (name: string, value: number | null, unit: string | null) =>
+    unit ? `${name} ${entryText(value, unit)}` : name,
+};

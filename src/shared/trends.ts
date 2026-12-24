@@ -92,11 +92,14 @@ export function bpStats(bp: BpPoint[]) {
   };
 }
 
+/** All the urine sums need of a day (009 FR-803, 010 FR-906). */
+type UrineDay = Pick<DaySummary, 'date' | 'urineTotalMl'>;
+
 /**
  * FR-803: average over days that have urine entries. IMP-290: `today` (the range's last day) is
  * still filling up, so it is given on its own and never pulls the average or median down.
  */
-export function urineStats(days: DaySummary[], today: string) {
+export function urineStats(days: UrineDay[], today: string) {
   const totals = days
     .filter((d) => d.date !== today && d.urineTotalMl > 0)
     .map((d) => d.urineTotalMl);
@@ -109,7 +112,7 @@ export function urineStats(days: DaySummary[], today: string) {
 }
 
 /** FR-803: the urine chart's summary line; null when the range has no entries. */
-export function urineLine(days: DaySummary[], today: string): string | null {
+export function urineLine(days: UrineDay[], today: string): string | null {
   const s = urineStats(days, today);
   const soFar = s.todayMl ? `${formatMl(s.todayMl)} so far today` : null;
   if (!s.days) return soFar && `${soFar}. No earlier entries in this range`;

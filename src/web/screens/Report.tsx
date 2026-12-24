@@ -13,7 +13,7 @@ import {
 } from '../../shared/report';
 import { entryText, formatMl } from '../../shared/measurements';
 import { durationText } from '../../shared/today';
-import { bpStats, seriesLine } from '../../shared/trends';
+import { bpStats, seriesLine, urineLine } from '../../shared/trends';
 import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
@@ -262,9 +262,12 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
   const made = utcToLocal(data.generatedAt, zone);
   const notes = sameNameNotes(data.items); // FR-934
   const bp = bpStats(data.bp);
-  const urineAvg = data.urine.length
-    ? Math.round(data.urine.reduce((n, u) => n + u.totalMl, 0) / data.urine.length)
-    : 0;
+  // FR-906 (IMP-290): today, when the report ends on it, is a part day.
+  const today = made.date;
+  const urine = urineLine(
+    data.urine.map((u) => ({ date: u.date, urineTotalMl: u.totalMl })),
+    today,
+  );
   const t = data.totals;
   return (
     <article className="mt-8" aria-labelledby="report-h">
@@ -456,14 +459,15 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
           <p className="mt-1">No urine entries in this range.</p>
         ) : (
           <>
-            <p className="mt-1">
-              Average {ml(urineAvg)} a day, over {data.urine.length}{' '}
-              {data.urine.length === 1 ? 'day' : 'days'} with entries
-            </p>
+            <p className="mt-1">{urine}</p>
             <Table
               caption="Urine total per day"
               head={['Day', 'Total', 'Entries']}
-              rows={data.urine.map((u) => [reportDate(u.date), ml(u.totalMl), u.entries])}
+              rows={data.urine.map((u) => [
+                reportDate(u.date),
+                u.date === today ? `${ml(u.totalMl)} so far` : ml(u.totalMl),
+                u.entries,
+              ])}
             />
           </>
         )}

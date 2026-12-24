@@ -273,7 +273,7 @@ test('CK-343 FR-343 a reading from Today can go on an earlier day', async ({ bro
     body.circle.startDate = start;
     await route.fulfill({ response: res, json: body });
   });
-  let sent: { takenAt?: string } | null = null;
+  let sent: { takenAt?: string; volumeMl?: number } | null = null;
   await page.route('**/api/measurements', async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     sent = route.request().postDataJSON();
@@ -309,7 +309,13 @@ test('CK-343 FR-343 a reading from Today can go on an earlier day', async ({ bro
   await sheet.getByLabel(/^Time/).fill('09:30');
   await axe(page, 'urine-sheet-day');
   await sheet.getByRole('button', { name: 'Add amount' }).click();
-  await expect(page.getByText(`Saved on ${longDate(yesterday)}. It is in History.`)).toBeVisible();
+  // 004 FR-348: the sentence names the amount that was saved.
+  await expect(
+    page
+      .getByText(/^Saved \d+ mL on /)
+      .filter({ hasText: `${longDate(yesterday)}. It is in History.` }),
+  ).toBeVisible();
+  await expect(page.getByText(`Saved ${sent!.volumeMl} mL on `)).toBeVisible();
   const at = utcToLocal(Date.parse(sent!.takenAt!), ZONE);
   expect([at.date, at.hhmm]).toEqual([yesterday, '09:30']);
   await ctx.close();
