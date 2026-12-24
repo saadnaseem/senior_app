@@ -2,14 +2,18 @@ import { useEffect, useRef } from 'react';
 
 const POLL_MS = 30_000;
 
+/** A fresh id, also on phones without `crypto.randomUUID`. */
+export function newId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 /**
  * 003 FR-221: this tab's id. It is sent on the live socket and on every write, so the
  * server does not echo a change back to the tab that made it (that tab already has it).
  */
-export const LIVE_ID: string =
-  typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+export const LIVE_ID: string = newId();
 
 /**
  * 003 FR-221: wrap a loader so that when calls overlap only the newest one's result

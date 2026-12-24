@@ -24,7 +24,7 @@ JTBD 4; D-006 (each urine volume, app totals), D-016 (BP fields, midnight day), 
 | FR-312 | WHEN a member removes an entry, THE section it was in SHALL say what was removed ("Removed 350 mL at 9:20 PM.") with an Undo button that stays until they change something else or leave the screen. Undo SHALL put the same values and time back as a new entry recorded by the person who tapped Undo, keep the removal in the log, and, if the entry had completed a BP check or an Other dose, complete that dose again. Undo SHALL be refused if the entry was already put back or changed (`measurement_restored`), or if someone else has since completed that dose (`dose_taken`, naming who; nothing is put back). (improvements IMP-005) | must |
 | FR-313 | WHEN a member taps Edit on an entry, THE system SHALL open the entry's sheet filled in with its values and time; saving SHALL replace it in one step: the old entry is kept as removed, the new one is recorded by the editor, a dose it completed stays completed (with the new reading), and the log shows one "Changed … to …" line. Editing an entry already removed or changed SHALL be refused (`measurement_gone`). The same limits as FR-301, FR-302, FR-308, 012 FR-1105 apply. (improvements IMP-005) | must |
 | FR-314 | WHEN a reading linked to a scheduled check is saved, its time MAY be on the next care day, up to 2 hours after the dose time, so a 23:30 check taken at 00:10 can still be linked to it. (IMP-036) | must |
-| FR-308 | THE system SHALL refuse out-of-range or malformed values with a field-specific message. | must |
+| FR-308 | THE system SHALL refuse out-of-range or malformed values with a field-specific message, for every field that is wrong at once, not one at a time (IMP-274): 400/300 marks the top and the bottom number. That the top must be higher than the bottom is said only when both are in range. | must |
 | FR-309 | THE system SHALL NOT label readings or totals as high, low, normal or abnormal. | must |
 | FR-310 | WHEN an entry is saved or removed, open Today screens SHALL update (as 003 FR-208). | must |
 | FR-330 | WHILE no urine is logged for the day, THE urine section, where it is shown (a History day page; Today leaves empty sections out, 003 FR-282), SHALL say "Nothing logged yet." like the other sections, not "0 mL from 0 entries" (improvements IMP-046). | should |
@@ -41,6 +41,8 @@ JTBD 4; D-006 (each urine volume, app totals), D-016 (BP fields, midnight day), 
 | FR-320 | A BP reading and a urine entry MAY have an optional note of up to 80 characters (as 012 FR-1105), typed in their sheets. The note SHALL be stored on the entry, shown under it in the lists on Today and a past day (and on a BP check's dose row), in the day log and All activity, in the export (blood_pressure.csv, urine.csv, audit_log.csv, data.json) and next to BP readings in the doctor report. Edit SHALL replace the note with what was typed (empty removes it); Undo after Remove SHALL put the note back. (improvements IMP-021) | must |
 | FR-321 | At 390 px a BP entry row SHALL be two lines: the top/bottom numbers, then the pulse on its own line ("pulse 72"); the time column SHALL fit "12:59 PM" on one line (as 003 FR-232). (improvements IMP-044) | must |
 | FR-344 | (audit 2026-12-13, IMP-167) In a reading list, Edit and Remove SHALL sit under the reading (in its column), not beside it, so the reading and the name keep the row's width at every text size; at 390 px and Largest no reading is narrower than 8 characters. FR-340 note (IMP-173): a bottom limit at or above the top limit is refused. FR-332 note (IMP-180): limits in a message use the number format ("Enter 1,000 to 5,000 mL."). | must |
+| FR-347 | (IMP-247, R23 server 11) A new BP reading, urine entry, Other entry or as-needed dose MAY carry a `requestId`; the app makes one when a sheet opens and sends it with every try from that sheet, so a save that got no answer (003 FR-286) and is tried again is one entry. For one member and one id THE system SHALL keep one entry, also when two tries arrive together: WHEN the values are the same THEN it SHALL answer with the entry already saved, write nothing, and send no second alert; WHEN they differ (the person changed the sheet after the first try) THEN the new values SHALL replace the saved ones as an edit (FR-313: one live entry, a "Changed … to …" line), never be dropped. IF the entry was removed meanwhile, or changed by someone else and the new values differ, THEN it SHALL be refused (`measurement_gone`, `measurement_restored`). The as-needed check (013 FR-1306) SHALL NOT count the sheet's own first try. Phones that send no id work as before. | must |
+| FR-348 | (IMP-274) WHEN a reading is saved THE message SHALL name what was saved: "Saved 130/85." ("Saved 300 mL.", "Saved Blood sugar 123 mg/dL."), with the day when it is another one (FR-343). | should |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |
@@ -50,8 +52,9 @@ JTBD 4; D-006 (each urine volume, app totals), D-016 (BP fields, midnight day), 
 
 ## 5. Interfaces & data
 ```
-POST   /api/measurements   {kind:'bp', systolic, diastolic, pulse?, takenAt?, dose?:{itemId, at}}
-                           {kind:'urine', volumeMl, takenAt?}                          -> Measurement
+POST   /api/measurements   {kind:'bp', systolic, diastolic, pulse?, takenAt?, dose?:{itemId, at}, requestId?}
+                           {kind:'urine', volumeMl, takenAt?, requestId?}              -> Measurement
+                           (201 saved; 200 this requestId was saved before, FR-347)
 DELETE /api/measurements/:id                                                           -> {ok}
 PUT    /api/measurements/:id          same body as POST without dose; kind (and itemId) must match -> Measurement (FR-313)
 POST   /api/measurements/:id/restore                                                   -> Measurement (FR-312)
@@ -59,8 +62,8 @@ GET    /api/today          + {bp: Measurement[], urine: Measurement[], urineTota
 ```
 | Entity | Fields |
 |---|---|
-| measurement | id, circle_id, kind, systolic, diastolic, pulse, volume_ml, taken_at, care_date, recorded_by, recorded_at, removed_at, removed_by, + replaces (the entry this one edits or puts back; unique), replace_kind ('edit' / 'undo') |
-| custom_entry | + replaces, replace_kind (same meaning) |
+| measurement | id, circle_id, kind, systolic, diastolic, pulse, volume_ml, taken_at, care_date, recorded_by, recorded_at, removed_at, removed_by, + replaces (the entry this one edits or puts back; unique), replace_kind ('edit' / 'undo'), request_id (FR-347; unique per recorded_by) |
+| custom_entry | + replaces, replace_kind, request_id (same meaning) |
 | dose_record | + measurement_id |
 
 Codes: `measurement_gone` 409 "That entry was already removed.", `measurement_live` 409 "That entry is still there." (Undo on an entry not removed), `measurement_restored` 409 "That entry was already put back or changed.", `remove_past` (retired by 008: days in the 30-day window can be changed, older ones get `too_old`), plus 003's `dose_taken` / `dose_unknown`.
@@ -75,6 +78,9 @@ Codes: `measurement_gone` 409 "That entry was already removed.", `measurement_li
 | Undo tapped twice, or on two phones | one entry put back; the other gets `measurement_restored` | FR-312 |
 | Remove a BP check reading, someone gives the check, then Undo | refused with who; nothing put back | FR-312 |
 | Edit a BP check reading to new numbers | check stays given, row shows the new numbers | FR-313 |
+| Save times out, tried again unchanged | one entry; the second answer is the first entry | FR-347 |
+| Save times out, 130/85 corrected to 135/85, tried again | one entry, 135/85; the log says "Changed 130/85 to 135/85" | FR-347 |
+| Save times out, someone removes the entry, tried again | refused with `measurement_gone`; nothing comes back unseen | FR-347 |
 | Edit a urine entry to 0 mL | refused, the old entry stays | FR-313 |
 
 ## 7. Out of scope

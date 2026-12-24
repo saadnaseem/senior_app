@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  bpProblem,
+  bpProblems,
   bpUnusual,
   entryText,
   formatMl,
@@ -11,17 +11,26 @@ import {
 
 describe('CK-41 measurement limits', () => {
   it('FR-301/FR-308: BP ranges, top above bottom, pulse optional', () => {
-    expect(bpProblem(132, 84, 72)).toBeNull();
-    expect(bpProblem(132, 84, null)).toBeNull();
-    expect(bpProblem(120, 130, null)?.message).toBe(
-      'The top number should be higher than the bottom one.',
-    );
-    expect(bpProblem(49, 30, null)?.field).toBe('systolic');
-    expect(bpProblem(261, 80, null)?.field).toBe('systolic');
-    expect(bpProblem(120, 29, null)?.field).toBe('diastolic');
-    expect(bpProblem(120, 80, 29)?.field).toBe('pulse');
-    expect(bpProblem(120, 80, 221)?.field).toBe('pulse');
-    expect(bpProblem(120.5, 80, null)?.field).toBe('systolic');
+    expect(bpProblems(132, 84, 72)).toEqual({});
+    expect(bpProblems(132, 84, null)).toEqual({});
+    expect(bpProblems(120, 130, null)).toEqual({
+      diastolic: 'The top number should be higher than the bottom one.',
+    });
+    const wrong = (...bp: Parameters<typeof bpProblems>) => Object.keys(bpProblems(...bp));
+    expect(wrong(49, 30, null)).toEqual(['systolic']);
+    expect(wrong(261, 80, null)).toEqual(['systolic']);
+    expect(wrong(120, 29, null)).toEqual(['diastolic']);
+    expect(wrong(120, 80, 29)).toEqual(['pulse']);
+    expect(wrong(120, 80, 221)).toEqual(['pulse']);
+    expect(wrong(120.5, 80, null)).toEqual(['systolic']);
+  });
+
+  it('FR-308: 400/300 gives both messages, and a wrong pulse its own', () => {
+    expect(bpProblems(400, 300, null)).toEqual({
+      systolic: 'Top number: 50 to 260.',
+      diastolic: 'Bottom number: 30 to 160.',
+    });
+    expect(Object.keys(bpProblems(null, null, 5))).toEqual(['systolic', 'diastolic', 'pulse']);
   });
 
   it('FR-302/FR-308: urine 1–2000 mL whole numbers', () => {

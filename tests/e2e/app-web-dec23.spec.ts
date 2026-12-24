@@ -232,3 +232,97 @@ test('CK-1010 FR-1010 the export asks for the chart by year', async ({ page }) =
   expect(asked.length).toBeGreaterThan(0);
   for (const q of asked) expect(q).toMatch(/^\?year=\d{4}$/);
 });
+
+test('CK-347 FR-347 a save that got no answer, tried again, is one entry; CK-308 both errors', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Blood pressure', exact: true }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel('Systolic (top)').fill('400');
+  await sheet.getByLabel('Diastolic (bottom)').fill('300');
+  await sheet.getByRole('button', { name: 'Save reading' }).click();
+  // FR-308 (IMP-274): both fields say what is wrong at once, and the first has the focus.
+  await expect(sheet.getByText('Top number: 50 to 260.')).toBeVisible();
+  await expect(sheet.getByText('Bottom number: 30 to 160.')).toBeVisible();
+  await expect(sheet.getByLabel('Systolic (top)')).toBeFocused();
+
+  const ids: string[] = [];
+  await page.route('**/api/measurements', async (r) => {
+    ids.push((r.request().postDataJSON() as { requestId: string }).requestId);
+    // The first try reaches the server; its answer never reaches the phone.
+    if (ids.length > 1) return r.continue();
+    await r.fetch();
+    await r.abort();
+  });
+  await sheet.getByLabel('Systolic (top)').fill('117');
+  await sheet.getByLabel('Diastolic (bottom)').fill('73');
+  await sheet.getByRole('button', { name: 'Save reading' }).click();
+  await expect(sheet.getByText(/No connection/)).toBeVisible();
+  await sheet.getByRole('button', { name: 'Save reading' }).click();
+  await expect(sheet).toHaveCount(0);
+  expect(ids).toHaveLength(2);
+  expect(ids[0]).toMatch(/^[A-Za-z0-9-]{8,64}$/);
+  expect(ids[1]).toBe(ids[0]);
+  await expect(
+    page
+      .getByRole('list', { name: 'Blood pressure readings' })
+      .getByText('117/73', { exact: true }),
+  ).toHaveCount(1);
+
+  // Another sheet is another entry.
+  await page.getByRole('button', { name: 'Blood pressure', exact: true }).click();
+  await sheet.getByLabel('Systolic (top)').fill('117');
+  await sheet.getByLabel('Diastolic (bottom)').fill('73');
+  await sheet.getByRole('button', { name: 'Save reading' }).click();
+  await expect(sheet).toHaveCount(0);
+  expect(ids[2]).not.toBe(ids[0]);
+});
+
+test("CK-906 FR-906 the report keeps today's part-day urine out of the average", async ({
+  page,
+}) => {
+  await page.route('**/api/report?*', async (r) => {
+    const body = await (await r.fetch()).json();
+    const day = (n: number) =>
+      new Date(Date.parse(`${body.to}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+    body.urine = [
+      { date: day(2), totalMl: 1200, entries: 4 },
+      { date: day(1), totalMl: 1400, entries: 5 },
+      { date: day(0), totalMl: 200, entries: 1 },
+    ];
+    await r.fulfill({ json: body });
+  });
+  await page.goto('/report');
+  const urine = page.getByRole('region', { name: 'Urine per day' });
+  await expect(urine).toContainText(
+    'Average 1,300 mL a day, over the 2 days with entries before today · 200 mL so far today',
+  );
+  await expect(urine.getByRole('row').last()).toContainText('200 mL so far');
+});
+
+for (const size of ['normal', 'largest']) {
+  test(`CK-218 NFR-218 what takes the focus stops above the tab bar (${size} text)`, async ({
+    page,
+  }) => {
+    await page.addInitScript((s) => localStorage.setItem('care.textSize', s), size);
+    await page.goto('/family');
+    await expect(page.getByRole('heading', { name: 'Family' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    const hidden = await page.evaluate(() => {
+      const bar = document.querySelector('nav[aria-label=Main]')!;
+      const out: string[] = [];
+      let below = 0;
+      for (const b of document.querySelectorAll<HTMLElement>('main button, main a')) {
+        window.scrollTo(0, 0);
+        if (b.getBoundingClientRect().bottom > window.innerHeight) below++;
+        b.scrollIntoView({ block: 'nearest' });
+        if (b.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + 0.5)
+          out.push(b.innerText);
+      }
+      return { out, below };
+    });
+    expect(hidden.below).toBeGreaterThan(0);
+    expect(hidden.out).toEqual([]);
+  });
+}

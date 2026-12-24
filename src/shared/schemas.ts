@@ -155,6 +155,12 @@ export const doseBody = z.object({
 const int = z.number().int().min(-100000).max(100000);
 const takenAt = instant.optional();
 
+/** 004 FR-347 (IMP-247): one per open sheet. */
+const requestId = z
+  .string()
+  .regex(/^[A-Za-z0-9-]{8,64}$/)
+  .optional();
+
 export const measurementBody = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('bp'),
@@ -164,8 +170,15 @@ export const measurementBody = z.discriminatedUnion('kind', [
     note: optional(NOTE_MAX), // 004 FR-320
     takenAt,
     dose: z.object({ itemId: z.string().min(1).max(64), at: instant }).optional(),
+    requestId,
   }),
-  z.object({ kind: z.literal('urine'), volumeMl: int, note: optional(NOTE_MAX), takenAt }),
+  z.object({
+    kind: z.literal('urine'),
+    volumeMl: int,
+    note: optional(NOTE_MAX),
+    takenAt,
+    requestId,
+  }),
   z.object({
     kind: z.literal('custom'),
     itemId: z.string().min(1).max(64),
@@ -175,6 +188,7 @@ export const measurementBody = z.discriminatedUnion('kind', [
     // 013 FR-1306: the family saw the as-needed check and chose to give it.
     confirmed: z.boolean().optional(),
     dose: z.object({ itemId: z.string().min(1).max(64), at: instant }).optional(),
+    requestId,
   }),
 ]);
 

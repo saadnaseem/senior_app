@@ -11,6 +11,7 @@ import {
 import type { LogItem } from '../../shared/measurements';
 import { careDate, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
 import { ApiFailure, api, messageOf } from '../api';
+import { newId } from '../live';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Sheet } from '../components/Sheet';
@@ -115,6 +116,8 @@ export function AsNeededSheet({
       at,
       (g) => careDate(g.takenAt, zone) === careDate(at, zone),
     );
+  // 004 FR-347 (IMP-247): one dose per open sheet, however often it is tried.
+  const [requestId] = useState(newId);
   const [picking, setPicking] = useState(false);
   const [hhmm, setHhmm] = useState(utcToLocal(now, zone).hhmm);
   // IMP-175: `at: null` means "now". `now` moves on every tick of Today's clock, so a stored
@@ -134,6 +137,7 @@ export function AsNeededSheet({
         kind: 'custom',
         itemId: item.itemId,
         value: null,
+        requestId,
         ...(at !== null ? { takenAt: new Date(at).toISOString() } : {}),
         ...(confirmed ? { confirmed: true } : {}),
       });
