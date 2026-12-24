@@ -180,14 +180,22 @@ export function ItemForm({ id }: { id?: string }) {
       if (change) {
         // FR-110: a dose already marked today makes "Start now" risky (it can add a dose).
         const today = await api<TodayBody>('GET', '/api/today').catch(() => null);
-        const mine = (today?.doses ?? []).filter((d) => d.itemId === item.id && d.record);
+        const all = (today?.doses ?? []).filter((d) => d.itemId === item.id);
+        const mine = all.filter((d) => d.record);
         const marked = mine.map((d) => ({ hhmm: d.hhmm, status: d.record!.status }));
         // FR-139: a marked dose already moved once counts for the time it moved to. One still
         // ahead (marked early) is not moved: Start now is refused for it (FR-117).
         const covered = mine
           .filter((d) => Date.parse(d.at) <= serverNow())
           .map((d) => d.movedTo?.hhmm ?? d.hhmm);
-        const moves = movesToday(item.todayTimes, draft.times, covered, serverNow(), zone);
+        const moves = movesToday(
+          item.todayTimes,
+          draft.times,
+          covered,
+          serverNow(),
+          zone,
+          all.map((d) => d.hhmm),
+        );
         const to = new Set(moves.moved.map((m) => m.to));
         return setWarning({
           ...change,
@@ -796,7 +804,7 @@ function WhenToStart({
           <p key={m.from} className="mt-2 font-bold">
             Today's {formatHHMM(m.from)} dose was already{' '}
             {status.get(m.from) === 'skipped' ? 'skipped' : 'given'}, so with Start now it counts
-            for {formatHHMM(m.to)}. There is no second dose today.
+            for {formatHHMM(m.to)}.{!warning.added.length && ' There is no second dose today.'}
           </p>
         ))}
         {tomorrowFirst && (

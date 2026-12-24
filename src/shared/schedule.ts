@@ -210,18 +210,22 @@ function withMoves(
     if (!prev || prev.version === v.version) continue;
     const removed = prev.times.filter((t) => !v.times.includes(t) && cover.has(t));
     // A new time with no dose on the list (it had passed when the edit started, or a later
-    // edit replaced it) still takes the move, so a later move carries it on.
+    // edit replaced it) still takes the move, so a later move carries it on. A dose scheduled by
+    // this edit or a later one that kept the time is this slot; an older version's dose is not.
     const added = v.times.filter((t) => {
       if (prev.times.includes(t)) return false;
       const d = byTime.get(t);
-      return d === undefined || (d.version.version === v.version && !recorded(d.at));
+      return d === undefined || (d.version.version >= v.version && !recorded(d.at));
     });
     for (const { from, to } of pairMoves(removed, added)) {
       const original = cover.get(from)!;
       cover.delete(from);
+      // The dose moved on from this time: if this or a later edit schedules it, it is a new dose.
+      if ((byTime.get(from)?.version.version ?? 0) >= v.version) hidden.delete(from);
       cover.set(to, original);
       hidden.add(to);
-      original.movedTo = { hhmm: to, version: v };
+      // The latest version that kept the time, so a later rename shows.
+      original.movedTo = { hhmm: to, version: byTime.get(to)?.version ?? v };
     }
   }
   return hidden.size ? doses.filter((d) => !hidden.has(d.hhmm)) : doses;
@@ -340,8 +344,9 @@ export function todayChange(
 /**
  * FR-139 (D-029): for the "When should this change start?" question. `covered` are the times in
  * force today whose dose is already marked (a marked dose that was moved counts for its new
- * time). Returns the times "Start now" would move a marked dose to (no second dose), and the
- * times still ahead that it would really add as open doses.
+ * time); `listed` are the item's times already on today's list, which take no move. Pairs every
+ * added time, passed ones too, as withMoves does. Returns the times "Start now" would move a
+ * marked dose to, and the times still ahead that it would really add as open doses.
  */
 export function movesToday(
   todayTimes: string[],
@@ -349,16 +354,21 @@ export function movesToday(
   covered: string[],
   now: number,
   zone: string,
+  listed: string[] = [],
 ): { moved: { from: string; to: string }[]; added: string[] } {
   const today = careDate(now, zone);
   const next = normaliseTimes(newTimes.filter(Boolean));
   const removed = todayTimes.filter((t) => !next.includes(t) && covered.includes(t));
-  const addedAhead = next.filter(
-    (t) => !todayTimes.includes(t) && localToUtc(today, t, zone) > now,
+  const added = next.filter((t) => !todayTimes.includes(t));
+  const moved = pairMoves(
+    removed,
+    added.filter((t) => !listed.includes(t)),
   );
-  const moved = pairMoves(removed, addedAhead);
   const to = new Set(moved.map((m) => m.to));
-  return { moved, added: addedAhead.filter((t) => !to.has(t)) };
+  return {
+    moved,
+    added: added.filter((t) => !to.has(t) && localToUtc(today, t, zone) > now),
+  };
 }
 
 /** Times as stored: distinct, sorted HH:MM. */
