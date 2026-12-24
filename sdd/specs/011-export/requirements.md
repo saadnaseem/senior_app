@@ -29,7 +29,7 @@ D-021 (ZIP of CSV built on the phone). Owner request above; JTBD 5. Needs 002, 0
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |
 |---|---|---|---|
-| NFR-1001 | Worker cost | GET /api/export ≤ 4 D1 queries; no CSV or ZIP work on the Worker | code review |
+| NFR-1001 | Worker cost | GET /api/export ≤ 5 D1 queries, the fifth for the emergency info (015 FR-1509), independent of how long the chart is; no CSV or ZIP work on the Worker | code review |
 | NFR-1002 | Standard file | the ZIP passes `unzip -t`; files use the stored method with correct CRC-32 | unit test + manual |
 | NFR-1003 | Accessibility | WCAG 2.2 AA | axe |
 

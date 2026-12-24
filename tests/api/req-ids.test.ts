@@ -236,7 +236,8 @@ describe('Queries per screen', () => {
       '/api/history/activity': 11,
       // NFR-801 says 4; the family's own readings (012) made it 5 (reported under IMP-294).
       '/api/trends?days=90': 5,
-      '/api/export?year=2026': 4,
+      // NFR-1001: the fifth is the emergency info (015 FR-1509).
+      '/api/export?year=2026': 5,
     };
     const first: Record<string, number> = {};
     for (const [path, max] of Object.entries(limits)) {

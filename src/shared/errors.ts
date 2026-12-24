@@ -17,6 +17,7 @@ export const ERRORS = {
   setup_done: [409, 'The care circle is already set up.'],
   setup_code_wrong: [401, "That setup code isn't right."],
   schedule_conflict: [409, "Someone just changed this — here's the latest."],
+  emergency_conflict: [409, 'Someone changed it just now. Your changes were not saved.'], // 015 FR-1506
   item_not_found: [404, 'That item has been stopped.'],
   schedule_full: [409, 'The schedule has 30 items, which is the most it can hold.'], // 002 FR-131: the route names the recipient
   dose_taken: [409, 'Someone already recorded this dose.'],

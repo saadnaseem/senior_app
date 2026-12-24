@@ -250,7 +250,7 @@ export function DateLineSkeleton() {
 
 /** NFR-210 (IMP-097): which tab a path belongs to, for the frame shown while it loads. */
 export function tabFor(path: string): Tab | undefined {
-  if (path === '/' || path === '/index.html') return 'today';
+  if (path === '/' || path === '/index.html' || path === '/emergency') return 'today';
   if (/^\/(history|trends|report|export)(\/|$)/.test(path)) return 'history';
   if (/^\/schedule(\/|$)/.test(path)) return 'schedule';
   if (/^\/(family|invite|alerts|help)(\/|$)/.test(path)) return 'family';
@@ -270,10 +270,12 @@ const FRAME_TITLE: Record<Tab, string | null> = {
  */
 export function Frame({ path }: { path: string }) {
   const tab = tabFor(path);
-  const title = tab && path === `/${tab}` ? FRAME_TITLE[tab] : null;
+  const title =
+    path === '/emergency' ? 'Emergency info' : tab && path === `/${tab}` ? FRAME_TITLE[tab] : null;
+  const home = tab === 'today' && path !== '/emergency';
   return (
     <Screen tabs={tab}>
-      {tab === 'today' && path !== '/setup' && <BandSkeleton />}
+      {home && <BandSkeleton />}
       {title ? (
         <Heading>{title}</Heading>
       ) : (
@@ -283,7 +285,7 @@ export function Frame({ path }: { path: string }) {
           data-heading-skeleton
         />
       )}
-      {tab === 'today' && path !== '/setup' && <DateLineSkeleton />}
+      {home && <DateLineSkeleton />}
       <Loading show shape={shapeFor(path)} />
     </Screen>
   );

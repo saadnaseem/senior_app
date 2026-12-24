@@ -35,7 +35,7 @@ import { useShown } from '../perf';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { BandSkeleton, DateLineSkeleton, Loading, Screen, Updating } from '../components/Screen';
-import { AlertIcon, CheckIcon, ClockIcon, PlusIcon } from '../components/icons';
+import { AlertIcon, CheckIcon, ClockIcon, EmergencyIcon, PlusIcon } from '../components/icons';
 import { DoseCard, DoseRow, rowTint } from '../components/dose/DoseRow';
 import { DoseSheets, type DoseSheet } from '../components/dose/DoseSheets';
 import { ReadingGrid } from '../components/dose/ReadingGrid';
@@ -337,7 +337,22 @@ export function Today() {
       )}
       {/* 003 FR-282: a tight header, so Log a reading and the doses sit high on the screen. */}
       <header className="mt-4">
-        <h1 className="text-title font-extrabold tracking-tight">{dad}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <h1 className="max-w-full text-title font-extrabold tracking-tight break-words">{dad}</h1>
+          {/* 015 FR-1501 (D-041): in the name's row, so the doses stay high on the screen;
+              under it where both do not fit (NFR-220). */}
+          <a
+            href="/emergency"
+            className="inline-flex min-h-12 max-w-full flex-wrap items-center gap-x-1.5 rounded-xl border-2 border-accent-text px-2 font-bold text-accent-text"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/emergency');
+            }}
+          >
+            <EmergencyIcon />
+            Emergency info
+          </a>
+        </div>
         {data ? (
           <p className="text-muted">
             {/* 003 FR-223 (IMP-072): Dad's own clock and place, so every phone agrees on "now". */}

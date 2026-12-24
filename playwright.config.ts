@@ -51,6 +51,7 @@ export default defineConfig({
     { name: 'schedule-rules', testMatch: 'schedule-rules.spec.ts', dependencies: ['audit-dec13'] },
     { name: 'dec23-today', testMatch: 'dec23-today.spec.ts', dependencies: ['schedule-rules'] },
     { name: 'app-web-dec23', testMatch: 'app-web-dec23.spec.ts', dependencies: ['dec23-today'] },
+    { name: 'emergency', testMatch: 'emergency.spec.ts', dependencies: ['app-web-dec23'] },
     // On the clock server, with its own chart: needs nothing from the projects above.
     { name: 'clock', testMatch: 'clock.spec.ts', use: { baseURL: CLOCK_ORIGIN } },
   ],
