@@ -3,7 +3,7 @@ import { limitsFrom } from '../../shared/asNeeded';
 import { diffVersions, parseRange } from '../../shared/schedule';
 import type { ItemKind } from '../../shared/schedule';
 import type { ScheduleChange } from '../../shared/types';
-import { KIND_SQL } from './today';
+import { KIND_SQL, flagFrom } from './today';
 
 /** When a change was made: saved_at, or effective_from for versions saved before it existed. */
 export const CHANGE_AT = 'COALESCE(v.saved_at, v.effective_from)';
@@ -12,7 +12,8 @@ export const CHANGE_COLUMNS = `${CHANGE_AT} AS at, v.item_id, v.version, v.chang
   v.usual_by, v.times, v.unit, v.value_range, ${KIND_SQL} AS kind, m.name AS member_name,
   p.name AS p_name, p.dose_text AS p_dose_text, p.usual_by AS p_usual_by, p.times AS p_times,
   p.unit AS p_unit, p.value_range AS p_range, v.gap_hours, v.max_per_day,
-  p.gap_hours AS p_gap, p.max_per_day AS p_max`;
+  p.gap_hours AS p_gap, p.max_per_day AS p_max,
+  v.high_alert, p.high_alert AS p_high`;
 
 export const CHANGE_FROM = `FROM care_item_version v
   JOIN care_item i ON i.id = v.item_id
@@ -42,6 +43,8 @@ export interface ChangeRow {
   max_per_day: number | null;
   p_gap: number | null;
   p_max: number | null;
+  high_alert: number | null;
+  p_high: number | null;
 }
 
 export function toChange(r: ChangeRow): ScheduleChange {
@@ -53,6 +56,7 @@ export function toChange(r: ChangeRow): ScheduleChange {
     unit: r.unit,
     range: parseRange(r.value_range),
     asNeeded: limitsFrom(r.kind, JSON.parse(r.times) as string[], r.gap_hours, r.max_per_day),
+    highAlert: flagFrom(r.high_alert),
   };
   const prev =
     r.p_name === null
@@ -65,6 +69,7 @@ export function toChange(r: ChangeRow): ScheduleChange {
           unit: r.p_unit,
           range: parseRange(r.p_range),
           asNeeded: limitsFrom(r.kind, JSON.parse(r.p_times ?? '[]') as string[], r.p_gap, r.p_max),
+          highAlert: flagFrom(r.p_high),
         };
   return {
     at: r.at,
@@ -72,6 +77,6 @@ export function toChange(r: ChangeRow): ScheduleChange {
     itemName: r.name,
     kind: r.kind,
     change: r.change,
-    fields: r.change === 'stop' ? [] : diffVersions(prev, next),
+    fields: r.change === 'stop' ? [] : diffVersions(prev, next, r.kind),
   };
 }

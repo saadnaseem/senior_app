@@ -132,6 +132,7 @@ const FIELD_LABEL: Record<FieldChange['field'], string> = {
   unit: 'unit',
   range: 'limits',
   asNeeded: 'as-needed limits',
+  highAlert: 'high-alert',
 };
 
 function show(v: FieldChange['before']): string {
@@ -148,6 +149,8 @@ export function changeText(
 ): string {
   if (change === 'add') return `added ${itemName}`;
   if (change === 'stop') return `stopped ${itemName}`;
+  // 002 FR-110 (IMP-284): "Start everything now" with nothing else edited.
+  if (!fields.length) return `started the waiting change to ${itemName} early`;
   const parts = fields.map((f) => `${FIELD_LABEL[f.field]} ${show(f.before)} → ${show(f.after)}`);
   return `changed ${itemName}: ${parts.join('; ')}`;
 }

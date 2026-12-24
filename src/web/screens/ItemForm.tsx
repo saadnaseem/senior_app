@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { duplicateName, nameProblem, validateName } from '../../shared/names';
+import { duplicateName, nameFull, nameProblem, validateName } from '../../shared/names';
 import { GAP_HOURS, MAX_PER_DAY } from '../../shared/asNeeded';
 import {
   DEFAULT_NAME,
@@ -11,12 +11,15 @@ import {
   UNIT_MAX,
   USUAL_BY_MAX,
   movesToday,
+  nextHighAlert,
   passedToday,
   stopToday,
   stopTodayText,
+  timesProblem,
   todayChange,
   type ItemKind,
 } from '../../shared/schedule';
+import { isHighAlert } from '../../shared/today';
 import { formatHHMM, zoneName } from '../../shared/tz';
 import type { Schedule as ScheduleData, ScheduleItem, TodayBody } from '../../shared/types';
 import { ApiFailure, api, messageOf, patchShown } from '../api';
@@ -26,7 +29,7 @@ import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { Heading, Screen } from '../components/Screen';
 import { Sheet } from '../components/Sheet';
-import { PlusIcon } from '../components/icons';
+import { CheckIcon, PlusIcon } from '../components/icons';
 import { useFocusFirstError } from '../focus';
 import { navigate, releaseLeaveGuard, useLeaveGuard, useTitle } from '../router';
 import { openReadingNext } from '../handoff';
@@ -48,6 +51,8 @@ interface Draft {
   asNeeded: boolean;
   gap: string;
   perDay: string;
+  /** FR-147: the High-alert tick once someone touches it here; null until then. */
+  highAlert: boolean | null;
 }
 
 const fromItem = (i: ScheduleItem): Draft => ({
@@ -62,6 +67,7 @@ const fromItem = (i: ScheduleItem): Draft => ({
   asNeeded: Boolean(i.asNeeded),
   gap: i.asNeeded?.gapHours?.toString() ?? '',
   perDay: i.asNeeded?.maxPerDay?.toString() ?? '',
+  highAlert: null,
 });
 
 const numOrNull = (s: string) => (s.trim() === '' ? null : Number(s.trim().replace(',', '.')));
@@ -83,6 +89,7 @@ const EMPTY: Draft = {
   asNeeded: false,
   gap: '',
   perDay: '',
+  highAlert: null,
 };
 
 /**
@@ -123,6 +130,8 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
     marked: { hhmm: string; status: string }[];
     /** FR-139: marked doses whose time Start now moves (no second dose), and times it adds. */
     moved: { from: string; to: string }[];
+    /** IMP-285: open doses, already due, that Start now moves. */
+    late: { from: string; to: string }[];
     added: string[];
   } | null>(null);
   const askRef = useRef<HTMLElement>(null);
@@ -196,11 +205,10 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
         p.gap = `Enter whole hours, ${GAP_HOURS.min} to ${GAP_HOURS.max}, or leave it empty.`;
       if (!whole(draft.perDay, MAX_PER_DAY.min, MAX_PER_DAY.max))
         p.perDay = `Enter ${MAX_PER_DAY.min} to ${MAX_PER_DAY.max}, or leave it empty.`;
-    } else if (draft.times.some((t) => !t)) p.times = 'Pick a time, or remove the empty one.';
-    else if (draft.kind !== 'custom' && draft.times.length === 0)
-      p.times = 'Add at least one time.';
-    else if (new Set(draft.times).size !== draft.times.length)
-      p.times = 'Each time can appear once.';
+    } else {
+      const wrong = timesProblem(draft.times, draft.kind === 'custom');
+      if (wrong) p.times = wrong;
+    }
     if ([...draft.doseText.trim()].length > DOSE_TEXT_MAX)
       p.doseText = `Up to ${DOSE_TEXT_MAX} characters.`;
     if ([...draft.unit.trim()].length > UNIT_MAX) p.unit = `Up to ${UNIT_MAX} characters.`;
@@ -226,23 +234,29 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
     return ok;
   }
 
-  async function save(when: 'ask' | 'now' | 'tomorrow') {
+  // 'all' (FR-110, IMP-284): start this and the change waiting for tomorrow now; asks like 'ask'.
+  async function save(when: 'ask' | 'now' | 'tomorrow' | 'all') {
     setError(null);
     if (!check()) return;
     const prn = draft.kind === 'medicine' && draft.asNeeded;
-    if (item && when === 'ask' && !prn) {
+    if (item && (when === 'ask' || when === 'all') && !prn) {
       const change = todayChange(item.todayTimes, draft.times, serverNow(), zone);
       if (change) {
         // FR-110: a dose already marked today makes "Start now" risky (it can add a dose).
         const today = await api<TodayBody>('GET', '/api/today').catch(() => null);
-        const mine = (today?.doses ?? []).filter((d) => d.itemId === item.id && d.record);
+        const all = (today?.doses ?? []).filter((d) => d.itemId === item.id);
+        const mine = all.filter((d) => d.record);
+        // IMP-285: due already and not marked.
+        const open = all
+          .filter((d) => !d.record && Date.parse(d.at) <= serverNow())
+          .map((d) => d.hhmm);
         const marked = mine.map((d) => ({ hhmm: d.hhmm, status: d.record!.status }));
         // FR-139: a marked dose already moved once counts for the time it moved to. One still
         // ahead (marked early) is not moved: Start now is refused for it (FR-117).
         const covered = mine
           .filter((d) => Date.parse(d.at) <= serverNow())
           .map((d) => d.movedTo?.hhmm ?? d.hhmm);
-        const moves = movesToday(item.todayTimes, draft.times, covered, serverNow(), zone);
+        const moves = movesToday(item.todayTimes, draft.times, covered, serverNow(), zone, open);
         const to = new Set(moves.moved.map((m) => m.to));
         return setWarning({
           ...change,
@@ -272,12 +286,14 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
         draft.kind === 'custom' && draft.unit.trim()
           ? [numOrNull(draft.min), numOrNull(draft.max)]
           : null,
+      ...(draft.highAlert !== null ? { highAlert: draft.highAlert } : {}),
     };
     try {
       const saved = item
         ? await api<ScheduleItem>('PUT', `/api/schedule/${item.id}`, {
             version: item.version,
             startsTomorrow: when === 'tomorrow',
+            startsNow: when === 'now' || when === 'all',
             ...fields,
           })
         : await api<ScheduleItem>('POST', '/api/schedule', {
@@ -320,6 +336,17 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
   // 002 FR-151: a warning, never a refusal.
   const twin = duplicateName(draft.name, data?.items ?? [], item?.id);
 
+  // FR-147: what the server will store, so the tick shows the truth while the name is typed.
+  const highAlert =
+    draft.kind !== null &&
+    isHighAlert({
+      kind: draft.kind,
+      name: draft.name,
+      highAlert: nextHighAlert(draft.kind, draft.name, draft.highAlert, item),
+    });
+  // FR-110 (IMP-284): a change saved earlier is waiting for tomorrow.
+  const waiting = Boolean(item?.startsAt);
+
   const back = () => navigate(reading ? '/' : '/schedule');
   // 004 FR-346: names already on the list, so a pick is not offered twice.
   const have = new Set((data?.items ?? []).map((i) => i.name.toLocaleLowerCase('en')));
@@ -350,7 +377,7 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            void save('ask');
+            void save(waiting ? 'tomorrow' : 'ask');
           }}
         >
           {reading ? (
@@ -420,6 +447,7 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
                 const untouched = draft.times.length === 1 && draft.times[0] === '';
                 set({
                   kind,
+                  highAlert: null,
                   ...(usedDefault ? { name: DEFAULT_NAME[kind] } : {}),
                   ...(leavingSugar ? { unit: '', min: '', max: '' } : {}),
                   ...(kind === 'custom' && untouched ? { times: [] } : {}),
@@ -445,6 +473,7 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
             value={draft.name}
             onChange={(e) => set({ name: e.target.value })}
             limit={ITEM_NAME_MAX}
+            full={nameFull(ITEM_NAME_MAX)}
             error={problems.name}
           />
           {twin && (
@@ -578,6 +607,9 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
               error={problems.doseText}
             />
           )}
+          {(draft.kind === 'insulin' || (draft.kind === 'medicine' && !draft.asNeeded)) && (
+            <HighAlert checked={highAlert} onChange={(v) => set({ highAlert: v })} />
+          )}
           {!reading && (
             <Field
               label="Usually done by (optional)"
@@ -589,6 +621,12 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
             />
           )}
 
+          {waiting && !warning && (
+            <Message>
+              This item already has a change starting tomorrow. What you save now starts with it;
+              today stays as it is.
+            </Message>
+          )}
           {warning ? (
             <WhenToStart
               ref={askRef}
@@ -599,7 +637,23 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
             />
           ) : (
             <Button type="submit" className="mt-6" pendingLabel={pending && 'Saving…'}>
-              {item ? 'Save changes' : reading ? 'Add and log it now' : 'Add to the schedule'}
+              {waiting
+                ? 'Save for tomorrow'
+                : item
+                  ? 'Save changes'
+                  : reading
+                    ? 'Add and log it now'
+                    : 'Add to the schedule'}
+            </Button>
+          )}
+          {waiting && !warning && (
+            <Button
+              variant="ghost"
+              className="mt-4"
+              disabled={pending}
+              onClick={() => void save('all')}
+            >
+              Start everything now
             </Button>
           )}
           <Button variant="ghost" className="mt-4" onClick={back}>
@@ -615,6 +669,35 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
 
       {stopping && item && <StopSheet item={item} onClose={() => setStopping(false)} />}
     </Screen>
+  );
+}
+
+/** 002 FR-147 (IMP-287): follows the kind and the name until someone taps it. */
+function HighAlert({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  const hintId = useId();
+  return (
+    <>
+      <label className="mt-5 flex min-h-14 items-center gap-3 text-button font-bold">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          aria-describedby={hintId}
+          className="peer sr-only"
+        />
+        <span
+          aria-hidden="true"
+          className="flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-ink peer-checked:border-accent peer-checked:bg-accent peer-checked:text-on-accent peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-link"
+        >
+          {checked && <CheckIcon />}
+        </span>
+        High-alert medicine
+      </label>
+      <p id={hintId} className="mt-1 text-muted">
+        For insulin and others where a second dose by mistake can do harm. Given early, it asks
+        first and says who gave the last one. It is never part of Give all.
+      </p>
+    </>
   );
 }
 
@@ -868,6 +951,7 @@ function WhenToStart({
     after: string[];
     marked: { hhmm: string; status: string }[];
     moved: { from: string; to: string }[];
+    late: { from: string; to: string }[];
     added: string[];
   };
   pending: boolean;
@@ -926,6 +1010,12 @@ function WhenToStart({
             Today's {formatHHMM(m.from)} dose was already{' '}
             {status.get(m.from) === 'skipped' ? 'skipped' : 'given'}, so with Start now it counts
             for {formatHHMM(m.to)}. There is no second dose today.
+          </p>
+        ))}
+        {warning.late.map((m) => (
+          <p key={m.from} className="mt-2 font-bold">
+            Today's {formatHHMM(m.from)} dose is not marked yet. With Start now it moves to{' '}
+            {formatHHMM(m.to)}: one dose, not two.
           </p>
         ))}
         {tomorrowFirst && (

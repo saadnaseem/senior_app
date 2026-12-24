@@ -1,6 +1,6 @@
 // 011-export: the whole chart as a ZIP of CSV tables, built on the phone (D-021).
 import { versionAt, dosesOn, type ItemKind, type ItemVersion } from './schedule';
-import { OVERDUE_AFTER_MS } from './today';
+import { OVERDUE_AFTER_MS, isHighAlert } from './today';
 import { addDays, careDate, utcToLocal } from './tz';
 
 export interface ExportVersion extends ItemVersion {
@@ -354,6 +354,7 @@ export function exportFiles(body: ExportBody): { name: string; text: string }[] 
           'changed_by',
           'effective_from_utc',
           'saved_at_utc',
+          'high_alert', // 002 FR-147
         ],
         body.items.flatMap((i) =>
           i.versions.map((v) => [
@@ -370,6 +371,7 @@ export function exportFiles(body: ExportBody): { name: string; text: string }[] 
             v.changedBy,
             v.effectiveFrom,
             v.savedAt,
+            isHighAlert({ ...v, kind: i.kind }) ? 'yes' : 'no',
           ]),
         ),
       ),

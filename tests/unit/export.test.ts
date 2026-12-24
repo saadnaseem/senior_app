@@ -296,6 +296,8 @@ describe('CK-111 export files', () => {
       ['2', 'edit', 'Insulin (Lantus)', '08:00 20:00', 'Ayesha'],
       ['1', 'add', 'Blood sugar', '', 'Omar'],
     ]);
+    // 002 FR-147 (IMP-287).
+    expect(table('schedule.csv').map((r) => r.high_alert)).toEqual(['yes', 'yes', 'no']);
     expect(table('schedule.csv').map((r) => [r.kind, r.unit])).toEqual([
       ['insulin', ''],
       ['insulin', ''],

@@ -44,12 +44,14 @@ export interface Given {
 }
 
 export type AsNeededCheck =
-  | { kind: 'gap' | 'soon'; last: Given; nextAt: string | null }
+  /** `at`: when the dose being checked was (or is) given; `last`: the dose nearest to it. */
+  | { kind: 'gap' | 'soon'; at: number; last: Given; nextAt: string | null }
   | { kind: 'max'; last: Given; count: number; max: number };
 
 /**
  * FR-1305 / FR-1306: whether a dose at `at` asks first. `given` holds the live doses near it (at
- * least the last 24 hours); `sameDay` counts those on its care day.
+ * least the last 24 hours); `sameDay` counts those on its care day. IMP-288: the daily limit comes
+ * first, since a next time is no use once it is reached.
  */
 export function asNeededCheck(
   limits: AsNeededLimits,
@@ -58,20 +60,19 @@ export function asNeededCheck(
   sameDay: (g: Given) => boolean,
 ): AsNeededCheck | null {
   if (!given.length) return null;
-  const gapMs = limits.gapHours !== null ? limits.gapHours * 3_600_000 : NO_GAP_ASK_MS;
-  const near = given
-    .filter((g) => Math.abs(Date.parse(g.takenAt) - at) < gapMs)
-    .sort((a, b) => Date.parse(b.takenAt) - Date.parse(a.takenAt));
-  if (near.length) {
-    const last = near[0]!;
-    const nextAt =
-      limits.gapHours !== null ? new Date(Date.parse(last.takenAt) + gapMs).toISOString() : null;
-    return { kind: limits.gapHours !== null ? 'gap' : 'soon', last, nextAt };
-  }
   const today = given.filter(sameDay);
   if (limits.maxPerDay !== null && today.length >= limits.maxPerDay) {
     const last = [...today].sort((a, b) => Date.parse(b.takenAt) - Date.parse(a.takenAt))[0]!;
     return { kind: 'max', last, count: today.length, max: limits.maxPerDay };
+  }
+  const gapMs = limits.gapHours !== null ? limits.gapHours * 3_600_000 : NO_GAP_ASK_MS;
+  const away = (g: Given) => Math.abs(Date.parse(g.takenAt) - at);
+  const near = given.filter((g) => away(g) < gapMs).sort((a, b) => away(a) - away(b));
+  if (near.length) {
+    const last = near[0]!;
+    const nextAt =
+      limits.gapHours !== null ? new Date(Date.parse(last.takenAt) + gapMs).toISOString() : null;
+    return { kind: limits.gapHours !== null ? 'gap' : 'soon', at, last, nextAt };
   }
   return null;
 }
@@ -97,6 +98,9 @@ export function checkText(c: AsNeededCheck, now: number, zone: string): string {
   if (c.kind === 'max')
     return `${last} It has been given ${c.count === 1 ? 'once' : `${c.count} times`} today; the limit is ${c.max} a day.`;
   if (c.kind === 'soon') return `${last} Check it has not already been given.`;
+  // IMP-288: a picked earlier time has no "next"; it is only too close to that dose.
+  if (c.at < now - 60_000)
+    return `${last} That is too close to the ${whenText(c.last.takenAt, now, zone)} dose: at least ${hoursText(c)} apart.`;
   return `${last} At least ${hoursText(c)} apart: next from ${whenText(c.nextAt!, now, zone)}.`;
 }
 

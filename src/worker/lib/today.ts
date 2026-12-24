@@ -23,6 +23,12 @@ export const KIND_SQL = "CASE WHEN i.is_custom = 1 THEN 'custom' ELSE i.kind END
 export const KIND_SHOWN_SQL =
   "CASE WHEN i.is_exercise = 1 THEN 'exercise' WHEN i.is_custom = 1 THEN 'custom' ELSE i.kind END";
 
+/** 002 FR-147: the stored tick; null = nobody set it. */
+export const flagFrom = (n: number | null) => (n === null ? null : n === 1);
+/** On a dose only when set (the name decides otherwise). */
+const flagOf = (v: ItemVersion | undefined) =>
+  v?.highAlert == null ? {} : { highAlert: v.highAlert };
+
 export interface ItemHistory {
   id: string;
   kind: ItemKind;
@@ -35,7 +41,7 @@ export interface ItemHistory {
 export async function loadItems(db: D1Database, circleId: string): Promise<ItemHistory[]> {
   const { results } = await db
     .prepare(
-      `SELECT i.id, ${KIND_SQL} AS kind, i.is_exercise, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.change, v.unit, v.value_range, v.gap_hours, v.max_per_day
+      `SELECT i.id, ${KIND_SQL} AS kind, i.is_exercise, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.change, v.unit, v.value_range, v.gap_hours, v.max_per_day, v.high_alert
        FROM care_item i JOIN care_item_version v ON v.item_id = i.id
        WHERE i.circle_id = ? ORDER BY i.created_at, i.rowid, v.version`,
     )
@@ -55,6 +61,7 @@ export async function loadItems(db: D1Database, circleId: string): Promise<ItemH
       value_range: string | null;
       gap_hours: number | null;
       max_per_day: number | null;
+      high_alert: number | null;
     }>();
   const byId = new Map<string, ItemHistory>();
   for (const r of results) {
@@ -74,6 +81,7 @@ export async function loadItems(db: D1Database, circleId: string): Promise<ItemH
       unit: r.unit,
       range: parseRange(r.value_range),
       asNeeded: limitsFrom(r.kind, JSON.parse(r.times) as string[], r.gap_hours, r.max_per_day),
+      highAlert: flagFrom(r.high_alert),
     });
   }
   return [...byId.values()];
@@ -193,7 +201,12 @@ export function buildDoses(
     const mine: { dose: Dose; version: number }[] = [];
     for (const d of dosesOn(item.versions, date, circle.time_zone, recorded)) {
       const r = recs.get(doseKey(item.id, d.at));
-      const u = r ? undefined : undone.get(doseKey(item.id, d.at));
+      // FR-139 (IMP-285): a dose moved here keeps the note that it was marked and undone before.
+      const u = r
+        ? undefined
+        : [d.at, ...(d.movedFrom ?? []).map((m) => m.at).reverse()]
+            .map((at) => undone.get(doseKey(item.id, at)))
+            .find(Boolean);
       const dose: Dose = {
         itemId: item.id,
         kind: item.kind,
@@ -210,6 +223,8 @@ export function buildDoses(
         undone: u ? toUndone(u) : null,
         alsoGiven: null,
         movedTo: d.movedTo ? { hhmm: d.movedTo.hhmm, name: d.movedTo.version.name } : null,
+        ...(d.movedFrom ? { movedFrom: { hhmm: d.movedFrom[0]!.hhmm } } : {}),
+        ...flagOf(d.version),
       };
       mine.push({ dose, version: d.version.version });
     }
@@ -315,6 +330,7 @@ export function doseFromRows(
     usualBy: v?.usualBy ?? null,
     unit: v?.unit ?? null,
     range: v?.range ?? null,
+    ...flagOf(v),
     hhmm: byTime?.hhmm ?? utcToLocal(at, circle.time_zone).hhmm,
     at: new Date(at).toISOString(),
     state: doseState(at, null, t),

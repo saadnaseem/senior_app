@@ -62,3 +62,20 @@ describe('FR-241 spring-forward gap times stay separate doses', () => {
     ]);
   });
 });
+
+describe('002 FR-117 a marked dose inside the gap (IMP-292)', () => {
+  it('FR-117: a "Start now" edit that keeps the marked 02:15 dose is not refused', async () => {
+    const { owner, item, advance } = await newYorkSpringForward();
+    advance(80 * MIN); // 01:50 EST
+    const gap = (await owner.req('GET', '/api/today')).body.doses[0];
+    await owner.req('POST', '/api/doses', { itemId: item.id, at: gap.at, status: 'given' });
+    const put = (version: number, times: string[]) =>
+      owner.req('PUT', `/api/schedule/${item.id}`, { version, name: 'Pills', times });
+    const kept = await put(1, ['02:15', '03:00', '03:15']);
+    expect(kept.status).toBe(200);
+    // Taking it away is still refused, and named by its own time.
+    const gone = await put(2, ['03:00', '03:15']);
+    expect(gone.status).toBe(409);
+    expect(gone.body.error.message).toContain("Today's 2:15 AM dose is already marked");
+  });
+});

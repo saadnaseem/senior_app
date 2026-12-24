@@ -101,7 +101,7 @@ describe('FR-139 a moved time is the same dose', () => {
     expect(doses[1]!.record).toBeNull();
   });
 
-  it('FR-139: undoing the given dose brings the moved time back as an open dose', async () => {
+  it('FR-139: undoing a moved dose leaves one open dose, at the moved time', async () => {
     const { owner, item, advance } = await insulinAt('2026-12-06T19:30:00Z', '01:00');
     advance(40 * MIN);
     const [d] = (await owner.req('GET', '/api/today')).body.doses;
@@ -113,9 +113,48 @@ describe('FR-139 a moved time is the same dose', () => {
     await edit(owner, item.id, 1, 'Insulin', ['03:30']);
     await owner.req('POST', `/api/doses/${given.body.record.id}/undo`);
     const doses = await today(owner);
-    expect(doses.map((x) => [x.hhmm, x.record])).toEqual([
-      ['01:00', null],
-      ['03:30', null],
-    ]);
+    // IMP-285: one dose was meant, so one is open; it still says it was marked and undone.
+    expect(doses.map((x) => [x.hhmm, x.record])).toEqual([['03:30', null]]);
+    expect(doses[0]).toMatchObject({
+      movedFrom: { hhmm: '01:00' },
+      undone: { status: 'given', by: 'Omar' },
+    });
+  });
+
+  it('FR-139: an overdue unmarked dose moved ahead is one open dose and alerts only at the new time', async () => {
+    const { owner, item, advance } = await insulinAt('2026-12-06T19:30:00Z', '01:00');
+    advance(70 * MIN); // 01:40, overdue
+    const old = (await owner.req('GET', '/api/today')).body.doses[0];
+    const sent: string[] = [];
+    setOutbound(async (url, init) => {
+      if (url.includes('/sendMessage')) sent.push(String(init?.body));
+      return Response.json({ ok: true });
+    });
+    await owner.req('POST', '/api/alerts/telegram', { chatId: '-1001234', chatTitle: 'Dad care' });
+    sent.length = 0;
+    expect((await edit(owner, item.id, 1, 'Insulin', ['03:00'])).status).toBe(200);
+    const doses = await today(owner);
+    expect(doses.map((x) => x.hhmm)).toEqual(['03:00']);
+    expect(doses[0]).toMatchObject({ record: null, movedFrom: { hhmm: '01:00' } });
+    // 01:45 to 02:55: the old time would have alerted (overdue, 1 hour); now nothing does.
+    const t0 = Date.parse('2026-12-06T19:30:00Z') + 70 * MIN;
+    for (const m of [5, 20, 50, 75]) await sweep(env, t0 + m * MIN);
+    expect(sent).toEqual([]);
+    await sweep(env, t0 + 80 * MIN); // 03:00
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain('3:00 AM');
+    // A phone still showing the old row cannot mark a second dose.
+    const stale = await owner.req('POST', '/api/doses', {
+      itemId: item.id,
+      at: old.at,
+      status: 'given',
+    });
+    expect(stale.status).toBe(404);
+    // Giving the new one leaves nothing open.
+    advance(85 * MIN); // 03:05
+    const [d] = (await owner.req('GET', '/api/today')).body.doses;
+    await owner.req('POST', '/api/doses', { itemId: item.id, at: d.at, status: 'given' });
+    const after = await today(owner);
+    expect(after.map((x) => [x.hhmm, x.record?.status])).toEqual([['03:00', 'given']]);
   });
 });

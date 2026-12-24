@@ -13,6 +13,8 @@ interface Props extends InputHTMLAttributes<HTMLInputElement> {
   error?: string | null;
   /** 003 FR-255 (IMP-084): the most characters allowed; shows a live "12/40" and stops typing there. */
   limit?: number;
+  /** 002 FR-148 (IMP-273): said beside the counter once the limit is reached. */
+  full?: string;
 }
 
 export function Field({
@@ -20,6 +22,7 @@ export function Field({
   hint,
   error: given,
   limit,
+  full,
   className = '',
   onChange,
   ...input
@@ -70,7 +73,7 @@ export function Field({
           className={`mt-1 text-right tabular-nums ${used >= limit ? 'font-bold text-ink' : 'text-muted'}`}
         >
           <span className="sr-only">Characters used: </span>
-          {used}/{limit}
+          {full && used >= limit ? full : `${used}/${limit}`}
         </p>
       )}
       {error && (

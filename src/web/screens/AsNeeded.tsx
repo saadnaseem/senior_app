@@ -45,6 +45,7 @@ export function AsNeededSection({
           const last = l.asNeeded.recent[0];
           const count = l.asNeeded.recent.filter((g) => careDate(g.takenAt, zone) === date).length;
           const gap = l.asNeeded.gapHours;
+          const full = l.asNeeded.maxPerDay !== null && count >= l.asNeeded.maxPerDay;
           const next = last && gap !== null ? Date.parse(last.takenAt) + gap * 3_600_000 : null;
           return (
             <li
@@ -62,7 +63,9 @@ export function AsNeededSection({
               <p className="text-muted">
                 {count} today
                 {l.asNeeded.maxPerDay !== null && ` · at most ${l.asNeeded.maxPerDay}`}
-                {next !== null &&
+                {full && " · today's limit is reached"}
+                {!full &&
+                  next !== null &&
                   next > now &&
                   ` · next from ${whenText(new Date(next).toISOString(), now, zone)}`}
               </p>
@@ -138,7 +141,11 @@ export function AsNeededSheet({
     } catch (err) {
       if (err instanceof ApiFailure && err.code === 'as_needed_check') {
         // FR-1306: given on another phone meanwhile.
-        setAsk({ text: err.message.replace(`${item.name}: `, ''), at, max: false });
+        setAsk({
+          text: err.message.replace(`${item.name}: `, ''),
+          at,
+          max: (err.data.check as AsNeededCheck | undefined)?.kind === 'max',
+        });
       } else setError(messageOf(err));
     } finally {
       setPending(false);

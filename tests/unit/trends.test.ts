@@ -7,6 +7,7 @@ import {
   dayShare,
   doseStats,
   niceTicks,
+  urineLine,
   urineStats,
 } from '../../src/shared/trends';
 
@@ -34,12 +35,36 @@ describe('CK-91 trend maths', () => {
 
   it('FR-803: urine average counts only days with entries', () => {
     expect(
-      urineStats([
-        day('a', { urineTotalMl: 1200 }),
-        day('b', {}),
-        day('c', { urineTotalMl: 1500 }),
-      ]),
+      urineStats(
+        [day('a', { urineTotalMl: 1200 }), day('b', {}), day('c', { urineTotalMl: 1500 })],
+        'd',
+      ),
     ).toMatchObject({ days: 2, averageMl: 1350 });
+  });
+
+  it("FR-803: today's running total is not in the daily average", () => {
+    const days = [
+      day('a', { urineTotalMl: 1200 }),
+      day('b', { urineTotalMl: 1400 }),
+      day('c', { urineTotalMl: 1600 }),
+      day('d', { urineTotalMl: 200 }),
+    ];
+    expect(urineStats(days, 'd')).toEqual({
+      days: 3,
+      averageMl: 1400,
+      medianMl: 1400,
+      todayMl: 200,
+    });
+    expect(urineLine(days, 'd')).toBe(
+      'Average 1,400 mL a day, over the 3 days with entries before today · median 1,400 mL · 200 mL so far today',
+    );
+    expect(urineLine(days.slice(0, 1), 'd')).toBe(
+      'Average 1,200 mL a day, over the 1 day with entries',
+    );
+    expect(urineLine(days.slice(3), 'd')).toBe(
+      '200 mL so far today. No earlier entries in this range',
+    );
+    expect(urineLine([day('d', {})], 'd')).toBeNull();
   });
 
   it('FR-804: doses due are given + skipped + not marked; share per day', () => {

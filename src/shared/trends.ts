@@ -1,6 +1,6 @@
 // 009-trends: the numbers behind the charts. Numbers only, no judgement (FR-808).
 import { doseCounts, type DaySummary } from './history';
-import { entryText, formatNumber } from './measurements';
+import { entryText, formatMl, formatNumber } from './measurements';
 import { percent } from './report';
 
 export const RANGES = [7, 30, 90] as const;
@@ -92,11 +92,34 @@ export function bpStats(bp: BpPoint[]) {
   };
 }
 
-/** FR-803: average over days that have urine entries. */
-export function urineStats(days: DaySummary[]) {
-  const withData = days.filter((d) => d.urineTotalMl > 0);
-  const totals = withData.map((d) => d.urineTotalMl);
-  return { days: withData.length, averageMl: avg(totals), medianMl: Math.round(median(totals)) };
+/**
+ * FR-803: average over days that have urine entries. IMP-290: `today` (the range's last day) is
+ * still filling up, so it is given on its own and never pulls the average or median down.
+ */
+export function urineStats(days: DaySummary[], today: string) {
+  const totals = days
+    .filter((d) => d.date !== today && d.urineTotalMl > 0)
+    .map((d) => d.urineTotalMl);
+  return {
+    days: totals.length,
+    averageMl: avg(totals),
+    medianMl: Math.round(median(totals)),
+    todayMl: days.find((d) => d.date === today)?.urineTotalMl ?? 0,
+  };
+}
+
+/** FR-803: the urine chart's summary line; null when the range has no entries. */
+export function urineLine(days: DaySummary[], today: string): string | null {
+  const s = urineStats(days, today);
+  const soFar = s.todayMl ? `${formatMl(s.todayMl)} so far today` : null;
+  if (!s.days) return soFar && `${soFar}. No earlier entries in this range`;
+  const parts = [
+    `Average ${formatMl(s.averageMl)} a day, over the ${s.days} ${s.days === 1 ? 'day' : 'days'} with entries`,
+  ];
+  if (soFar) parts[0] += ' before today';
+  if (s.days > 2) parts.push(`median ${formatMl(s.medianMl)}`);
+  if (soFar) parts.push(soFar);
+  return parts.join(' · ');
 }
 
 /**

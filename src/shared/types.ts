@@ -55,6 +55,8 @@ export interface ScheduleItem {
   range: [number | null, number | null] | null;
   /** 013 FR-1301: an as-needed medicine's limits; null for every other item. */
   asNeeded: AsNeededLimits | null;
+  /** 002 FR-147: the High-alert tick; null = nobody set it, the kind and name decide. */
+  highAlert: boolean | null;
   times: string[];
   /** Set when the latest change starts later than now (FR-110 "Start tomorrow"). */
   startsAt: string | null;

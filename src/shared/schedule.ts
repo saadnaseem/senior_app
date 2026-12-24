@@ -2,6 +2,7 @@ import { limitsText, type AsNeededLimits } from './asNeeded';
 // Pure schedule rules shared by the Worker, the web app and (later) feature 003's Today screen.
 import { careDate, dayClock, formatHHMM, localToUtc } from './tz';
 import { cleanText } from './names';
+import { isHighAlert } from './today';
 
 export const ITEM_KINDS = ['insulin', 'medicine', 'bp', 'custom'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
@@ -39,6 +40,26 @@ export interface VersionState {
   range?: ValueRange;
   /** 013 FR-1301 (D-031): an as-needed medicine's limits (a medicine with no times); else null. */
   asNeeded?: AsNeededLimits | null;
+  /** FR-147 (IMP-287): the High-alert tick; null until someone sets it (then the name decides). */
+  highAlert?: boolean | null;
+}
+
+/**
+ * FR-147 (IMP-287): the flag a new version stores. What was sent wins; else the last version's
+ * flag is carried. A rename never turns a high-alert item off by itself, and an "off" that only
+ * repeats what the name says is not kept, so naming the item "Lantus" later still counts.
+ */
+export function nextHighAlert(
+  kind: ItemKind,
+  name: string,
+  sent: boolean | null | undefined,
+  prev: { name: string; highAlert?: boolean | null } | null,
+): boolean | null {
+  if (kind !== 'insulin' && kind !== 'medicine') return null;
+  const byName = isHighAlert({ kind, name });
+  const flag = sent ?? prev?.highAlert ?? null;
+  if (flag === null) return prev && !byName && isHighAlert({ kind, name: prev.name }) ? true : null;
+  return flag || byName ? flag : null;
 }
 
 /** [lowest, highest]; either may be null. null = no limits of its own. */
@@ -93,6 +114,11 @@ export interface Dose {
    * same day moved its time here. The moved-to time is not a second dose today; this one counts.
    */
   movedTo?: { hhmm: string; version: ItemVersion } | null;
+  /**
+   * FR-139 (IMP-285): the earlier times of this same dose today, first one first: each was open
+   * and unmarked when a "Start now" edit moved it here.
+   */
+  movedFrom?: { hhmm: string; at: number }[];
 }
 
 /**
@@ -107,6 +133,50 @@ export function pairMoves(
   const from = [...removedCovered].sort();
   const to = [...addedOpen].sort();
   return from.slice(0, to.length).map((f, i) => ({ from: f, to: to[i]! }));
+}
+
+const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+
+/**
+ * FR-139 (D-029, IMP-285): what one "Start now" edit does to today's doses whose time it takes
+ * away. `marked`: already given or skipped; `open`: passed and unmarked, or moved here earlier
+ * today; `ahead`: still to come. A new time that is the nearest move of a time still ahead
+ * belongs to that dose. The rest go to the marked doses first, then (only times still ahead) to
+ * the open ones, in time order.
+ */
+export function editMoves(e: {
+  marked: string[];
+  open: string[];
+  ahead: string[];
+  added: string[];
+  /** Whether a new time was still to come when the edit started. */
+  isAhead: (hhmm: string) => boolean;
+  /** Whether a new time may be covered by a marked dose (it is not a marked dose itself). */
+  coverable?: (hhmm: string) => boolean;
+}): { marked: { from: string; to: string }[]; open: { from: string; to: string }[] } {
+  const nearest = [...e.marked, ...e.open, ...e.ahead]
+    .flatMap((from) =>
+      e.added.map((to) => ({ from, to, gap: Math.abs(minutes(from) - minutes(to)) })),
+    )
+    .sort((a, b) => a.gap - b.gap || (a.from < b.from ? -1 : 1));
+  const used = new Set<string>();
+  const kept = new Set<string>();
+  for (const { from, to } of nearest) {
+    if (used.has(`from ${from}`) || used.has(`to ${to}`)) continue;
+    used.add(`from ${from}`).add(`to ${to}`);
+    if (e.ahead.includes(from)) kept.add(to);
+  }
+  const free = e.added.filter((t) => !kept.has(t));
+  const marked = pairMoves(
+    e.marked,
+    free.filter((t) => e.coverable?.(t) ?? true),
+  );
+  const taken = new Set(marked.map((m) => m.to));
+  const open = pairMoves(
+    e.open,
+    free.filter((t) => !taken.has(t) && e.isAhead(t)),
+  );
+  return { marked, open };
 }
 
 /**
@@ -181,7 +251,9 @@ export function scheduledOn(
       seen.add(hhmm);
     }
   }
-  const out = moves ? withMoves(doses, versions, dayStart, dayEnd, inForceAt, recorded) : doses;
+  const out = moves
+    ? withMoves(doses, versions, dayStart, dayEnd, inForceAt, recorded, instant)
+    : doses;
   return out.sort((a, b) => a.at - b.at);
 }
 
@@ -190,6 +262,7 @@ export function scheduledOn(
  * given or skipped does not add the moved-to time as a second dose: that time leaves the day's
  * list (so it never alerts), and the marked dose says where its time moved. Moves chain: a time
  * moved twice still counts once.
+ * IMP-285: a passed, unmarked time moved to a time still ahead is one dose too, at the new time.
  */
 function withMoves(
   doses: Dose[],
@@ -198,6 +271,7 @@ function withMoves(
   dayEnd: number,
   inForceAt: (at: number) => ItemVersion | null,
   recorded: (at: number) => boolean,
+  instant: (hhmm: string) => number,
 ): Dose[] {
   const edits = versions
     .filter((v) => v.change === 'edit')
@@ -209,24 +283,64 @@ function withMoves(
   const cover = new Map<string, Dose>();
   for (const d of doses) if (recorded(d.at)) cover.set(d.hhmm, d);
   const hidden = new Set<string>();
+  // The latest time of an unmarked dose that moved -> every time it had today, in order.
+  const chains = new Map<string, string[]>();
   for (const v of edits) {
     const prev = inForceAt(effectiveMs(v) - 1);
     if (!prev || prev.version === v.version) continue;
-    const removed = prev.times.filter((t) => !v.times.includes(t) && cover.has(t));
+    const start = effectiveMs(v);
+    const removed = prev.times.filter((t) => !v.times.includes(t));
+    const marked = removed.filter((t) => cover.has(t));
+    const open = removed.filter(
+      (t) => !cover.has(t) && (chains.has(t) || (byTime.has(t) && instant(t) < start)),
+    );
+    const ahead = removed.filter((t) => !cover.has(t) && !open.includes(t) && instant(t) >= start);
     // A new time with no dose on the list (it had passed when the edit started, or a later
     // edit replaced it) still takes the move, so a later move carries it on.
-    const added = v.times.filter((t) => {
-      if (prev.times.includes(t)) return false;
-      const d = byTime.get(t);
-      return d === undefined || (d.version.version === v.version && !recorded(d.at));
+    const pairs = editMoves({
+      marked,
+      open,
+      ahead,
+      added: v.times.filter((t) => !prev.times.includes(t)),
+      isAhead: (t) => instant(t) >= start,
+      coverable: (t) => {
+        const d = byTime.get(t);
+        return d === undefined || (d.version.version === v.version && !recorded(d.at));
+      },
     });
-    for (const { from, to } of pairMoves(removed, added)) {
+    for (const { from, to } of pairs.marked) {
       const original = cover.get(from)!;
       cover.delete(from);
       cover.set(to, original);
       hidden.add(to);
       original.movedTo = { hhmm: to, version: v };
     }
+    for (const { from, to } of pairs.open) {
+      const chain = chains.get(from) ?? [from];
+      chains.delete(from);
+      chains.set(to, [...chain, to]);
+    }
+  }
+  const stop = versions.find(
+    (v) => v.change === 'stop' && effectiveMs(v) > dayStart && effectiveMs(v) < dayEnd,
+  );
+  for (const [last, chain] of chains) {
+    const listed = [...new Set(chain)].filter((t) => byTime.has(t) && !hidden.has(t));
+    // Stopped before its new time came: it ends like any dose still ahead (FR-134).
+    const stopped =
+      stop !== undefined &&
+      !byTime.has(last) &&
+      instant(last) >= effectiveMs(stop) &&
+      (inForceAt(effectiveMs(stop) - 1)?.times.includes(last) ?? false);
+    // The latest time that is still a dose is the one shown, so the dose is never lost.
+    const shown = stopped ? undefined : listed.at(-1);
+    for (const t of listed) if (t !== shown && !recorded(byTime.get(t)!.at)) hidden.add(t);
+    if (shown === undefined) continue;
+    const before = [...new Set(chain.slice(0, chain.lastIndexOf(shown)))].filter(
+      (t) => t !== shown,
+    );
+    if (before.length)
+      byTime.get(shown)!.movedFrom = before.map((hhmm) => ({ hhmm, at: instant(hhmm) }));
   }
   return hidden.size ? doses.filter((d) => !hidden.has(d.hhmm)) : doses;
 }
@@ -335,13 +449,18 @@ export function compareRows(
 }
 
 export interface FieldChange {
-  field: 'name' | 'doseText' | 'usualBy' | 'times' | 'unit' | 'range' | 'asNeeded';
+  field: 'name' | 'doseText' | 'usualBy' | 'times' | 'unit' | 'range' | 'asNeeded' | 'highAlert';
   before: string | string[] | null;
   after: string | string[] | null;
 }
 
 /** FR-107: what changed between two versions (prev null for an add). */
-export function diffVersions(prev: VersionState | null, next: VersionState): FieldChange[] {
+export function diffVersions(
+  prev: VersionState | null,
+  next: VersionState,
+  /** Given: also says when the item became, or stopped being, high-alert (FR-147). */
+  kind?: ItemKind,
+): FieldChange[] {
   const out: FieldChange[] = [];
   const fields = ['name', 'doseText', 'usualBy', 'times', 'unit'] as const;
   for (const field of fields) {
@@ -359,6 +478,11 @@ export function diffVersions(prev: VersionState | null, next: VersionState): Fie
     const b = prev?.asNeeded ? limitsText(prev.asNeeded) : null;
     const a = next.asNeeded ? limitsText(next.asNeeded) : null;
     if (prev && b !== a) out.push({ field: 'asNeeded', before: b, after: a });
+  }
+  if (prev && kind) {
+    const word = (v: VersionState) => (isHighAlert({ ...v, kind }) ? 'yes' : 'no');
+    if (word(prev) !== word(next))
+      out.push({ field: 'highAlert', before: word(prev), after: word(next) });
   }
   return out;
 }
@@ -383,8 +507,9 @@ export function todayChange(
 /**
  * FR-139 (D-029): for the "When should this change start?" question. `covered` are the times in
  * force today whose dose is already marked (a marked dose that was moved counts for its new
- * time). Returns the times "Start now" would move a marked dose to (no second dose), and the
- * times still ahead that it would really add as open doses.
+ * time), `open` those passed and not marked (IMP-285). Returns the times "Start now" would move a
+ * marked dose to (no second dose), where it would move an open one (`late`), and the times still
+ * ahead that it would really add as open doses.
  */
 export function movesToday(
   todayTimes: string[],
@@ -392,16 +517,46 @@ export function movesToday(
   covered: string[],
   now: number,
   zone: string,
-): { moved: { from: string; to: string }[]; added: string[] } {
+  open: string[] = [],
+): {
+  moved: { from: string; to: string }[];
+  late: { from: string; to: string }[];
+  added: string[];
+} {
   const today = careDate(now, zone);
   const next = normaliseTimes(newTimes.filter(Boolean));
-  const removed = todayTimes.filter((t) => !next.includes(t) && covered.includes(t));
-  const addedAhead = next.filter(
-    (t) => !todayTimes.includes(t) && localToUtc(today, t, zone) > now,
-  );
-  const moved = pairMoves(removed, addedAhead);
-  const to = new Set(moved.map((m) => m.to));
-  return { moved, added: addedAhead.filter((t) => !to.has(t)) };
+  const isAhead = (t: string) => localToUtc(today, t, zone) > now;
+  const removed = todayTimes.filter((t) => !next.includes(t));
+  const marked = removed.filter((t) => covered.includes(t));
+  const late = removed.filter((t) => !marked.includes(t) && open.includes(t));
+  const added = next.filter((t) => !todayTimes.includes(t));
+  // The same rule the day's list follows (withMoves).
+  const pairs = editMoves({
+    marked,
+    open: late,
+    ahead: removed.filter((t) => !marked.includes(t) && !late.includes(t) && isAhead(t)),
+    added,
+    isAhead,
+  });
+  const to = new Set([...pairs.marked, ...pairs.open].map((m) => m.to));
+  return {
+    moved: pairs.marked.filter((m) => isAhead(m.to)),
+    late: pairs.open,
+    added: added.filter((t) => isAhead(t) && !to.has(t)),
+  };
+}
+
+/**
+ * FR-103, FR-148: what is wrong with the times typed, or null. "Remove the empty one" is only
+ * said when there is a Remove button (more than one time, or an item that needs none).
+ */
+export function timesProblem(times: string[], optional: boolean): string | null {
+  if (times.some((t) => !t))
+    return times.length === 1 && !optional
+      ? 'Pick a time.'
+      : 'Pick a time, or remove the empty one.';
+  if (!optional && times.length === 0) return 'Add at least one time.';
+  return new Set(times).size !== times.length ? 'Each time can appear once.' : null;
 }
 
 /** Times as stored: distinct, sorted HH:MM. */

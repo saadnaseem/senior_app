@@ -122,6 +122,8 @@ const itemFields = {
     })
     .nullable()
     .optional(),
+  // 002 FR-147 (IMP-287): the High-alert tick; left out = not touched.
+  highAlert: z.boolean().nullable().optional(),
   times,
 };
 
@@ -136,6 +138,8 @@ export const newItemBody = z.object({
 export const editItemBody = z.object({
   version: z.number().int().min(1),
   startsTomorrow: z.boolean().optional(),
+  // 002 FR-110 (IMP-284): also start a change that is waiting for tomorrow.
+  startsNow: z.boolean().optional(),
   ...itemFields,
 });
 export const stopItemBody = z.object({ version: z.number().int().min(1) });
