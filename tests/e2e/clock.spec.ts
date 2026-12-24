@@ -1002,6 +1002,36 @@ for (const [ids, path, open] of [
     await ctx.close();
   });
 
+test('CK-259b FR-259 FR-217 a dose never marked last night is on Today while its alerts go out, then only on its own day', async ({
+  browser,
+}) => {
+  const { ctx, page } = await phone(browser);
+  const TUE = '2026-11-03';
+  await setNow(page, at(MON, '22:00'));
+  await add(page, { kind: 'medicine', name: 'Forgotten pills', times: ['23:30'] });
+  await setNow(page, at(TUE, '00:30'));
+  await page.goto('/');
+  await expect(page.getByRole('list', { name: 'Doses from yesterday' })).toContainText(
+    'Forgotten pills',
+  );
+  await setNow(page, at(TUE, '08:00'));
+  await page.goto('/');
+  await expect(page.getByRole('list', { name: "Today's doses" })).toBeVisible();
+  // Tonight's is on the list; last night's is not, and nothing on the page speaks of yesterday.
+  await expect(row(page, 'Forgotten pills')).toHaveCount(1);
+  await expect(page.getByText(/yesterday/i)).toHaveCount(0);
+  await page.goto(`/history/${MON}`);
+  const night = page
+    .getByRole('list', { name: 'Doses this day' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Forgotten pills' });
+  await expect(night).toContainText('11:30 PM');
+  await expect(night).toContainText('Not marked');
+  await night.getByRole('button', { name: /^Given/ }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await ctx.close();
+});
+
 // Last: it signs out every other phone of this chart.
 test('CK-017 FR-017 a new PIN says what it does, signs out the other phones at once, and they get back in with it', async ({
   browser,
