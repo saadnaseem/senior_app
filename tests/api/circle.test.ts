@@ -1,5 +1,11 @@
+import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { PIN, Phone, enterPin, joinAs, setupCircle } from './helpers';
+import { PIN, Phone, enterPin, joinAs, letInAs, setupCircle } from './helpers';
+
+const pushKeys = {
+  p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM',
+  auth: 'tBHItJI5svbpez7KI4CCXg',
+};
 
 describe('CK-10 PIN change and new link', () => {
   it('FR-022: any member can read the invite link', async () => {
@@ -11,15 +17,61 @@ describe('CK-10 PIN change and new link', () => {
     expect(r.body.inviteUrl).toBe(`https://care.test/join/${token}`);
   });
 
-  it('FR-017: after a PIN change the old PIN fails, the new one works, and sessions stay signed in', async () => {
+  it('FR-017 (D-044): a new PIN signs out every phone but the one it was set on', async () => {
+    const { owner, token, ownerId } = await setupCircle();
+    const sara = new Phone('203.0.113.41');
+    await joinAs(sara, token, { newName: 'Sara' });
+    const saraId = (await sara.req('GET', '/api/me')).body.member.id;
+    const tablet = new Phone('203.0.113.45');
+    await letInAs(owner, tablet, token, ownerId); // the admin's own second phone
+    for (const p of [owner, sara, tablet]) expect((await p.req('GET', '/api/me')).status).toBe(200);
+
+    expect((await owner.req('POST', '/api/circle/pin', { newPin: '135790' })).status).toBe(200);
+    expect((await owner.req('GET', '/api/me')).status).toBe(200);
+    for (const p of [sara, tablet]) {
+      expect((await p.req('GET', '/api/today')).body.error.code).toBe('not_signed_in');
+    }
+    // The old PIN is refused; with the new one Sara is back under her own name, on her phone.
+    expect((await enterPin(sara, token, PIN)).status).toBe(401);
+    const back = await enterPin(sara, token, '135790');
+    const j = await sara.req('POST', '/api/invite/join', {
+      token,
+      joinTicket: back.body.joinTicket,
+      memberId: saraId,
+    });
+    expect(j.status).toBeLessThan(300);
+    expect((await sara.req('GET', '/api/me')).body.member.id).toBe(saraId);
+  });
+
+  it('FR-017, 007 FR-609: the signed-out phones get no more alerts; the phone it was set on does', async () => {
+    const { owner, token, ownerId } = await setupCircle();
+    const sara = new Phone('203.0.113.41');
+    await joinAs(sara, token, { newName: 'Sara' });
+    const url = (n: number) => `https://fcm.googleapis.com/fcm/send/pin/${n}`;
+    const subs = async () =>
+      (
+        await env.DB.prepare('SELECT member_id, endpoint FROM push_subscription').all<{
+          member_id: string;
+          endpoint: string;
+        }>()
+      ).results;
+    const add = (p: Phone, n: number) =>
+      p.req('POST', '/api/alerts/push/subscribe', { endpoint: url(n), keys: pushKeys });
+    await add(owner, 1);
+    await add(owner, 2); // the admin's other phone
+    await add(sara, 3);
+    expect(await subs()).toHaveLength(3);
+    const set = (body: object) => owner.req('POST', '/api/circle/pin', body);
+    expect((await set({ newPin: '135790', endpoint: url(1) })).status).toBe(200);
+    expect(await subs()).toEqual([{ member_id: ownerId, endpoint: url(1) }]);
+  });
+
+  it('FR-017: someone who is not an admin signs nobody out', async () => {
     const { owner, token } = await setupCircle();
     const sara = new Phone('203.0.113.41');
     await joinAs(sara, token, { newName: 'Sara' });
-    expect((await owner.req('POST', '/api/circle/pin', { newPin: '135790' })).status).toBe(200);
-    expect((await enterPin(new Phone('203.0.113.42'), token, PIN)).status).toBe(401);
-    expect((await enterPin(new Phone('203.0.113.43'), token, '135790')).status).toBe(200);
+    expect((await sara.req('POST', '/api/circle/pin', { newPin: '135790' })).status).toBe(403);
     expect((await owner.req('GET', '/api/me')).status).toBe(200);
-    expect((await sara.req('GET', '/api/me')).status).toBe(200);
   });
 
   it('FR-017: a join ticket from the old PIN stops working the moment the PIN changes', async () => {

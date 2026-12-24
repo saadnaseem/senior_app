@@ -10,6 +10,7 @@ import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { PinInput } from '../components/PinInput';
 import { Heading, Loading, Screen, Updating } from '../components/Screen';
+import { NEW_PIN_EFFECT, setFamilyPin } from '../pin';
 import { currentEndpoint, turnOff } from '../push';
 import { Sheet } from '../components/Sheet';
 import { CheckIcon, HelpIcon, PlusIcon } from '../components/icons';
@@ -581,14 +582,16 @@ function ManageSheet({
         // IMP-178: the removal is done; a PIN change that fails is said as that, not as a
         // failed removal (a second try could only fail: the member is gone).
         try {
-          await api('POST', '/api/circle/pin', { newPin });
+          await setFamilyPin(newPin);
         } catch {
           await onDone(
             `${member.name} was removed, but the PIN was not changed. Change it in Invite someone.`,
           );
           return;
         }
-        await onDone(`${member.name} was removed. The new PIN is ${newPin}. Tell the family.`);
+        await onDone(
+          `${member.name} was removed. The new PIN is ${newPin}. Everyone else is signed out: send them the link and tell them the PIN.`,
+        );
       } else {
         await onDone(`${member.name} was removed.`);
       }
@@ -623,7 +626,10 @@ function ManageSheet({
           Without a new PIN they could join again with the old link.
         </p>
         {changePin && (
-          <PinInput label="New 6-digit PIN" big={false} value={newPin} onChange={setNewPin} />
+          <>
+            <p className="mt-2 text-muted">{NEW_PIN_EFFECT}</p>
+            <PinInput label="New 6-digit PIN" big={false} value={newPin} onChange={setNewPin} />
+          </>
         )}
         {error && <Message tone="error">{error}</Message>}
         <Button

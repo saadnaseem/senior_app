@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
 import { newPinBody } from '../../shared/schemas';
+import { nowIso } from '../lib/clock';
 import { hashPin, newSalt, randomToken } from '../lib/crypto';
 import { inviteUrl, readBody } from '../lib/http';
+import { notify } from '../lib/hub';
 import { clearCircleCounters } from '../lib/lockout';
 import { requireAdmin, requireSession, type AppEnv } from '../lib/session';
 
@@ -21,13 +23,31 @@ circle.post('/invite/rotate', requireAdmin, async (c) => {
   return c.json({ inviteUrl: inviteUrl(c, token) });
 });
 
-// FR-017: new PIN for future joins; sessions are untouched.
+// FR-017 (D-044): a new PIN signs out every phone but the one it was set on, and drops their alerts
+// (007 FR-609). One batch, so the PIN never changes without it.
 circle.post('/pin', requireAdmin, async (c) => {
-  const { newPin } = await readBody(c, newPinBody);
+  const { newPin, endpoint } = await readBody(c, newPinBody);
   const salt = newSalt();
-  await c.env.DB.prepare('UPDATE circle SET pin_hash = ?, pin_salt = ? WHERE id = ?')
-    .bind(await hashPin(newPin, salt), salt, c.get('circle').id)
-    .run();
-  await clearCircleCounters(c.env.DB, c.get('circle').id); // FR-068
+  const db = c.env.DB;
+  const { id } = c.get('circle');
+  await db.batch([
+    db
+      .prepare('UPDATE circle SET pin_hash = ?, pin_salt = ? WHERE id = ?')
+      .bind(await hashPin(newPin, salt), salt, id),
+    db
+      .prepare(
+        `UPDATE session SET revoked_at = ? WHERE revoked_at IS NULL AND id_hash != ?
+           AND member_id IN (SELECT id FROM member WHERE circle_id = ?)`,
+      )
+      .bind(nowIso(), c.get('sessionHash'), id),
+    db
+      .prepare(
+        `DELETE FROM push_subscription WHERE NOT (member_id = ? AND endpoint = ?)
+           AND member_id IN (SELECT id FROM member WHERE circle_id = ?)`,
+      )
+      .bind(c.get('member').id, endpoint ?? '', id),
+  ]);
+  await clearCircleCounters(db, id); // FR-068
+  notify(c, id); // open screens refetch, and find they are signed out
   return c.json({ ok: true });
 });

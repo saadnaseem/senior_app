@@ -100,6 +100,11 @@ export async function currentEndpoint(): Promise<string | null> {
 /** Whether the server took this phone's subscription this launch; null until it has answered. */
 let onServer: boolean | null = null;
 
+/** 001 FR-017: signed out from elsewhere, so the server dropped this phone; send it again next time. */
+export const forgetOnServer = () => {
+  onServer = null;
+};
+
 /**
  * 007 FR-610, FR-613 (IMP-255): this phone's state with the server's word on it. The subscription
  * the browser has is sent again (an upsert), once per launch or every time with `again`; if the

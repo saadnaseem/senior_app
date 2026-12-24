@@ -6,7 +6,7 @@ import {
   type ActivityFilter,
 } from '../../shared/history';
 import { entryText, formatMl, reading } from '../../shared/measurements';
-import { dosesOn, versionAt } from '../../shared/schedule';
+import { dosesOn, shownVersion, versionAt } from '../../shared/schedule';
 import { careDate, utcToLocal } from '../../shared/tz';
 import { noted, startDate } from './history';
 import { loadItems } from './today';
@@ -34,6 +34,7 @@ type DoseRow = Row & {
   status: 'given' | 'skipped';
   reason: string | null;
   given_at: string | null;
+  recorded_at: string;
   systolic: number | null;
   diastolic: number | null;
   pulse: number | null;
@@ -91,7 +92,7 @@ const notEdited = (table: string, alias: string) =>
 
 const doseSql = (ts: string, who: string, prefix: string, extra = '') =>
   `SELECT r.id, r.care_date, ${ts} AS at, m.name AS by_name, r.item_id, r.scheduled_at, r.status,
-          r.reason, r.given_at, x.systolic, x.diastolic, x.pulse,
+          r.reason, r.given_at, r.recorded_at, x.systolic, x.diastolic, x.pulse,
           r.entry_id, e.value AS e_value, e.unit AS e_unit
    FROM dose_record r LEFT JOIN member m ON m.id = ${who}
    LEFT JOIN measurement x ON x.id = r.measurement_id
@@ -278,11 +279,17 @@ export async function activity(
   // Dose name and time as scheduled on its care day (as dayLog): one schedule pass per day shown.
   const doseRows = [...given, ...undone];
   const logged = new Set(doseRows.map((r) => `${r.item_id}|${Date.parse(r.scheduled_at)}`));
-  const labels = new Map<string, { name: string; hhmm: string }>();
+  const labels = new Map<string, { hhmm: string; name: (r: DoseRow) => string }>();
   for (const date of new Set(doseRows.map((r) => r.care_date))) {
     for (const item of items) {
       for (const d of dosesOn(item.versions, date, zone, (at) => logged.has(`${item.id}|${at}`))) {
-        labels.set(`${item.id}|${d.at}`, { name: d.version.name, hhmm: d.hhmm });
+        labels.set(`${item.id}|${d.at}`, {
+          hhmm: d.hhmm,
+          name: (r) => {
+            const record = { givenAt: r.given_at, recordedAt: r.recorded_at };
+            return shownVersion(item.versions, d, { date, zone }, record, 0).name; // 002 FR-109
+          },
+        });
       }
     }
   }
@@ -295,12 +302,18 @@ export async function activity(
     date: r.care_date,
     key: `${prefix}:${r.id}`,
   });
+  const labelOf = (r: DoseRow) => {
+    const l = labels.get(`${r.item_id}|${Date.parse(r.scheduled_at)}`);
+    return l
+      ? { name: l.name(r), hhmm: l.hhmm }
+      : {
+          name: versionsOf(r.item_id).at(-1)?.name ?? 'Dose',
+          hhmm: utcToLocal(r.scheduled_at, zone).hhmm,
+        };
+  };
   const doseLine = (r: DoseRow, action: 'given' | 'skipped' | 'undone', prefix: string) => ({
     kind: 'dose' as const,
-    ...(labels.get(`${r.item_id}|${Date.parse(r.scheduled_at)}`) ?? {
-      name: versionsOf(r.item_id).at(-1)?.name ?? 'Dose',
-      hhmm: utcToLocal(r.scheduled_at, zone).hhmm,
-    }),
+    ...labelOf(r),
     action,
     givenAt: r.given_at,
     reason: r.reason,

@@ -10,6 +10,7 @@ import {
 import { realCareDate } from '../shared/report';
 import type { Me } from '../shared/types';
 import { ApiFailure, api, onSignedOut, prefetch } from './api';
+import { forgetOnServer } from './push';
 import { Button } from './components/Button';
 import { ErrorScreen } from './components/ErrorScreen';
 import { Message } from './components/Message';
@@ -181,7 +182,14 @@ export function App() {
   useEffect(() => {
     void load();
   }, [load]);
-  useEffect(() => onSignedOut(() => setBoot({ kind: 'out' })), []);
+  useEffect(
+    () =>
+      onSignedOut(() => {
+        forgetOnServer();
+        setBoot({ kind: 'out' });
+      }),
+    [],
+  );
 
   const session = useMemo<Session | null>(
     () =>

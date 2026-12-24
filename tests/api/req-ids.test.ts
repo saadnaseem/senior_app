@@ -98,7 +98,8 @@ describe('CK-281 Give all follows the row’s rule', () => {
     advance(DAY + 2 * 60 * MIN);
     const r = await owner.req('POST', '/api/doses/all', both(pill, vitamin));
     expect(r.status).toBe(400);
-    const y = (await owner.req('GET', '/api/today')).body.yesterday.doses;
+    // On yesterday's own day: they are not on Today (003 FR-259, D-047).
+    const y = (await owner.req('GET', '/api/history/2026-12-06')).body.doses;
     expect(y.map((d: { record: unknown }) => d.record)).toEqual([null, null]);
   });
 

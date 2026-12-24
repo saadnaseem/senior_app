@@ -38,7 +38,7 @@ one task at a time, and ship to the test app first and to Dad's app only after t
 
 | Task | Owner | Since |
 |---|---|---|
-| IMP-237 to IMP-297: built and on the test app. Waiting on the owner: IMP-267, IMP-270, IMP-286 (and IMP-293 behind 267), a real-phone check (IMP-240), then Dad's app. | build coordinator session | 2026-12-24 |
+| IMP-237 to IMP-297: built. Waiting on the owner: a real-phone check (IMP-240), an uptime monitor and the first real backup. | build coordinator session | 2026-12-24 |
 
 ## Done and left
 
@@ -823,10 +823,10 @@ Escape; destructive ones start on Cancel. No `Date.now()` in the Worker outside 
 | IMP-264 | DESIGN.md says "rows, not cards, no shadows" and also "each entry is a card with a light shadow" | P2 | review (on the test app f9768922) | R23 web 15 |
 | IMP-265 | **Zoom: words stack one letter per line** (medicine names, the Overdue chip, tab words, report buttons) at 200% and up on a phone | P1 (reviewers: blocker) | review (on the test app f9768922) | N19, N1 (reproduced at 195 px) |
 | IMP-266 | Early-Given sheet for medicines puts "Yes, given now" first; insulin has Cancel first | P1 | review (on the test app f9768922) | N15 (confirmed, `Today.tsx:1328`) |
-| IMP-267 | Today has no at-a-glance status, and yesterday's not-marked doses are nowhere on Today | P1 | needs decision (the owner removed the band on 2026-12-14) | N17 |
+| IMP-267 | Today has no at-a-glance status, and yesterday's not-marked doses are nowhere on Today | P1 | done (owner 2026-12-24: nothing of yesterday's on Today; its History day has it; D-047) | N17 |
 | IMP-268 | "A new phone wants to sign in as X" shows only the name | P1 | review (on the test app f9768922; phone type and time, no place) | N18; closes IMP-165(a) in part |
 | IMP-269 | Trends: readings on one day draw on one line at the right edge; two date labels; "Mon 7 Dec" here, "Mon, Dec 7" in the report | P2 | review (on the test app f9768922; date format and chart marks; the normal band stays with IMP-141) | N13, W6 |
-| IMP-270 | Stop sheet: no way to clear today's passed, unmarked doses | P2 | needs decision | N |
+| IMP-270 | Stop sheet: no way to clear today's passed, unmarked doses | P2 | won't do (owner 2026-12-24: stopping never changes the past; doses already due stay on the record; D-046, tests added) | N |
 | IMP-271 | Alerts says "ask an admin to connect the Telegram group" when no bot is set up; "bot token" wording | P2 | review (on the test app f9768922) | N20 (confirmed, `Alerts.tsx:330`) |
 | IMP-272 | As needed sits below the alerts card and the help card | P2 | review (on the test app f9768922) | N16 |
 | IMP-273 | Add item: "…or remove the empty one" with one time row; the name stops at 40 letters with no word | P2 | review (on the test app f9768922) | N14 (confirmed, `ItemForm.tsx:199`) |
@@ -842,14 +842,14 @@ Escape; destructive ones start on Cancel. No `Date.now()` in the Worker outside 
 | IMP-283 | Test app: member "Review Dec23" left from this pass (no live doses or readings); QA Bot, QA Claude, QA Bot Dec13 and the "QA Bot item …" items are still there (IMP-197) | P2 | needs decision (list below in the work log; removing members and items is the owner's) | B23 |
 | IMP-284 | A change saved as "Start tomorrow" starts today as soon as anyone saves another edit to that item | P1 | review (on the test app f9768922) | R23 shared 2 (route traced, doses probed) |
 | IMP-285 | Moving the time of a passed, unmarked dose leaves two open doses for one intended dose | P1 | review (on the test app f9768922) | R23 shared 3 (probed) |
-| IMP-286 | A dose-text change that starts now does not show on a dose that is already due and open | P1 | needs decision (002 FR-109) | R23 shared 4 (probed) |
+| IMP-286 | A dose-text change that starts now does not show on a dose that is already due and open | P1 | review (built 2026-12-24, option A; 002 FR-109, D-045) | R23 shared 4 (probed) |
 | IMP-287 | Insulin added as a Medicine under a brand name ("Lantus") gets no high-alert check and is in Give all | P1 | review (on the test app f9768922) | R23 shared 5 |
 | IMP-288 | As-needed check says "next from 3:00 PM" when the daily limit is already reached | P2 | review (on the test app f9768922) | R23 shared 6 (probed) |
 | IMP-289 | A last alert that is a "snooze over" does not say it is the last; the combined last alert still says "They stay on Today" | P2 | review (on the test app f9768922) | R23 shared 7 (probed) |
 | IMP-290 | Trends: urine "average a day" and median count today's part-day total | P2 | review (on the test app f9768922) | R23 shared 8 (probed) |
 | IMP-291 | A 12:10 AM dose given at 11:55 PM cannot be recorded with its real time | P2 | review (on the test app f9768922) | R23 shared 9 |
 | IMP-292 | "Start now" edit wrongly refused for a dose inside the spring-forward hour | P2 | review (on the test app f9768922) | R23 shared 10 |
-| IMP-293 | The Dec 14 Today changes live only in the web app: the server, `band()`, two tests and 003's validation still follow the old rule; the band is hidden by comparing its wording | P1 | blocked (on IMP-267) | R23 shared 12 |
+| IMP-293 | The Dec 14 Today changes live only in the web app: the server, `band()`, two tests and 003's validation still follow the old rule; the band is hidden by comparing its wording | P1 | review (built 2026-12-24: the server no longer sends them, `band().shown` in shared, tests and 003 validation follow) | R23 shared 12 |
 | IMP-294 | Tests: requirement ids with no test, behaviours with no test, e2e skips near midnight | P1 | review (on the test app f9768922; 003, 005 and 013 covered, settable e2e clock, 25-hour day; folding date-named test files not done) | R23 shared 15, 16 |
 | IMP-295 | Emergency info one tap from Today (015, D-041): was on Dad's app on 2026-12-10 as bc08f831, then lost when a deploy from a branch without it replaced it. Moved onto `build-dec23` | P1 | review (on the test app f9768922) | owner 2026-12-10, 2026-12-23 |
 | IMP-296 | A rename, new dose text or added time after a marked dose was moved brought the moved-to time back as a second open dose, with alerts | P0 | review (on the test app f9768922) | PR #24 review |

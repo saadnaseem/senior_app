@@ -70,13 +70,9 @@ today.get('/today', async (c) => {
   });
   const date = careDate(t, circle.time_zone);
   // FR-217: yesterday's doses still inside the alert window stay on Today (marked or not, so a
-  // tap there shows its result), because their alerts are still going out. FR-259 (review
-  // finding 2): one never marked stays all day, as "Not marked", until someone marks it.
-  const lateOnes = before.filter((d) => {
-    const inWindow = t - Date.parse(d.at) <= HORIZON_MS;
-    if (!inWindow && !d.record && d.state !== 'later') d.missed = true;
-    return inWindow || d.missed;
-  });
+  // tap there shows its result), because their alerts are still going out. FR-259 (owner
+  // 2026-12-24): after that a dose never marked is on yesterday's History day only.
+  const lateOnes = before.filter((d) => t - Date.parse(d.at) <= HORIZON_MS);
   const muted = new Set(mutes.results.map((m) => `${m.item_id}|${m.scheduled_at}`));
   for (const d of [...lateOnes, ...doses]) {
     const k = `${d.itemId}|${d.at}`;

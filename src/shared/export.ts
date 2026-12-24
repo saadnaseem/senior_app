@@ -1,6 +1,6 @@
 // 011-export: the whole chart as a ZIP of CSV tables, built on the phone (D-021).
 import type { EmergencyInfo } from './emergency';
-import { versionAt, dosesOn, type ItemKind, type ItemVersion } from './schedule';
+import { versionAt, dosesOn, shownVersion, type ItemKind, type ItemVersion } from './schedule';
 import { OVERDUE_AFTER_MS, isHighAlert } from './today';
 import { addDays, careDate, utcToLocal } from './tz';
 
@@ -145,12 +145,14 @@ export function exportFiles(body: ExportBody): { name: string; text: string }[] 
       if (r?.status === 'given') tally.given++;
       else if (r?.status === 'skipped') tally.skipped++;
       else tally.notMarked++;
+      // 002 FR-109 (IMP-286): the name and dose text as the day's list shows them.
+      const text = shownVersion(item.versions, d, { date, zone }, r ?? null, now);
       doseRows.push([
         date,
         d.hhmm,
-        d.version.name,
+        text.name,
         item.kind,
-        d.version.doseText,
+        text.doseText,
         r ? r.status : 'not marked',
         stamp(r?.givenAt ?? null),
         r?.reason,

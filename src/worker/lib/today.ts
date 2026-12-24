@@ -2,6 +2,7 @@ import { limitsFrom } from '../../shared/asNeeded';
 import {
   dosesOn,
   parseRange,
+  shownVersion,
   versionAt,
   type ItemKind,
   type ItemVersion,
@@ -217,13 +218,21 @@ export function buildDoses(
         : [d.at, ...(d.movedFrom ?? []).map((m) => m.at).reverse()]
             .map((at) => undone.get(doseKey(item.id, at)))
             .find(Boolean);
+      // 002 FR-109 (IMP-286): an open dose shows the text in force now.
+      const text = shownVersion(
+        item.versions,
+        d,
+        { date, zone: circle.time_zone },
+        r ? { givenAt: r.given_at, recordedAt: r.recorded_at } : null,
+        now,
+      );
       const dose: Dose = {
         itemId: item.id,
         kind: item.kind,
         exercise: item.exercise,
-        name: d.version.name,
-        doseText: d.version.doseText,
-        usualBy: d.version.usualBy,
+        name: text.name,
+        doseText: text.doseText,
+        usualBy: text.usualBy,
         unit: d.version.unit,
         range: d.version.range ?? null,
         hhmm: d.hhmm,
@@ -234,7 +243,7 @@ export function buildDoses(
         alsoGiven: null,
         movedTo: d.movedTo ? { hhmm: d.movedTo.hhmm, name: d.movedTo.version.name } : null,
         ...(d.movedFrom ? { movedFrom: firstOf(d.movedFrom) } : {}),
-        ...flagOf(d.version),
+        ...flagOf(text),
       };
       mine.push({ dose, version: d.version.version });
     }

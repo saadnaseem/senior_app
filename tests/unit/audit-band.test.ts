@@ -22,6 +22,7 @@ describe('CK-269 audit 2026-12-10: the band after midnight (IMP-126)', () => {
       tone: 'overdue',
       headline: 'Night pill 10:30 PM last night is overdue',
       detail: 'Also due now: Insulin 12:00 AM',
+      shown: false,
     });
     expect(band([today], [night, midnight]).headline).toBe(
       '2 overdue from last night: Night pill 10:30 PM last night and Midnight pill 11:30 PM last night',
@@ -32,6 +33,7 @@ describe('CK-269 audit 2026-12-10: the band after midnight (IMP-126)', () => {
       headline: 'Insulin 12:00 AM is overdue',
       detail: 'Give each one and tap Given, or tap Skip with a reason.',
       lastNight: 'From last night: Night pill 10:30 PM last night is overdue',
+      shown: false,
     });
     expect(
       band([dose('later', 'Insulin', '08:00')], [dose('due', 'Night pill', '23:50')]),

@@ -30,7 +30,7 @@
 | FR-014 | rename self | TG-05 | CK-08 | automated | ✅ | members.test.ts |
 | FR-015 | sign out this phone only | TG-03 | CK-04 | automated | ✅ | session.test.ts |
 | FR-016 | remove member ends sessions | TG-05, TG-06 | CK-09, CK-12 | automated | ✅ | members.test.ts; e2e removed phone lands on no-access |
-| FR-017 | PIN change, sessions kept | TG-05 | CK-10 | automated | ✅ | circle.test.ts; e2e old PIN refused |
+| FR-017 | new PIN signs the other phones out | TG-05 | CK-10 | automated | ✅ | circle.test.ts: others 401, the admin's other phone too, their subscriptions gone and this phone's kept, rejoin under the same name; e2e CK-017: the text, an open phone signed out live, old PIN refused, rejoin |
 | FR-018 | regenerate link, sessions kept | TG-05 | CK-10 | automated | ✅ | circle.test.ts (incl. old join ticket void) |
 | FR-019 | grant / revoke admin | TG-05 | CK-09 | automated | ✅ | members.test.ts |
 | FR-020 | never zero admins | TG-05 | CK-09 | automated | ✅ | members.test.ts |

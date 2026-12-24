@@ -38,8 +38,8 @@ describe('FR-258 undo leaves a trace', () => {
   });
 });
 
-describe('FR-259 a dose missed last night stays on Today', () => {
-  it('FR-259: unmarked after its alert window, it stays all day as missed, with a band line', async () => {
+describe('FR-259 (D-047) a dose never marked last night is not on Today', () => {
+  it('FR-259: after its alert window it leaves Today, and is on yesterday’s History day', async () => {
     // 6 Dec 23:00 in Karachi; insulin at 23:30.
     const advance = freezeClock(Date.parse('2026-12-06T18:00:00Z'));
     const { owner } = await setupCircle();
@@ -51,31 +51,25 @@ describe('FR-259 a dose missed last night stays on Today', () => {
       })
     ).body;
     await owner.req('POST', '/api/schedule', { kind: 'medicine', name: 'Pills', times: ['09:00'] });
-    advance(9 * H); // 7 Dec 08:00
-    const t = (await owner.req('GET', '/api/today')).body;
-    expect(t.yesterday.doses).toHaveLength(1);
-    expect(t.yesterday.doses[0]).toMatchObject({
-      name: 'Night insulin',
-      missed: true,
-      record: null,
-    });
-    expect(t.band.note).toBe('Not marked yesterday: Night insulin 11:30 PM');
-    expect(t.band.tone).toBe('neutral'); // not an alarm
-    // Still there at 22:00.
-    advance(14 * H);
-    const late = (await owner.req('GET', '/api/today')).body;
-    expect(late.yesterday.doses[0].missed).toBe(true);
-    // Marked: it leaves Today.
+    advance(1.5 * H); // 7 Dec 00:30: its alerts still go out (FR-217)
+    const ringing = (await owner.req('GET', '/api/today')).body;
+    expect(ringing.yesterday.doses).toMatchObject([{ name: 'Night insulin', state: 'overdue' }]);
+    advance(7.5 * H); // 08:00
+    const t = await owner.req('GET', '/api/today');
+    expect(t.body.yesterday).toBeNull();
+    expect(t.body.band).toMatchObject({ headline: 'Nothing due yet', shown: false });
+    expect(t.text).not.toContain('Not marked yesterday');
+    const day = (await owner.req('GET', '/api/history/2026-12-06')).body;
+    expect(day.doses).toMatchObject([{ name: 'Night insulin', record: null }]);
     const r = await owner.req('POST', '/api/doses', {
       itemId: night.id,
-      at: late.yesterday.doses[0].at,
+      at: day.doses[0].at,
       status: 'skipped',
       reason: 'Not given',
     });
     expect(r.status).toBe(201);
-    const after = (await owner.req('GET', '/api/today')).body;
-    expect(after.yesterday).toBeNull();
-    expect(after.band.note).toBeUndefined();
+    const after = (await owner.req('GET', '/api/history/2026-12-06')).body;
+    expect(after.doses[0].record).toMatchObject({ status: 'skipped' });
   });
 });
 

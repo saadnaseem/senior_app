@@ -161,11 +161,7 @@ export function DoseRow({
           </p>
           {dose.doseText && <p className="break-words text-muted">{dose.doseText}</p>}
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-            {saving && !r ? (
-              <SavingChip />
-            ) : (
-              <Chip dose={dose} past={dose.missed || Boolean(past)} />
-            )}
+            {saving && !r ? <SavingChip /> : <Chip dose={dose} past={Boolean(past)} />}
             {r && (
               <span className="text-muted">
                 {r.by} · {clock(r.givenAt ?? r.at)}

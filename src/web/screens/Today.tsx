@@ -241,7 +241,7 @@ export function Today() {
   const doses = live(data?.doses ?? []);
   // FR-217: still open from yesterday (inside the alert window), counted in the band. FR-259
   // (owner 2026-12-14): yesterday's never-marked doses are left off Today; History has them.
-  const lateDoses = live((data?.yesterday?.doses ?? []).filter((d) => !d.missed));
+  const lateDoses = live(data?.yesterday?.doses ?? []);
   const lateKeys = new Set(lateDoses.map(key));
   const status = data ? band(doses, lateDoses) : null;
   // FR-264 (review finding 3): what needs doing now (overdue, then due) leads the list, then the
@@ -339,7 +339,7 @@ export function Today() {
       {!status ? (
         <BandSkeleton />
       ) : (
-        bandShown(status) && <StatusBand band={status} label={bandLabel(dad)} />
+        status.shown && <StatusBand band={status} label={bandLabel(dad)} />
       )}
       {/* 003 FR-282: a tight header, so Log a reading and the doses sit high on the screen. */}
       <header className="mt-4">
@@ -610,9 +610,6 @@ function HowThisWorks({ dad, onDismiss }: { dad: string; onDismiss: () => void }
   );
 }
 
-/** FR-207 (owner 2026-12-14): the band is left out while a dose is overdue and on "Nothing due yet". */
-const bandShown = (b: Band) => b.tone !== 'overdue' && b.headline !== 'Nothing due yet';
-
 const BAND_STYLE: Record<Band['tone'], string> = {
   overdue: 'bg-over text-white',
   due: 'bg-due text-[#14201b]',
@@ -645,12 +642,6 @@ function StatusBand({ band, label }: { band: Band; label: string }) {
           </p>
         )}
         {band.detail && <p className="mt-1 font-bold">{band.detail}</p>}
-        {/* FR-259: yesterday's never-marked doses, on their own line. */}
-        {band.note && (
-          <p className="mt-2 font-bold" data-band-note>
-            {band.note}
-          </p>
-        )}
       </div>
     </section>
   );
