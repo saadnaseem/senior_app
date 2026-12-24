@@ -89,14 +89,22 @@ export function doseLine(d: Pick<DaySummary, 'total' | 'given' | 'skipped' | 'no
   return open ? `${n}: ${d.given} given, ${open} to come` : `${n}: ${d.given} given`;
 }
 
+export interface ItemChoice {
+  id: string;
+  name: string;
+  stopped: boolean;
+}
+
 /**
  * 008 FR-731 (IMP-089): "Which item" names, told apart when two items share a name: their times,
- * and "(stopped)" for a stopped one.
+ * and "(stopped)" for a stopped one. FR-736 (IMP-278): items on the schedule first, then the stopped
+ * ones that were ever `used`.
  */
 export function itemChoices(
   items: { id: string; versions: { name: string; times: string[]; change: string }[] }[],
   formatTime: (hhmm: string) => string,
-): { id: string; name: string }[] {
+  used: (id: string) => boolean = () => true,
+): ItemChoice[] {
   const rows = items
     .map((i) => {
       const last = i.versions.at(-1);
@@ -108,17 +116,21 @@ export function itemChoices(
         stopped: last?.change === 'stop',
       };
     })
-    .filter((i) => i.name);
+    .filter((i) => i.name && (!i.stopped || used(i.id)));
   const key = (n: string) => n.normalize('NFC').toLocaleLowerCase('en').trim();
   const count = new Map<string, number>();
   for (const r of rows) count.set(key(r.name), (count.get(key(r.name)) ?? 0) + 1);
   return rows
     .map((r) => {
-      if ((count.get(key(r.name)) ?? 0) < 2) return { id: r.id, name: r.name };
+      if ((count.get(key(r.name)) ?? 0) < 2) return { id: r.id, name: r.name, stopped: r.stopped };
       const when = r.times.length ? ` · ${r.times.map(formatTime).join(', ')}` : ' · anytime';
-      return { id: r.id, name: `${r.name}${when}${r.stopped ? ' (stopped)' : ''}` };
+      return {
+        id: r.id,
+        name: `${r.name}${when}${r.stopped ? ' (stopped)' : ''}`,
+        stopped: r.stopped,
+      };
     })
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => Number(a.stopped) - Number(b.stopped) || a.name.localeCompare(b.name));
 }
 
 interface LogBase {
@@ -171,6 +183,16 @@ export interface HistoryBody {
   more: boolean;
 }
 
+/**
+ * FR-701: a fresh first page joined with the older days already on screen. "More" follows the last
+ * day shown: the older page's answer once one is loaded, else the fresh one's.
+ */
+export function mergeHistory(prev: HistoryBody | null, body: HistoryBody): HistoryBody {
+  const cut = body.days.at(-1)?.date ?? '';
+  const older = (prev?.days ?? []).filter((d) => d.date < cut);
+  return { ...body, days: [...body.days, ...older], more: older.length ? prev!.more : body.more };
+}
+
 /** 008 FR-724 (IMP-070): a schedule change in All activity. */
 export type ScheduleLine = {
   kind: 'schedule';
@@ -212,8 +234,8 @@ export function activityQuery(f: ActivityFilter, before?: string): string {
 export interface ActivityBody {
   entries: ActivityEntry[];
   timeZone: string;
-  /** FR-722: the choices for the filters: every item and everyone who has been in the circle. */
-  choices: { items: { id: string; name: string }[]; people: { id: string; name: string }[] };
+  /** FR-722: the choices for the filters: items (FR-736) and everyone who has been in the circle. */
+  choices: { items: ItemChoice[]; people: { id: string; name: string }[] };
   more: boolean;
   /** Pass as `before` for the next page: `<at>~<key>` of the last line. */
   next?: string;

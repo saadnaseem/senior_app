@@ -108,3 +108,10 @@
 | FR-288 | CK-288 | ✅ | dec23-today.spec.ts: History, Schedule, Family and Back put focus on the heading; first opening does not |
 | FR-289 | CK-289 | ✅ | dec23-today.spec.ts: the time field is invalid, described by its error and focused; axe finds nothing serious on that sheet |
 | NFR-220 | CK-265 | ✅ | dec23-today.spec.ts with layout.ts: every word's drawn lines measured on Today, Schedule, a History day and the report at 195, 320 and 390 px, Normal and Largest, with Hydrochlorothiazide and a 38-letter name |
+| FR-292 | CK-292 | ✅ | loader.test.ts: the newest request wins, another path never shows the previous one's data; app-web-dec23.spec.ts: a slow 90-day answer never replaces 7 days |
+| FR-293 | CK-293 | ✅ | app-safety.test.ts; app-web-dec23.spec.ts: a broken History shows the message, and Family opens from the tab bar |
+| FR-294 | CK-294 | ✅ | app-safety.test.ts: 200 with HTML is `server_error` |
+| FR-295 | CK-295 | ✅ | sw.test.ts: a tap focuses the open app and sends the address; app-safety.test.ts. A tap on a real phone: MV-295 ⏳ |
+| NFR-215 | CK-215 | ✅ | app-safety.test.ts shouldReload; app-web-dec23.spec.ts: same build stays, typed text stays, another build reloads once and does not loop |
+| NFR-216 | CK-216 | ✅ | live-socket.test.ts with a fake socket |
+| NFR-217 | CK-217 | ✅ | sw.test.ts with a fake cache |

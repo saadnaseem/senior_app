@@ -4,10 +4,12 @@ import {
   axisLabel,
   axisLabels,
   bpStats,
+  dateTicks,
   dayShare,
   doseStats,
   niceTicks,
   urineLine,
+  spreadMarks,
   urineStats,
 } from '../../src/shared/trends';
 
@@ -101,5 +103,45 @@ describe('CK-180 FR-840: compact axis labels', () => {
     expect(new Set(labels).size).toBe(labels.length);
     expect(labels.every((l) => l.length <= 7)).toBe(true);
     expect(axisLabels([0, 25_000, 50_000])).toEqual(['0', '25k', '50k']);
+  });
+});
+
+describe('CK-844 marks and dates that do not overlap (IMP-269)', () => {
+  const gaps = (xs: number[]) => xs.slice(1).map((x, i) => x - xs[i]!);
+  it('FR-844: two readings 5 minutes apart are at least 8 px apart, moved evenly', () => {
+    expect(spreadMarks([100, 100.03, 200], 50, 324, 8)).toEqual([
+      expect.closeTo(96.015),
+      expect.closeTo(104.015),
+      200,
+    ]);
+  });
+  it('FR-844: a spread mark never leaves the plot, at either end', () => {
+    for (const xs of [[50, 50, 51], [323, 324, 324], [50, 50, 324, 324], [10], [400]]) {
+      const r = spreadMarks(xs, 50, 324, 8);
+      expect(Math.min(...r)).toBeGreaterThanOrEqual(50);
+      expect(Math.max(...r)).toBeLessThanOrEqual(324);
+      for (const g of gaps(r)) expect(g).toBeGreaterThanOrEqual(8 - 1e-9);
+    }
+  });
+  it('FR-844: marks already far enough apart stay; too many share the width evenly', () => {
+    expect(spreadMarks([60, 90, 130], 50, 324, 8)).toEqual([60, 90, 130]);
+    const r = spreadMarks(
+      Array.from({ length: 101 }, () => 200),
+      50,
+      250,
+      8,
+    );
+    for (const g of gaps(r)) expect(g).toBeCloseTo(2);
+    expect([r[0], r.at(-1)]).toEqual([expect.closeTo(50), expect.closeTo(250)]);
+  });
+  it('FR-845: a date about every 7 days, closer on 7 days, further apart on 90', () => {
+    const ticks = (days: number, labelW: number) =>
+      dateTicks(days, (i) => 44 + ((i + 0.5) / days) * 280, labelW, 340);
+    expect(ticks(30, 62)).toEqual([0, 7, 14, 21, 28]);
+    expect(ticks(7, 62)).toEqual([0, 2, 4, 6]);
+    expect(ticks(90, 62)).toEqual([0, 21, 42, 63, 84]);
+    expect(ticks(1, 62)).toEqual([0]);
+    expect(ticks(30, 120)).toEqual([0, 14]);
+    expect(ticks(30, 400)).toEqual([0]);
   });
 });

@@ -170,6 +170,9 @@ function Filters({
     filter.what === 'doses' ||
     filter.what === 'other' ||
     filter.what === 'schedule';
+  // FR-736 (IMP-278): what is on the schedule first, then stopped items under their own heading.
+  const itemOptions = (stopped: boolean) =>
+    choices.items.filter((i) => i.stopped === stopped).map((i) => ({ value: i.id, label: i.name }));
   const [text, setText] = useState(filter.q ?? '');
   return (
     <section aria-label="Filter the list" className="mt-4">
@@ -209,10 +212,8 @@ function Filters({
         <Pick
           label="Which item"
           value={filter.item ?? ''}
-          options={[
-            { value: '', label: 'All items' },
-            ...choices.items.map((i) => ({ value: i.id, label: i.name })),
-          ]}
+          options={[{ value: '', label: 'All items' }, ...itemOptions(false)]}
+          more={{ label: 'Stopped items', options: itemOptions(true) }}
           onChange={(v) => onChange({ ...filter, item: v || undefined })}
         />
       )}
@@ -233,14 +234,22 @@ function Pick({
   label,
   value,
   options,
+  more,
   onChange,
 }: {
   label: string;
   value: string;
   options: { value: string; label: string }[];
+  /** A second group under its own heading; left out when empty. */
+  more?: { label: string; options: { value: string; label: string }[] };
   onChange: (v: string) => void;
 }) {
   const id = useId();
+  const option = (o: { value: string; label: string }) => (
+    <option key={o.value} value={o.value}>
+      {o.label}
+    </option>
+  );
   return (
     <div className="mt-4">
       <label htmlFor={id} className="block font-bold">
@@ -252,11 +261,10 @@ function Pick({
         onChange={(e) => onChange(e.target.value)}
         className="mt-2 block min-h-14 w-full rounded-xl border-2 border-ink bg-surface px-4 text-button text-ink"
       >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
+        {options.map(option)}
+        {more && more.options.length > 0 && (
+          <optgroup label={more.label}>{more.options.map(option)}</optgroup>
+        )}
       </select>
     </div>
   );

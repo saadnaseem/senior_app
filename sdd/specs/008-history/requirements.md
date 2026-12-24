@@ -40,13 +40,16 @@ Replaces the "today only" limits of 003 FR-205 (undo) and 004 FR-306/FR-307 (tim
 | FR-732 | (improvements IMP-143, daily review 2026-12-10) IF a day's address holds a date that does not exist ("/history/2026-02-31") THEN THE day screen SHALL show the heading "That date isn't valid", a sentence saying so, and a link back to History, and SHALL NOT ask the server; it SHALL NOT roll the date over to another day ("Tuesday, March 3") or offer Try again. | must |
 | FR-733 | (audit 2026-12-13, IMP-166, IMP-182) Notes. FR-725: the search is a plain "contains" and SHALL work for all 60 characters in any script (it failed with a server error past 50 bytes). A day outside the chart SHALL offer "Back to History", not "Try again". | must |
 | FR-734 | (T13 IMP-188) On a past day, Undo SHALL always ask first, naming who recorded the entry and when, as 003 FR-258 does on Today (every record on a past day is older than 5 minutes); Cancel leaves it as it is. | must |
+| FR-735 | (N, IMP-274) `/history/trends` and `/history/report` SHALL open Trends and the Doctor report, not "Page not found". | could |
+| FR-736 | (B23, IMP-278) "Which item" (FR-722) SHALL list the items on the schedule first, then, under "Stopped items", only the stopped ones that have a dose marked or an entry recorded; one added and stopped without ever being used is left out (Search still finds its schedule changes). The item picked now always stays in the list. | should |
+| FR-737 | (IMP-269) Dates with a weekday SHALL read one way on every screen: "Mon, Dec 7" ("Mon, Dec 7, 2026" where the year matters: the report and the chart's start). Headings keep the day in full, "Monday, December 7". | should |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |
 |---|---|---|---|
 | NFR-701 | History list response | one request for 30 days; ≤ 4 D1 queries | code review + API test |
 | NFR-702 | Accessibility | WCAG 2.2 AA | axe |
-| NFR-703 | All activity page response | one request per page of 50; ≤ 7 D1 queries, independent of how many days the chart has | code review + API test |
+| NFR-703 | All activity page response | one request per page of 50; ≤ 8 D1 queries (the eighth: which stopped items were ever used, FR-736), independent of how many days the chart has | code review + API test |
 
 ## 5. Interfaces & data
 ```

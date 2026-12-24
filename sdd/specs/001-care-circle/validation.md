@@ -37,7 +37,7 @@
 | FR-021 | non-admin refused | TG-05 | CK-09 | automated | ✅ | members.test.ts |
 | FR-022 | view / copy / share invite | TG-05, TG-06 | CK-10, MV-4 | automated + manual | ⚠ | Copy link: circle.test.ts + e2e clipboard ✅. Share sheet (MV-4) needs a real phone: not yet run |
 | FR-023 | invalid link reveals nothing | TG-04, TG-06 | CK-05 | automated | ✅ | invite.test.ts; e2e made-up link |
-| FR-024 | 20-member cap | TG-04 | CK-06 | automated | ✅ | invite.test.ts (21st refused) |
+| FR-024 | 20-member cap | TG-04 | CK-06 | automated | ✅ | invite.test.ts (21st refused); app-web-dec23.test.ts: two joins at 19 members leave 20 (fails without the count in the insert) |
 | FR-050 | text size on this phone | — | CK-180, CK-181 | automated | ✅ | prefs.test.ts; batch8.spec.ts: Largest scales the root, no sideways scroll on Today and a sheet at 390 px, axe |
 | FR-051 | light / dark / automatic | — | CK-180, CK-181 | automated | ✅ | prefs.test.ts; batch8.spec.ts: Dark on a light phone, axe |
 | FR-052 | Help screen | — | CK-181 | automated | ✅ | batch8.spec.ts: Family → Help, axe, Go to Today |
@@ -74,6 +74,7 @@
 | FR-066 | Origin check | audit 2026-12-10 | CK-066 | automated | ✅ | api review-dec11.test.ts: a POST with another site's Origin is 403 wrong_origin; same origin and no Origin pass |
 | FR-067 | Hidden characters | audit 2026-12-10 | CK-067 | automated | ✅ | review-dec11.test.ts: cleanText drops U+202E and turns NUL into a space; emoji joiners kept |
 | FR-068 | Shared counters and new link | review 2026-12-11 | CK-068 | automated | ✅ | api review-dec11b.test.ts: tries from a locked phone leave the circle counters alone; a lock reached by racing tries still tells admins, once; a new link or new PIN lets the family join at once |
+| FR-069 | A request says which phone and when | IMP-268 | CK-069 | automated | ✅ | app-web-dec23.test.ts: device and time, null when the browser does not say, no place in the answer; device.test.ts: the labels; claim.spec.ts: "… · 9:10 PM · just now", "Is this you on a new phone?" and the own-phone words in the sheet |
 
 Verdicts: ⬜ not run · ✅ pass · ❌ fail · ⚠ accepted exception (with reason).
 

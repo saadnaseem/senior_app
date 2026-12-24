@@ -17,6 +17,7 @@
 | FR-616 | CK-616 | ✅ | api review-dec11.test.ts: coverage.who names each member with a subscription and their phone count |
 | FR-602 (IMP-240) | CK-414 | ✅ | alerts-delivery.test.ts: a reminder push carries `Urgency: high`. Arrival on a sleeping phone: MV-71, the owner's check |
 | FR-616 (IMP-244) | CK-616, CK-511 | ✅ | alerts-delivery.test.ts: not receiving after 5 alerts in a row, retries not counted, out of the counts, back after a success or new keys (not by opening Alerts); improvements.spec.ts: shown on the screen, axe |
+| FR-613 (IMP-255) | CK-613 | ✅ | app-safety.test.ts: a failed subscribe leaves alerts off, a refusal counts as off, no connection does not; app-web-dec23.spec.ts: Today shows the amber card after a 500 |
 | NFR-601 | OS-71 | ✅ | no push dependency in package.json |
 | NFR-602 | OS-71 | ✅ | private key only read in vapidOf |
 

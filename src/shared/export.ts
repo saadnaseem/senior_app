@@ -59,6 +59,29 @@ export interface ExportBody {
   }[];
 }
 
+/** FR-1010: the years to ask for, first to last. */
+export function exportYears(startDate: string, today: string): number[] {
+  const [first, last] = [Number(startDate.slice(0, 4)), Number(today.slice(0, 4))];
+  return Array.from({ length: Math.max(1, last - first + 1) }, (_, i) => first + i);
+}
+
+/**
+ * FR-1010: years fetched one at a time, joined into the whole chart, in the order the server gives
+ * it. The schedule, the names and "made at" come from the last answer, which is the newest.
+ */
+export function mergeExports(years: ExportBody[]): ExportBody {
+  const by =
+    <T>(key: (x: T) => string) =>
+    (a: T, b: T) =>
+      key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
+  return {
+    ...years.at(-1)!,
+    doses: years.flatMap((y) => y.doses).sort(by((d) => `${d.scheduledAt}|${d.recordedAt}`)),
+    readings: years.flatMap((y) => y.readings).sort(by((m) => m.takenAt)),
+    entries: years.flatMap((y) => y.entries).sort(by((e) => e.takenAt)),
+  };
+}
+
 type Cell = string | number | null | undefined;
 
 /** FR-1006: a text cell a spreadsheet would run as a formula gets a leading quote. */

@@ -26,7 +26,7 @@ import {
   type TextSize,
   type Theme,
 } from '../prefs';
-import { ago, lastActive } from '../format';
+import { ago, clockTime, lastActive } from '../format';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 
@@ -112,7 +112,11 @@ export function Family() {
                 <p className="font-bold break-words">
                   A new phone wants to sign in as {r.memberName}
                 </p>
-                <p className="text-muted">{ago(r.createdAt)}</p>
+                {/* FR-069 (IMP-268): which kind of phone, and when. */}
+                <p className="text-muted">{askedBy(r)}</p>
+                {r.memberId === me.member.id && (
+                  <p className="mt-1 font-bold">Is this you on a new phone?</p>
+                )}
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Button
                     small
@@ -281,6 +285,7 @@ export function Family() {
       {open?.kind === 'letIn' && (
         <LetInSheet
           request={open.request}
+          self={open.request.memberId === me.member.id}
           onClose={() => setOpen(null)}
           onDone={async (message) => {
             setOpen(null);
@@ -328,13 +333,20 @@ function useRequests(isAdmin: boolean) {
   return { list, load };
 }
 
+/** FR-069: "iPhone · 9:10 PM · 5 min ago", by this phone's clock. */
+const askedBy = (r: JoinRequest) =>
+  [r.device, clockTime(r.createdAt), ago(r.createdAt)].filter(Boolean).join(' · ');
+
 /** FR-059: letting a phone in asks first, because it decides whose name is on what it logs. */
 function LetInSheet({
   request,
+  self,
   onClose,
   onDone,
 }: {
   request: JoinRequest;
+  /** FR-069: the request is under the admin's own name. */
+  self: boolean;
   onClose: () => void;
   onDone: (message: string) => Promise<void>;
 }) {
@@ -344,9 +356,12 @@ function LetInSheet({
   return (
     <Sheet title={`Let this phone in as ${name}?`} onClose={onClose}>
       <p className="mt-2">
-        Only do this if {name} told you it is their phone. Everything logged on it will show {name}
-        &apos;s name.
+        {self
+          ? 'Only do this if it is your own new phone and you have it with you.'
+          : `Only do this if ${name} told you it is their phone.`}{' '}
+        Everything logged on it will show {name}&apos;s name.
       </p>
+      <p className="mt-2 text-muted">{askedBy(request)}</p>
       {error && <Message tone="error">{error}</Message>}
       <Button
         className="mt-6"

@@ -89,10 +89,10 @@ describe('008 FR-731 (IMP-089): items with the same name are told apart', () => 
       formatHHMM,
     );
     expect([...r].sort((x, y) => x.id.localeCompare(y.id))).toEqual([
-      { id: 'a', name: 'Pills · 8:00 AM' },
-      { id: 'b', name: 'Pills · 9:00 PM (stopped)' },
-      { id: 'c', name: 'Insulin' },
-      { id: 'd', name: 'pills · anytime' },
+      { id: 'a', name: 'Pills · 8:00 AM', stopped: false },
+      { id: 'b', name: 'Pills · 9:00 PM (stopped)', stopped: true },
+      { id: 'c', name: 'Insulin', stopped: false },
+      { id: 'd', name: 'pills · anytime', stopped: false },
     ]);
   });
 });

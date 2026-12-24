@@ -44,7 +44,7 @@ import { Sheet } from '../components/Sheet';
 import { AlertIcon, BellIcon, CheckIcon, ClockIcon, PlusIcon, SkipIcon } from '../components/icons';
 import { clearReadingNext, readingNext } from '../handoff';
 import { latestOnly, useLive } from '../live';
-import { pushState } from '../push';
+import { confirmedState, pushState } from '../push';
 import { AsNeededSection, AsNeededSheet, isPrn, type Prn } from './AsNeeded';
 import { BpSheet, ReadingLines, Readings, TIME_COL, UrineSheet, ValueSheet } from './Readings';
 import { navigate, useTitle } from '../router';
@@ -204,7 +204,12 @@ export function Today() {
         clearTimeout(cap);
         known();
       }
-    })();
+      // 007 FR-613 (IMP-255): then ask the server; a phone it does not have counts as off.
+      if ((await pushState()) === 'on' && (await confirmedState()) === 'off') {
+        lastAlertsOff = true;
+        setAlertsOff(true);
+      }
+    })().catch(() => {});
     return () => clearTimeout(cap);
   }, []);
 

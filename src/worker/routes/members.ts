@@ -46,18 +46,25 @@ members.get('/', async (c) => {
 members.get('/requests', requireAdmin, async (c) => {
   const since = new Date(now().getTime() - REQUEST_MS).toISOString();
   const { results } = await c.env.DB.prepare(
-    `SELECT r.id, r.member_id, m.name, r.created_at FROM join_request r
+    `SELECT r.id, r.member_id, m.name, r.created_at, r.device FROM join_request r
        JOIN member m ON m.id = r.member_id
       WHERE m.circle_id = ? AND m.removed_at IS NULL AND r.decision IS NULL AND r.created_at > ?
       ORDER BY r.created_at`,
   )
     .bind(c.get('circle').id, since)
-    .all<{ id: string; member_id: string; name: string; created_at: string }>();
+    .all<{
+      id: string;
+      member_id: string;
+      name: string;
+      created_at: string;
+      device: string | null;
+    }>();
   const body: JoinRequest[] = results.map((r) => ({
     id: r.id,
     memberId: r.member_id,
     memberName: r.name,
     createdAt: r.created_at,
+    device: r.device,
   }));
   return c.json(body);
 });

@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono';
+import { deviceLabel } from '../../shared/device';
 import { nameKey, normaliseName, validateName } from '../../shared/names';
 import {
   inviteLookupBody,
@@ -159,12 +160,15 @@ invite.post('/join', async (c) => {
     if (members.length >= MAX_MEMBERS) throw new AppError('circle_full');
     memberId = crypto.randomUUID();
     try {
-      await c.env.DB.prepare(
+      // FR-024 (IMP-250): the count is in the insert, so two joins at once cannot pass the limit.
+      const added = await c.env.DB.prepare(
         `INSERT INTO member (id, circle_id, name, name_key, is_admin, created_at)
-         VALUES (?, ?, ?, ?, 0, ?)`,
+         SELECT ?, ?, ?, ?, 0, ?
+          WHERE (SELECT COUNT(*) FROM member WHERE circle_id = ? AND removed_at IS NULL) < ?`,
       )
-        .bind(memberId, circle.id, normaliseName(v.name), key, nowIso())
+        .bind(memberId, circle.id, normaliseName(v.name), key, nowIso(), circle.id, MAX_MEMBERS)
         .run();
+      if (!added.meta.changes) throw new AppError('circle_full');
     } catch (err) {
       if (!isUniqueViolation(err)) throw err;
       const winner = (await activeMembers(c.env.DB, circle.id)).find((m) => m.name_key === key);
@@ -188,8 +192,8 @@ invite.post('/request', async (c) => {
   await c.env.DB.batch([
     c.env.DB.prepare('DELETE FROM join_request WHERE phone_hash = ?').bind(phone),
     c.env.DB.prepare(
-      'INSERT INTO join_request (id, member_id, phone_hash, created_at) VALUES (?, ?, ?, ?)',
-    ).bind(id, m.id, phone, nowIso()),
+      'INSERT INTO join_request (id, member_id, phone_hash, created_at, device) VALUES (?, ?, ?, ?, ?)',
+    ).bind(id, m.id, phone, nowIso(), deviceLabel(c.req.header('User-Agent'))), // FR-069
   ]);
   const admins = (await activeMembers(c.env.DB, circle.id)).filter((a) => a.is_admin === 1);
   return c.json({ requestId: id, memberName: m.name, adminNames: admins.map((a) => a.name) }, 201);

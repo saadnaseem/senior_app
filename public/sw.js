@@ -6,7 +6,7 @@
 //   - The page itself: from the network first; the copy here only if the network fails or takes
 //     longer than SHELL_WAIT_MS.
 //   - /assets/*: built files with a content hash in their name, so a kept copy is always right.
-//     When a new page arrives, built files it no longer names are dropped.
+//     When a new page arrives, built files that are not in its build (/build.json) are dropped.
 
 const CACHE = 'app-files-v1';
 const SHELL = '/index.html';
@@ -22,18 +22,25 @@ self.addEventListener('activate', (event) =>
   ),
 );
 
-/** Drop built files the new page does not name. Lazy screens come back the next time they load. */
+/**
+ * NFR-217 (IMP-260): drop built files the new page's build does not have. The list comes from
+ * /build.json; if it cannot be read, or is another build's, nothing is dropped this time.
+ */
 async function prune(cache, html) {
-  const named = new Set(html.match(/\/assets\/[^"' )]+/g) || []);
+  const id = (html.match(/<meta name="build" content="([^"]+)"/) || [])[1];
+  if (!id) return;
+  const build = await fetch('/build.json', { cache: 'no-store' })
+    .then((r) => r.json())
+    .catch(() => null);
+  if (!build || build.id !== id || !Array.isArray(build.assets)) return;
+  const keep = new Set(build.assets);
   for (const req of await cache.keys()) {
     const path = new URL(req.url).pathname;
-    if (path.startsWith('/assets/') && !named.has(path) && !path.endsWith('.woff2')) {
-      await cache.delete(req);
-    }
+    if (path.startsWith('/assets/') && !keep.has(path)) await cache.delete(req);
   }
 }
 
-async function page(request) {
+async function page(request, later) {
   const cache = await caches.open(CACHE);
   const fromNetwork = fetch(request).then(async (res) => {
     const type = res.headers.get('Content-Type') || '';
@@ -44,7 +51,7 @@ async function page(request) {
       headers.delete('Content-Length'); // the kept body is the decoded text
       headers.delete('Content-Encoding');
       await cache.put(SHELL, new Response(html, { headers }));
-      await prune(cache, html);
+      later(prune(cache, html).catch(() => {})); // never holds up the page
     }
     return res;
   });
@@ -60,8 +67,19 @@ async function asset(request) {
   const kept = await cache.match(request);
   if (kept) return kept;
   const res = await fetch(request);
-  if (res.ok && res.type === 'basic') await cache.put(request, res.clone());
+  // A file that is gone after a deploy answers with the page itself (HTML): never kept as the file.
+  const html = (res.headers.get('Content-Type') || '').includes('text/html');
+  if (res.ok && res.type === 'basic' && !html) await cache.put(request, res.clone());
   return res;
+}
+
+/** Ask for time to finish `p`; refused once the event is over (the kept page was used). */
+function keepAlive(event, p) {
+  try {
+    event.waitUntil(p);
+  } catch {
+    // It runs on for as long as the browser lets it.
+  }
 }
 
 self.addEventListener('fetch', (event) => {
@@ -70,7 +88,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return; // Dad's data: always the network, never kept
-  if (req.mode === 'navigate') event.respondWith(page(req));
+  if (req.mode === 'navigate') event.respondWith(page(req, (p) => keepAlive(event, p)));
   else if (url.pathname.startsWith('/assets/')) event.respondWith(asset(req));
 });
 
@@ -118,6 +136,9 @@ async function openApp(url) {
   const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   for (const c of all) {
     if (new URL(c.url).origin === self.location.origin) {
+      // 003 FR-295 (IMP-260): the page moves itself, without a reload, so nothing typed or being
+      // saved is lost.
+      c.postMessage({ type: 'open', url });
       await c.focus();
       return;
     }

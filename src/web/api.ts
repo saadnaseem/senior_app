@@ -81,12 +81,17 @@ const inFlight = new Map<string, Promise<unknown>>();
 const early = new Map<string, { at: number; p: Promise<unknown> }>();
 const EARLY_MS = 10_000;
 
+// NFR-215: saves on their way, so an update never reloads over one.
+let writes = 0;
+export const isWriting = () => writes > 0;
+
 export function api<T>(method: string, path: string, body?: unknown): Promise<T> {
   if (method !== 'GET') {
     // A read already on its way may predate this change: later reads must not join it.
     inFlight.clear();
     early.clear();
-    return send<T>(method, path, body);
+    writes++;
+    return send<T>(method, path, body).finally(() => writes--);
   }
   const pending = inFlight.get(path);
   if (pending) return pending as Promise<T>;
@@ -182,7 +187,17 @@ async function send<T>(method: string, path: string, body?: unknown, quiet = fal
   }
   if (method !== 'GET') {
     markStale(); // NFR-211: kept for drawing, but the next read asks the server.
-  } else if (gen === generation) recent.set(path, { at: Date.now(), data, stale: false });
+  }
+  // FR-294 (IMP-256): "OK" with no JSON is not the server's answer (a Wi-Fi sign-in page).
+  if (data === null)
+    throw new ApiFailure(
+      'server_error',
+      'Something went wrong on our side. Please try again.',
+      res.status,
+      {},
+    );
+  if (method === 'GET' && gen === generation)
+    recent.set(path, { at: Date.now(), data, stale: false });
   return data as T;
 }
 

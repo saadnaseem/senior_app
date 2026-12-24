@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { doseCounts, type DaySummary } from '../../shared/history';
 import {
   RANGES,
@@ -15,15 +15,18 @@ import {
 } from '../../shared/trends';
 import { addDays, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
 import { entryText, formatMl } from '../../shared/measurements';
-import { api, messageOf } from '../api';
 import { BarChart, RangeChart, TableView } from '../components/Chart';
 import { Message } from '../components/Message';
-import { Heading, Loading, Screen } from '../components/Screen';
-import { shortDate } from '../format';
+import { Heading, Loading, Screen, Updating } from '../components/Screen';
+import { dateWithYear, shortDate } from '../format';
+import { useLoader } from '../loader';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 
-const span = ([a, b]: [string, string]) => (b ? `${a} to ${b}` : a);
+const span = (dates: string[]) => {
+  const [a, b] = [shortDate(dates[0]!), shortDate(dates.at(-1)!)];
+  return a === b ? a : `${a} to ${b}`;
+};
 const ml = formatMl;
 
 /** FR-801 – FR-808. */
@@ -32,25 +35,8 @@ export function Trends() {
   const { me } = useSession();
   const zone = me.circle.timeZone;
   const [range, setRange] = useState<Range>(30);
-  const [data, setData] = useState<TrendsBody | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setData(await api<TrendsBody>('GET', `/api/trends?days=${range}`));
-      setError(null);
-    } catch (err) {
-      setError(messageOf(err));
-    }
-  }, [range]);
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const xLabels = (d: TrendsBody): [string, string] => [
-    shortDate(d.from),
-    d.to === d.from ? '' : shortDate(d.to),
-  ];
+  // FR-292 (IMP-191): only the picked range's answer; another range's numbers never stand in.
+  const { data, updating, error, reload } = useLoader<TrendsBody>(`/api/trends?days=${range}`);
 
   return (
     <Screen tabs="history">
@@ -79,17 +65,19 @@ export function Trends() {
           </button>
         ))}
       </div>
+      <Updating show={updating} />
       {error && <Message tone="error">{error}</Message>}
-      <Loading show={!data} error={error} onRetry={() => void load()} shape="chart" />
+      <Loading show={!data} error={error} onRetry={() => void reload()} shape="chart" />
       {data && data.from !== addDays(data.to, -(range - 1)) && (
-        <p className="mt-3 text-muted">The chart started on {shortDate(data.from)}.</p>
+        <p className="mt-3 text-muted">The chart started on {dateWithYear(data.from)}.</p>
       )}
 
       {data && (
-        <>
-          <BpSection data={data} zone={zone} xLabels={xLabels(data)} />
-          <UrineSection days={data.days} today={data.to} xLabels={xLabels(data)} />
-          <DoseSection days={data.days} xLabels={xLabels(data)} />
+        // A tapped mark belongs to its own range: another range starts with nothing picked.
+        <Fragment key={range}>
+          <BpSection data={data} zone={zone} dates={data.days.map((d) => d.date)} />
+          <UrineSection days={data.days} today={data.to} />
+          <DoseSection days={data.days} />
           {data.custom.map((s, n) => (
             <CustomSection
               key={`${s.itemId}|${s.unit}`}
@@ -97,10 +85,10 @@ export function Trends() {
               series={s}
               data={data}
               zone={zone}
-              xLabels={xLabels(data)}
+              dates={data.days.map((d) => d.date)}
             />
           ))}
-        </>
+        </Fragment>
       )}
     </Screen>
   );
@@ -128,15 +116,7 @@ function Section({
   );
 }
 
-function BpSection({
-  data,
-  zone,
-  xLabels,
-}: {
-  data: TrendsBody;
-  zone: string;
-  xLabels: [string, string];
-}) {
+function BpSection({ data, zone, dates }: { data: TrendsBody; zone: string; dates: string[] }) {
   const s = bpStats(data.bp);
   const when = (iso: string) => {
     const l = utcToLocal(iso, zone);
@@ -160,10 +140,10 @@ function BpSection({
     >
       <p className="text-muted">Each mark runs from the bottom number to the top number.</p>
       <RangeChart
-        label={`Blood pressure readings, ${span(xLabels)}`}
+        label={`Blood pressure readings, ${span(dates)}`}
         from={localToUtc(data.from, '00:00', zone)}
         to={localToUtc(addDays(data.to, 1), '00:00', zone)}
-        xLabels={xLabels}
+        dates={dates}
         items={data.bp.map((p, i) => ({
           key: `${p.takenAt}-${i}`,
           at: Date.parse(p.takenAt),
@@ -185,15 +165,8 @@ function BpSection({
   );
 }
 
-function UrineSection({
-  days,
-  today,
-  xLabels,
-}: {
-  days: DaySummary[];
-  today: string;
-  xLabels: [string, string];
-}) {
+function UrineSection({ days, today }: { days: DaySummary[]; today: string }) {
+  const dates = days.map((d) => d.date);
   const line = urineLine(days, today);
   if (!line)
     return (
@@ -204,9 +177,9 @@ function UrineSection({
   return (
     <Section id="urine-h" title="Urine per day" line={line}>
       <BarChart
-        label={`Urine total per day, ${span(xLabels)}`}
+        label={`Urine total per day, ${span(dates)}`}
         format={axisLabel}
-        xLabels={xLabels}
+        dates={dates}
         items={days.map((d) => ({
           key: d.date,
           value: d.urineTotalMl || null,
@@ -222,7 +195,8 @@ function UrineSection({
   );
 }
 
-function DoseSection({ days, xLabels }: { days: DaySummary[]; xLabels: [string, string] }) {
+function DoseSection({ days }: { days: DaySummary[] }) {
+  const dates = days.map((d) => d.date);
   const s = doseStats(days);
   if (s.due === 0)
     return (
@@ -249,10 +223,10 @@ function DoseSection({ days, xLabels }: { days: DaySummary[]; xLabels: [string, 
       line={`Of ${s.due} ${s.due === 1 ? 'dose' : 'doses'} due so far: ${s.given} given (${s.percent}%) · ${s.skipped} skipped · ${s.notMarked} not marked`}
     >
       <BarChart
-        label={`Share of doses given per day, ${span(xLabels)}`}
+        label={`Share of doses given per day, ${span(dates)}`}
         max={100}
         format={(v) => `${v}%`}
-        xLabels={xLabels}
+        dates={dates}
         items={days.map((d) => {
           const share = dayShare(d);
           return {
@@ -282,13 +256,13 @@ function CustomSection({
   series: s,
   data,
   zone,
-  xLabels,
+  dates,
 }: {
   n: number;
   series: CustomSeries;
   data: TrendsBody;
   zone: string;
-  xLabels: [string, string];
+  dates: string[];
 }) {
   const when = (iso: string) => {
     const l = utcToLocal(iso, zone);
@@ -302,10 +276,10 @@ function CustomSection({
     <Section id={`custom-h-${n}`} title={title} line={seriesLine(s)}>
       {numbered.length > 0 && (
         <RangeChart
-          label={`${title}, ${span(xLabels)}`}
+          label={`${title}, ${span(dates)}`}
           from={localToUtc(data.from, '00:00', zone)}
           to={localToUtc(addDays(data.to, 1), '00:00', zone)}
-          xLabels={xLabels}
+          dates={dates}
           pad={Math.max(spread * 0.2, Math.abs(st.high ?? 0) * 0.05, 0.5)}
           items={numbered.map((p, i) => ({
             key: `${p.takenAt}-${i}`,

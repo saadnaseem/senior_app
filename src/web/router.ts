@@ -37,11 +37,16 @@ export function useTitle(title: string): void {
  * closing the page. One guard at a time; the form that set it releases it before its own save
  * moves on.
  */
+export const DISCARD = 'Discard changes? What you typed is not saved.';
+
 let leaveGuard: string | null = null;
 
 export function releaseLeaveGuard(): void {
   leaveGuard = null;
 }
+
+/** NFR-215: a form with typed changes is open. */
+export const hasUnsavedForm = () => leaveGuard !== null;
 
 function mayLeave(): boolean {
   if (!leaveGuard) return true;
@@ -50,10 +55,7 @@ function mayLeave(): boolean {
   return true;
 }
 
-export function useLeaveGuard(
-  dirty: boolean,
-  message = 'Discard changes? What you typed is not saved.',
-): void {
+export function useLeaveGuard(dirty: boolean, message = DISCARD): void {
   useEffect(() => {
     if (!dirty) return;
     const here = location.pathname + location.search;

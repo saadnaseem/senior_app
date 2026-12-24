@@ -11,16 +11,18 @@ import { realCareDate } from '../shared/report';
 import type { Me } from '../shared/types';
 import { ApiFailure, api, onSignedOut, prefetch } from './api';
 import { Button } from './components/Button';
+import { ErrorScreen } from './components/ErrorScreen';
 import { Message } from './components/Message';
 import { Frame, Screen } from './components/Screen';
-import { useLocation } from './router';
-import { Join, SignedInLink } from './screens/Join';
+import { openLive } from './live';
+import { navigate, useLocation } from './router';
 import { NoAccess } from './screens/NoAccess';
 import { NotFound } from './screens/NotFound';
 import { Today } from './screens/Today';
 import { SessionContext, type Session } from './session';
 import { syncClock } from './clock';
 import { markMove } from './perf';
+import { updateWaiting, watchForUpdate } from './update';
 
 /**
  * 003 NFR-204: screens people open now and then load on demand, so Today stays fast on a slow
@@ -41,16 +43,24 @@ function onDemand<P extends object>(
   const Lazy = lazy(() =>
     preload().then(
       (m): { default: ComponentType<P> } => ({ default: m[name] as ComponentType<P> }),
-      (): { default: ComponentType<P> } => ({
-        default: () => (
-          <Screen>
-            <Message tone="error">This screen could not be loaded. Check the connection.</Message>
-            <Button className="mt-4" onClick={() => window.location.reload()}>
-              Try again
-            </Button>
-          </Screen>
-        ),
-      }),
+      async (): Promise<{ default: ComponentType<P> }> => {
+        // NFR-215: after a deploy the old file is gone; that is not a bad connection.
+        const updated = await updateWaiting();
+        return {
+          default: () => (
+            <Screen>
+              <Message tone={updated ? 'info' : 'error'}>
+                {updated
+                  ? 'The app was updated. Reload to open this screen.'
+                  : 'This screen could not be loaded. Check the connection.'}
+              </Message>
+              <Button className="mt-4" onClick={() => window.location.reload()}>
+                {updated ? 'Reload' : 'Try again'}
+              </Button>
+            </Screen>
+          ),
+        };
+      },
     ),
   );
   function OnDemand(props: P) {
@@ -72,6 +82,10 @@ const ItemForm = onDemand<{ id?: string; reading?: boolean }>(
   () => import('./screens/ItemForm'),
   'ItemForm',
 );
+// NFR-205 (IMP-263): most launches are signed in already, so joining is not in the first download.
+const loadJoin = () => import('./screens/Join');
+const Join = onDemand<{ token: string; onJoined: () => Promise<void> }>(loadJoin, 'Join');
+const SignedInLink = onDemand<{ token: string }>(loadJoin, 'SignedInLink');
 const Setup = onDemand<{ onDone: () => Promise<void> }>(() => import('./screens/Setup'), 'Setup');
 const Trends = onDemand(() => import('./screens/Trends'), 'Trends');
 const Export = onDemand(() => import('./screens/Export'), 'Export');
@@ -105,6 +119,7 @@ export function startRoute(path: string): void {
   else if (path === '/schedule') go(Schedule, '/api/schedule');
   // 004 FR-346.
   else if (path === '/readings/new') go(ItemForm, '/api/schedule');
+  else if (path.startsWith('/join/')) go(Join);
   else if (path === '/family') go(Family, '/api/members');
   // 003 FR-222: Today is what most launches open.
   else if (path === '/' || path === '/index.html') {
@@ -124,6 +139,11 @@ function warmTabs() {
   if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 3000 });
   else setTimeout(go, 1500);
 }
+
+const MOVED: Record<string, string | undefined> = {
+  '/history/trends': '/trends',
+  '/history/report': '/report',
+};
 
 type Boot =
   | { kind: 'loading' }
@@ -168,6 +188,17 @@ export function App() {
     [boot, load],
   );
 
+  // NFR-215: only signed in; a join or setup screen is never reloaded under anyone.
+  const signedIn = session !== null;
+  useEffect(() => (signedIn ? watchForUpdate() : undefined), [signedIn]);
+  useEffect(() => (signedIn ? openLive() : undefined), [signedIn]); // NFR-216
+
+  // 008 FR-735 (IMP-274): an old or guessed address goes to the real one.
+  const moved = MOVED[path];
+  useEffect(() => {
+    if (moved) navigate(moved, { replace: true });
+  }, [moved]);
+
   const itemPath = path.match(/^\/schedule\/([0-9a-f-]{36})$/);
   const join = path.match(/^\/join\/([^/]+)\/?$/);
   const dayPath = path.match(/^\/history\/(\d{4}-\d{2}-\d{2})$/);
@@ -175,7 +206,7 @@ export function App() {
   // 003 FR-223 (IMP-072): never an empty first screen while the app finds out who this is.
   // NFR-210 (IMP-097): with the tab bar and a heading, not a bare page.
   const waiting = <Frame path={path} />;
-  if (boot.kind === 'loading') return waiting;
+  if (boot.kind === 'loading' || moved) return waiting;
   if (boot.kind === 'error')
     return (
       <Screen>
@@ -188,8 +219,12 @@ export function App() {
 
   if (join) {
     // Already in the circle on this phone: a good link opens the app, a bad one says so (FR-055).
-    if (session) return <SignedInLink token={decodeURIComponent(join[1]!)} />;
-    return <Join token={decodeURIComponent(join[1]!)} onJoined={load} />;
+    const token = decodeURIComponent(join[1]!);
+    return (
+      <Suspense fallback={waiting}>
+        {session ? <SignedInLink token={token} /> : <Join token={token} onJoined={load} />}
+      </Suspense>
+    );
   }
 
   if (boot.kind === 'setup')
@@ -224,7 +259,9 @@ export function App() {
   else screen = <NotFound />;
   return (
     <SessionContext.Provider value={session}>
-      <Suspense fallback={waiting}>{screen}</Suspense>
+      <ErrorScreen key={path} path={path}>
+        <Suspense fallback={waiting}>{screen}</Suspense>
+      </ErrorScreen>
     </SessionContext.Provider>
   );
 }

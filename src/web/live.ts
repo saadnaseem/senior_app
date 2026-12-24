@@ -33,75 +33,97 @@ export function latestOnly<T>(
 }
 const PING_MS = 25_000;
 
+/** What each open screen wants done when someone in the circle records something. */
+const screens = new Set<() => void>();
+const fireAll = () => screens.forEach((fn) => fn());
+
 /**
- * FR-208/FR-209: call `onChange` whenever someone in the circle records something.
- * Uses the circle's WebSocket; while it is down, polls every 30 s and keeps reconnecting.
- * Also refreshes when the app comes back to the foreground or the phone comes back online.
+ * FR-208/FR-209: call `onChange` whenever someone in the circle records something, when the app
+ * comes back to the front, and when the phone is back online.
  */
 export function useLive(onChange: () => void): void {
   const cb = useRef(onChange);
   cb.current = onChange;
-
   useEffect(() => {
-    let ws: WebSocket | null = null;
-    let stopped = false;
-    let retry = 1_000;
-    let poll: number | undefined;
-    let ping: number | undefined;
-    let reconnect: number | undefined;
-    let opened = false;
-
     const fire = () => cb.current();
-    const startPoll = () => {
-      if (poll === undefined) poll = window.setInterval(fire, POLL_MS);
-    };
-    const stopPoll = () => {
-      window.clearInterval(poll);
-      poll = undefined;
-    };
-
-    const connect = () => {
-      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-      ws = new WebSocket(`${proto}://${location.host}/api/live?id=${LIVE_ID}`);
-      ws.onopen = () => {
-        retry = 1_000;
-        stopPoll();
-        if (opened) fire(); // catch up on anything missed while disconnected
-        opened = true;
-        ping = window.setInterval(
-          () => ws?.readyState === WebSocket.OPEN && ws.send('ping'),
-          PING_MS,
-        );
-      };
-      ws.onmessage = (e) => {
-        if (e.data !== 'pong') fire();
-      };
-      ws.onclose = () => {
-        window.clearInterval(ping);
-        if (stopped) return;
-        opened = true;
-        startPoll();
-        reconnect = window.setTimeout(connect, retry);
-        retry = Math.min(retry * 2, POLL_MS);
-      };
-    };
-    connect();
-
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') fire();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    // Back from no signal: refresh now instead of waiting for the next reconnect attempt,
-    // so a "No connection" message clears as soon as the phone is online again.
-    window.addEventListener('online', fire);
-    return () => {
-      stopped = true;
-      ws?.close();
-      stopPoll();
-      window.clearInterval(ping);
-      window.clearTimeout(reconnect);
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('online', fire);
-    };
+    screens.add(fire);
+    return () => void screens.delete(fire);
   }, []);
+}
+
+/**
+ * NFR-216 (IMP-263): the app's one WebSocket, open while signed in and kept across tab changes.
+ * While it is down it polls every 30 s and keeps reconnecting, but only while the app is visible:
+ * a hidden app asks nothing, and catches up the moment it is shown again.
+ */
+export function openLive(fire: () => void = fireAll): () => void {
+  let ws: WebSocket | null = null;
+  let stopped = false;
+  let retry = 1_000;
+  let poll: number | undefined;
+  let ping: number | undefined;
+  let reconnect: number | undefined;
+  let missed = false; // it was down: catch up once it is back
+  const hidden = () => document.visibilityState === 'hidden';
+
+  const startPoll = () => {
+    poll ??= window.setInterval(() => {
+      if (!hidden()) fire();
+    }, POLL_MS);
+  };
+  const stopPoll = () => {
+    window.clearInterval(poll);
+    poll = undefined;
+  };
+  const connect = () => {
+    window.clearTimeout(reconnect);
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    const mine = new WebSocket(`${proto}://${location.host}/api/live?id=${LIVE_ID}`);
+    ws = mine;
+    mine.onopen = () => {
+      retry = 1_000;
+      stopPoll();
+      if (missed) fire();
+      missed = false;
+      ping = window.setInterval(
+        () => mine.readyState === WebSocket.OPEN && mine.send('ping'),
+        PING_MS,
+      );
+    };
+    mine.onmessage = (e) => {
+      if (e.data !== 'pong') fire();
+    };
+    mine.onclose = () => {
+      window.clearInterval(ping);
+      ws = null;
+      if (stopped) return;
+      missed = true;
+      startPoll();
+      if (hidden()) return; // `wake` connects
+      reconnect = window.setTimeout(() => !hidden() && connect(), retry);
+      retry = Math.min(retry * 2, POLL_MS);
+    };
+  };
+  connect();
+
+  // Back in front, or back online: refresh now, and do not wait for the next reconnect attempt,
+  // so a "No connection" message clears as soon as it can.
+  const wake = () => {
+    if (hidden()) return;
+    fire();
+    if (ws) return;
+    retry = 1_000;
+    connect();
+  };
+  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('online', wake);
+  return () => {
+    stopped = true;
+    ws?.close();
+    stopPoll();
+    window.clearInterval(ping);
+    window.clearTimeout(reconnect);
+    document.removeEventListener('visibilitychange', wake);
+    window.removeEventListener('online', wake);
+  };
 }

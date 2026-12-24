@@ -2,7 +2,9 @@
 import { Hono } from 'hono';
 import type { ExportBody } from '../../shared/export';
 import type { ItemKind, ItemVersion } from '../../shared/schedule';
-import { nowIso } from '../lib/clock';
+import { careDate } from '../../shared/tz';
+import { now, nowIso } from '../lib/clock';
+import { AppError } from '../lib/http';
 import { startDate } from '../lib/history';
 import { KIND_SHOWN_SQL, flagFrom } from '../lib/today';
 import { requireSession, type AppEnv } from '../lib/session';
@@ -14,6 +16,17 @@ exportData.use('*', requireSession); // FR-1008
 exportData.get('/', async (c) => {
   const circle = c.get('circle');
   const db = c.env.DB;
+  // FR-1010 (IMP-251): one year of records, by care date. The first and the last year are open at
+  // their outer end, so the years together hold every record whatever its date.
+  const start = startDate(circle);
+  const first = start.slice(0, 4);
+  const last = careDate(now().getTime(), circle.time_zone).slice(0, 4);
+  const year = c.req.query('year');
+  if (year !== undefined && (!/^\d{4}$/.test(year) || year < first || year > last)) {
+    throw new AppError('invalid_input', { fields: ['year'] });
+  }
+  const from = year === undefined || year === first ? '' : `${year}-01-01`;
+  const to = year === undefined || year === last ? '9999-12-31' : `${year}-12-31`;
   const [versions, doses, readings, entries] = await Promise.all([
     db
       .prepare(
@@ -47,9 +60,9 @@ exportData.get('/', async (c) => {
          FROM dose_record r
          JOIN member m ON m.id = r.recorded_by
          LEFT JOIN member u ON u.id = r.undone_by
-         WHERE r.circle_id = ? ORDER BY r.scheduled_at, r.recorded_at`,
+         WHERE r.circle_id = ? AND r.care_date BETWEEN ? AND ? ORDER BY r.scheduled_at, r.recorded_at`,
       )
-      .bind(circle.id)
+      .bind(circle.id, from, to)
       .all<{
         item_id: string;
         scheduled_at: string;
@@ -69,9 +82,9 @@ exportData.get('/', async (c) => {
          FROM measurement x
          JOIN member m ON m.id = x.recorded_by
          LEFT JOIN member u ON u.id = x.removed_by
-         WHERE x.circle_id = ? ORDER BY x.taken_at, x.rowid`,
+         WHERE x.circle_id = ? AND x.care_date BETWEEN ? AND ? ORDER BY x.taken_at, x.rowid`,
       )
-      .bind(circle.id)
+      .bind(circle.id, from, to)
       .all<{
         kind: 'bp' | 'urine';
         systolic: number | null;
@@ -93,9 +106,9 @@ exportData.get('/', async (c) => {
          FROM custom_entry e
          JOIN member m ON m.id = e.recorded_by
          LEFT JOIN member u ON u.id = e.removed_by
-         WHERE e.circle_id = ? ORDER BY e.taken_at, e.rowid`,
+         WHERE e.circle_id = ? AND e.care_date BETWEEN ? AND ? ORDER BY e.taken_at, e.rowid`,
       )
-      .bind(circle.id)
+      .bind(circle.id, from, to)
       .all<{
         item_id: string;
         value: number | null;
@@ -136,7 +149,7 @@ exportData.get('/', async (c) => {
     format: 1,
     recipientName: circle.recipient_name,
     timeZone: circle.time_zone,
-    startDate: startDate(circle),
+    startDate: start,
     generatedAt: nowIso(),
     generatedBy: c.get('member').name,
     items: [...items.values()],

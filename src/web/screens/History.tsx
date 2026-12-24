@@ -1,21 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   CORRECTION_DAYS,
   jumpProblem,
+  mergeHistory,
   type DaySummary,
   type HistoryBody,
   doseLine,
 } from '../../shared/history';
 import { formatMl } from '../../shared/measurements';
 import { careDate } from '../../shared/tz';
-import { api, messageOf, shown } from '../api';
+import { api, messageOf } from '../api';
 import { useShown } from '../perf';
+import { serverNow } from '../clock';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Heading, Loading, Screen, Updating } from '../components/Screen';
 import { AlertIcon, CheckIcon } from '../components/icons';
 import { dateWithYear, shortDate } from '../format';
 import { useLive } from '../live';
+import { useLoader } from '../loader';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 
@@ -23,49 +26,31 @@ import { useSession } from '../session';
 export function History() {
   useTitle('History');
   const { me } = useSession();
-  // FR-222: draw the last answer at once, then refresh.
-  // NFR-211: also an out-of-date copy, marked "Updating…" until the fresh one lands.
-  const last = shown<HistoryBody>('/api/history');
-  const cached = last?.data;
-  const [updating, setUpdating] = useState(!!last?.stale);
-  const [days, setDays] = useState<DaySummary[] | null>(cached?.days ?? null);
+  // FR-222, NFR-211, FR-292: the last answer at once, then the newest one.
+  const {
+    data,
+    updating,
+    error: loadError,
+    reload,
+    update,
+  } = useLoader<HistoryBody>('/api/history', mergeHistory);
+  const days = data?.days ?? null;
   useShown('history', !!days); // NFR-213
-  const [more, setMore] = useState(cached?.more ?? false);
-  const [error, setError] = useState<string | null>(null);
+  const [olderError, setOlderError] = useState<string | null>(null);
+  const error = olderError ?? loadError;
   const [loadingMore, setLoadingMore] = useState(false);
-
-  const olderLoaded = useRef(false);
-
-  const load = useCallback(async () => {
-    try {
-      const body = await api<HistoryBody>('GET', '/api/history');
-      const cut = body.days.at(-1)?.date ?? '';
-      // Refresh the newest page; keep older pages already shown.
-      setDays((prev) => [...body.days, ...(prev ?? []).filter((d) => d.date < cut)]);
-      if (!olderLoaded.current) setMore(body.more);
-      setError(null);
-    } catch (err) {
-      setError(messageOf(err));
-    } finally {
-      setUpdating(false);
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load]);
-  useLive(load);
+  useLive(reload);
 
   async function older() {
     if (!days?.length) return;
     setLoadingMore(true);
-    olderLoaded.current = true;
+    setOlderError(null);
     try {
       const body = await api<HistoryBody>('GET', `/api/history?before=${days.at(-1)!.date}`);
-      // IMP-177: from the latest list, not this function's copy: a live refresh may have landed.
-      setDays((prev) => [...(prev ?? []), ...body.days]);
-      setMore(body.more);
+      // IMP-177: joined to the latest list, not this function's copy: a live refresh may have landed.
+      update((d) => d && { ...d, days: [...d.days, ...body.days], more: body.more });
     } catch (err) {
-      setError(messageOf(err));
+      setOlderError(messageOf(err));
     } finally {
       setLoadingMore(false);
     }
@@ -106,10 +91,10 @@ export function History() {
       </p>
       <GoToDay
         start={me.circle.startDate}
-        today={days?.[0]?.date ?? careDate(Date.now(), me.circle.timeZone)}
+        today={days?.[0]?.date ?? careDate(serverNow(), me.circle.timeZone)}
       />
       {error && <Message tone="error">{error}</Message>}
-      <Loading show={!days} error={error} onRetry={() => void load()} shape="line" />
+      <Loading show={!days} error={error} onRetry={() => void reload()} shape="line" />
       {days && (
         <ul className="-mx-5 mt-4 border-t border-line" aria-label="Care days">
           {days.map((d, i) => (
@@ -119,7 +104,7 @@ export function History() {
           ))}
         </ul>
       )}
-      {more && (
+      {data?.more && (
         <Button
           variant="ghost"
           className="mt-4"

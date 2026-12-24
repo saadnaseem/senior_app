@@ -362,7 +362,7 @@ describe('CK-87 All activity filters (IMP-016)', () => {
   it('FR-722: filter by what, by item and by who; the choices list items and people', async () => {
     const { owner, item } = await twoDays();
     const all = await get(owner, '');
-    expect(all.choices.items).toEqual([{ id: item.id, name: 'Insulin' }]);
+    expect(all.choices.items).toEqual([{ id: item.id, name: 'Insulin', stopped: false }]);
     expect(all.choices.people.map((p: { name: string }) => p.name).sort()).toEqual([
       'Ayesha',
       'Omar',
