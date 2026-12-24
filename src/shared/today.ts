@@ -1,6 +1,6 @@
 // Pure rules for today's checklist (003). Shared by the Worker, the web app and the cron sweep.
 import type { ItemKind } from './schedule';
-import { formatHHMM } from './tz';
+import { addDays, formatHHMM, localToUtc } from './tz';
 
 export const OVERDUE_AFTER_MS = 30 * 60_000; // D-014
 export const REASON_MAX = 80;
@@ -240,6 +240,57 @@ export function markTiming(
 export function timingText(doseAt: string, givenAt: string): string {
   const t = markTiming(Date.parse(doseAt), Date.parse(givenAt));
   return t ? ` · ${durationText(t.minutes)} ${t.kind}` : '';
+}
+
+/** 003 FR-284: a phone's clock may run this far ahead of the server's. */
+const CLOCK_SLACK_MS = 60_000;
+/** 003 FR-284: how far before its dose a picked given time may be, once the dose's time is past. */
+const PICKED_EARLY_MS = 12 * 60 * 60_000;
+/** 003 FR-284 (IMP-291): always allowed, also across midnight. */
+const PICKED_ACROSS_MS = 2 * 60 * 60_000;
+
+/**
+ * 003 FR-284 (IMP-252, IMP-291): whether a picked given time is accepted for a dose of care day
+ * `date`. The sheets and the server both ask this, so they never disagree. Not in the future; not
+ * before its care day, nor (once the dose is past) more than 12 hours before it, which is a time
+ * picked on the wrong day; but always back to 2 hours before it, across midnight.
+ */
+export function givenAtAllowed(
+  doseAt: string,
+  date: string,
+  givenAt: number,
+  zone: string,
+  now: number,
+): boolean {
+  if (Number.isNaN(givenAt) || givenAt > now + CLOCK_SLACK_MS) return false;
+  const dose = Date.parse(doseAt);
+  const dayStart = localToUtc(date, '00:00', zone);
+  const earliest = now < dose ? dayStart : Math.max(dayStart, dose - PICKED_EARLY_MS);
+  return givenAt >= Math.min(earliest, dose - PICKED_ACROSS_MS);
+}
+
+/**
+ * 003 FR-284: the instant a clock time means for a dose of care day `date`, and the day it falls
+ * on: of the evening before, the day and the day after, the allowed one nearest the dose. So
+ * 12:30 AM for last night's 10:00 PM dose is the day after.
+ */
+export function givenInstant(
+  doseAt: string,
+  date: string,
+  hhmm: string,
+  zone: string,
+  now: number,
+): { at: string; date: string; error?: undefined } | { error: string; at?: undefined } {
+  const dose = Date.parse(doseAt);
+  const best = [0, -1, 1]
+    .map((days) => {
+      const day = addDays(date, days);
+      return { day, t: localToUtc(day, hhmm, zone) };
+    })
+    .filter(({ t }) => givenAtAllowed(doseAt, date, t, zone, now))
+    .sort((a, b) => Math.abs(a.t - dose) - Math.abs(b.t - dose))[0];
+  if (!best) return { error: 'That time has not happened yet.' };
+  return { at: new Date(best.t).toISOString(), date: best.day };
 }
 
 /**

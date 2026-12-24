@@ -94,7 +94,7 @@ As an admin I want to remove someone and change the PIN or link so that a depart
 | NFR-001 | Join is quick | link → signed in in ≤ 4 screens and ≤ 30 s for a first-time user | e2e test step count; manual timing |
 | NFR-002 | Invite token strength | ≥ 128 bits of randomness | unit test on generator length/alphabet |
 | NFR-003 | PIN is never recoverable | PIN stored only as a salted hash; absent from logs and responses | code review + test scanning responses/logs |
-| NFR-004 | Accessibility | WCAG 2.2 AA; targets ≥ 48 px; text ≥ 18 px | axe check in e2e + manual |
+| NFR-004 | Accessibility | WCAG 2.2 AA; targets ≥ 48 px; text ≥ 18 px (at high zoom: 003 NFR-220) | axe check in e2e + manual |
 | NFR-005 | Join screens load | usable ≤ 2 s on throttled 4G | Lighthouse mobile run |
 
 ## 6. Constraints
