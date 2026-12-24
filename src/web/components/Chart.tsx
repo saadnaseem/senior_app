@@ -136,7 +136,7 @@ export function BarChart({
   const w = Math.min(24, slot - gap);
   return (
     <>
-      <Readout text={sel === null ? null : items[sel]!.words} />
+      <Readout text={sel === null ? null : (items[sel]?.words ?? null)} />
       <Frame label={label} ticks={ticks} y={y} labels={labels} dates={dates} box={box}>
         {sel !== null && (
           <rect
@@ -218,7 +218,7 @@ export function RangeChart({
   const edges = [box.left, ...xs.slice(1).map((x, i) => (x + xs[i]!) / 2), right + MARK_R];
   return (
     <>
-      <Readout text={sel === null ? null : items[sel]!.words} />
+      <Readout text={sel === null ? null : (items[sel]?.words ?? null)} />
       <Frame label={label} ticks={ticks} y={y} labels={labels} dates={dates} box={box}>
         {items.map((it, i) => {
           const cx = xs[i]!;

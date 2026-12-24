@@ -177,9 +177,9 @@ test('CK-181 FR-331 BP labels; FR-250 focus on Systolic; FR-330 urine empty; FR-
 test('CK-181 FR-053 an unknown address says Page not found', async ({ browser }) => {
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
   const page = await ctx.newPage();
-  await page.goto('/history/trends');
+  await page.goto('/history/nothing');
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
-  await expect(page).toHaveURL(/\/history\/trends$/);
+  await expect(page).toHaveURL(/\/history\/nothing$/);
   await axe(page, 'not-found');
   await page.getByRole('button', { name: 'Go to Today' }).click();
   await expect(page).toHaveURL(/\/$/);

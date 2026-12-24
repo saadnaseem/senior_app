@@ -91,7 +91,7 @@ test('CK-735 FR-735 the old addresses open Trends and the report', async ({ page
   await expect(page.getByRole('heading', { name: 'Trends' })).toBeVisible();
   await expect(page).toHaveURL(/\/trends$/);
   await page.goto('/history/report');
-  await expect(page.getByRole('heading', { name: 'Doctor report' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Care report/ })).toBeVisible();
   await expect(page).toHaveURL(/\/report$/);
 });
 
@@ -148,9 +148,16 @@ for (const size of ['normal', 'largest']) {
       });
     });
     await page.goto('/trends');
-    for (const range of ['7 days', '30 days', '90 days']) {
+    // 7 days a second time comes from the kept copy: the mark tapped before must not stay picked.
+    for (const [range, last] of [
+      ['7 days', 'Nov 7'],
+      ['30 days', 'Nov 30'],
+      ['90 days', 'Jan 29'],
+      ['7 days', 'Nov 7'],
+    ] as const) {
       await page.getByRole('button', { name: range }).click();
-      await expect(page.locator('svg[role=img]')).toHaveCount(2);
+      await expect(page.locator(`svg[role=img][aria-label$="${last}"]`)).toHaveCount(2);
+      await expect(page.getByText('Tap the chart to read a value.')).toHaveCount(2);
       const plot = (await page.locator('svg[role=img]').first().boundingBox())!;
       const scale = plot.width / 340;
       for (const chart of [0, 1]) {
@@ -174,21 +181,35 @@ for (const size of ['normal', 'largest']) {
       await page.touchscreen.tap(plot.x + marks[1]! * scale, plot.y + 60 * scale);
       await expect(page.getByText(/^\w{3}, \w{3} \d{1,2}, .*: 135\/80$/)).toBeVisible();
     }
+    // At the bottom the tab bar covers nothing (see claim.spec.ts).
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     const r = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
       .analyze();
     const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-    expect(bad.map((v) => `${v.id} ${v.help}`)).toEqual([]);
+    expect(bad.map((v) => `${v.id} ${v.nodes.map((n) => n.html).join()}`)).toEqual([]);
     await page.screenshot({ path: `test-results/trends-${size}.png`, fullPage: true });
   });
 }
 
 test('CK-736 FR-736 stopped items have their own group in Which item', async ({ page }) => {
+  const made = await page.request.post('/api/schedule', {
+    data: { kind: 'custom', name: 'Old weight', unit: 'kg', times: [] },
+  });
+  const item = (await made.json()) as { id: string; version: number };
+  const entry = await page.request.post('/api/measurements', {
+    data: { kind: 'custom', itemId: item.id, value: 70 },
+  });
+  expect(entry.status()).toBe(201);
+  const stop = await page.request.delete(`/api/schedule/${item.id}`, {
+    data: { version: item.version },
+  });
+  expect(stop.status()).toBe(200);
   const answer = page.waitForResponse('**/api/history/activity*');
   await page.goto('/history/activity');
   const items = (await (await answer).json()).choices.items as { name: string; stopped: boolean }[];
   const stopped = items.filter((i) => i.stopped).map((i) => i.name);
-  expect(stopped.length).toBeGreaterThan(0);
+  expect(stopped).toContain('Old weight');
   const pick = page.getByLabel('Which item');
   await expect(pick.locator('optgroup[label="Stopped items"] option')).toHaveText(stopped);
   await expect(pick.locator(':scope > option')).toHaveCount(1 + items.length - stopped.length);

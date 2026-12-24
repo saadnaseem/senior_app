@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { doseCounts, type DaySummary } from '../../shared/history';
 import {
   RANGES,
@@ -73,7 +73,8 @@ export function Trends() {
       )}
 
       {data && (
-        <>
+        // A tapped mark belongs to its own range: another range starts with nothing picked.
+        <Fragment key={range}>
           <BpSection data={data} zone={zone} dates={data.days.map((d) => d.date)} />
           <UrineSection days={data.days} />
           <DoseSection days={data.days} />
@@ -87,7 +88,7 @@ export function Trends() {
               dates={data.days.map((d) => d.date)}
             />
           ))}
-        </>
+        </Fragment>
       )}
     </Screen>
   );
