@@ -1,5 +1,6 @@
 import { GAP_HOURS, MAX_PER_DAY } from './asNeeded';
 import { z } from 'zod';
+import { EMERGENCY_LIMITS, isPhone } from './emergency';
 import { PIN_RE } from './pin';
 import { MEMBER_NAME_MAX, RECIPIENT_NAME_MAX, validateName } from './names';
 import {
@@ -252,3 +253,29 @@ export const pushUnsubBody = z.object({ endpoint: pushEndpoint });
 
 /** 007 FR-609: sign-out may name this phone's push endpoint so the server drops it. */
 export const logoutBody = z.object({ endpoint: z.string().max(1000).optional() });
+
+const plainText = (max: number) =>
+  z
+    .string()
+    .max(max * 4)
+    .refine((v) => [...v.trim()].length <= max, { message: 'too_long' });
+
+/** 015 FR-1507 (D-041). */
+export const emergencyInfo = z.object({
+  dob: plainText(EMERGENCY_LIMITS.dob),
+  allergies: plainText(EMERGENCY_LIMITS.long),
+  conditions: plainText(EMERGENCY_LIMITS.long),
+  notes: plainText(EMERGENCY_LIMITS.long),
+  contacts: z
+    .array(
+      z.object({
+        name: plainText(EMERGENCY_LIMITS.name).refine((v) => v.trim() !== '', {
+          message: 'required',
+        }),
+        role: plainText(EMERGENCY_LIMITS.role),
+        phone: z.string().max(EMERGENCY_LIMITS.phone).refine(isPhone, { message: 'phone' }),
+      }),
+    )
+    .max(EMERGENCY_LIMITS.contacts),
+});
+export const emergencyBody = z.object({ version: z.number().int().min(0), info: emergencyInfo });

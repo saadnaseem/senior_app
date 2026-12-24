@@ -1,4 +1,5 @@
 // 011-export: the whole chart as a ZIP of CSV tables, built on the phone (D-021).
+import type { EmergencyInfo } from './emergency';
 import { versionAt, dosesOn, type ItemKind, type ItemVersion } from './schedule';
 import { OVERDUE_AFTER_MS, isHighAlert } from './today';
 import { addDays, careDate, utcToLocal } from './tz';
@@ -17,6 +18,8 @@ export interface ExportBody {
   generatedBy: string;
   /** 002 FR-136: 'exercise' for an Other item kept as Exercise. */
   items: { id: string; kind: ItemKind | 'exercise'; versions: ExportVersion[] }[];
+  /** 015 FR-1509: every saved version of the emergency info, oldest first; absent before 015. */
+  emergency?: { version: number; info: EmergencyInfo; savedAt: string; savedBy: string }[];
   doses: {
     itemId: string;
     scheduledAt: string;
@@ -258,6 +261,8 @@ export function exportFiles(body: ExportBody): { name: string; text: string }[] 
     '  effect and who changed it. A row with change = stop ends the item.',
     'audit_log.csv - every dose mark, reading and Other entry ever saved, including undone and removed ones,',
     '  with who saved them and who undid or removed them.',
+    'emergency.csv - the latest emergency info (allergies, conditions, contacts, notes) and who saved',
+    '  it. Not there when none was ever saved.',
     'data.json - the same records, raw, for programs.',
     '',
   ].join('\r\n');
@@ -419,8 +424,29 @@ export function exportFiles(body: ExportBody): { name: string; text: string }[] 
         audit.map((a) => a.row),
       ),
     },
+    // 015 FR-1509: the latest emergency info as field, value rows.
+    ...(body.emergency?.length
+      ? [{ name: 'emergency.csv', text: csv(['field', 'value'], emergencyRows(body.emergency)) }]
+      : []),
     { name: 'data.json', text: JSON.stringify(body, null, 2) + '\n' },
     { name: 'README.txt', text: readme },
+  ];
+}
+
+/** 015 FR-1509. */
+function emergencyRows(versions: NonNullable<ExportBody['emergency']>): Cell[][] {
+  const e = versions.at(-1)!;
+  return [
+    ['allergies', e.info.allergies],
+    ['conditions', e.info.conditions],
+    ['date_of_birth', e.info.dob],
+    ['notes', e.info.notes],
+    ...e.info.contacts.map((c, i) => [
+      `contact_${i + 1}`,
+      [c.name, c.role, c.phone].filter(Boolean).join(' · '),
+    ]),
+    ['saved_by', e.savedBy],
+    ['saved_at_utc', e.savedAt],
   ];
 }
 

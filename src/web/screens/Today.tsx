@@ -41,7 +41,15 @@ import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { BandSkeleton, DateLineSkeleton, Loading, Screen, Updating } from '../components/Screen';
 import { Sheet } from '../components/Sheet';
-import { AlertIcon, BellIcon, CheckIcon, ClockIcon, PlusIcon, SkipIcon } from '../components/icons';
+import {
+  AlertIcon,
+  BellIcon,
+  CheckIcon,
+  ClockIcon,
+  EmergencyIcon,
+  PlusIcon,
+  SkipIcon,
+} from '../components/icons';
 import { clearReadingNext, readingNext } from '../handoff';
 import { latestOnly, useLive } from '../live';
 import { confirmedState, pushState } from '../push';
@@ -614,7 +622,21 @@ export function Today() {
       )}
       {/* 003 FR-282: a tight header, so Log a reading and the doses sit high on the screen. */}
       <header className="mt-4">
-        <h1 className="text-title font-extrabold tracking-tight">{dad}</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="min-w-0 text-title font-extrabold tracking-tight break-words">{dad}</h1>
+          {/* 015 FR-1501 (D-041): in the name's row, so the doses stay high on the screen. */}
+          <a
+            href="/emergency"
+            className="inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-xl border-2 border-accent-text px-3 font-bold text-accent-text"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/emergency');
+            }}
+          >
+            <EmergencyIcon />
+            Emergency info
+          </a>
+        </div>
         {data ? (
           <p className="text-muted">
             {/* 003 FR-223 (IMP-072): Dad's own clock and place, so every phone agrees on "now". */}

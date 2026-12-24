@@ -103,3 +103,16 @@ export const FamilyTabIcon = ({ filled = false }: { filled?: boolean }) => (
     <path d="M16 4.8a3.5 3.5 0 010 6.4M18 14.4c2 .8 3.5 2.8 3.5 5.6" fill="none" />
   </svg>
 );
+/** 015 FR-1501: a cross in a rounded square, for Emergency info. */
+export const EmergencyIcon = () => (
+  <svg {...base}>
+    <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+    <path d="M12 8v8M8 12h8" />
+  </svg>
+);
+/** 015 FR-1504: a phone handset, for tap-to-call. */
+export const PhoneIcon = () => (
+  <svg {...base}>
+    <path d="M5 4h3.5l1.5 4-2 1.5a11 11 0 006.5 6.5l1.5-2 4 1.5V19a1.5 1.5 0 01-1.5 1.5A15.5 15.5 0 013.5 5.5 1.5 1.5 0 015 4z" />
+  </svg>
+);
