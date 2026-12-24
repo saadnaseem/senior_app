@@ -54,6 +54,8 @@ test('CK-1505 emergency info: one tap from Today, edit, call link, medicines fro
   await page.getByLabel('Name').fill('Dr Abdulrahman Siddiqui Chaudhry');
   await page.getByRole('button', { name: 'Save' }).click();
   await page.setViewportSize({ width: 320, height: 844 });
+  // boundingBox does not wait: the saved page must be up first.
+  await expect(page.getByText('Dr Abdulrahman Siddiqui Chaudhry')).toBeVisible();
   const name = (await page.getByText('Dr Abdulrahman Siddiqui Chaudhry').boundingBox())!;
   const long = page.getByRole('link', { name: /Call Dr Abdulrahman/ });
   expect(name.width).toBeGreaterThan(200);
