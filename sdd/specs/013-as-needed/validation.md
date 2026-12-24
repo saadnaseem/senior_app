@@ -4,7 +4,7 @@
 |---|---|---|---|
 | FR-1301 | CK-1301 | ✅ | as-needed.test.ts: no-times medicine needs asNeeded; insulin, BP, 30 h refused; dec13.spec.ts: form adds it with limits (axe clean) |
 | FR-1302 | CK-1302 | ✅ | as-needed.test.ts: no dose rows; 12 hours of sweeps send nothing; Schedule shows "As needed" and the limits (dec13.spec.ts) |
-| FR-1303 | CK-1303 | ✅ | as-needed.test.ts: recent lists who and when, yesterday's too; dec13.spec.ts: Last given, "1 today · at most 4 · next from" |
+| FR-1303 | CK-1303 | ✅ | as-needed.test.ts: recent lists who and when, yesterday's too; dec13.spec.ts: Last given, "1 today · at most 4 · next from"; dec23-today.spec.ts CK-272: right after the doses, above Log a reading |
 | FR-1304 | CK-1304 | ✅ | as-needed.test.ts: entry saved, number refused, report series `given`, History day lists it |
 | FR-1305 | CK-1305 | ✅ | as-needed.test.ts: gap, daily limit, no-gap hour, yesterday, picked earlier time; dec13.spec.ts: sheet asks, Cancel leads (axe clean) |
 | FR-1306 | CK-1306 | ✅ | as-needed.test.ts: 409 `as_needed_check` with words; confirmed saves; two phones a minute apart |

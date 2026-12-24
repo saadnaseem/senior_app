@@ -72,7 +72,7 @@
 | FR-255 | CK-255 | ✅ | review.spec.ts: Name shows 0/40, typing 45 stops at 40 and shows 40/40 |
 | FR-256 | CK-256 | ✅ | speed.spec.ts: with the save held 1 s the row shows Saving… 25 ms after the tap and no Undo; a failed save puts Given back and shows the error; a good one shows who and when |
 | FR-257 | CK-257 | ✅ | kinds.spec.ts: icon-only tag beside the name (no visible word, kind name for screen readers), no status tint; axe clean light and dark. Contrast: Medicine 8.9:1, Insulin 8.9:1, Exercise 6.3:1 (dark 8.8, 9.3, 8.8) |
-| FR-258 | CK-258 | ✅ | review-fixes.test.ts: given by Ayesha, undone by Omar → the open dose carries both names and times; given again clears it. today.spec.ts: undoing Bilal's entry asks "Undo Bilal's entry?", and the guest's row then says "Bilal marked this given at …; Omar undid it at …. Check before giving." |
+| FR-258 | CK-258 | ✅ | review-fixes.test.ts: given by Ayesha, undone by Omar → the open dose carries both names and times; given again clears it. today.spec.ts: undoing Bilal's entry asks "Undo Bilal's entry?", and the guest's row then says "Marked, then undone at 8:55 PM. Check before giving." (IMP-274) |
 | FR-259 | CK-259 | ✅ | review-fixes.test.ts: a 23:30 insulin never marked is still on Today at 08:00 and 22:00 the next day as missed, band "Not marked yesterday: Night insulin 11:30 PM", neutral; skipped → gone. today.test.ts (unit): never green while one stays; yesterday's dose inside the window is still an alarm |
 | FR-260 | CK-260 | ✅ | review-fixes.test.ts: Metformin 01:00 given at 01:56, moved to 03:30 with Start now → the 03:30 dose says already given at the 01:00 dose by Omar; a second time of the same schedule (08:00 / 20:00) says nothing |
 | FR-261 | CK-261 | ✅ | today.test.ts (unit): Metformin 1:00 AM overdue with Insulin 2:40 AM due → "Also due now: Insulin 2:40 AM" |
@@ -80,7 +80,7 @@
 | FR-263 | CK-263 | ✅ | review-fixes.spec.ts: with no phone and no Telegram group, Today does not show "Nobody will be alerted" (owner 2026-12-14); Alerts says it (CK-56) |
 | FR-264 | CK-264 | ✅ | review.spec.ts: on a 390 × 844 phone the overdue dose's Given button is on the first screen, and Log a reading follows the doses |
 | FR-265 | CK-265 | ✅ | backlog.spec.ts: a Later dose's Given is outlined; a due dose's is solid |
-| FR-266 | CK-266 | ✅ | backlog.spec.ts: Today has no "Add urine" / "Add a reading" buttons; Log a reading opens the sheets; the day page still has them |
+| FR-266 | CK-266 | ✅ | backlog.spec.ts: Today has no "Add urine" / "Add a reading" buttons; Log a reading opens the sheets; the day page has the same grid (FR-291) |
 | FR-267 | CK-267 | ✅ | backlog.spec.ts: "you 9:00 PM" is one line at 390px |
 | FR-268 | CK-268 | ✅ | backlog.spec.ts: at Largest the tab words are 18–20px and at least 4px apart |
 | FR-269 | CK-269 | ✅ | audit-band.test.ts: at 00:05 a 22:30 open dose and a 00:00 dose are named with their days and counted apart |
@@ -108,6 +108,10 @@
 | FR-288 | CK-288 | ✅ | dec23-today.spec.ts: History, Schedule, Family and Back put focus on the heading; first opening does not |
 | FR-289 | CK-289 | ✅ | dec23-today.spec.ts: the time field is invalid, described by its error and focused; axe finds nothing serious on that sheet |
 | NFR-220 | CK-265 | ✅ | dec23-today.spec.ts with layout.ts: every word's drawn lines measured on Today, Schedule, a History day and the report at 195, 320 and 390 px, Normal and Largest, with Hydrochlorothiazide and a 38-letter name |
+| FR-290 | CK-290 | ✅ | dec23-today.spec.ts: the card shows with a sweep 6 minutes old, not at 5 and not when none ever ran; the overdue Given stays on the first screen |
+| FR-291 | CK-291 | ✅ | dec23-today.spec.ts: a past day with no readings shows the grid and no empty sections, dose rows with the kind tag and Given, Skip; Given asks for the time; a view-only day has no buttons |
+| FR-282 (As needed order) | CK-272 | ✅ | dec23-today.spec.ts: doses, As needed, Log a reading while a dose is due; the first overdue Given is on the first screen |
+| FR-218, FR-258, FR-260, FR-264, FR-276 (rules) | — | ✅ | dose-rules.test.ts: the order, Give all rows, and when Given and Undo ask first |
 | FR-292 | CK-292 | ✅ | loader.test.ts: the newest request wins, another path never shows the previous one's data; app-web-dec23.spec.ts: a slow 90-day answer never replaces 7 days |
 | FR-293 | CK-293 | ✅ | app-safety.test.ts; app-web-dec23.spec.ts: a broken History shows the message, and Family opens from the tab bar |
 | FR-294 | CK-294 | ✅ | app-safety.test.ts: 200 with HTML is `server_error` |

@@ -1,6 +1,7 @@
 // Review of 2026-12-23, Today and its sheets: the day of a picked time (IMP-252, IMP-291), Cancel
 // first on an early Given (IMP-266), high zoom (IMP-265), a save that never answers (IMP-253),
-// sheets that keep what was typed and close on Back (IMP-258), focus on a new screen (IMP-259).
+// sheets that keep what was typed and close on Back (IMP-258), focus on a new screen (IMP-259); the
+// reminders card (IMP-239), when alarms stop (IMP-277), the order (IMP-272), a past day (IMP-276).
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { addDays, localToUtc, utcToLocal } from '../../src/shared/tz';
@@ -33,6 +34,7 @@ async function todayWith(
   browser: Browser,
   now: number,
   lists: { doses?: Row[]; yesterday?: Row[] },
+  extra: Record<string, unknown> = {},
 ) {
   const ctx = await browser.newContext({ storageState: OWNER_STATE, serviceWorkers: 'block' });
   const page = await ctx.newPage();
@@ -46,7 +48,7 @@ async function todayWith(
   await page.route('**/api/today', async (r) => {
     try {
       const real = await (await r.fetch()).json();
-      await r.fulfill({ json: { ...real, ...body, now: iso(now) } });
+      await r.fulfill({ json: { ...real, ...body, ...extra, now: iso(now) } });
     } catch {
       // The page closed while a refresh was on its way.
     }
@@ -303,5 +305,149 @@ test('CK-258c FR-287 moving on right as a sheet closes still gets there', async 
   await expect(page).toHaveURL(/\/schedule$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
+  await ctx.close();
+});
+
+/** A dose at 8:00 AM on Dad's today, and a moment `min` minutes after it. */
+const morning = localToUtc(today, '08:00', ZONE);
+const pills = { name: 'Morning pills', at: iso(morning), hhmm: '08:00' };
+const after = (min: number) => morning + min * 60_000;
+const prn = {
+  itemId: 'prn',
+  name: 'Paracetamol',
+  unit: null,
+  medicine: true,
+  doseText: '500 mg',
+  asNeeded: { gapHours: 4, maxPerDay: 4, recent: [] },
+  entries: [],
+};
+const givenLabel = { name: 'Given: Morning pills 8:00 AM' };
+
+test('CK-290 FR-290 the reminders card shows only when no sweep finished for over 5 minutes', async ({
+  browser,
+}) => {
+  for (const [sweepAgeMin, shown] of [
+    [6, 1],
+    [5, 0],
+    [null, 0],
+  ] as const) {
+    const { ctx, page } = await todayWith(
+      browser,
+      after(130), // past the last alert, so the row is only Given and Skip (005 FR-408)
+      { doses: [pills] },
+      { sweepAgeMin, logs: [] },
+    );
+    await page.goto('/');
+    await expect(page.getByRole('button', givenLabel)).toBeInViewport({ ratio: 1 }); // FR-264
+    await expect(
+      page.getByText('Reminders may not be working. Check the doses yourself.'),
+    ).toHaveCount(shown);
+    if (shown) {
+      const axe = await new AxeBuilder({ page }).analyze();
+      expect(axe.violations.filter((v) => /serious|critical/.test(v.impact ?? ''))).toEqual([]);
+    }
+    await ctx.close();
+  }
+});
+
+test('CK-277 005 FR-408 Snooze and End go once the last alert is out', async ({ browser }) => {
+  for (const [min, count] of [
+    [118, 1],
+    [121, 0],
+  ] as const) {
+    const { ctx, page } = await todayWith(browser, after(min), { doses: [pills] });
+    await page.goto('/');
+    await expect(page.getByRole('button', givenLabel)).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Snooze / })).toHaveCount(count);
+    await expect(page.getByRole('button', { name: /^End alarm/ })).toHaveCount(count);
+    await ctx.close();
+  }
+});
+
+test('CK-272 013 FR-1303 FR-282 As needed follows the doses, above Log a reading', async ({
+  browser,
+}) => {
+  const { ctx, page } = await todayWith(
+    browser,
+    after(60),
+    { doses: [pills] },
+    { sweepAgeMin: 9, logs: [prn] },
+  );
+  await page.goto('/');
+  await expect(page.getByRole('button', givenLabel)).toBeInViewport({ ratio: 1 });
+  const top = async (role: 'list' | 'region', name: string) =>
+    (await page.getByRole(role, { name }).boundingBox())!.y;
+  const doses = await top('list', "Today's doses");
+  const asNeeded = await top('region', 'As needed');
+  expect(asNeeded).toBeGreaterThan(doses);
+  expect(await top('region', 'Log a reading')).toBeGreaterThan(asNeeded);
+  await ctx.close();
+});
+
+test('CK-291 FR-291 a past day: rows like Today, one grid, no empty sections', async ({
+  browser,
+}) => {
+  const day = addDays(today, -1);
+  const ctx = await browser.newContext({ storageState: OWNER_STATE, serviceWorkers: 'block' });
+  const page = await ctx.newPage();
+  let editable = true;
+  await page.route(`**/api/history/${day}`, (r) =>
+    r.fulfill({
+      json: {
+        date: day,
+        now: iso(after(120)),
+        timeZone: ZONE,
+        startDate: addDays(day, -3),
+        editable,
+        doses: [
+          dose({
+            name: 'Morning pills',
+            at: iso(localToUtc(day, '08:00', ZONE)),
+            hhmm: '08:00',
+            state: 'overdue',
+          }),
+        ],
+        bp: [],
+        urine: [],
+        urineTotalMl: 0,
+        logs: [{ itemId: 'w', name: 'Weight', unit: 'kg', range: null, entries: [] }, prn],
+        log: [],
+      },
+    }),
+  );
+  await page.goto(`/history/${day}`);
+  const row = page.getByRole('list', { name: 'Doses this day' }).getByRole('listitem');
+  await expect(row).toContainText('Not marked');
+  await expect(row).toContainText('Medicine');
+  await expect(row.getByRole('button', { name: /^Skip / })).toBeVisible();
+  await expect(row.getByRole('button', { name: /^(Snooze|End alarm)/ })).toHaveCount(0);
+  const grid = page.getByRole('region', { name: 'Add a reading' });
+  await expect(grid.getByRole('button')).toHaveText(['Blood pressure', 'Urine', 'Weight']);
+  await expect(
+    page
+      .getByRole('region', { name: 'Add an as-needed dose' })
+      .getByRole('button', { name: 'Paracetamol' }),
+  ).toBeVisible();
+  await expect(page.getByText('Nothing logged yet.')).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+    'Add a reading',
+    'Add an as-needed dose',
+    /log|recorded/i,
+  ]);
+  expect(await layoutFaults(page)).toEqual([]);
+  const axe = await new AxeBuilder({ page }).analyze();
+  expect(axe.violations.filter((v) => /serious|critical/.test(v.impact ?? ''))).toEqual([]);
+
+  // 008 FR-706: Given on a past day asks for the time, starting at the dose's own.
+  await row.getByRole('button', givenLabel).click();
+  await expect(page.getByRole('dialog').getByLabel('Given at')).toHaveValue('08:00');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await page.waitForFunction(() => !history.state?.sheet);
+
+  editable = false;
+  await page.reload();
+  await expect(page.getByText('Days more than 30 days ago are view only.')).toBeVisible();
+  await expect(row.getByRole('button')).toHaveCount(0);
+  await expect(grid).toHaveCount(0);
   await ctx.close();
 });

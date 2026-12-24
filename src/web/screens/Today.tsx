@@ -28,6 +28,7 @@ import type {
   ScheduleItem,
   TodayBody,
 } from '../../shared/types';
+import { SWEEP_STALE_MS } from '../../shared/alerts';
 import { SUGAR_ITEM, isSugar } from '../../shared/measurements';
 import { NO_CONNECTION, api, messageOf, peek, shown } from '../api';
 import { useShown } from '../perf';
@@ -37,6 +38,7 @@ import { BandSkeleton, DateLineSkeleton, Loading, Screen, Updating } from '../co
 import { AlertIcon, CheckIcon, ClockIcon, PlusIcon } from '../components/icons';
 import { DoseCard, DoseRow, rowTint } from '../components/dose/DoseRow';
 import { DoseSheets, type DoseSheet } from '../components/dose/DoseSheets';
+import { ReadingGrid } from '../components/dose/ReadingGrid';
 import { ReadingSheets, readingFor, type ReadingSheet } from '../components/dose/ReadingSheets';
 import { ConfirmGivenSheet, GiveAllSheet } from '../components/dose/sheets';
 import { useDoseActions } from '../components/dose/useDoseActions';
@@ -50,6 +52,9 @@ import { useSession } from '../session';
 import { longDate } from '../format';
 import { serverNow, syncClock } from '../clock';
 import { KEYS, introAfterVisit, introVisible, readPref, writePref } from '../prefs';
+
+/** FR-290: a sweep older than this many minutes is called stopped (005 NFR-403). */
+const SWEEP_STALE_MIN = SWEEP_STALE_MS / 60_000;
 
 /** Today's checklist: FR-201 – FR-213. */
 let lastAlertsOff = false;
@@ -306,18 +311,19 @@ export function Today() {
 
   // 003 FR-282: a dose overdue or due now (today's or last night's) goes above the reading
   // buttons, so its Given is on the first screen at every text size (FR-264).
-  // T13b (live QA 4): a name with a long word, or a long name, takes the whole row rather than
-  // being cut mid-word in half a row.
-  const wide = (name: string) => name.length > 22 || name.split(/\s+/).some((w) => w.length > 12);
   const needsNow = lateFirst || shownDoses.some((d) => doseRank(d) < 2);
   const readingGrid = data && (
     // 003 FR-254, FR-282 (D-032): one tap to log a reading, straight after opening Today.
-    <section className="mt-5" aria-labelledby="quick-h">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2 id="quick-h" className="text-title font-bold">
-          Log a reading
-        </h2>
-        {/* 004 FR-346: any other reading for Dad, added like a Schedule item. */}
+    <ReadingGrid
+      title="Log a reading"
+      logs={data.logs}
+      onOpen={setSheet}
+      // 004 FR-341 (audits 2026-12-10): blood sugar can be logged with nothing scheduled. The
+      // first tap adds an anytime "Blood sugar" item (mg/dL, 20 to 600), as the Schedule
+      // shortcut would (012 FR-1113), then opens its entry.
+      sugar={{ opening: busy.has('sugar'), open: () => void logSugar() }}
+      aside={
+        // 004 FR-346: any other reading for Dad, added like a Schedule item.
         <Button
           small
           variant="ghost"
@@ -328,54 +334,8 @@ export function Today() {
           <PlusIcon />
           Add new
         </Button>
-      </div>
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        <Button
-          small
-          variant="ghost"
-          className="min-h-14 w-full px-2! text-center leading-tight hyphens-auto [overflow-wrap:normal]"
-          onClick={() => setSheet({ kind: 'bp' })}
-        >
-          Blood pressure
-        </Button>
-        <Button
-          small
-          variant="ghost"
-          className="min-h-14 w-full px-2! text-center leading-tight hyphens-auto [overflow-wrap:normal]"
-          onClick={() => setSheet({ kind: 'urine' })}
-        >
-          Urine
-        </Button>
-        {!data.logs.some(isSugar) && (
-          // 004 FR-341 (audits 2026-12-10): blood sugar can be logged with nothing scheduled.
-          // The first tap adds an anytime "Blood sugar" item (mg/dL, 20 to 600), as the
-          // Schedule shortcut would (012 FR-1113), then opens its entry.
-          <Button
-            small
-            variant="ghost"
-            className="min-h-14 w-full px-2! text-center leading-tight hyphens-auto [overflow-wrap:normal]"
-            pendingLabel={busy.has('sugar') && 'Opening…'}
-            onClick={() => void logSugar()}
-          >
-            Blood sugar
-          </Button>
-        )}
-        {data.logs
-          // Review of FR-282: a medicine (as needed now or before) is never a reading.
-          .filter((l) => !isPrn(l) && !l.medicine)
-          .map((l) => (
-            <Button
-              key={l.itemId}
-              small
-              variant="ghost"
-              className={`min-h-14 w-full px-2! text-center leading-tight hyphens-auto break-words ${wide(l.name) ? 'col-span-2' : ''}`}
-              onClick={() => setSheet({ kind: 'value', item: l })}
-            >
-              <span className="min-w-0 break-words">{l.name}</span>
-            </Button>
-          ))}
-      </div>
-    </section>
+      }
+    />
   );
 
   return (
@@ -400,6 +360,12 @@ export function Today() {
         )}
       </header>
       <Updating show={updating} />
+      {(data?.sweepAgeMin ?? 0) > SWEEP_STALE_MIN && (
+        // FR-290 (IMP-239): the alerts may have stopped, so the family has to look themselves.
+        <Message tone="warning">
+          <p className="font-bold">Reminders may not be working. Check the doses yourself.</p>
+        </Message>
+      )}
       {loadError && <Message tone="error">{loadError}</Message>}
       {actions.error && (
         <Message tone="error" reveal>
@@ -463,6 +429,17 @@ export function Today() {
         </section>
       )}
 
+      {data && (
+        // 013 FR-1303 (D-031): as-needed medicines, right after the doses (IMP-272).
+        <AsNeededSection
+          items={data.logs.filter(isPrn)}
+          zone={zone}
+          date={data.date}
+          now={now}
+          onGive={(item) => setSheet({ kind: 'prn', item })}
+        />
+      )}
+
       {/* FR-264, FR-282: while a dose needs doing now, it comes before the reading buttons. */}
       {needsNow && readingGrid}
 
@@ -485,17 +462,6 @@ export function Today() {
             writePref(introKey, 'dismissed');
             setIntro(false);
           }}
-        />
-      )}
-
-      {data && (
-        // 013 FR-1303 (D-031): as-needed medicines, after the doses.
-        <AsNeededSection
-          items={data.logs.filter(isPrn)}
-          zone={zone}
-          date={data.date}
-          now={now}
-          onGive={(item) => setSheet({ kind: 'prn', item })}
         />
       )}
 

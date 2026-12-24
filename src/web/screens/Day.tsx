@@ -1,25 +1,33 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import type { DayBody, LogEntry } from '../../shared/history';
-import { doseKey, timingText, withDose, type Dose } from '../../shared/today';
+import { doseKey, withDose } from '../../shared/today';
 import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
-import { ApiFailure, api, messageOf, shown } from '../api';
 import { useShown } from '../perf';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Loading, Screen, Updating } from '../components/Screen';
-import { Chip, DoseCard } from '../components/dose/DoseRow';
+import { DoseCard, DoseRow } from '../components/dose/DoseRow';
 import { DoseSheets, type DoseSheet } from '../components/dose/DoseSheets';
+import { AsNeededGrid, ReadingGrid } from '../components/dose/ReadingGrid';
 import { ReadingSheets, readingFor, type ReadingSheet } from '../components/dose/ReadingSheets';
 import { useDoseActions } from '../components/dose/useDoseActions';
 import { logText, longDate, shortDate } from '../format';
 import { realCareDate } from '../../shared/report';
 import { useLive } from '../live';
+import { useLoader } from '../loader';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
-import { ReadingLines, Readings, TIME_COL } from './Readings';
-import { syncClock } from '../clock';
+import { Readings } from './Readings';
+import { serverNow, syncClock } from '../clock';
 
 type DaySheet = DoseSheet | ReadingSheet;
+
+/** A day's answer, and how far the server's clock is ahead of this phone's (010 FR-915). */
+type TimedDay = DayBody & { ahead?: number };
+const timed = (_: TimedDay | null, day: TimedDay): TimedDay => ({
+  ...day,
+  ahead: Date.parse(day.now) - Date.now(),
+});
 
 /** One past care day: FR-703 – FR-710. FR-732: a date that does not exist gets its own screen. */
 export function Day({ date }: { date: string }) {
@@ -53,46 +61,30 @@ function DayView({ date }: { date: string }) {
   useTitle(shortDate(date));
   const { me } = useSession();
   const dad = me.circle.recipientName;
-  // NFR-211: what this day showed before, marked "Updating…" until the fresh answer lands.
-  const [data, setData] = useState<DayBody | null>(
-    () => shown<DayBody>(`/api/history/${date}`)?.data ?? null,
-  );
-  const [updating, setUpdating] = useState(() => !!shown(`/api/history/${date}`)?.stale);
-  useShown('day', !!data); // NFR-213
-  const [offset, setOffset] = useState(0);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // NFR-211, FR-292 (IMP-254): what this day showed before, then the newest answer only.
+  const {
+    data: answer,
+    updating,
+    error: loadError,
+    code,
+    reload: load,
+    update,
+  } = useLoader<TimedDay>(`/api/history/${date}`, timed);
   // IMP-182: a day outside the chart cannot be tried again; the way on is back to History.
-  const [unknown, setUnknown] = useState(false);
-  const load = useCallback(async () => {
-    try {
-      const body = await api<DayBody>('GET', `/api/history/${date}`);
-      setOffset(Date.parse(body.now) - Date.now());
-      syncClock(body.now);
-      setData(body);
-      setUnknown(false);
-      setLoadError(null);
-    } catch (err) {
-      setLoadError(messageOf(err));
-      if (err instanceof ApiFailure && err.code === 'day_unknown') {
-        setData(null);
-        setUnknown(true);
-      }
-    } finally {
-      setUpdating(false);
-    }
-  }, [date]);
-  useEffect(() => {
-    // Each day is its own screen (App keys it by date), so an earlier copy is never another day's.
-    void load();
-  }, [load]);
+  const unknown = code === 'day_unknown';
+  const data = unknown ? null : answer;
+  useShown('day', !!data); // NFR-213
   useLive(load);
+  useEffect(() => {
+    if (answer?.ahead !== undefined) syncClock(new Date(Date.now() + answer.ahead).toISOString());
+  }, [answer]);
   const actions = useDoseActions<DaySheet>({
-    apply: (dose) => setData((prev) => (prev && withDose(prev, dose)) ?? prev),
+    apply: (dose) => update((day) => (day && withDose(day, dose)) ?? day),
     load,
   });
   const { sheet, setSheet, setNotice } = actions;
 
-  const now = Date.now() + offset;
+  const now = data?.ahead === undefined ? serverNow() : Date.now() + data.ahead;
   const zone = data?.timeZone ?? me.circle.timeZone;
   const today = careDate(now, zone);
   const on = `on ${shortDate(date)}`;
@@ -159,20 +151,16 @@ function DayView({ date }: { date: string }) {
         <ul className="-mx-3 mt-4 flex flex-col gap-3" aria-label="Doses this day">
           {data.doses.map((d) => (
             <DoseCard key={doseKey(d)} dose={d} tint="bg-surface">
-              <PastDoseRow
+              <DoseRow
                 dose={d}
-                date={date}
+                past={{ date, editable: data.editable }}
+                saving={actions.saving.has(doseKey(d))}
                 zone={zone}
                 now={now}
-                editable={data.editable}
                 busy={actions.busy.has(doseKey(d))}
-                onGiven={() =>
-                  setSheet(
-                    d.kind === 'bp' || (d.kind === 'custom' && d.unit)
-                      ? readingFor(d)
-                      : { kind: 'time', dose: d },
-                  )
-                }
+                // 008 FR-706: a past dose asks when it was given.
+                onGiven={() => setSheet({ kind: 'time', dose: d })}
+                onReading={() => setSheet(readingFor(d))}
                 onSkip={() => setSheet({ kind: 'skip', dose: d })}
                 // 008 FR-734 (IMP-188): a past day's record is always older than 5 minutes, so
                 // Undo asks first, naming who recorded it and when (as 003 FR-258 on Today).
@@ -182,6 +170,14 @@ function DayView({ date }: { date: string }) {
             </DoseCard>
           ))}
         </ul>
+      )}
+
+      {/* FR-291 (IMP-276): one place to add, then only what was recorded. */}
+      {data?.editable && (
+        <>
+          <ReadingGrid title="Add a reading" logs={data.logs} onOpen={setSheet} />
+          <AsNeededGrid logs={data.logs} onOpen={setSheet} />
+        </>
       )}
 
       {data && (
@@ -200,6 +196,8 @@ function DayView({ date }: { date: string }) {
           onAddCustom={(l) => setSheet({ kind: 'value', item: l })}
           onChanged={load}
           onError={actions.setError}
+          addButtons={false}
+          hideEmpty
         />
       )}
 
@@ -227,112 +225,6 @@ function DayView({ date }: { date: string }) {
         }}
       />
     </Screen>
-  );
-}
-
-function PastDoseRow({
-  dose,
-  date,
-  zone,
-  now,
-  editable,
-  busy,
-  onGiven,
-  onSkip,
-  onUndo,
-  onChangeTime,
-}: {
-  dose: Dose;
-  date: string;
-  zone: string;
-  now: number;
-  editable: boolean;
-  busy: boolean;
-  onGiven: () => void;
-  onSkip: () => void;
-  onUndo: () => void;
-  onChangeTime: () => void;
-}) {
-  const r = dose.record;
-  const clock = (iso: string) => formatHHMM(utcToLocal(iso, zone).hhmm);
-  const label = `${dose.name} ${formatHHMM(dose.hhmm)}`;
-  const late = r && careDate(r.at, zone) > date;
-  const open = !r && Date.parse(dose.at) <= now;
-  return (
-    <div className="entry-main">
-      <p
-        className={`${TIME_COL} pt-0.5 font-mono text-title font-bold whitespace-nowrap tabular-nums`}
-      >
-        {formatHHMM(dose.hhmm)}
-      </p>
-      <div className="entry-text">
-        <p className="text-title font-bold break-words">{dose.name}</p>
-        {dose.doseText && <p className="break-words text-muted">{dose.doseText}</p>}
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Chip dose={dose} past />
-          {r && (
-            <span className="text-muted">
-              {r.by} · {clock(r.givenAt ?? r.at)}
-              {/* 003 FR-285: a time across midnight reads wrong without how late or early. */}
-              {r.status === 'given' && timingText(dose.at, r.givenAt ?? r.at)}
-            </span>
-          )}
-          {late && <span className="font-bold text-muted">Added later</span>}
-        </p>
-        {r?.reason && <p className="mt-1 break-words text-muted">“{r.reason}”</p>}
-        {r?.reading && (
-          <div className="mt-1">
-            <ReadingLines text={r.reading} />
-          </div>
-        )}
-        {editable && r && (
-          <div className="mt-2 flex flex-wrap gap-3">
-            <Button
-              small
-              variant="ghost"
-              onClick={onUndo}
-              pendingLabel={busy && 'Undoing…'}
-              aria-label={`Undo ${label}`}
-            >
-              Undo
-            </Button>
-            {r.status === 'given' && !r.reading && (
-              <Button
-                small
-                variant="ghost"
-                onClick={onChangeTime}
-                disabled={busy}
-                aria-label={`Change time for ${label}`}
-              >
-                Change time
-              </Button>
-            )}
-          </div>
-        )}
-        {editable && open && (
-          <div className="mt-2 flex flex-wrap gap-3">
-            <Button small onClick={onGiven} disabled={busy} aria-label={`Mark given: ${label}`}>
-              {dose.kind === 'bp'
-                ? 'Record reading'
-                : dose.kind === 'custom'
-                  ? dose.unit
-                    ? `Enter ${dose.unit}`
-                    : 'Mark done'
-                  : 'Mark given'}
-            </Button>
-            <Button
-              small
-              variant="ghost"
-              onClick={onSkip}
-              disabled={busy}
-              aria-label={`Skip ${label}`}
-            >
-              Skip
-            </Button>
-          </div>
-        )}
-      </div>
-    </div>
   );
 }
 
