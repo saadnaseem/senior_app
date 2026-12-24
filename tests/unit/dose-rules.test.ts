@@ -6,6 +6,7 @@ import {
   giveAllDoses,
   giveAllRows,
   givenAsks,
+  isRinging,
   undoAsks,
   type Dose,
   type DoseRecord,
@@ -78,5 +79,25 @@ describe('IMP-262 shared dose rules', () => {
     expect(
       givenAsks(dose('a', -5, { alsoGiven: { hhmm: '07:00', by: 'O', givenAt: null } }), NOW),
     ).toBe(true);
+  });
+});
+
+describe('005 FR-408 (IMP-277) when Snooze and End are offered', () => {
+  it('FR-408: from the dose’s time until its last alert, 2 hours after it', () => {
+    expect(isRinging(dose('a', 1), NOW)).toBe(false);
+    expect(isRinging(dose('a', 0), NOW)).toBe(true);
+    expect(isRinging(dose('a', -119), NOW)).toBe(true); // +1 h 59
+    expect(isRinging(dose('a', -121), NOW)).toBe(false); // +2 h 01
+  });
+
+  it('FR-408: a snooze that is still running keeps it ringing until it ends', () => {
+    const snooze = (min: number) => ({ snooze: { by: 'Omar', until: at(min) } });
+    expect(isRinging(dose('a', -125, snooze(3)), NOW)).toBe(true);
+    expect(isRinging(dose('a', -130, snooze(-1)), NOW)).toBe(false);
+  });
+
+  it('FR-408: never once marked, or for one missed yesterday', () => {
+    expect(isRinging(dose('a', -5, { record: record() }), NOW)).toBe(false);
+    expect(isRinging(dose('a', -5, { missed: true }), NOW)).toBe(false);
   });
 });

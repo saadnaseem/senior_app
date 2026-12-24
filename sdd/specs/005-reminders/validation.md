@@ -22,7 +22,7 @@
 | NFR-404 | CK-N404 | ✅ | EXPLAIN QUERY PLAN of every statement of a sweep, its retries and the prune: no scan except `circle` (one row) |
 | NFR-405 | CK-N404 | ✅ | through the cron handler: kept until 7 days, then gone at 10:17 UTC; the dose record stays |
 | NFR-406 | CK-N404 | ✅ calls and signatures · ⏳ CPU | two alerts to six phones on two services: 2 signatures; 20 phones and three alerts: 43 calls, the other 20 a minute later. CPU time per run is not measured |
-| FR-408 | CK-54 | ✅ | e2e: no Snooze before the time; Snooze appears when due |
+| FR-408 | CK-54 | ✅ | e2e: no Snooze before the time; Snooze appears when due; dose-rules.test.ts: ringing at +1 h 59, not at +2 h 01, and until a running snooze ends; dec23-today.spec.ts CK-277: the row drops both |
 | NFR-401 | CK-52 | ✅ | stage boundaries hit on the minute |
 | NFR-402 | — | ✅ | one cron trigger per minute |
 

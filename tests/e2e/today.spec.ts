@@ -118,7 +118,7 @@ test('CK-35 two phones: given, skip with reason and undo show on the other withi
     timeout: 3_000,
   });
   await expect(guest.locator('[data-undone]')).toContainText(
-    /Bilal marked this given at .+; Omar undid it at .+\. Check before giving\./,
+    /^Marked, then undone at \d{1,2}:\d{2} [AP]M\. Check before giving\.$/,
   );
 
   // FR-206 (IMP-061): a phone showing stale data taps Given after someone else recorded it:

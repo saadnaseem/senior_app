@@ -1,4 +1,5 @@
 // Pure rules for today's checklist (003). Shared by the Worker, the web app and the cron sweep.
+import { STAGES } from './alerts';
 import type { ItemKind } from './schedule';
 import { addDays, formatHHMM, localToUtc } from './tz';
 
@@ -316,6 +317,20 @@ export function canGiveAll(d: Dose): boolean {
   if (isHighAlert(d)) return false;
   if (d.kind === 'custom') return !d.unit;
   return d.kind === 'medicine';
+}
+
+/** 005 FR-402: the last alert goes out this long after the dose's time. */
+const LAST_ALERT_MS = STAGES.at(-1)! * 60_000;
+
+/**
+ * 005 FR-408 (IMP-277): whether alerts for this open dose may still go out, so Snooze and End do
+ * something: from its time until its last alert, or until a snooze still running then ends.
+ */
+export function isRinging(d: Dose, now: number): boolean {
+  if (d.record || d.missed) return false;
+  const late = now - Date.parse(d.at);
+  if (late < 0) return false;
+  return late <= LAST_ALERT_MS || (d.snooze ? Date.parse(d.snooze.until) > now : false);
 }
 
 /** One dose, wherever it is listed: the same item can have several in a day. */

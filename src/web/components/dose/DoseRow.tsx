@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { formatHHMM, utcToLocal } from '../../../shared/tz';
-import { timingText, type Dose } from '../../../shared/today';
+import { careDate, formatHHMM, utcToLocal } from '../../../shared/tz';
+import { isRinging, timingText, type Dose } from '../../../shared/today';
 import { ReadingLines, TIME_COL } from '../../screens/Readings';
 import { Button } from '../Button';
 import { KindTag, kindEdge, kindShown } from '../KindTag';
@@ -92,9 +92,10 @@ export function DoseRow({
   dose,
   saving = false,
   zone,
-  mine,
+  mine = null,
   busy,
   now,
+  past,
   onSnooze,
   onEnd,
   onGiven,
@@ -106,11 +107,13 @@ export function DoseRow({
   dose: Dose;
   saving?: boolean;
   zone: string;
-  mine: { hhmm: string; dayShift: -1 | 0 | 1 } | null;
+  mine?: { hhmm: string; dayShift: -1 | 0 | 1 } | null;
   busy: boolean;
   now: number;
-  onSnooze: () => void;
-  onEnd: () => void;
+  /** 003 FR-291: on a History day: no alarm controls, and no buttons on a view-only day. */
+  past?: { date: string; editable: boolean };
+  onSnooze?: () => void;
+  onEnd?: () => void;
   onGiven: () => void;
   onReading: () => void;
   onSkip: () => void;
@@ -120,10 +123,10 @@ export function DoseRow({
   const r = dose.record;
   const clock = (iso: string) => formatHHMM(utcToLocal(iso, zone).hhmm);
   const label = `${dose.name} ${formatHHMM(dose.hhmm)}`;
-  // FR-259: a dose missed yesterday no longer rings; it waits to be marked.
-  const ringing = !r && !dose.missed && (dose.state === 'due' || dose.state === 'overdue');
+  const ringing = !past && isRinging(dose, now);
   const snoozed =
     ringing && dose.snooze && Date.parse(dose.snooze.until) > now ? dose.snooze : null;
+  const buttons = !past || (past.editable && (r || Date.parse(dose.at) <= now));
   return (
     <div>
       <div className="entry-main">
@@ -155,7 +158,11 @@ export function DoseRow({
           </p>
           {dose.doseText && <p className="break-words text-muted">{dose.doseText}</p>}
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-            {saving && !r ? <SavingChip /> : <Chip dose={dose} past={dose.missed} />}
+            {saving && !r ? (
+              <SavingChip />
+            ) : (
+              <Chip dose={dose} past={dose.missed || Boolean(past)} />
+            )}
             {r && (
               <span className="text-muted">
                 {r.by} · {clock(r.givenAt ?? r.at)}
@@ -163,8 +170,11 @@ export function DoseRow({
                 {r.status === 'given' && timingText(dose.at, r.givenAt ?? r.at)}
               </span>
             )}
+            {r && past && careDate(r.at, zone) > past.date && (
+              <span className="font-bold text-muted">Added later</span>
+            )}
           </p>
-          {r && dose.movedTo && (
+          {r && dose.movedTo && !past && (
             // 002 FR-139 (D-029): the moved time is this same dose, never a second one today.
             <p className="mt-1 text-muted" data-moved>
               {dose.movedTo.name !== dose.name ? `Now ${dose.movedTo.name}, at` : 'Time changed to'}{' '}
@@ -198,7 +208,8 @@ export function DoseRow({
       {/* T13b (live QA 1, 3): the amber notes use the row's full width, like the buttons, so they
           are a line or two, not ten, and the Given below stays on the first screen. */}
       {!r && dose.undone && (
-        // FR-258 (review finding 1): it was marked and undone; say so before anyone gives it.
+        // FR-258 (review finding 1): it was marked and undone; say so before anyone gives it. Who
+        // did which is in the sheet that asks (IMP-274).
         // Daily review 2026-12-10 (003 FR-258): an amber box, so it cannot be read as a caption.
         <p
           className="mt-2 flex items-start gap-1.5 rounded-xl border-l-[6px] border-due bg-due-tint px-3 py-2.5 font-bold text-due-text"
@@ -207,12 +218,7 @@ export function DoseRow({
           <span className="mt-0.5 shrink-0">
             <AlertIcon />
           </span>
-          <span>
-            {dose.undone.undoneBy === dose.undone.by
-              ? `${dose.undone.by} marked this ${dose.undone.status} at ${clock(dose.undone.givenAt ?? dose.undone.at)}, then undid it at ${clock(dose.undone.undoneAt)}.`
-              : `${dose.undone.by} marked this ${dose.undone.status} at ${clock(dose.undone.givenAt ?? dose.undone.at)}; ${dose.undone.undoneBy} undid it at ${clock(dose.undone.undoneAt)}.`}{' '}
-            Check before giving.
-          </span>
+          <span>Marked, then undone at {clock(dose.undone.undoneAt)}. Check before giving.</span>
         </p>
       )}
       {!r && dose.alsoGiven && (
@@ -225,7 +231,7 @@ export function DoseRow({
             <AlertIcon />
           </span>
           <span>
-            Already given today at{' '}
+            Already given{past ? '' : ' today'} at{' '}
             {dose.alsoGiven.givenAt
               ? clock(dose.alsoGiven.givenAt)
               : formatHHMM(dose.alsoGiven.hhmm)}{' '}
@@ -236,7 +242,7 @@ export function DoseRow({
       )}
       {/* FR-264: the buttons use the row's full width, so Given, Skip, Snooze and End take two
           lines, not four. */}
-      {saving ? null : r ? (
+      {saving || !buttons ? null : r ? (
         // Daily review 2026-12-10 (003 FR-271): Undo sits at the far end, away from Change time.
         <div className="mt-2 flex flex-wrap gap-x-6 gap-y-3">
           {r.status === 'given' && !r.reading && (
