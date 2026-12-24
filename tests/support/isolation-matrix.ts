@@ -42,6 +42,8 @@ export interface Probe {
   open?: true;
   /** Needs the OAuth library, which is stood in for. */
   oauth?: true;
+  /** Needs Google sign-in turned on (018). */
+  google?: true;
   /** Known to fail with each family in its own database. */
   own?: Reason;
   /** Known to fail in one shared database: for A asking about B, and for B (the second row) about A. */
@@ -155,6 +157,13 @@ export const MATRIX: Record<string, Probe> = {
     send: (r) => post('/api/logout', { endpoint: r.endpoint }),
   },
 
+  // 018, with the rest below. Here because this phone leaves the family next.
+  'DELETE /api/google/link': {
+    as: 'member',
+    plain: true,
+    google: true,
+    send: () => ({ method: 'DELETE', path: '/api/google/link' }),
+  },
   'GET /api/members': { plain: true, send: () => get('/api/members'), shared: second },
   'GET /api/members/requests': {
     plain: true,
@@ -320,6 +329,60 @@ export const MATRIX: Record<string, Probe> = {
       },
     }),
     shared: second,
+  },
+  // 018: no id in any of these. Whose account it is comes from a signed cookie; one linked in the
+  // other family is tried in isolation.test.ts ("a Google account").
+  'ALL /auth/google/*': {
+    plain: true,
+    open: true,
+    google: true, // it only adds headers: any other address is the app's page
+    send: () => get('/auth/google/other'),
+  },
+  'GET /auth/google/start': {
+    plain: true,
+    open: true,
+    google: true,
+    answers: 302,
+    send: () => get('/auth/google/start'),
+  },
+  'GET /auth/google/callback': {
+    plain: true,
+    open: true,
+    google: true,
+    answers: 302,
+    send: () => get('/auth/google/callback?code=x&state=x'),
+  },
+  'ALL /api/google/*': {
+    plain: true,
+    open: true,
+    google: true,
+    answers: 404,
+    send: () => get('/api/google/other'),
+  },
+  'GET /api/google/finish': {
+    plain: true,
+    open: true,
+    google: true,
+    answers: 302,
+    send: () => get('/api/google/finish'),
+  },
+  // 400: no account has just come back from Google.
+  'GET /api/google/pending': {
+    plain: true,
+    google: true,
+    answers: 400,
+    send: () => get('/api/google/pending'),
+  },
+  'POST /api/google/link': {
+    plain: true,
+    google: true,
+    answers: 400,
+    send: () => post('/api/google/link'),
+  },
+  'POST /api/google/cancel': {
+    plain: true,
+    google: true,
+    send: () => post('/api/google/cancel'),
   },
   'POST /api/timings': {
     plain: true,

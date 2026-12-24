@@ -77,7 +77,7 @@ test('CK-84 History tab: today’s summary, the day view with its log, unknown d
 
   // FR-708: a day before the chart started.
   await page.goto(`/history/${addDays(today, -1)}`);
-  await expect(page.getByText(/^The chart started on \w{3}, /)).toBeVisible();
+  await expect(page.getByText(/^The chart started on \w{3}, /)).toBeVisible(); // FR-739
   await ctx.close();
 });
 

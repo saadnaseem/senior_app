@@ -18,7 +18,10 @@ describe('CK-125 Other values', () => {
     expect(valueProblem(5.6, 'mmol/L')).toBeNull();
     expect(valueProblem(-3, 'kg')).toBeNull();
     expect(valueProblem(null, 'kg')).toBe('Enter a number in kg.');
-    expect(valueProblem(1_000_001, 'kg')).toBe('Enter a number in kg.');
+    expect(valueProblem(1_000_001, 'kg')).toBe('Enter -1,000,000 to 1,000,000 kg.');
+    // 004 FR-350 (IMP-228): the item's own limits, however far off the number is.
+    expect(valueProblem(99_999_999, 'mg/dL', [20, 600])).toBe('Enter 20 to 600 mg/dL.');
+    expect(valueProblem(99_999_999, 'kg', [20, null])).toBe('Enter -1,000,000 to 1,000,000 kg.');
     expect(valueProblem(Number.NaN, 'kg')).toBe('Enter a number in kg.');
     expect(valueProblem(null, null)).toBeNull();
     expect(valueProblem(2, null)).not.toBeNull();

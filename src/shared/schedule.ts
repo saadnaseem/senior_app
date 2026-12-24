@@ -21,13 +21,17 @@ export const KIND_LABEL: Record<ItemKind, string> = {
   custom: 'Other',
 };
 
-/** FR-104: names filled in for the user; medicine has none. */
+/** FR-104: names filled in for the user. IMP-316: never an insulin's: it is asked for, as on the pen. */
 export const DEFAULT_NAME: Record<ItemKind, string> = {
-  insulin: 'Insulin',
+  insulin: '',
   medicine: '',
   bp: 'BP check',
   custom: '',
 };
+
+/** FR-104 (IMP-316): an insulin item whose name does not say which insulin it is. */
+export const unnamedInsulin = (kind: ItemKind | null, name: string): boolean =>
+  kind === 'insulin' && name.trim().toLowerCase() === 'insulin';
 
 export interface VersionState {
   name: string;

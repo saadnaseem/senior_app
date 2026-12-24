@@ -58,12 +58,12 @@ describe('numbers and words (IMP-180)', () => {
   it('013 FR-1305: a limit of one a day reads "once", not "1 times"', () => {
     const last = { by: 'Ayesha', takenAt: '2026-12-06T04:00:00.000Z' };
     const now = Date.parse('2026-12-06T10:00:00Z');
-    expect(checkText({ kind: 'max', last, count: 1, max: 1 } as never, now, ZONE)).toBe(
+    expect(checkText({ kind: 'max', at: now, last, count: 1, max: 1 } as never, now, ZONE)).toBe(
       'Ayesha gave it at 9:00 AM. It has been given once today; the limit is 1 a day.',
     );
-    expect(checkText({ kind: 'max', last, count: 2, max: 2 } as never, now, ZONE)).toContain(
-      'given 2 times today',
-    );
+    expect(
+      checkText({ kind: 'max', at: now, last, count: 2, max: 2 } as never, now, ZONE),
+    ).toContain('given 2 times today');
   });
 
   it('004 FR-332: limits in a message use the app’s number format', () => {

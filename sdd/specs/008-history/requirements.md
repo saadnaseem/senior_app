@@ -44,7 +44,7 @@ Replaces the "today only" limits of 003 FR-205 (undo) and 004 FR-306/FR-307 (tim
 | FR-736 | (B23, IMP-278) "Which item" (FR-722) SHALL list the items on the schedule first, then, under "Stopped items", only the stopped ones that have a dose marked or an entry recorded; one added and stopped without ever being used is left out (Search still finds its schedule changes). The item picked now always stays in the list. | should |
 | FR-737 | (IMP-269) Dates with a weekday SHALL read one way on every screen: "Mon, Dec 7" ("Mon, Dec 7, 2026" where the year matters: the report and the chart's start). Headings keep the day in full, "Monday, December 7". | should |
 | FR-738 | (IMP-190) An as-needed dose (013) SHALL read "Added Paracetamol (as needed): given at 2:10 PM" in the day's log and All activity, never "Done". In All activity **Show** (FR-722) it SHALL be under **Doses**, not **Other readings**. | should |
-| FR-739 | (IMP-230) A day that is not in the chart SHALL say why: "That day has not happened yet." for a day after today, "The chart started on Sun, Dec 6, 2026." for a day before the start. The code stays `day_unknown`. | should |
+| FR-739 | (IMP-230) A day that is not in the chart SHALL say why: "That day has not happened yet." for a day after today, "The chart started on Sun, Dec 6, 2026." for a day before the start. The code stays `day_unknown`. The server gives the reason and the day page shows it, with "Back to History" (FR-733) and Previous day off. | should |
 | FR-740 | (IMP-235) At every text size on a 390 px phone the "Go to a day" field SHALL show its whole date; "Open day" goes under it when both do not fit. The first day of the list SHALL start on the first screen (844 px tall), above the tab bar. | should |
 
 ## 4. Non-functional

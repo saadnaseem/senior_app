@@ -36,7 +36,13 @@ describe('CK-41 measurement limits', () => {
 
   it('FR-302/FR-308: urine 1–2000 mL whole numbers', () => {
     expect(urineProblem(250)).toBeNull();
-    expect(urineProblem(0)).toBe('Amount in mL: 1 to 2000.');
+    // FR-350 (IMP-228): refused for its half, so the message says whole numbers.
+    expect(urineProblem(150.5)).toBe('Amount in mL: whole numbers, 1 to 2,000.');
+    expect(bpProblems(120.5, 80, 70.5)).toEqual({
+      systolic: 'Top number: whole numbers, 50 to 260.',
+      pulse: 'Pulse: whole numbers, 30 to 220, or leave it empty.',
+    });
+    expect(urineProblem(0)).toBe('Amount in mL: whole numbers, 1 to 2,000.');
     expect(urineProblem(2001)).not.toBeNull();
     expect(urineProblem(null)).not.toBeNull();
   });

@@ -59,6 +59,13 @@ export default defineConfig({
     { name: 'assistants', testMatch: 'assistants.spec.ts', dependencies: ['emergency'] },
     // On the clock server, with its own chart: needs nothing from the projects above.
     { name: 'clock', testMatch: 'clock.spec.ts', use: { baseURL: CLOCK_ORIGIN } },
+    // The same chart and clock, from the Tuesday after.
+    {
+      name: 'dec24-today',
+      testMatch: 'dec24-today.spec.ts',
+      use: { baseURL: CLOCK_ORIGIN },
+      dependencies: ['clock'],
+    },
     // 018: also with its own chart.
     { name: 'google', testMatch: 'google.spec.ts', use: { baseURL: GOOGLE_ORIGIN } },
   ],

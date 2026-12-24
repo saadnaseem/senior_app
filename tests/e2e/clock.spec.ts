@@ -121,7 +121,8 @@ test('CK-104 FR-104 FR-142 NFR-101 insulin is added on one screen and is on the 
   await page.locator('label', { hasText: 'Medicine' }).click();
   await expect(page.getByLabel('Name')).toHaveValue('');
   await page.locator('label', { hasText: 'Insulin' }).click();
-  await expect(page.getByLabel('Name')).toHaveValue('Insulin');
+  await expect(page.getByLabel('Name on the pen')).toHaveValue('');
+  await page.getByLabel('Name on the pen').fill('Insulin');
   await page.getByLabel('Time 1', { exact: true }).fill('10:00');
   await page.getByRole('button', { name: 'Add another time' }).click();
   await page.getByLabel('Time 2', { exact: true }).fill('20:00');

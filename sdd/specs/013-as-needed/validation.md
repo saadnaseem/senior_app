@@ -23,3 +23,10 @@
 |---|---|---|---|
 | FR-1310, NFR-1302 | CK-1310b | ✅ | tests/e2e/clock.spec.ts: "Yes, give another now" is the moment of the tap, seven minutes after the sheet opened; the heading fits the case; axe on both sheets |
 | NFR-1301 | CK-1301m | ✅ | req-ids.test.ts: 0015 on a chart in use keeps every row |
+
+## Today and forms batch (2026-12-24)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-1311, FR-1312 (IMP-232) | CK-232 | ✅ | dec24-today.spec.ts: one place on Today with Edit and Remove; the check sheet leads to a picked time |
+| FR-1313 (IMP-189) | CK-189 | ✅ | asNeeded.test.ts |

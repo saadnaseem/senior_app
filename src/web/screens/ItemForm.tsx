@@ -17,6 +17,7 @@ import {
   stopTodayText,
   timesProblem,
   todayChange,
+  unnamedInsulin,
   type ItemKind,
 } from '../../shared/schedule';
 import { isHighAlert } from '../../shared/today';
@@ -194,8 +195,12 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
     if (!v.ok)
       p.name =
         v.reason === 'empty' && draft.kind === 'medicine'
-          ? 'Give this set of medicines a name, like "Morning pills".'
-          : nameProblem(v.reason, ITEM_NAME_MAX);
+          ? draft.asNeeded
+            ? 'Type the name of the medicine, like "Paracetamol".'
+            : 'Give this set of medicines a name, like "Morning pills".'
+          : v.reason === 'empty' && draft.kind === 'insulin'
+            ? 'Type the name on the insulin pen, like "Lantus".' // FR-104 (IMP-316)
+            : nameProblem(v.reason, ITEM_NAME_MAX);
     const prn = draft.kind === 'medicine' && draft.asNeeded;
     if (prn) {
       // 013 FR-1301.
@@ -332,6 +337,9 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
     }
   }
 
+  // FR-152 (IMP-231): as needed does not repeat; with no times nothing reminds.
+  const prn = draft.kind === 'medicine' && draft.asNeeded;
+  const reminds = !prn && !(draft.kind === 'custom' && draft.times.length === 0);
   const label = draft.name.trim() || 'this item';
   // 002 FR-151: a warning, never a refusal.
   const twin = duplicateName(draft.name, data?.items ?? [], item?.id);
@@ -357,7 +365,7 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
         sub={
           reading
             ? 'For anything else to note on any day. It never sends alerts; change or stop it on the Schedule.'
-            : `Times are in ${dad}'s time zone (${zoneName(zone)}). It repeats every day.`
+            : `Times are in ${dad}'s time zone (${zoneName(zone)}).${prn ? '' : ' It repeats every day.'}`
         }
       >
         {item ? `Edit ${item.name}` : id ? 'Edit item' : reading ? 'Add a reading' : 'Add an item'}
@@ -458,17 +466,22 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
           )}
 
           <Field
-            label="Name"
+            // FR-104 (IMP-316): which insulin, never filled in or guessed.
+            label={draft.kind === 'insulin' ? 'Name on the pen' : 'Name'}
             hint={
-              reading
-                ? 'For example "Temperature" or "Oxygen".'
-                : draft.kind === 'medicine'
-                  ? 'For example "Morning pills" or "Night tablets".'
-                  : exercise
-                    ? 'For example "Morning walk" or "Physio exercises".'
-                    : draft.kind === 'custom'
-                      ? 'What is it? For example "Blood sugar", "Weight" or "Walk".'
-                      : undefined
+              draft.kind === 'insulin'
+                ? 'As written on the pen, for example "Lantus".'
+                : reading
+                  ? 'For example "Temperature" or "Oxygen".'
+                  : draft.kind === 'medicine'
+                    ? prn
+                      ? 'For example "Paracetamol".'
+                      : 'For example "Morning pills" or "Night tablets".'
+                    : exercise
+                      ? 'For example "Morning walk" or "Physio exercises".'
+                      : draft.kind === 'custom'
+                        ? 'What is it? For example "Blood sugar", "Weight" or "Walk".'
+                        : undefined
             }
             value={draft.name}
             onChange={(e) => set({ name: e.target.value })}
@@ -476,6 +489,12 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
             full={nameFull(ITEM_NAME_MAX)}
             error={problems.name}
           />
+          {unnamedInsulin(draft.kind, draft.name) && (
+            // FR-104 (IMP-316): asked, never changed for them, and it can be saved as it is.
+            <Message>
+              Which insulin is it? Add the name on the pen, so two insulins are not mixed up.
+            </Message>
+          )}
           {twin && (
             <Message>There is already an item called {twin}. You can still save it.</Message>
           )}
@@ -598,8 +617,12 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
               label="Dose (optional)"
               hint={
                 draft.kind === 'medicine'
-                  ? 'What is in this set, like "Metformin 500 mg, Amlodipine 5 mg".'
-                  : 'Like "10 units". Only a reminder; the app records given or not given.'
+                  ? prn
+                    ? 'How much each time, like "500 mg".'
+                    : 'What is in this set, like "Metformin 500 mg, Amlodipine 5 mg".'
+                  : draft.kind === 'insulin'
+                    ? 'How many units, like "10 units". Only a reminder; the app records given or not given.'
+                    : 'Like "10 units". Only a reminder; the app records given or not given.'
               }
               value={draft.doseText}
               onChange={(e) => set({ doseText: e.target.value })}
@@ -613,7 +636,7 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
           {!reading && (
             <Field
               label="Usually done by (optional)"
-              hint='Like "Mom" or "the caretaker". Everyone still gets reminders.'
+              hint={`Like "Mom" or "the caretaker".${reminds ? ' Everyone still gets reminders.' : ''}`}
               value={draft.usualBy}
               onChange={(e) => set({ usualBy: e.target.value })}
               limit={USUAL_BY_MAX}
@@ -901,7 +924,7 @@ function StopSheet({ item, onClose }: { item: ScheduleItem; onClose: () => void 
       )}
       {today && (
         // Daily review 2026-12-10 (002 FR-143): one message for today, not two or three.
-        <Message tone={today.dropped.length > 0 ? 'error' : undefined}>
+        <Message tone={today.dropped.length > 0 ? 'warning' : undefined}>
           {stopTodayText(today, item.name)}
         </Message>
       )}
@@ -927,7 +950,8 @@ function StopSheet({ item, onClose }: { item: ScheduleItem; onClose: () => void 
           }
         }}
       >
-        Stop this item
+        {/* FR-143 (IMP-231): the button names what it stops (DESIGN.md Sheet). */}
+        <span className="min-w-0 break-words">Stop {item.name}</span>
       </Button>
       <Button data-autofocus variant="ghost" className="mt-4" onClick={onClose}>
         Cancel

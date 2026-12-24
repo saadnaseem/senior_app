@@ -79,7 +79,7 @@ test('CK-134 FR-134 Stop never calls a dose already given "still to come"', asyn
   );
   await expect(sheet).not.toContainText('still to come');
   await axe(page, 'stop-sheet-given');
-  await sheet.getByRole('button', { name: 'Stop this item' }).click();
+  await sheet.getByRole('button', { name: 'Stop Stop given QA' }).click();
   await expect(page).toHaveURL(/\/schedule$/);
   // The given dose is still on Today, as given.
   await page.goto('/');
@@ -99,7 +99,7 @@ test('CK-134 FR-134 Stop never calls a dose already given "still to come"', asyn
     `The ${formatHHMM(ahead.hhmm)} dose still to come today will not be on today's list.`,
   );
   await expect(sheet2).not.toContainText("Today's doses are done");
-  await sheet2.getByRole('button', { name: 'Stop this item' }).click();
+  await sheet2.getByRole('button', { name: 'Stop Stop open QA' }).click();
   await expect(page).toHaveURL(/\/schedule$/);
   await ctx.close();
 });
@@ -145,7 +145,7 @@ test('CK-086 FR-251 an overdue chip is solid red on a red row; FR-254 log a read
     expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(56);
   }
   await quick.getByRole('button', { name: 'Blood pressure' }).click();
-  await expect(page.getByRole('dialog', { name: 'Add a reading' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Add blood pressure' })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   await axe(page, 'today-overdue-outlined');
 
@@ -166,13 +166,13 @@ test('CK-335 FR-335 a typed urine amount over 1,000 mL asks first', async ({ bro
     .click();
   const sheet = page.getByRole('dialog', { name: 'Add urine' });
   await sheet.getByLabel('Other amount (mL)').fill('1900');
-  await sheet.getByRole('button', { name: 'Add amount' }).click();
+  await sheet.getByRole('button', { name: 'Save reading' }).click();
   await expect(sheet.getByText('Check the number: 1,900 mL.')).toBeVisible();
   await axe(page, 'urine-check');
   // A new number asks again.
   await sheet.getByLabel('Other amount (mL)').fill('1800');
-  await expect(sheet.getByRole('button', { name: 'Add amount' })).toBeVisible();
-  await sheet.getByRole('button', { name: 'Add amount' }).click();
+  await expect(sheet.getByRole('button', { name: 'Save reading' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Save reading' }).click();
   await sheet.getByRole('button', { name: 'Yes, save 1,800 mL' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('region', { name: /Urine today/ })).toContainText('1,800 mL');
@@ -182,7 +182,7 @@ test('CK-335 FR-335 a typed urine amount over 1,000 mL asks first', async ({ bro
     .getByRole('button', { name: 'Urine' })
     .click();
   await page.getByRole('dialog').getByLabel('Other amount (mL)').fill('300');
-  await page.getByRole('dialog').getByRole('button', { name: 'Add amount' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save reading' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await ctx.close();
 });

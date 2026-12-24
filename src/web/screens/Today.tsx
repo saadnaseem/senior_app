@@ -266,6 +266,7 @@ export function Today() {
         mine={showMine ? viewerTime(dateOf(d), d.hhmm, zone, mine) : null}
         busy={busy.has(key(d))}
         now={now}
+        day={lateKeys.has(key(d)) ? 'yesterday' : undefined}
         alarms={!nobodyAlerted}
         onSnooze={() => void actions.alarm(d, 'snooze')}
         onEnd={() => void actions.alarm(d, 'end')}
@@ -331,6 +332,19 @@ export function Today() {
       }
     />
   );
+
+  // What every list of today's entries needs, in its section or in an as-needed medicine's card.
+  const entries = data && {
+    zone,
+    date: data.date,
+    now,
+    onAddBp: () => setSheet({ kind: 'bp' }),
+    onAddUrine: () => setSheet({ kind: 'urine' }),
+    onChanged: load,
+    onError: setError,
+    addButtons: false,
+    hideEmpty: true,
+  };
 
   return (
     <Screen tabs="today">
@@ -438,7 +452,7 @@ export function Today() {
         </section>
       )}
 
-      {data && (
+      {data && entries && (
         // 013 FR-1303 (D-031): as-needed medicines, right after the doses (IMP-272).
         <AsNeededSection
           items={data.logs.filter(isPrn)}
@@ -446,6 +460,10 @@ export function Today() {
           date={data.date}
           now={now}
           onGive={(item) => setSheet({ kind: 'prn', item })}
+          // FR-1311 (IMP-232): today's doses are in the medicine's own card.
+          given={(item) => (
+            <Readings {...entries} inCard bp={[]} urine={[]} urineTotalMl={0} logs={[item]} />
+          )}
         />
       )}
 
@@ -487,22 +505,13 @@ export function Today() {
         </section>
       )}
 
-      {data && (
+      {data && entries && (
         <Readings
+          {...entries}
           bp={data.bp}
           urine={data.urine}
           urineTotalMl={data.urineTotalMl}
-          logs={data.logs}
-          zone={zone}
-          date={data.date}
-          now={now}
-          onAddBp={() => setSheet({ kind: 'bp' })}
-          onAddUrine={() => setSheet({ kind: 'urine' })}
-          onAddCustom={(l) => setSheet({ kind: 'value', item: l })}
-          onChanged={load}
-          onError={setError}
-          addButtons={false}
-          hideEmpty
+          logs={data.logs.filter((l) => !isPrn(l))}
         />
       )}
 

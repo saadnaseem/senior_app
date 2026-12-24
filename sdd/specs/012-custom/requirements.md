@@ -29,6 +29,7 @@ D-022. Builds on 002 (schedule), 003 (Today), 004 (entries), 005–007 (alerts),
 | FR-1111 | THE app SHALL NOT label custom values high, low, normal or abnormal. | must |
 | FR-1112 | An Other item with a unit MAY set a lowest and a highest number (either optional; lowest below highest). WHEN an entry is outside them, THE system SHALL refuse it with "Enter 20 to 600 mg/dL." and save nothing; this catches typing mistakes and is not a judgement (FR-1111). The Add form SHALL offer a "Blood sugar" shortcut filling name Blood sugar, unit mg/dL, 20 to 600. Changing the limits is a schedule change shown in Recent changes as "limits"; an edit of an entry (004 FR-313) uses the limits in force when it was taken. (improvements IMP-007) | must |
 | FR-1113 | (improvements IMP-088, review 2026-12-09) "What is it?" SHALL offer **Blood sugar (mg/dL)** as its own choice beside Insulin, Medicine, BP check and Other. Picking it fills the FR-1112 shortcut (Blood sugar, mg/dL, 20 to 600); it is saved as an Other item, so History, Trends, the report and export treat it like any Other item. | should |
+| FR-1114 | (IMP-214) A number SHALL never be saved under a unit the person did not see. The app sends the unit its field shows; IF the item had another unit (or none) at the time the entry is for THEN THE server SHALL refuse it (`unit_changed`, 409, with that unit and its limits) and save nothing, and the sheet SHALL show the right unit, say so with the day ("Weight was in lb on Wednesday, December 9. Check the number, then save."), keep what was typed and wait for a second Save. Phones that send no unit work as before. | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |
@@ -45,7 +46,7 @@ D-022. Builds on 002 (schedule), 003 (Today), 004 (entries), 005–007 (alerts),
   who and when, never deleted); `dose_record.entry_id` links a scheduled dose to the entry that
   completed it.
 - `POST /api/schedule` and `PUT /api/schedule/:id` accept `unit`; `times` may be empty for `custom`.
-- `POST /api/measurements {kind:'custom', itemId, value, note?, takenAt?, dose?}`.
+- `POST /api/measurements {kind:'custom', itemId, value, unit?, note?, takenAt?, dose?}`. `unit` is the one shown when it was typed (FR-1114).
 - `POST /api/doses` refuses `given` for a custom item that has a unit (`invalid_input`, fields `value`); skipping works.
 - Today and day bodies gain `logs: [{itemId, name, unit, entries}]`; Measurement gains `itemId, name, value, unit, note`.
 - Trends and report bodies gain `custom: [{itemId, name, unit, points: [{takenAt, value, note}]}]`,

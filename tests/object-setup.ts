@@ -64,6 +64,8 @@ Object.defineProperty(env, 'DB', { value: outside, configurable: true, writable:
 const NOT_HERE: Record<string, string> = {
   'NFR-1301: 0015 on a chart in use keeps every item, version and entry as it was':
     'Cloudflare’s applyD1Migrations takes only a real D1; tests/unit/circle-db.test.ts upgrades an object from every version',
+  'NFR-1805: the migration only adds; rows from before are as they were':
+    'as NFR-1301: applyD1Migrations takes only a real D1; tests/unit/circle-db.test.ts upgrades an object from every version',
   'FR-040: two admins removing each other at once: exactly one succeeds, the other gets last_admin':
     'the first removal finishes before the second is signed in, so the loser is signed out (401), not last_admin; tests/api/circle-object.test.ts keeps the rule',
 };

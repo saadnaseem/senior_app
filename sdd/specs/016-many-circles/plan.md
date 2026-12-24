@@ -143,6 +143,7 @@ No query and no migration. Two tests cannot run there as written:
 | `getCircle` takes the first circle: the second family sees and edits the first one's chart, and gets no reminders | closed | gap | FR-1660, TG-1611 |
 | A phone's alert address is unique across all families, so subscribing one takes the row | closed | gap | FR-1660 |
 | Wrong PINs from one network pause joining for every family | closed | gap | FR-1660 |
+| A Google account (018) belongs to one member across all families: linking it in a second one is refused and names the first one's member; signing in opens the first | closed | gap | FR-1660, FR-1612 |
 
 The first three need work before a second family joins, whichever database design is chosen. A gap
 that closes fails the test too, so its mark is removed. The shared database is a test fixture with

@@ -38,4 +38,26 @@ describe('013 FR-1305 as-needed check', () => {
       text,
     );
   });
+
+  it('FR-1313: another day is named by its date, never "yesterday" or "today"', () => {
+    const dec9 = Date.parse('2026-12-09T09:00:00+05:00');
+    const limits = { gapHours: 4, maxPerDay: null };
+    const day = { gapHours: null, maxPerDay: 1 };
+    const said = (l: Parameters<typeof asNeededCheck>[0], now: number) =>
+      checkText(
+        asNeededCheck(l, given('14:10'), at('15:00'), () => true)!,
+        now,
+        Z,
+      );
+    expect(said(limits, dec9)).toBe(
+      'Ayesha gave it on Sun, Dec 6 at 2:10 PM. That is too close to the Sun, Dec 6, 2:10 PM dose: at least 4 hours apart.',
+    );
+    expect(said(day, dec9)).toBe(
+      'Ayesha gave it on Sun, Dec 6 at 2:10 PM. It has been given once on Sun, Dec 6; the limit is 1 a day.',
+    );
+    const dec7 = Date.parse('2026-12-07T09:00:00+05:00');
+    expect(said(day, dec7)).toBe(
+      'Ayesha gave it yesterday at 2:10 PM. It has been given once yesterday; the limit is 1 a day.',
+    );
+  });
 });

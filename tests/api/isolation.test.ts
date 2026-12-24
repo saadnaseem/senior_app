@@ -3,6 +3,7 @@
 // closes fails here too, so its mark is taken away.
 import { env, runInDurableObject } from 'cloudflare:test';
 import { Hono } from 'hono';
+import { generateSignedCookie } from 'hono/cookie';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from '../../src/worker';
 import { sweep } from '../../src/worker/lib/alerts';
@@ -65,6 +66,8 @@ const oauth = {
   completeAuthorization: async () => ({ redirectTo: 'https://assistant.example/' }),
 } as unknown as NonNullable<typeof env.OAUTH_PROVIDER>;
 
+const GOOGLE = { GOOGLE_CLIENT_ID: 'test-client', GOOGLE_CLIENT_SECRET: 'test-google-secret' };
+
 const phoneOf = (f: Family, p: Probe): CirclePhone => {
   if (p.as !== 'spare') return f[p.as ?? 'owner'];
   const phone = f.spares.shift();
@@ -73,7 +76,7 @@ const phoneOf = (f: Family, p: Probe): CirclePhone => {
 };
 
 async function call(phone: CirclePhone, c: Call, p: Probe) {
-  phone.extra = p.oauth ? { OAUTH_PROVIDER: oauth } : {};
+  phone.extra = { ...(p.oauth && { OAUTH_PROVIDER: oauth }), ...(p.google && GOOGLE) };
   if (c.form) return phone.form(c.path, c.form);
   return phone.req(c.method, c.path, c.body, c.headers);
 }
@@ -250,6 +253,58 @@ describe.each(MODES)('NFR-1601 beyond the routes, databases: %s', (mode) => {
     expect([await open(a.circleId), await open(b.circleId)]).toEqual(own ? [0, 1] : [1, 0]);
   });
 });
+
+describe.each(MODES)(
+  'NFR-1601 a Google account linked in the other family, databases: %s',
+  (mode) => {
+    const own = mode === 'own';
+    const account = { sub: 'sub-of-b', email: 'b@example.test', name: 'B' };
+
+    /** B's member has linked the account, and `phone` has just come back from Google with it. */
+    async function linkedAtB(phone: (a: Family) => CirclePhone) {
+      const { a, b } = await twoCircles(mode);
+      await at(b, (e) =>
+        e.DB.batch([
+          e.DB.prepare(
+            `INSERT INTO app_user (id, google_sub, email, display_name, created_at, last_sign_in_at)
+           VALUES ('user-of-b', ?, ?, ?, '2026-12-06T02:00:00Z', '2026-12-06T02:00:00Z')`,
+          ).bind(account.sub, account.email, account.name),
+          e.DB.prepare("UPDATE member SET user_id = 'user-of-b' WHERE id = ?").bind(b.ownerId),
+        ]),
+      );
+      const p = phone(a);
+      p.extra = GOOGLE;
+      const value = JSON.stringify({ ...account, at: NOW });
+      const cookie = await generateSignedCookie('__Host-cc_gv', value, env.SESSION_SECRET, {
+        path: '/',
+        secure: true,
+      });
+      p.cookies.set('__Host-cc_gv', cookie.split(';')[0]!.slice('__Host-cc_gv='.length));
+      return { b, p, before: await rowsOf(b) };
+    }
+
+    it('FR-1662: linking it here says and changes nothing there', async () => {
+      const { b, p, before } = await linkedAtB((a) => a.owner);
+      const r = await p.req('POST', '/api/google/link');
+      const shown = b.secrets.filter((s) => r.text.includes(s));
+      // Known gap in a shared database: refused as "already linked to" the other family's member, by
+      // name. FR-1612 lets one account be linked in several families.
+      expect(r.status).toBe(own ? 200 : 409);
+      if (own) expect(shown).toEqual([]);
+      else expect(shown.length).toBeGreaterThan(0);
+      expect(await rowsOf(b)).toEqual(before);
+    });
+
+    it('FR-1662: it signs nobody in where it is not linked', async () => {
+      const { b, p, before } = await linkedAtB((a) => a.visitor);
+      const r = await p.req('GET', '/api/google/finish');
+      // Known gap in a shared database: it finds the member it is linked to in the other family.
+      expect(r.headers.get('Location')).toBe(own ? '/google?r=not_linked' : '/google?r=in');
+      expect((await p.req('GET', '/api/me')).status).toBe(own ? 401 : 200);
+      if (own) expect(await rowsOf(b)).toEqual(before);
+    });
+  },
+);
 
 describe('FR-1665 one family’s sweep fails', () => {
   it('CK-1665: the other’s reminder still goes on time', async () => {

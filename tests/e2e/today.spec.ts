@@ -189,7 +189,7 @@ test('CK-44 urine in 3 taps with a live total; BP reading; remove', async ({ bro
     .getByRole('button', { name: 'Urine', exact: true })
     .click();
   await owner.getByLabel('Other amount (mL)').fill('350');
-  await owner.getByRole('button', { name: 'Add amount' }).click();
+  await owner.getByRole('button', { name: 'Save reading' }).click();
   await expect(other.getByText('550 mL')).toBeVisible({ timeout: 3_000 });
 
   // FR-301/FR-308: BP reading with a mistake first.
@@ -293,10 +293,10 @@ test('CK-343 FR-343 a reading from Today can go on an earlier day', async ({ bro
 
   // A future day, and a day before the chart started, are refused.
   await day.fill(addDays(today, 1));
-  await sheet.getByRole('button', { name: 'Add amount' }).click();
+  await sheet.getByRole('button', { name: 'Save reading' }).click();
   await expect(sheet).toContainText('That day has not happened yet.');
   await day.fill(addDays(start, -1));
-  await sheet.getByRole('button', { name: 'Add amount' }).click();
+  await sheet.getByRole('button', { name: 'Save reading' }).click();
   await expect(sheet).toContainText(`Pick a day from ${longDate(start)}, when the chart started.`);
   expect(sent).toBeNull();
 
@@ -309,7 +309,7 @@ test('CK-343 FR-343 a reading from Today can go on an earlier day', async ({ bro
   expect(sent).toBeNull();
   await sheet.getByLabel(/^Time/).fill('09:30');
   await axe(page, 'urine-sheet-day');
-  await sheet.getByRole('button', { name: 'Add amount' }).click();
+  await sheet.getByRole('button', { name: 'Save reading' }).click();
   // 004 FR-348: the sentence names the amount that was saved.
   await expect(
     page

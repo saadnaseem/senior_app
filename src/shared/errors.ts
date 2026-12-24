@@ -30,6 +30,7 @@ export const ERRORS = {
   measurement_restored: [409, 'That entry was already put back or changed.'], // 004 FR-312
   too_old: [409, 'Days more than 30 days ago can no longer be changed.'],
   day_unknown: [404, 'That day is not in the care chart.'],
+  unit_changed: [409, 'This item used another unit then. Check the number.'], // 012 FR-1114
   dose_closed: [409, 'That dose is already marked.'],
   dose_marked_today: [
     409,

@@ -65,8 +65,8 @@ describe('CK-42 measurements', () => {
       'pulse',
       'Pulse: 30 to 220, or leave it empty.',
     ],
-    [{ kind: 'urine', volumeMl: 0 }, 'volumeMl', 'Amount in mL: 1 to 2000.'],
-    [{ kind: 'urine', volumeMl: 2500 }, 'volumeMl', 'Amount in mL: 1 to 2000.'],
+    [{ kind: 'urine', volumeMl: 0 }, 'volumeMl', 'Amount in mL: whole numbers, 1 to 2,000.'],
+    [{ kind: 'urine', volumeMl: 2500 }, 'volumeMl', 'Amount in mL: whole numbers, 1 to 2,000.'],
   ])('FR-308: refuses %j', async (body, field, message) => {
     const { owner } = await circle();
     const r = await owner.req('POST', '/api/measurements', body);
