@@ -72,3 +72,24 @@ failed sends). A `/api/health` endpoint reports the last successful sweep time; 
 - [ASSUMED: free-tier limits (Workers requests, D1, Durable Objects, cron) comfortably cover one family]
 - [ASSUMED: deployment under a `*.workers.dev` address initially; custom domain optional later]
 - [ASSUMED: the owner creates the Telegram bot via BotFather and adds it to the family group at setup]
+
+## Backup and restore
+
+The database is the only copy of Dad's records. Two ways back:
+
+1. **Time Travel** (automatic, last 7 days on the free plan). `npm run deploy` prints a bookmark
+   before it migrates. To go back: `npx wrangler d1 time-travel restore DB --bookmark=<bookmark>`,
+   or `--timestamp=<time>`. This replaces the live database: everything recorded after that moment
+   is lost, so run `npm run backup` first and tell the family.
+2. **Our own copies**, for anything older. `npm run backup` saves a dated `.sql` file in
+   `~/seniorapp-backups`, outside the repo. Run it weekly and before every deploy that has a
+   migration. It is health data: keep it off shared folders.
+
+**Checking a copy** (nothing live is touched), from the repo:
+`npx wrangler d1 execute DB --local --persist-to /tmp/restore-check --file <copy>.sql`, then
+`npx wrangler d1 execute DB --local --persist-to /tmp/restore-check --command "SELECT COUNT(*) FROM dose_record"`.
+Delete `/tmp/restore-check` afterwards. To put a copy back for real, create a new D1 database, load
+the file into it with `--remote`, and point `wrangler.jsonc` at the new database.
+
+**Deploys to Dad's app** refuse to run with uncommitted changes or a commit that is not on GitHub
+(`scripts/check-deploy.sh`).

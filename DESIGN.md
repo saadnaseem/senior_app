@@ -114,11 +114,11 @@ Atkinson Hyperlegible Next was drawn by the Braille Institute for low-vision rea
 
 ## Layout
 
-One column, full width, 20px side padding, max content width 480px centred on larger screens, widening to 600px on screens 768px and wider (tablets, computers); phones are unchanged and it stays one column. Lists are rows separated by hairlines, at least 72px tall, not cards. The bottom tab bar has four tabs: Today, History, Schedule, Family, each a 24px icon above its word in a 64px bar; the current tab has a filled icon and the blue rule. One primary action per screen, full width, at the natural end of the content.
+One column, full width, 20px side padding, max content width 480px centred on larger screens, widening to 600px on screens 768px and wider (tablets, computers); phones are unchanged and it stays one column. Each entry in a list (a dose, a reading, an as-needed medicine, a Schedule item) is one card, at least 72px tall, with 12px of page between cards (owner 2026-12-14); other lists (settings, members, days, log lines) are rows separated by hairlines. The bottom tab bar has four tabs: Today, History, Schedule, Family, each a 24px icon above its word in a 64px bar; the current tab has a filled icon and the blue rule. One primary action per screen, full width, at the natural end of the content.
 
 ## Elevation & Depth
 
-Flat. Depth is expressed with 2px ink borders and hairlines. The only raised layer is the bottom sheet, marked by a 2px top border and a dimmed page behind it. No shadows, no glows.
+Nearly flat. Depth is expressed with 2px ink borders and hairlines. Entry cards have a hairline border, 12px corners and one light shadow, the only shadow in the app (owner 2026-12-14). The only raised layer is the bottom sheet, marked by a 2px top border and a dimmed page behind it. No glows.
 
 ## Shapes
 
@@ -146,8 +146,8 @@ Flat. Depth is expressed with 2px ink borders and hairlines. The only raised lay
 - Do: show who and when on every logged item.
 - Don't: use green, amber or red for anything that is not status.
 - Don't: use the kind colours outside the kind tag and the row edge, or for a status.
-- Don't: add a second accent colour, gradients, shadows or illustrations.
-- Don't: wrap rows in cards or nest containers.
+- Don't: add a second accent colour, gradients, illustrations, or any shadow besides the entry card's.
+- Don't: put anything but an entry in a card, or a card inside a card.
 - Don't: use icon-only buttons or hide actions behind gestures.
 - Don't: shrink text to fit; wrap it.
 
