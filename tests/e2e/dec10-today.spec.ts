@@ -65,7 +65,6 @@ test('CK-143 FR-143 FR-270 Stop sheet: one message, "Stop this item", Cancel fir
   const page = await ctx.newPage();
   await page.goto('/');
   const later = local(90 * MIN);
-  test.skip(later.date !== local(0).date, 'the dose would fall tomorrow in Dad’s zone');
   const r = await page.request.post('/api/schedule', {
     data: { kind: 'medicine', name: 'QA Dec10 stop', times: [later.hhmm] },
   });

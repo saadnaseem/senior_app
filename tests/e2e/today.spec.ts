@@ -40,12 +40,10 @@ async function axe(page: Page, screen: string) {
 
 // The server's clock is real, so doses are placed around the real time in Dad's zone.
 const shift = (min: number) => utcToLocal(Date.now() + min * 60_000, ZONE).hhmm;
-const hour = Number(utcToLocal(Date.now(), ZONE).hhmm.slice(0, 2));
 
 test('CK-35 two phones: given, skip with reason and undo show on the other within 3 s', async ({
   browser,
 }) => {
-  test.skip(hour < 2 || hour >= 22, 'needs room either side of now in Karachi');
   const overdue = shift(-60);
   const due = shift(-5);
   const later = shift(90);
@@ -356,7 +354,6 @@ test('CK-346 FR-346 Add new: a reading type added from Today, then logged', asyn
 test('CK-54 a ringing dose: Snooze for everyone, End on this phone; Alerts screen', async ({
   browser,
 }) => {
-  test.skip(shift(0) >= '23:55', 'the dose must stay on today');
   test.setTimeout(240_000);
   const at = shift(2); // 1–2 minutes ahead: a dose added after its time only starts tomorrow
   const ctx = await browser.newContext({ storageState: OWNER_STATE });

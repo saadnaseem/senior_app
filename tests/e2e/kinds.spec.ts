@@ -34,7 +34,6 @@ test('CK-257 FR-136 Exercise is a choice; FR-257/FR-137 kind tags on Today and S
   browser,
 }) => {
   const ahead = local(60 * MIN);
-  test.skip(ahead.date !== local(0).date, 'the time would fall tomorrow in Dad’s zone');
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
   const page = await ctx.newPage();
 

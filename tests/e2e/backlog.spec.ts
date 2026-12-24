@@ -13,7 +13,6 @@ test('CK-265 FR-265 a dose not due yet has an outlined Given; CK-267 FR-267 "you
   browser,
 }) => {
   const ahead = utcToLocal(Date.now() + 90 * MIN, ZONE);
-  test.skip(ahead.date !== utcToLocal(Date.now(), ZONE).date, 'the time would fall tomorrow');
   const ctx = await browser.newContext({ storageState: OWNER_STATE, serviceWorkers: 'block' });
   const page = await ctx.newPage();
   const made = await page.request.post('/api/schedule', {
@@ -81,6 +80,8 @@ test('CK-268 FR-268 at Largest the tab words stop at 20px and do not touch', asy
   await page.evaluate(() => localStorage.setItem('care.textSize', 'largest'));
   await page.reload();
   const nav = page.getByRole('navigation', { name: 'Main' });
+  // The loading screen has a tab bar of its own: measure the one that stays.
+  await page.waitForLoadState('networkidle');
   await expect(nav).toBeVisible();
   const boxes = await nav.locator('a > span').evaluateAll((els) =>
     els.map((e) => {
