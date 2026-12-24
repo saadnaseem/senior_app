@@ -14,3 +14,4 @@
 | NFR-1302 | axe | ✅ | dec13.spec.ts: form, check sheet, Give all sheet |
 | FR-276 (UI) | CK-276 | ✅ | dec13.spec.ts: Give all (2) on a due slot, sheet lists each, notice names them |
 | edge cases | CK-1309 | ✅ | edge-dec13.test.ts: exactly the gap is fine, a minute less asks; limit is per care day; confirmed saves past the limit; a stopped one keeps its doses as "Given" with no card; doctor report lists it with limits; the other carer's name in the check; e2e: gap 30 refused on the form |
+| FR-1305, FR-1303 (IMP-288) | CK-1310 | ✅ | asNeeded.test.ts: at the limit the limit is said, not a next time; a picked earlier time names the nearest dose and no next time |
