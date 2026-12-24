@@ -266,13 +266,16 @@ test('CK-265 NFR-220 (NFR-004) no word is split at 195, 320 and 390 px, Normal a
       asNeeded: { gapHours: 4, maxPerDay: 4 },
     },
   });
-  expect(asNeeded.status()).toBe(201);
-  const medicine = await asNeeded.json();
-  made.push(medicine);
-  const given = await setup.request.post('/api/measurements', {
-    data: { kind: 'custom', itemId: medicine.id, value: null },
-  });
-  expect(given.status()).toBe(201);
+  // dec13.spec.ts leaves the same medicine, with its dose, in a full run: a second is refused.
+  expect([201, 409]).toContain(asNeeded.status());
+  if (asNeeded.status() === 201) {
+    const medicine = await asNeeded.json();
+    made.push(medicine);
+    const given = await setup.request.post('/api/measurements', {
+      data: { kind: 'custom', itemId: medicine.id, value: null },
+    });
+    expect(given.status()).toBe(201);
+  }
   const check = async (size: string, width: number) => {
     const ctx = await browser.newContext({
       storageState: OWNER_STATE,
