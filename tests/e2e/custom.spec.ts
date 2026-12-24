@@ -76,7 +76,7 @@ test('CK-126 Other items: add with a unit and no time, log a value; a timed one 
   await page.getByRole('button', { name: /^Enter kg: Weight/ }).click();
   await page.getByLabel('Weight (kg)').fill('71.4');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('71.4 kg')).toBeVisible();
+  await expect(page.getByText('71.4 kg', { exact: true })).toBeVisible();
 
   // FR-1110: it is in the export's other.csv list.
   await page.goto('/export');
