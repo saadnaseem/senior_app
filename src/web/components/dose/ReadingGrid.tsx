@@ -23,7 +23,7 @@ function GridButton({
     <Button
       small
       variant="ghost"
-      className={`min-h-14 w-full px-2! text-center leading-tight hyphens-auto [overflow-wrap:normal] ${wide ? 'col-span-full' : ''}`}
+      className={`min-h-14 w-full px-[min(0.5rem,1.5vw)]! text-center leading-tight hyphens-auto [overflow-wrap:normal] ${wide ? 'col-span-full' : ''}`}
       pendingLabel={pendingLabel}
       onClick={onClick}
     >
