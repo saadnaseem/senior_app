@@ -130,7 +130,7 @@ export function Assistants() {
                 <li>In the assistant&apos;s settings, add a custom connector.</li>
                 <li>
                   Give it this address:{' '}
-                  <span className="font-bold break-all select-all">
+                  <span className="block font-bold break-all select-all">
                     {window.location.origin}/mcp
                   </span>
                 </li>

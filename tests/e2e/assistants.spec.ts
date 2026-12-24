@@ -12,6 +12,9 @@ const VERIFIER = 'a-code-verifier-that-is-long-enough-for-pkce-0123456789';
 const OFF = 'AI assistants are turned off for this family.';
 
 async function axe(page: Page, screen: string) {
+  // As in claim.spec.ts: scanned mid-page, a button can sit behind the fixed tab bar.
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const r = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
