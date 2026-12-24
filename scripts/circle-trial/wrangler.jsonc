@@ -1,0 +1,22 @@
+{
+  // 016 TG-1610: local only, never deployed (no real database id). Used by measure.mjs.
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "circle-trial-local",
+  "main": "worker.ts",
+  "compatibility_date": "2026-11-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "circle-trial-local",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+    },
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "HUB", "class_name": "CircleHub" },
+      { "name": "CIRCLE", "class_name": "CircleObject" },
+    ],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CircleHub", "CircleObject"] }],
+  "vars": { "SETUP_CODE": "trial-only", "SESSION_SECRET": "trial-only-0123456789abcdef0123456789" },
+}
