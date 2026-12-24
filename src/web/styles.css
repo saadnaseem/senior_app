@@ -176,6 +176,14 @@ html {
   font-family: var(--font-sans);
   font-size: 100%;
   -webkit-text-size-adjust: 100%;
+  /* 003 NFR-218 (IMP-274): what is scrolled or focused into view stops above the tab bar. */
+  scroll-padding-bottom: calc(4rem + 10px + env(safe-area-inset-bottom));
+}
+/* 003 FR-274: here the bar scrolls with the page. */
+@media (max-height: 479px) {
+  html {
+    scroll-padding-bottom: 0;
+  }
 }
 
 body {

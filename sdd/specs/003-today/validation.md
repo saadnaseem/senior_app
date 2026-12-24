@@ -115,3 +115,4 @@
 | NFR-215 | CK-215 | ✅ | app-safety.test.ts shouldReload; app-web-dec23.spec.ts: same build stays, typed text stays, another build reloads once and does not loop |
 | NFR-216 | CK-216 | ✅ | live-socket.test.ts with a fake socket |
 | NFR-217 | CK-217 | ✅ | sw.test.ts with a fake cache |
+| NFR-218 | CK-218 | ✅ | app-web-dec23.spec.ts: every button and link on Family, brought into view, is wholly above the bar at normal and Largest text |
