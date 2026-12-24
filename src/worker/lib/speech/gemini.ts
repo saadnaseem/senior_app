@@ -1,5 +1,5 @@
 import type { Env } from '../../env';
-import { outbound } from '../outbound';
+import { OutboundTimeout, outbound } from '../outbound';
 import { INSTRUCTIONS, SCHEMA, describe, readAnswer } from './prompt';
 import { SpeechFailure, type Speech } from './types';
 
@@ -7,6 +7,9 @@ import { SpeechFailure, type Speech } from './types';
 const SPEECH_MODEL = 'gemini-transcribe-1';
 const LANGUAGE_MODEL = 'gemini-3.5-flash-lite';
 const URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+
+/** Slow at busy times: with the usual 5 seconds good recordings were thrown away (FR-1715). */
+const ONE_TRY_MS = 10_000;
 
 interface Interaction {
   status?: string;
@@ -16,14 +19,18 @@ interface Interaction {
 async function interact(env: Env, body: object, signal: AbortSignal): Promise<string> {
   let res: Response;
   try {
-    res = await outbound(URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY! },
-      body: JSON.stringify({ ...body, store: false }), // Google keeps no copy in its history.
-      signal,
-    });
+    res = await outbound(
+      URL,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY! },
+        body: JSON.stringify({ ...body, store: false }), // Google keeps no copy in its history.
+        signal,
+      },
+      ONE_TRY_MS,
+    );
   } catch (err) {
-    throw new SpeechFailure((err as Error).name === 'TimeoutError' ? 'timeout' : 'unreachable');
+    throw new SpeechFailure(err instanceof OutboundTimeout ? 'slow' : 'unreachable');
   }
   if (!res.ok) throw new SpeechFailure(`http_${res.status}`);
   const reply = (await res.json().catch(() => null)) as Interaction | null;

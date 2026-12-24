@@ -33,6 +33,7 @@ import { SUGAR_ITEM, isSugar } from '../../shared/measurements';
 import { NO_CONNECTION, api, messageOf, peek, shown } from '../api';
 import { useShown } from '../perf';
 import { Button } from '../components/Button';
+import { HelpCard } from '../components/HelpCard';
 import { Message } from '../components/Message';
 import { BandSkeleton, DateLineSkeleton, Loading, Screen, Updating } from '../components/Screen';
 import {
@@ -41,6 +42,7 @@ import {
   ClockIcon,
   EmergencyIcon,
   MicIcon,
+  TalkIcon,
   PlusIcon,
 } from '../components/icons';
 import { DoseCard, DoseRow, rowTint } from '../components/dose/DoseRow';
@@ -364,9 +366,24 @@ export function Today() {
     addButtons: false,
     hideEmpty: true,
   };
+  const talks = me.circle.companion.on && me.circle.companion.company !== null; // 019
+  const emergencyLink = (
+    <a
+      href="/emergency"
+      className="ml-auto inline-flex min-h-12 max-w-full flex-wrap items-center gap-x-1.5 rounded-xl border-2 border-accent-text px-2 font-bold text-accent-text"
+      onClick={(e) => {
+        e.preventDefault();
+        navigate('/emergency');
+      }}
+    >
+      <EmergencyIcon />
+      Emergency info
+    </a>
+  );
 
   return (
     <Screen tabs="today">
+      {me.circle.companion.company && <HelpCard name={dad} zone={zone} />}
       {/* FR-207 (owner 2026-12-14): no red band (the overdue row is red instead) and no
           "Nothing due yet" band (the rows say it). */}
       {!status ? (
@@ -378,28 +395,37 @@ export function Today() {
       <header className="mt-4">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <h1 className="max-w-full text-title font-extrabold tracking-tight break-words">{dad}</h1>
-          {/* 015 FR-1501 (D-041): in the name's row, so the doses stay high on the screen;
-              under it where both do not fit (NFR-220). */}
-          <a
-            href="/emergency"
-            className="inline-flex min-h-12 max-w-full flex-wrap items-center gap-x-1.5 rounded-xl border-2 border-accent-text px-2 font-bold text-accent-text"
-            onClick={(e) => {
-              e.preventDefault();
-              navigate('/emergency');
-            }}
-          >
-            <EmergencyIcon />
-            Emergency info
-          </a>
+          {talks ? (
+            // 019 FR-1902: the upper right corner.
+            <a
+              href="/companion"
+              className="ml-auto inline-flex min-h-12 max-w-full flex-wrap items-center gap-x-1.5 rounded-xl border-2 border-accent-text bg-accent px-3 font-bold text-on-accent"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/companion');
+              }}
+            >
+              <TalkIcon />
+              Companion
+            </a>
+          ) : (
+            // 015 FR-1501 (D-041): in the name's row, so the doses stay high on the screen;
+            // under it where both do not fit (NFR-220).
+            emergencyLink
+          )}
         </div>
-        {data ? (
-          <p className="text-muted">
-            {/* 003 FR-223 (IMP-072): Dad's own clock and place, so every phone agrees on "now". */}
-            {longDate(data.date)} · {formatHHMM(utcToLocal(now, zone).hhmm)} in {placeName(zone)}
-          </p>
-        ) : (
-          <DateLineSkeleton />
-        )}
+        <div className={talks ? 'mt-2 flex flex-wrap items-center gap-x-3 gap-y-2' : undefined}>
+          {data ? (
+            <p className={`text-muted ${talks ? 'min-w-[9rem] flex-1' : ''}`}>
+              {/* 003 FR-223 (IMP-072): Dad's own clock and place, so every phone agrees on "now". */}
+              {longDate(data.date)} · {formatHHMM(utcToLocal(now, zone).hhmm)} in {placeName(zone)}
+            </p>
+          ) : (
+            <DateLineSkeleton />
+          )}
+          {/* 019 FR-1902: beside the date while Companion has the corner. */}
+          {talks && emergencyLink}
+        </div>
       </header>
       <Updating show={updating} />
       {(data?.sweepAgeMin ?? 0) > SWEEP_STALE_MIN && (

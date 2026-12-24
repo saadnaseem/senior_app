@@ -36,7 +36,7 @@ this is built in. It does not need 018 or 016.
 | FR-1712 | A recording SHALL stop by itself at 60 seconds and be used. IF a call, the lock screen or another app interrupts it, THEN it SHALL stop and offer "Use what was recorded" before sending. A recording under 1 second SHALL not be sent (a double tap). | must | A |
 | FR-1713 | THE server SHALL refuse audio over 2 MB, any type other than the ones the phone's recorder makes, and a request from anyone not signed in, before calling any model. | must | A |
 | FR-1714 | WHILE the phone is offline (003 FR-220), Speak SHALL be off with the reason. A recording SHALL never be queued for later. | must | A |
-| FR-1715 | IF turning speech into readings fails or takes over 15 seconds, THEN THE app SHALL save nothing, say so, and offer Try again and the usual buttons, with the text heard if there is any. | must | A |
+| FR-1715 | IF turning speech into readings fails or takes over 25 seconds (one try 10, a busy company asked up to 3 times), THEN THE app SHALL save nothing, say so, and offer Try again and the usual buttons, with the text heard if there is any. | must | A |
 | FR-1716 | THE Speak sheet SHALL offer "Type it instead": one text box read by the same rules, sending no audio. (The phone keyboard's own microphone works there too.) | should | A |
 
 ### Understanding
@@ -119,6 +119,6 @@ saving while offline.
 | # | Question | Recommended |
 |---|---|---|
 | Q1 | Which language will Dad and the caretaker speak? The app is English only (D-011). | English first; test a second language in the spike if anyone will use it |
-| Q2 | Answered 2026-12-24: the owner stored a Google (Gemini) key, so recordings go to Google. Use a paid-tier key: on the free tier Google may use what it is sent | |
+| Q2 | Answered 2026-12-24: the owner stored a Google (Gemini) key, so recordings go to Google. **Open:** Google's own refusal on 2026-12-24 says this key is on the Free Tier (15 requests a minute), where Google may use what it is sent. Billing has to be on before a real reading is spoken | |
 | Q3 | Readings first, doses later? | Yes: a wrong reading can be corrected; a wrong "given" can cause a missed or double dose |
 | Q4 | Should Dad's own phone get the one-button screen (phase C)? | Yes, after two weeks of family use |

@@ -9,7 +9,11 @@ text heard. One was wrong because it was misheard: "one and a half litres" as "o
 liters", shown as 500 mL. Half took under 2.8 s or 4.8 s (two runs), 95% under 6.6 s or 8.8 s.
 Language models on the typed phrases: Mistral 98.2%, Llama 3.3 70B 94.6%, Llama 4 Scout 94.6%;
 gpt-oss-120b and Qwen3 30B did not give the shape asked for.
-**Google (Gemini) has not been measured:** run `GEMINI_API_KEY=… npm run eval:speech`.
+**Accuracy, Google (gemini-transcribe-1 + gemini-3.5-flash-lite), 2026-12-24.** 60 phrases, 1 computer
+voice, 10 a minute (free plan): 56 readings, 54 right (96.4%), no wrong number. Missed: one refused
+as busy (503), one where the time was left for the person to pick. One more phrase, with no reading in
+it, was refused by the free plan's limit during another check. Half within 1.4 s, 95% within 3.8 s.
+Includes the "1 and 1/2" fix, which is not on the test app yet. Real voices not measured.
 
 | ID | Check | Verdict | Evidence |
 |---|---|---|---|
@@ -21,7 +25,7 @@ gpt-oss-120b and Qwen3 30B did not give the shape asked for.
 | FR-1712 | CK-1712: stops at 60 s and is used; interrupted recording asks first | ⏳ | built; 60 s and interruption not tested |
 | FR-1713 | CK-1713: too large, wrong type and signed out each refused with the fake model never called | ✅ | api |
 | FR-1714 | CK-1714: offline: button off with the reason; nothing sent on reconnect | 🟡 | built: offline is said before recording; the button itself stays on. Not tested |
-| FR-1715 | CK-1715: model error, bad JSON twice and 15 s timeout each save nothing and offer Try again | 🟡 | api: bad answer twice, one retry; phone waits 45 s (unit). 15 s server timeout not tested |
+| FR-1715 | CK-1715: model error, bad JSON twice and 15 s timeout each save nothing and offer Try again | 🟡 | api: bad answer twice, one retry; phone waits 45 s (unit). 25 s server timeout not tested; busy company asked 3 times (api) |
 | FR-1716 | CK-1716: typed text gives the same cards as the same words spoken; no audio sent | ✅ | api, CK-171 |
 | FR-1720 | CK-1720: the owner's own sentence gives urine 100 mL and BP 100/70; 10 readings accepted, the 11th listed as not saved | ✅ | unit, api, eval |
 | FR-1721 | CK-1721: the model request holds only the text, item names and units; an instruction in the text changes nothing | ✅ | api; instruction phrase in eval |
@@ -45,9 +49,15 @@ gpt-oss-120b and Qwen3 30B did not give the shape asked for.
 | FR-1750 | CK-1750: code works once, expires at 10 min; Dad's session is refused every other route | ⏳ | |
 | FR-1751 | CK-1751: second-person words; "Dad, by voice" | ⏳ | |
 | FR-1752 | CK-1752: switched-off phone refused on its next call | ⏳ | |
-| NFR-1701 | eval run: right %, unsaid numbers, false readings | 🟡 | Workers AI passes the bar with computer voices (above). Google and real voices not measured |
-| NFR-1702 | timed on the test app | 🟡 | Workers AI: half under 5 s, but 95% up to 8.8 s with 10 at once. Not timed from a phone |
+| NFR-1701 | eval run: right %, unsaid numbers, false readings | 🟡 | Workers AI passes the bar with computer voices (above). Google passes too, 1 voice; real voices not measured |
+| NFR-1702 | timed on the test app | 🟡 | Workers AI: half under 5 s, but 95% up to 8.8 s with 10 at once. Google: 95% within 3.8 s. Not timed from a phone |
 | NFR-1703 | storage and captured logs searched for a marker phrase; no gateway | ✅ | api: database and log searched |
 | NFR-1704 | 21st recording in an hour refused; week's usage | 🟡 | api: hourly cap; daily cap and a week of use not checked |
 | NFR-1705 | axe; VoiceOver pass | 🟡 | axe in CK-171, CK-172; VoiceOver not done |
 | NFR-1706 | build report | ✅ | 145.7 kB gz at the join screen (CK-14) |
+
+## Spoken all the way through, 2026-12-24
+Real app in Chrome, a computer voice as the microphone, real Gemini, a made-up person: 7 sentences, 9 readings
+(blood pressure, urine, blood sugar; two sentences about yesterday). Right number, day and time in the database,
+Today, History, the day and Trends: 9 of 9. Two runs before that each lost one sentence, never a wrong number: once
+Google took over 5 s, once it was busy (503). Hence one try 10 s and up to 3 tries (FR-1715).

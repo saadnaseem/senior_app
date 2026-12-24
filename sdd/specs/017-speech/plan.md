@@ -1,6 +1,6 @@
 # Plan — 017-speech
 
-> Status: phase A built 2026-12-24 on branch `speak` (from 8fef6c8, Dad's live commit); B and C not started
+> Status: phase A built 2026-12-24 on c7efb8f, Dad's live code; B and C not started
 
 ## 1. Approach
 - **Record, then send.** `MediaRecorder` in the page; the format is chosen with `isTypeSupported`

@@ -60,7 +60,18 @@ export default defineConfig({
     {
       name: 'speak',
       testMatch: 'speak.spec.ts',
-      dependencies: ['assistants'],
+      dependencies: ['emergency'],
+      // A microphone that beeps, already allowed.
+      use: {
+        launchOptions: {
+          args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+        },
+      },
+    },
+    {
+      name: 'companion',
+      testMatch: 'companion.spec.ts',
+      dependencies: ['speak'],
       // A microphone that beeps, already allowed.
       use: {
         launchOptions: {

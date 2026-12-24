@@ -46,6 +46,8 @@ export interface Probe {
   google?: true;
   /** Needs Speak set up (017); its company is stood in for. */
   speech?: true;
+  /** Needs Companion's key (019). Its voice is never reached here. */
+  companion?: true;
   /** Known to fail with each family in its own database. */
   own?: Reason;
   /** Known to fail in one shared database: for A asking about B, and for B (the second row) about A. */
@@ -63,7 +65,9 @@ export const MIDDLEWARE = new Set(
     ...['members', 'circle', 'schedule', 'measurements', 'alerts', 'history', 'trends'].map(
       (n) => `/api/${n}/*`,
     ),
-    ...['report', 'export', 'emergency', 'agents', 'speech', 'e2e/clock'].map((n) => `/api/${n}/*`),
+    ...['report', 'export', 'emergency', 'agents', 'speech', 'companion', 'e2e/clock'].map(
+      (n) => `/api/${n}/*`,
+    ),
   ].map((path) => `ALL ${path}`),
 );
 
@@ -255,6 +259,37 @@ export const MATRIX: Record<string, Probe> = {
         entries: [{ kind: 'custom', itemId: r.customItem, value: 121, takenAt: r.at }],
       }),
     shared: second,
+  },
+  // 019. Turned on first: Get help and Talk answer `companion_off` until then.
+  'POST /api/circle/companion': {
+    plain: true,
+    companion: true,
+    send: () => post('/api/circle/companion', { on: true, paidPlan: true, number: '115' }),
+    shared: second,
+  },
+  'GET /api/companion': {
+    plain: true,
+    companion: true,
+    send: () => get('/api/companion'),
+    shared: second,
+  },
+  'POST /api/companion/help/:id/answer': {
+    companion: true,
+    send: (r) => post(`/api/companion/help/${r.alarmId}/answer`),
+    shared: second,
+  },
+  'POST /api/companion/help': {
+    plain: true,
+    companion: true,
+    send: () => post('/api/companion/help', { reason: 'fell' }),
+    shared: second,
+  },
+  // No voice in it: the conversation itself is in companion.test.ts.
+  'GET /api/companion/talk': {
+    plain: true,
+    companion: true,
+    answers: 426,
+    send: () => get('/api/companion/talk'),
   },
   'DELETE /api/measurements/:id': {
     send: (r) => ({ method: 'DELETE', path: `/api/measurements/${r.removeEntry}` }),

@@ -22,6 +22,7 @@ import { schedule } from './routes/schedule';
 import { setup } from './routes/setup';
 import { today } from './routes/today';
 import { speech } from './routes/speech';
+import { companion } from './routes/companion';
 import { trends } from './routes/trends';
 import { timings } from './routes/timings';
 import { hubFor } from './lib/hub';
@@ -51,7 +52,11 @@ app.use('/api/*', async (c, next) => {
 app.use('/api/*', async (c, next) => {
   const write = c.req.method !== 'GET' && c.req.method !== 'HEAD';
   const origin = c.req.header('Origin');
-  if ((write || c.req.path === '/api/live') && origin && origin !== new URL(c.req.url).origin)
+  if (
+    (write || c.req.path === '/api/live' || c.req.path === '/api/companion/talk') &&
+    origin &&
+    origin !== new URL(c.req.url).origin
+  )
     throw new AppError('wrong_origin');
   if (write) {
     const type = c.req.header('Content-Type') ?? '';
@@ -96,6 +101,7 @@ app.route('/api/agents', agents);
 app.route('/api/google', googleApi);
 app.route('/api/e2e/clock', e2eClock); // 404 everywhere but the local e2e clock server
 app.route('/api/speech', speech);
+app.route('/api/companion', companion); // 019
 app.route('/api', today);
 
 // FR-208: live updates. The session is checked here; the hub only holds sockets.

@@ -6,6 +6,7 @@ import { nowIso } from '../lib/clock';
 import { googleState } from './google';
 import { googleOn } from '../lib/google';
 import { phoneHash, recordPhone } from '../lib/phone';
+import { COMPANY } from '../lib/companion/prompt';
 import { speechFor } from '../lib/speech';
 import { endSession, requireSession, waitUntil, type AppEnv } from '../lib/session';
 
@@ -32,6 +33,10 @@ me.get('/me', requireSession, async (c) => {
       timeZone: circle.time_zone,
       startDate: careDate(circle.created_at, circle.time_zone),
       speech: { on: circle.speech_enabled === 1, company: speechFor(c.env)?.company ?? null },
+      companion: {
+        on: circle.companion_enabled === 1,
+        company: c.env.GEMINI_API_KEY ? COMPANY : null,
+      },
     },
     now: nowIso(),
     ...(c.env.OAUTH_KV ? { assistants: true as const } : {}), // 014 FR-1435

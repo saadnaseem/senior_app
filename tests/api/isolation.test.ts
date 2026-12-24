@@ -84,6 +84,7 @@ async function call(phone: CirclePhone, c: Call, p: Probe) {
     ...(p.oauth && { OAUTH_PROVIDER: oauth }),
     ...(p.google && GOOGLE),
     ...(p.speech && SPEECH),
+    ...(p.companion && { GEMINI_API_KEY: 'test-key' }),
   };
   if (c.form) return phone.form(c.path, c.form);
   return phone.req(c.method, c.path, c.body, c.headers);

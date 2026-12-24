@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { now } from '../../src/worker/lib/clock';
 import { setOutbound } from '../../src/worker/lib/outbound';
 import { PER_MEMBER_HOUR } from '../../src/worker/routes/speech';
 import { DAY, MIN, Phone, freezeClock, joinAs, setupCircle } from './helpers';
@@ -291,5 +292,47 @@ describe('017 Speak', () => {
     ]);
     expect(sent.every((s) => !s.url.includes('test-key'))).toBe(true);
     expect(calls).toHaveLength(0);
+  });
+
+  it('FR-1715: a busy company is asked up to three times, then it says so', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    owner.env = { ...owner.env, GEMINI_API_KEY: 'test-key' };
+    let busy = 2;
+    let asked = 0;
+    setOutbound(async (_url, init) => {
+      asked++;
+      if (busy-- > 0) return new Response('busy', { status: 503 });
+      const { model } = JSON.parse(String(init!.body)) as { model: string };
+      const text = model.includes('transcribe') ? SAID : JSON.stringify(ANSWER);
+      return Response.json({
+        status: 'completed',
+        steps: [{ type: 'model_output', content: [{ type: 'text', text }] }],
+      });
+    });
+    expect((await owner.req('POST', '/api/speech/read', AUDIO)).body.drafts).toHaveLength(2);
+    expect(asked).toBe(4); // two refused, then the recording and the words
+    asked = 0;
+    busy = 99;
+    expect((await owner.req('POST', '/api/speech/read', AUDIO)).status).toBe(502);
+    expect(asked).toBe(3);
+    expect(log.mock.calls).toEqual([['{"event":"speech_failed","reason":"http_503"}']]);
+  }, 15_000);
+
+  it('FR-1735: spoken readings reach History and Trends, on their own day', async () => {
+    use();
+    const takenAt = new Date(now().getTime() - 60_000).toISOString();
+    const r = await owner.req('POST', '/api/speech/save', {
+      requestId: crypto.randomUUID(),
+      entries: [
+        { kind: 'urine', volumeMl: 137, takenAt },
+        { kind: 'bp', systolic: 131, diastolic: 83, pulse: null, takenAt },
+      ],
+    });
+    expect(r.status).toBe(201);
+    const history = (await owner.req('GET', '/api/history')).body;
+    expect(history.days[0]).toMatchObject({ urineTotalMl: 137 });
+    const trends = (await owner.req('GET', '/api/trends?days=7')).body;
+    expect(trends.bp).toMatchObject([{ systolic: 131, diastolic: 83, takenAt }]);
+    expect(trends.days.at(-1)).toMatchObject({ date: history.days[0].date, urineTotalMl: 137 });
   });
 });

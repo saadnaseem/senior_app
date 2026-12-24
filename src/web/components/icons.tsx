@@ -67,6 +67,13 @@ export const MicIcon = () => (
     <path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3.5M8.5 21.5h7" />
   </svg>
 );
+/** 019 FR-1902: Companion, a speech bubble. */
+export const TalkIcon = () => (
+  <svg {...base}>
+    <path d="M4 4.5h16a1.5 1.5 0 011.5 1.5v9.5A1.5 1.5 0 0120 17h-8l-5 4v-4H4a1.5 1.5 0 01-1.5-1.5V6A1.5 1.5 0 014 4.5z" />
+    <path d="M8 9h8M8 12.5h5" />
+  </svg>
+);
 /** 001 FR-052: Help. */
 export const HelpIcon = () => (
   <svg {...base}>

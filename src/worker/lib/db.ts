@@ -23,6 +23,10 @@ export interface CircleRow {
   agents_enabled: number;
   /** 017 FR-1701: 1 = members can speak readings. */
   speech_enabled: number;
+  /** 019 FR-1901: 1 = Companion is on. */
+  companion_enabled: number;
+  /** 019 FR-1930. */
+  emergency_number: string | null;
 }
 
 export interface MemberRow {

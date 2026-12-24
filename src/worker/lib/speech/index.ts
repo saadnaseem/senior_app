@@ -10,23 +10,27 @@ export const speechFor = (env: Env): Speech | null =>
   env.GEMINI_API_KEY ? gemini : env.AI ? cloudflare : null;
 
 /** FR-1715: speech to readings, all of it. */
-const TIMEOUT_MS = 15_000;
-/** The company is busy: asking again at once is refused again. */
-const BUSY_WAIT_MS = 1_000;
+const TIMEOUT_MS = 25_000;
+/** Waits before the second and third try when the company is busy: at once is refused again. */
+const BUSY_WAIT_MS = [1_000, 2_500];
 
-/** One more try for a passing fault, while there is time. */
-async function twice<T>(job: () => Promise<T>, signal: AbortSignal): Promise<T> {
+/** One more try for a passing fault, two when the company is busy, while there is time. */
+async function again<T>(job: () => Promise<T>, signal: AbortSignal, tried = 0): Promise<T> {
   try {
     return await job();
   } catch (err) {
     const reason = err instanceof SpeechFailure ? err.reason : '';
     if (
       signal.aborted ||
-      !/^(service_error|unreachable|not_json|bad_shape|not_finished|http_(429|5\d\d))$/.test(reason)
+      !/^(service_error|unreachable|slow|not_json|bad_shape|not_finished|http_(429|5\d\d))$/.test(
+        reason,
+      )
     )
       throw err;
-    if (reason.startsWith('http_')) await new Promise((r) => setTimeout(r, BUSY_WAIT_MS));
-    return job();
+    const busy = reason.startsWith('http_');
+    if (tried >= (busy ? BUSY_WAIT_MS.length : 1)) throw err;
+    if (busy) await new Promise((r) => setTimeout(r, BUSY_WAIT_MS[tried]));
+    return again(job, signal, tried + 1);
   }
 }
 
@@ -49,13 +53,13 @@ export async function readSpeech(
     const heard =
       'text' in input
         ? input.text
-        : await twice(() => speech.transcribe({ ...input, names }, env, signal), signal);
+        : await again(() => speech.transcribe({ ...input, names }, env, signal), signal);
     if (!heard) return { heard, drafts: [], notSaved: [] };
     const understand = () => speech.understand({ text: heard, items }, env, signal);
-    let understood = await twice(understand, signal);
+    let understood = await again(understand, signal);
     // A model now and then answers with nothing at all for a sentence full of numbers: ask again.
     if (!understood.readings.length && !understood.notSaved.length && numbersIn(heard).length)
-      understood = await twice(understand, signal);
+      understood = await again(understand, signal);
     return { heard, ...toDrafts(heard, understood, items, zone, now().getTime()) };
   };
   return Promise.race([work(), late]);

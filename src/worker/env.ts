@@ -12,6 +12,8 @@ export interface Env {
   /** 017: Workers AI, and Google's key. With neither, Speak is not offered. */
   AI?: Ai;
   GEMINI_API_KEY?: string;
+  /** 019: only for trying a stand-in for Google's voice on this computer. */
+  COMPANION_VOICE_URL?: string;
   HUB: DurableObjectNamespace<import('./lib/hub').CircleHub>;
   /** 018 (D-037): Google sign-in. Either one absent: nothing of 018 is served (FR-1801). */
   GOOGLE_CLIENT_ID?: string;

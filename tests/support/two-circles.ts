@@ -91,6 +91,7 @@ export interface Refs {
   editEntry: string;
   removedEntry: string;
   connectionId: string;
+  alarmId: string;
   chatId: string;
   endpoint: string;
 }
@@ -281,6 +282,7 @@ async function family(
   must(await owner.req('POST', '/api/alerts/telegram', { chatId, chatTitle: `Group ${mark}` }));
 
   const connectionId = crypto.randomUUID();
+  const alarmId = crypto.randomUUID();
   const rows = await inCircle(where, async (db) => {
     const circle = (await db.prepare('SELECT * FROM circle').first<CircleRow>())!;
     const owns = (await db.prepare('SELECT * FROM member WHERE is_admin = 1').first<MemberRow>())!;
@@ -292,6 +294,14 @@ async function family(
       member: owns,
       circle,
     });
+    // 019: a call for help nobody has answered, sent as often as it is sent.
+    await db
+      .prepare(
+        `INSERT INTO help_alarm (id, circle_id, member_id, source, reason, raised_at, sends, last_sent_at)
+         VALUES (?1, ?2, ?3, 'button', ?4, ?5, 10, ?5)`,
+      )
+      .bind(alarmId, circle.id, owns.id, `fell ${mark}`, at)
+      .run();
     return { circle, owns };
   });
   const refs: Refs = {
@@ -311,6 +321,7 @@ async function family(
     editEntry: await urine(),
     removedEntry,
     connectionId,
+    alarmId,
     chatId,
     endpoint,
   };
@@ -416,6 +427,7 @@ export function madeUp(like: Refs): Refs {
     editEntry: id(),
     removedEntry: id(),
     connectionId: id(),
+    alarmId: crypto.randomUUID(),
     chatId: '-1009999999',
     endpoint: 'https://fcm.googleapis.com/fcm/send/nobody',
   };
