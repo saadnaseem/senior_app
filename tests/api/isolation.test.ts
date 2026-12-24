@@ -66,6 +66,10 @@ const oauth = {
   completeAuthorization: async () => ({ redirectTo: 'https://assistant.example/' }),
 } as unknown as NonNullable<typeof env.OAUTH_PROVIDER>;
 
+/** Speak's company (017): it finds no reading. */
+const SPEECH = {
+  AI: { run: async () => ({ response: { readings: [], notSaved: ['x'] } }) } as unknown as Ai,
+};
 const GOOGLE = { GOOGLE_CLIENT_ID: 'test-client', GOOGLE_CLIENT_SECRET: 'test-google-secret' };
 
 const phoneOf = (f: Family, p: Probe): CirclePhone => {
@@ -76,7 +80,11 @@ const phoneOf = (f: Family, p: Probe): CirclePhone => {
 };
 
 async function call(phone: CirclePhone, c: Call, p: Probe) {
-  phone.extra = { ...(p.oauth && { OAUTH_PROVIDER: oauth }), ...(p.google && GOOGLE) };
+  phone.extra = {
+    ...(p.oauth && { OAUTH_PROVIDER: oauth }),
+    ...(p.google && GOOGLE),
+    ...(p.speech && SPEECH),
+  };
   if (c.form) return phone.form(c.path, c.form);
   return phone.req(c.method, c.path, c.body, c.headers);
 }

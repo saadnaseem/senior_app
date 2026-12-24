@@ -44,6 +44,8 @@ export interface Probe {
   oauth?: true;
   /** Needs Google sign-in turned on (018). */
   google?: true;
+  /** Needs Speak set up (017); its company is stood in for. */
+  speech?: true;
   /** Known to fail with each family in its own database. */
   own?: Reason;
   /** Known to fail in one shared database: for A asking about B, and for B (the second row) about A. */
@@ -61,7 +63,7 @@ export const MIDDLEWARE = new Set(
     ...['members', 'circle', 'schedule', 'measurements', 'alerts', 'history', 'trends'].map(
       (n) => `/api/${n}/*`,
     ),
-    ...['report', 'export', 'emergency', 'agents', 'e2e/clock'].map((n) => `/api/${n}/*`),
+    ...['report', 'export', 'emergency', 'agents', 'speech', 'e2e/clock'].map((n) => `/api/${n}/*`),
   ].map((path) => `ALL ${path}`),
 );
 
@@ -230,6 +232,28 @@ export const MATRIX: Record<string, Probe> = {
 
   'POST /api/measurements': {
     send: (r) => post('/api/measurements', { kind: 'custom', itemId: r.customItem, value: 120 }),
+    shared: second,
+  },
+  // 017. Turned on first: the next two answer `speech_off` until then.
+  'POST /api/circle/speech': {
+    plain: true,
+    speech: true,
+    send: () => post('/api/circle/speech', { on: true }),
+    shared: second,
+  },
+  'POST /api/speech/read': {
+    plain: true,
+    speech: true,
+    send: () => post('/api/speech/read', { text: 'urine 200 ml' }),
+    shared: second,
+  },
+  'POST /api/speech/save': {
+    speech: true,
+    send: (r) =>
+      post('/api/speech/save', {
+        requestId: crypto.randomUUID(),
+        entries: [{ kind: 'custom', itemId: r.customItem, value: 121, takenAt: r.at }],
+      }),
     shared: second,
   },
   'DELETE /api/measurements/:id': {

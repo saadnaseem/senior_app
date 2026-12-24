@@ -60,6 +60,13 @@ export const SkipIcon = () => (
     <path d="M5.3 18.7L18.7 5.3" />
   </svg>
 );
+/** 017 FR-1710: Speak, a microphone. */
+export const MicIcon = () => (
+  <svg {...base}>
+    <rect x="9" y="2.5" width="6" height="11.5" rx="3" />
+    <path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3.5M8.5 21.5h7" />
+  </svg>
+);
 /** 001 FR-052: Help. */
 export const HelpIcon = () => (
   <svg {...base}>

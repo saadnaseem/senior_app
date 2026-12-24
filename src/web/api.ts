@@ -138,6 +138,8 @@ export function prefetch(path: string): void {
 /** 003 FR-286 (IMP-253): how long to wait for an answer before giving up. */
 const WRITE_WAIT_MS = 12_000;
 const READ_WAIT_MS = 30_000;
+// 017: sending a recording on a slow phone, then up to 15 s on the server (FR-1715).
+const SPEECH_WAIT_MS = 45_000;
 
 /** FR-286: kept copies are for drawing only until the server is asked again. */
 function markStale(): void {
@@ -152,7 +154,10 @@ async function send<T>(method: string, path: string, body?: unknown, quiet = fal
   let data: { error?: { code?: ErrorCode; message?: string } & Record<string, unknown> } | null;
   // Not AbortSignal.timeout: phones older than 2022 do not have it.
   const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), method === 'GET' ? READ_WAIT_MS : WRITE_WAIT_MS);
+  const timer = setTimeout(
+    () => stop.abort(),
+    path === '/api/speech/read' ? SPEECH_WAIT_MS : method === 'GET' ? READ_WAIT_MS : WRITE_WAIT_MS,
+  );
   try {
     res = await fetch(path, {
       method,

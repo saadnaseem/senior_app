@@ -65,6 +65,7 @@ export function ReadingGrid({
   title,
   logs,
   aside,
+  speak,
   sugar,
   onOpen,
 }: {
@@ -72,6 +73,8 @@ export function ReadingGrid({
   logs: LogItem[];
   /** Beside the heading: Today's "Add new" (004 FR-346). */
   aside?: ReactNode;
+  /** 017 FR-1710: Today's Speak button, over the grid. */
+  speak?: ReactNode;
   /** 004 FR-341: Blood sugar while nothing like it is on the chart; Today only. */
   sugar?: { opening: boolean; open: () => void };
   onOpen: (sheet: ReadingSheet) => void;
@@ -84,6 +87,7 @@ export function ReadingGrid({
         </h2>
         {aside}
       </div>
+      {speak}
       <div className={GRID}>
         <GridButton onClick={() => onOpen({ kind: 'bp' })}>Blood pressure</GridButton>
         <GridButton onClick={() => onOpen({ kind: 'urine' })}>Urine</GridButton>

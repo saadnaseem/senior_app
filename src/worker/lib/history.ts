@@ -11,6 +11,7 @@ import { entryText, formatMl, reading } from '../../shared/measurements';
 import { dosesOn, shownVersion, versionAt, type ItemVersion } from '../../shared/schedule';
 import { reportDate } from '../../shared/report';
 import { addDays, careDate, utcToLocal } from '../../shared/tz';
+import { byVoice } from './db';
 import { AppError } from './http';
 import { loadItems } from './today';
 
@@ -143,7 +144,7 @@ export async function dayLog(
       .prepare(
         `SELECT x.id, x.replaces, x.replace_kind, x.kind, x.systolic, x.diastolic, x.pulse,
                 x.volume_ml, x.note, x.taken_at, x.recorded_at,
-                x.removed_at, a.name AS by_name, u.name AS removed_name
+                x.removed_at, ${byVoice('x', 'a')} AS by_name, u.name AS removed_name
          FROM measurement x JOIN member a ON a.id = x.recorded_by
          LEFT JOIN member u ON u.id = x.removed_by
          WHERE x.circle_id = ? AND x.care_date = ?`,
@@ -169,7 +170,7 @@ export async function dayLog(
     db
       .prepare(
         `SELECT e.id, e.replaces, e.replace_kind, e.item_id, e.value, e.unit, e.note, e.taken_at,
-                e.recorded_at, e.removed_at, a.name AS by_name, u.name AS removed_name
+                e.recorded_at, e.removed_at, ${byVoice('e', 'a')} AS by_name, u.name AS removed_name
          FROM custom_entry e JOIN member a ON a.id = e.recorded_by
          LEFT JOIN member u ON u.id = e.removed_by
          WHERE e.circle_id = ? AND e.care_date = ?

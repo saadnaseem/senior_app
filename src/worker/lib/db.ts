@@ -21,6 +21,8 @@ export interface CircleRow {
   last_sweep_at: string | null;
   /** 014 FR-1401: 1 when an admin turned AI assistants on. */
   agents_enabled: number;
+  /** 017 FR-1701: 1 = members can speak readings. */
+  speech_enabled: number;
 }
 
 export interface MemberRow {
@@ -66,3 +68,7 @@ export function activeMember(db: D1Database, circleId: string, id: string) {
 export function isUniqueViolation(err: unknown): boolean {
   return err instanceof Error && /UNIQUE constraint failed/i.test(err.message);
 }
+
+/** 017 FR-1735: who logged a reading, "Saad, by voice" for a spoken one. SQL, for two aliases. */
+export const byVoice = (entry: string, member: string) =>
+  `${member}.name || CASE WHEN ${entry}.via = 'voice' THEN ', by voice' ELSE '' END`;

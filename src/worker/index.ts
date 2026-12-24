@@ -21,6 +21,7 @@ import { report } from './routes/report';
 import { schedule } from './routes/schedule';
 import { setup } from './routes/setup';
 import { today } from './routes/today';
+import { speech } from './routes/speech';
 import { trends } from './routes/trends';
 import { timings } from './routes/timings';
 import { hubFor } from './lib/hub';
@@ -94,6 +95,7 @@ app.route('/api/timings', timings);
 app.route('/api/agents', agents);
 app.route('/api/google', googleApi);
 app.route('/api/e2e/clock', e2eClock); // 404 everywhere but the local e2e clock server
+app.route('/api/speech', speech);
 app.route('/api', today);
 
 // FR-208: live updates. The session is checked here; the hub only holds sockets.

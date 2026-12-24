@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { newPinBody } from '../../shared/schemas';
+import { newPinBody, speechSwitchBody } from '../../shared/schemas';
 import { nowIso } from '../lib/clock';
 import { hashPin, newSalt, randomToken } from '../lib/crypto';
 import { inviteUrl, readBody } from '../lib/http';
@@ -21,6 +21,15 @@ circle.post('/invite/rotate', requireAdmin, async (c) => {
     .run();
   await clearCircleCounters(c.env.DB, c.get('circle').id); // FR-068
   return c.json({ inviteUrl: inviteUrl(c, token) });
+});
+
+// 017 FR-1701
+circle.post('/speech', requireAdmin, async (c) => {
+  const { on } = await readBody(c, speechSwitchBody);
+  await c.env.DB.prepare('UPDATE circle SET speech_enabled = ? WHERE id = ?')
+    .bind(on ? 1 : 0, c.get('circle').id)
+    .run();
+  return c.json({ on });
 });
 
 // FR-017 (D-044): a new PIN signs out every phone but the one it was set on, and drops their alerts

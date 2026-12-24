@@ -6,6 +6,7 @@ import { nowIso } from '../lib/clock';
 import { googleState } from './google';
 import { googleOn } from '../lib/google';
 import { phoneHash, recordPhone } from '../lib/phone';
+import { speechFor } from '../lib/speech';
 import { endSession, requireSession, waitUntil, type AppEnv } from '../lib/session';
 
 export const me = new Hono<AppEnv>();
@@ -30,6 +31,7 @@ me.get('/me', requireSession, async (c) => {
       recipientName: circle.recipient_name,
       timeZone: circle.time_zone,
       startDate: careDate(circle.created_at, circle.time_zone),
+      speech: { on: circle.speech_enabled === 1, company: speechFor(c.env)?.company ?? null },
     },
     now: nowIso(),
     ...(c.env.OAUTH_KV ? { assistants: true as const } : {}), // 014 FR-1435

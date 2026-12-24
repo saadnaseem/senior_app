@@ -47,6 +47,11 @@ export const ERRORS = {
   google_failed: [400, 'Google sign-in did not finish. Please try again.'], // 018 FR-1854
   google_instead: [403, 'Sign in with Google instead.'], // 018 FR-1840
   last_google_admin: [409, 'Link another admin first.'], // 018 FR-1814, FR-1833
+  speech_off: [403, 'Speak is not turned on for this chart.'], // 017 FR-1701
+  speech_failed: [502, 'That did not work. Nothing was saved. Try again, or type it.'], // FR-1715
+  speech_too_big: [413, 'That recording is too long. Keep it under a minute.'], // FR-1713
+  speech_type: [415, 'This phone’s recording could not be read. Type it instead.'], // FR-1713
+  speech_limit: [429, 'Speak has been used a lot today. Use the usual buttons for now.'], // NFR-1704
   invalid_input: [400, 'Something in the form needs fixing.'],
   unsupported: [415, 'Send JSON.'],
   wrong_origin: [403, 'This request came from another website.'], // 001 FR-066

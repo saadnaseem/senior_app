@@ -35,7 +35,14 @@ import { useShown } from '../perf';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { BandSkeleton, DateLineSkeleton, Loading, Screen, Updating } from '../components/Screen';
-import { AlertIcon, CheckIcon, ClockIcon, EmergencyIcon, PlusIcon } from '../components/icons';
+import {
+  AlertIcon,
+  CheckIcon,
+  ClockIcon,
+  EmergencyIcon,
+  MicIcon,
+  PlusIcon,
+} from '../components/icons';
 import { DoseCard, DoseRow, rowTint } from '../components/dose/DoseRow';
 import { DoseSheets, type DoseSheet } from '../components/dose/DoseSheets';
 import { ReadingGrid } from '../components/dose/ReadingGrid';
@@ -48,6 +55,7 @@ import { latestOnly, useLive } from '../live';
 import { confirmedState, pushState } from '../push';
 import { AsNeededSection, AsNeededSheet, isPrn, type Prn } from './AsNeeded';
 import { Readings } from './Readings';
+import { SpeakSheet } from './Speak';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 import { longDate } from '../format';
@@ -68,7 +76,8 @@ type TodaySheet =
   | { kind: 'confirm'; dose: Dose }
   | { kind: 'check-reading'; dose: Dose }
   | { kind: 'give-all'; at: string }
-  | { kind: 'prn'; item: Prn };
+  | { kind: 'prn'; item: Prn }
+  | { kind: 'speak' };
 
 export function Today() {
   useTitle('Today');
@@ -313,6 +322,16 @@ export function Today() {
       title="Log a reading"
       logs={data.logs}
       onOpen={setSheet}
+      speak={
+        me.circle.speech.on &&
+        me.circle.speech.company && (
+          // 017 FR-1710: one tap to say it.
+          <Button className="mt-2" onClick={() => setSheet({ kind: 'speak' })}>
+            <MicIcon />
+            Speak
+          </Button>
+        )
+      }
       // 004 FR-341 (audits 2026-12-10): blood sugar can be logged with nothing scheduled. The
       // first tap adds an anytime "Blood sugar" item (mg/dL, 20 to 600), as the Schedule
       // shortcut would (012 FR-1113), then opens its entry.
@@ -536,6 +555,25 @@ export function Today() {
           await load();
         }}
       />
+      {sheet?.kind === 'speak' && (
+        <SpeakSheet
+          zone={zone}
+          now={now}
+          onClose={() => setSheet(null)}
+          onSaved={async (count, days) => {
+            setSheet(null);
+            setError(null);
+            const past = days.some((d) => d !== data!.date);
+            setNotice({
+              tone: 'info',
+              text: `Saved ${count} ${count === 1 ? 'reading' : 'readings'}. ${
+                past ? 'Those from another day are in History.' : 'See the readings further down.'
+              }`,
+            });
+            await load();
+          }}
+        />
+      )}
       {sheet?.kind === 'confirm' && (
         <ConfirmGivenSheet
           dose={sheet.dose}

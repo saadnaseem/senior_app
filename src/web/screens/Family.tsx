@@ -229,6 +229,9 @@ export function Family() {
         </p>
         <p className="mt-2 font-bold">{isAdmin ? 'You are an admin.' : 'You are a member.'}</p>
       </section>
+      {me.circle.speech.company && (isAdmin || me.circle.speech.on) && (
+        <SpeakSetting onChanged={refresh} />
+      )}
       <ThisPhone />
 
       {/* 001 FR-028 (improvements IMP-056): a full-size button that asks first. */}
@@ -321,6 +324,46 @@ export function Family() {
         />
       )}
     </Screen>
+  );
+}
+
+/** 017 FR-1701: an admin turns Speak on or off for everyone. */
+function SpeakSetting({ onChanged }: { onChanged: () => Promise<void> }) {
+  const { me } = useSession();
+  const { on, company } = me.circle.speech;
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <section className="mt-6" aria-labelledby="speak-h">
+      <h2 id="speak-h" className="text-title font-bold">
+        Speak to log: {on ? 'on' : 'off'}
+      </h2>
+      <p className="mt-1">
+        A Speak button on Today: say a reading, check it, save it. The recording is sent to{' '}
+        {company} to be turned into text. This app does not keep it.
+      </p>
+      {error && <Message tone="error">{error}</Message>}
+      {me.member.isAdmin && (
+        <Button
+          variant="ghost"
+          className="mt-3"
+          pendingLabel={saving && 'Saving…'}
+          onClick={async () => {
+            setSaving(true);
+            setError(null);
+            try {
+              await api('POST', '/api/circle/speech', { on: !on });
+              await onChanged();
+            } catch (err) {
+              setError(messageOf(err));
+            }
+            setSaving(false);
+          }}
+        >
+          {on ? 'Turn off Speak' : 'Turn on Speak'}
+        </Button>
+      )}
+    </section>
   );
 }
 

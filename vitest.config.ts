@@ -7,6 +7,8 @@ export default defineConfig(async () => {
     plugins: [
       cloudflareTest({
         wrangler: { configPath: './wrangler.jsonc' },
+        // 017: tests never reach the real models; each one brings its own stand-in.
+        remoteBindings: false,
         miniflare: {
           // 014: bound on the test app only; FR-1435's tests take it away again.
           kvNamespaces: ['OAUTH_KV'],

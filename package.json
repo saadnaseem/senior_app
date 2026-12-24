@@ -16,7 +16,8 @@
     "db:migrate": "wrangler d1 migrations apply DB --local",
     "backup": "bash scripts/backup.sh",
     "deploy": "bash scripts/check-deploy.sh && vite build && wrangler d1 migrations apply DB --remote && wrangler deploy",
-    "deploy:test": "vite build && wrangler d1 migrations apply DB --remote --env test && wrangler deploy --env test"
+    "deploy:test": "vite build && wrangler d1 migrations apply DB --remote --env test && wrangler deploy --env test",
+    "eval:speech": "node scripts/speech/eval.mjs"
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "^1.4.2",

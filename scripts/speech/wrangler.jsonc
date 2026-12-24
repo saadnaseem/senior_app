@@ -1,0 +1,8 @@
+{
+  // Only for `npm run eval:speech`: the app's own speech code against the real models, on this
+  // computer. Never deployed.
+  "name": "speech-eval",
+  "main": "worker.ts",
+  "compatibility_date": "2026-11-01",
+  "ai": { "binding": "AI" }
+}
