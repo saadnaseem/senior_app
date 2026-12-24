@@ -183,13 +183,138 @@ body {
   line-height: 1.4;
   margin: 0;
   /* Names, notes and units are typed by the family: a long unbroken word must wrap, never push
-     the page sideways (NFR-004, no horizontal scroll). */
-  overflow-wrap: anywhere;
+     the page sideways (NFR-004, no horizontal scroll). `break-word`, not `anywhere` (003 NFR-220):
+     `anywhere` also tells a flex row that one letter is wide enough, and at high zoom every name,
+     chip and button was squeezed to a column of letters. */
+  overflow-wrap: break-word;
+}
+
+/* A fieldset is as wide as its longest word unless told otherwise, and pushed the page. */
+fieldset {
+  min-width: 0;
+}
+
+/* 003 NFR-220: a chip is one line: its icon and word are never apart. */
+.chip {
+  white-space: nowrap;
+}
+
+/* 003 NFR-220 (IMP-265, IMP-235): an entry's time sits beside its text, and above it when the
+   entry is narrow for its text size (rem: so it stacks at 390px with Largest text, and at 320px
+   and high zoom with Normal). `.entry` goes on the row, the other two inside it. */
+.entry {
+  container-type: inline-size;
+}
+.entry-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.entry-time {
+  width: 7.5rem; /* fits "12:59 PM" on one line (FR-232) */
+  flex-shrink: 0;
+}
+.entry-text {
+  min-width: 0;
+  flex: 1;
+}
+@container (max-width: 18rem) {
+  .entry-main {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+  }
+  .entry-time {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.75rem;
+    width: auto;
+  }
+}
+
+/* 003 FR-253, FR-268, NFR-220: the tab bar. Below 360px each tab is as wide as its word, so the
+   longest is never split. Below 260px (a phone at 200% zoom, where 14px is drawn at 28) the words
+   are 14px: all four then fit beside each other. */
+.tab-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.tab-word {
+  font-size: min(1.125rem, 20px);
+  white-space: nowrap;
+}
+@media (max-width: 359.98px) {
+  .tab-bar {
+    grid-template-columns: repeat(4, auto);
+  }
+  /* The band's headline at row-title size, so a medicine's name is not split. */
+  .band-headline {
+    font-size: var(--text-title);
+    line-height: var(--text-title--line-height);
+  }
+}
+@media (max-width: 259.98px) {
+  .tab-word {
+    font-size: 14px;
+  }
+  /* Side-by-side buttons and fields go one under another. Unlayered, so it wins over the
+     utilities on every screen without a class of its own there. */
+  .grid-cols-2,
+  .grid-cols-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .col-span-2 {
+    grid-column: auto;
+  }
+  /* An icon goes above its words, and the decorative arrow of a linked row goes. */
+  .message,
+  .band {
+    flex-direction: column;
+  }
+  .message > *,
+  .band > * {
+    max-width: 100%;
+  }
+  .message,
+  fieldset label {
+    padding-inline: 0.75rem;
+  }
+  fieldset label {
+    gap: 0.5rem;
+    padding-inline: 0.5rem;
+  }
+  /* "Schedule" and "December" fit on a line at Largest text too. */
+  .text-heading {
+    font-size: 1.5rem;
+  }
+  .row-arrow {
+    display: none;
+  }
+  /* A button's icon goes above its label when they do not fit beside each other. `anywhere` lets
+     the label be as narrow as the button, so a name in it breaks rather than leaving the edge. */
+  button {
+    flex-wrap: wrap;
+    padding-inline: 0.5rem;
+    overflow-wrap: anywhere;
+  }
+  /* A date shows whole, year included. */
+  input[type='date'] {
+    padding-inline: 0.375rem;
+    font-family: var(--font-sans);
+    font-size: 18px;
+    letter-spacing: -0.02em;
+  }
 }
 
 :focus-visible {
   outline: 3px solid var(--link);
   outline-offset: 2px;
+}
+
+/* 003 FR-288: a heading takes focus only to be read out; there is nothing on it to press. */
+h1[tabindex='-1']:focus {
+  outline: none;
 }
 
 dialog::backdrop {
@@ -234,10 +359,13 @@ dialog::backdrop {
     font-weight: 700;
   }
   .report-table td[data-label] {
+    /* 003 NFR-220: a value too long for the line goes under its label, never off the side. */
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 0 1rem;
     text-align: right;
+    white-space: normal;
   }
   .report-table td[data-label]::before {
     content: attr(data-label);

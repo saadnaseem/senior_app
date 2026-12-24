@@ -164,40 +164,47 @@ function Row({
       onClick={go(href)}
       data-edge={kindShown(item.kind, item.exercise)}
       // 003 FR-283: the kind's coloured edge, as on Today.
-      className={`flex min-h-[72px] items-start gap-3 px-3 py-3 ${kindEdge(kindShown(item.kind, item.exercise))}`}
+      className={`flex min-h-[72px] gap-3 px-3 py-3 ${kindEdge(kindShown(item.kind, item.exercise))}`}
     >
-      {/* 003 FR-232: as wide as Today's time column, so "12:59 PM" stays on one line. */}
-      <div className="w-[7.5rem] shrink-0 pt-0.5">
-        <p className="font-mono text-title font-bold whitespace-nowrap tabular-nums">
-          {hhmm ? (
-            formatHHMM(hhmm)
-          ) : (
-            // 013 FR-1302: an as-needed medicine says so.
-            <span className="font-sans">{item.asNeeded ? 'As needed' : 'Anytime'}</span>
-          )}
-        </p>
-        {mine && (
-          <p className="text-muted tabular-nums">
-            you {formatHHMM(mine.hhmm)}
-            {mine.dayShift === -1 && <span className="block font-sans">day before</span>}
-            {mine.dayShift === 1 && <span className="block font-sans">next day</span>}
-          </p>
-        )}
+      {/* 003 FR-232: Today's time column, so "12:59 PM" stays on one line. NFR-220: it goes above
+          the name on a narrow row. */}
+      <div className="entry min-w-0 flex-1">
+        <div className="entry-main">
+          <div className="entry-time pt-0.5">
+            <p className="font-mono text-title font-bold whitespace-nowrap tabular-nums">
+              {hhmm ? (
+                formatHHMM(hhmm)
+              ) : (
+                // 013 FR-1302: an as-needed medicine says so.
+                <span className="font-sans">{item.asNeeded ? 'As needed' : 'Anytime'}</span>
+              )}
+            </p>
+            {mine && (
+              <p className="text-muted tabular-nums">
+                you {formatHHMM(mine.hhmm)}
+                {mine.dayShift === -1 && <span className="block font-sans">day before</span>}
+                {mine.dayShift === 1 && <span className="block font-sans">next day</span>}
+              </p>
+            )}
+          </div>
+          <div className="entry-text">
+            {/* FR-257 (D-025, D-027): the kind icon stays on the name's first line. IMP-168: a word is
+            never cut to make room for it. NFR-220: nor for the arrow, which goes with the icon. */}
+            <p className="flex flex-wrap items-start gap-x-2 gap-y-1">
+              <span className="max-w-full flex-1 basis-0 text-title font-bold break-words">
+                {item.name}
+              </span>
+              <span className="flex items-center gap-1">
+                <KindTag kind={item.kind} exercise={item.exercise} />
+                <span className="row-arrow text-muted">
+                  <ChevronIcon />
+                </span>
+              </span>
+            </p>
+            {details.length > 0 && <p className="break-words text-muted">{details.join(' · ')}</p>}
+          </div>
+        </div>
       </div>
-      <div className="min-w-0 flex-1">
-        {/* FR-257 (D-025, D-027): the kind icon stays on the name's first line. IMP-168: a word is
-            never cut to make room for it. */}
-        <p className="flex flex-wrap items-start gap-x-2 gap-y-1">
-          <span className="max-w-full flex-1 basis-0 text-title font-bold break-words">
-            {item.name}
-          </span>
-          <KindTag kind={item.kind} exercise={item.exercise} />
-        </p>
-        {details.length > 0 && <p className="break-words text-muted">{details.join(' · ')}</p>}
-      </div>
-      <span className="self-center text-muted">
-        <ChevronIcon />
-      </span>
     </a>
   );
 }
