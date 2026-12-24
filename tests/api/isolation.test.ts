@@ -110,7 +110,8 @@ async function tryRoute(p: Probe, me: Family, other: Family, sent: string[]): Pr
   return [...found];
 }
 
-describe.each(MODES)('NFR-1601 every route, databases: %s', (mode) => {
+// About 60 routes in one test: more than the usual 5 seconds on a busy computer.
+describe.each(MODES)('NFR-1601 every route, databases: %s', { timeout: 60_000 }, (mode) => {
   it.each(['a', 'b'] as const)('NFR-1601: as family %s with the other one’s ids', async (who) => {
     const w = await twoCircles(mode);
     const [me, other] = who === 'a' ? [w.a, w.b] : [w.b, w.a];
@@ -135,7 +136,7 @@ describe.each(MODES)('NFR-1601 every route, databases: %s', (mode) => {
   });
 });
 
-describe('CK-1662 one family’s sign-in at the other’s database', () => {
+describe('CK-1662 one family’s sign-in at the other’s database', { timeout: 60_000 }, () => {
   it('FR-1662: every signed-in route refuses it and changes nothing', async () => {
     const { a, b } = await twoCircles('own');
     const before = await rowsOf(b);

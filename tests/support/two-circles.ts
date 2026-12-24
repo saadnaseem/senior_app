@@ -127,12 +127,11 @@ export async function dump(db: D1Database): Promise<Dump> {
          AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' AND name != 'd1_migrations' ORDER BY rowid`,
     )
     .all<{ name: string }>();
-  const out: Dump = [];
-  for (const { name } of tables) {
-    const { results } = await db.prepare(`SELECT * FROM ${name} ORDER BY rowid`).all();
-    for (const row of results) out.push({ table: name, row });
-  }
-  return out;
+  // One batch: the isolation walk takes this snapshot several times per route.
+  const all = await db.batch<Record<string, unknown>>(
+    tables.map(({ name }) => db.prepare(`SELECT * FROM ${name} ORDER BY rowid`)),
+  );
+  return tables.flatMap(({ name }, i) => all[i]!.results.map((row) => ({ table: name, row })));
 }
 
 /** Every row of this family, or that names it, as text: compared before and after a request. */
