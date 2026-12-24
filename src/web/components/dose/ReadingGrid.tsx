@@ -3,7 +3,11 @@ import { isSugar, type LogItem } from '../../../shared/measurements';
 import { Button } from '../Button';
 import type { ReadingSheet } from './ReadingSheets';
 
-/** Two to a line, 56px tall (003 FR-254). */
+// Two to a line; one where the text is too large for that (NFR-220): 6.4em holds an 11-letter word
+// ("Temperature") in a button, and 40% keeps a wide screen at two.
+const GRID = 'mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(6.4em,40%)),1fr))] gap-2';
+
+/** 56px tall (003 FR-254). */
 function GridButton({
   wide = false,
   pendingLabel,
@@ -19,7 +23,7 @@ function GridButton({
     <Button
       small
       variant="ghost"
-      className={`min-h-14 w-full px-2! text-center leading-tight hyphens-auto [overflow-wrap:normal] ${wide ? 'col-span-2' : ''}`}
+      className={`min-h-14 w-full px-2! text-center leading-tight hyphens-auto [overflow-wrap:normal] ${wide ? 'col-span-full' : ''}`}
       pendingLabel={pendingLabel}
       onClick={onClick}
     >
@@ -80,7 +84,7 @@ export function ReadingGrid({
         </h2>
         {aside}
       </div>
-      <div className="mt-2 grid grid-cols-2 gap-2">
+      <div className={GRID}>
         <GridButton onClick={() => onOpen({ kind: 'bp' })}>Blood pressure</GridButton>
         <GridButton onClick={() => onOpen({ kind: 'urine' })}>Urine</GridButton>
         {sugar && !logs.some(isSugar) && (
@@ -114,7 +118,7 @@ export function AsNeededGrid({
       <h2 id="prn-add-h" className="text-title font-bold">
         Add an as-needed dose
       </h2>
-      <div className="mt-2 grid grid-cols-2 gap-2">
+      <div className={GRID}>
         <ItemButtons items={items} label={(name) => name} onOpen={onOpen} />
       </div>
     </section>

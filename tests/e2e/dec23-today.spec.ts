@@ -250,6 +250,12 @@ test('CK-265 NFR-220 (NFR-004) no word is split at 195, 320 and 390 px, Normal a
     expect(r.status()).toBe(201);
     made.push(await r.json());
   }
+  // IMP-276: an 11-letter reading in the grid of Today and of a day.
+  const reading = await setup.request.post('/api/schedule', {
+    data: { kind: 'custom', name: 'Temperature', unit: '°F', times: [], doseText: '', usualBy: '' },
+  });
+  expect(reading.status()).toBe(201);
+  made.push(await reading.json());
   const check = async (size: string, width: number) => {
     const ctx = await browser.newContext({
       storageState: OWNER_STATE,
