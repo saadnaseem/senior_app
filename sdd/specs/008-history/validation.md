@@ -54,3 +54,9 @@
 | FR-723 | CK-294e | ✅ | totals-agree.test.ts: History's sums, the report's totals and daily_summary.csv are equal over a fortnight |
 | NFR-701, NFR-703 | CK-294c | ✅ | req-ids.test.ts: counts D1 calls; they do not grow with the chart. All activity is 11, over its limit of 8 (known, reported under IMP-294) |
 | NFR-702 | CK-13b | ✅ | tests/e2e/clock.spec.ts: axe on History, a day and All activity |
+
+## Today and forms batch (2026-12-24)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-738 (IMP-230) | CK-230 | ✅ | dec24-today.spec.ts: a day to come and a day before the chart |

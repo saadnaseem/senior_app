@@ -123,6 +123,7 @@ test('CK-130 FR-130 a new item with a passed time says it starts tomorrow', asyn
   const page = await ctx.newPage();
   await page.goto('/schedule/new');
   await page.locator('label', { hasText: 'Insulin' }).click();
+  await page.getByLabel('Name on the pen').fill('Lantus');
   await page.getByLabel('Time 1', { exact: true }).fill('00:00');
   // 002 FR-135 (IMP-075): no default; the message asks for a choice.
   await expect(
@@ -226,7 +227,7 @@ test('CK-232 FR-232/FR-320/FR-321 notes on readings; one-line times; pulse on it
     .click();
   await page.getByRole('dialog').getByLabel('Other amount (mL)').fill('150');
   await page.getByRole('dialog').getByLabel('Note (optional)').fill('in the night');
-  await page.getByRole('dialog').getByRole('button', { name: 'Add amount' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save reading' }).click();
   await expect(
     page.getByRole('list', { name: 'Urine entries' }).getByText('“in the night”'),
   ).toBeVisible();

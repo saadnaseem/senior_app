@@ -58,7 +58,7 @@ export interface Given {
 export type AsNeededCheck =
   /** `at`: when the dose being checked was (or is) given; `last`: the dose nearest to it. */
   | { kind: 'gap' | 'soon'; at: number; last: Given; nextAt: string | null }
-  | { kind: 'max'; last: Given; count: number; max: number };
+  | { kind: 'max'; at: number; last: Given; count: number; max: number };
 
 /**
  * FR-1305 / FR-1306: whether a dose at `at` asks first. `given` holds the live doses near it (at
@@ -75,7 +75,7 @@ export function asNeededCheck(
   const today = given.filter(sameDay);
   if (limits.maxPerDay !== null && today.length >= limits.maxPerDay) {
     const last = [...today].sort((a, b) => Date.parse(b.takenAt) - Date.parse(a.takenAt))[0]!;
-    return { kind: 'max', last, count: today.length, max: limits.maxPerDay };
+    return { kind: 'max', at, last, count: today.length, max: limits.maxPerDay };
   }
   const gapMs = limits.gapHours !== null ? limits.gapHours * 3_600_000 : NO_GAP_ASK_MS;
   const away = (g: Given) => Math.abs(Date.parse(g.takenAt) - at);
@@ -89,26 +89,44 @@ export function asNeededCheck(
   return null;
 }
 
-/** "2:10 PM", "yesterday 11:30 PM", "tomorrow 1:00 AM". */
+/** FR-1313 (IMP-189): "today", "yesterday", "tomorrow", or any other day by its date, "Sat, Dec 5". */
+function dayWord(date: string, now: number, zone: string): { word: string; dated: boolean } {
+  const today = careDate(now, zone);
+  if (date === today) return { word: 'today', dated: false };
+  if (date === addDays(today, -1)) return { word: 'yesterday', dated: false };
+  if (date === addDays(today, 1)) return { word: 'tomorrow', dated: false };
+  const word = new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  return { word, dated: true };
+}
+
+/** "2:10 PM", "yesterday 11:30 PM", "tomorrow 1:00 AM", "Sat, Dec 5, 2:10 PM". */
 export function whenText(iso: string, now: number, zone: string): string {
   const t = utcToLocal(iso, zone);
   const time = formatHHMM(t.hhmm);
-  const today = utcToLocal(now, zone).date;
-  return t.date === today ? time : t.date < today ? `yesterday ${time}` : `tomorrow ${time}`;
+  const { word, dated } = dayWord(t.date, now, zone);
+  return word === 'today' ? time : `${word}${dated ? ',' : ''} ${time}`;
 }
 
-/** "at 2:10 PM", "yesterday at 11:30 PM". */
+/** "at 2:10 PM", "yesterday at 11:30 PM", "on Sat, Dec 5 at 2:10 PM". */
 export function atText(iso: string, now: number, zone: string): string {
-  const w = whenText(iso, now, zone);
-  const i = w.indexOf(' ');
-  return /^\d/.test(w) ? `at ${w}` : `${w.slice(0, i)} at ${w.slice(i + 1)}`;
+  const t = utcToLocal(iso, zone);
+  const { word, dated } = dayWord(t.date, now, zone);
+  const day = word === 'today' ? '' : `${dated ? 'on ' : ''}${word} `;
+  return `${day}at ${formatHHMM(t.hhmm)}`;
 }
 
 /** FR-1305: the words for a check, e.g. "Ayesha gave it at 2:10 PM. At least 4 hours apart: next from 6:10 PM." */
 export function checkText(c: AsNeededCheck, now: number, zone: string): string {
   const last = `${c.last.by} gave it ${atText(c.last.takenAt, now, zone)}.`;
-  if (c.kind === 'max')
-    return `${last} It has been given ${c.count === 1 ? 'once' : `${c.count} times`} today; the limit is ${c.max} a day.`;
+  if (c.kind === 'max') {
+    const { word, dated } = dayWord(careDate(c.at, zone), now, zone);
+    return `${last} It has been given ${c.count === 1 ? 'once' : `${c.count} times`} ${dated ? 'on ' : ''}${word}; the limit is ${c.max} a day.`;
+  }
   if (c.kind === 'soon') return `${last} Check it has not already been given.`;
   // IMP-288: a picked earlier time has no "next"; it is only too close to that dose.
   if (c.at < now - 60_000)

@@ -77,7 +77,7 @@ test('CK-84 History tab: today’s summary, the day view with its log, unknown d
 
   // FR-708: a day before the chart started.
   await page.goto(`/history/${addDays(today, -1)}`);
-  await expect(page.getByText('That day is not in the care chart.')).toBeVisible();
+  await expect(page.getByText(/^The chart started on /)).toBeVisible(); // FR-738
   await ctx.close();
 });
 

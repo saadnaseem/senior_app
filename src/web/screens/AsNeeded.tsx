@@ -1,6 +1,6 @@
 import { kindEdge } from '../components/KindTag';
 // 013 FR-1303 to FR-1305 (D-031): as-needed medicines on Today.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   asNeededCheck,
   checkText,
@@ -27,12 +27,15 @@ export function AsNeededSection({
   date,
   now,
   onGive,
+  given,
 }: {
   items: Prn[];
   zone: string;
   date: string;
   now: number;
   onGive: (item: Prn) => void;
+  /** FR-1311: today's doses of it, with Edit and Remove. */
+  given: (item: Prn) => ReactNode;
 }) {
   if (!items.length) return null;
   return (
@@ -80,6 +83,7 @@ export function AsNeededSection({
                 <CheckIcon />
                 Given
               </Button>
+              {given(l)}
             </li>
           );
         })}
@@ -183,6 +187,19 @@ export function AsNeededSheet({
         {error && <Message tone="error">{error}</Message>}
         <Button className="mt-6" onClick={onClose} data-autofocus>
           Cancel
+        </Button>
+        {/* FR-1312 (IMP-232): it may have been given earlier and not logged. */}
+        <Button
+          variant="ghost"
+          className="mt-3"
+          disabled={pending}
+          onClick={() => {
+            setAsk(null);
+            setError(null);
+            setPicking(true);
+          }}
+        >
+          Pick the time it was given
         </Button>
         <Button
           variant="ghost"

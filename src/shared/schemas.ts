@@ -185,6 +185,8 @@ export const measurementBody = z.discriminatedUnion('kind', [
     kind: z.literal('custom'),
     itemId: z.string().min(1).max(64),
     value: z.number().finite().nullable(),
+    // 012 FR-1114 (IMP-214): the unit the number was typed under; absent from older phones.
+    unit: z.string().max(200).nullable().optional(),
     note: optional(NOTE_MAX),
     takenAt,
     // 013 FR-1306: the family saw the as-needed check and chose to give it.

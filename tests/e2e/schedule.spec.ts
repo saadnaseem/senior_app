@@ -82,11 +82,12 @@ test('CK-27/CK-28 add, share, edit with warning, conflict, stop, recent changes'
   await owner.getByRole('button', { name: 'Add to the schedule' }).click();
   await expect(owner.getByText('Give this set of medicines a name')).toBeVisible();
 
-  // FR-103/FR-104: insulin pre-fills its name. NFR-101: one screen.
+  // FR-103/FR-104 (IMP-316): insulin asks for the name on the pen. NFR-101: one screen.
   const started = Date.now();
   await owner.locator('label', { hasText: 'Insulin' }).click();
   await expect(owner.getByRole('radio', { name: 'Insulin' })).toBeChecked();
-  await expect(owner.getByLabel('Name')).toHaveValue('Insulin');
+  await expect(owner.getByLabel('Name on the pen')).toHaveValue('');
+  await owner.getByLabel('Name on the pen').fill('Insulin');
   await owner.getByRole('button', { name: 'Add another time' }).click();
   await owner.getByLabel('Time 2', { exact: true }).fill('20:00');
   await owner.getByLabel('Dose (optional)').fill('10 units');
@@ -158,7 +159,7 @@ test('CK-27/CK-28 add, share, edit with warning, conflict, stop, recent changes'
   await owner.getByRole('button', { name: 'Stop this item' }).click();
   await expect(owner.getByRole('heading', { name: 'Stop Insulin?' })).toBeVisible();
   await axe(owner, 'stop-sheet');
-  await owner.getByRole('dialog').getByRole('button', { name: 'Stop this item' }).click();
+  await owner.getByRole('dialog').getByRole('button', { name: 'Stop Insulin' }).click();
   await expect(owner.getByRole('heading', { name: 'Nothing on the schedule yet' })).toBeVisible();
 
   // FR-108: recent changes, newest first, with who and what.

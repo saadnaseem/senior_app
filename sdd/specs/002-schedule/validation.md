@@ -117,3 +117,10 @@ Owner approves after the matrix is filled.
 | NFR-103 | CK-13b | ✅ | tests/e2e/clock.spec.ts: axe on the Schedule and the form |
 | FR-139 (pairing in the order of the day) | CK-139b | ✅ | move-pairs.test.ts (API): four insulin times 3 hours later with 8 AM given keeps 3, 7 and 11 PM, silent at 11 AM, alerts at 11 PM; two times; earlier; moved twice; overdue. move-pairs.test.ts (unit): 5,000 made-up edits and 3,000 pairs of edits: a coming time is left out only for a marked dose, one for one, no pair crosses, and the form's question says the same |
 | FR-110 (a page from before `startsNow`) | CK-148b | ✅ | schedule-rules.test.ts: its `startsTomorrow: false` starts a waiting change when it must have asked, and waits when it did not |
+
+## Today and forms batch (2026-12-24)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-104 (IMP-316) | CK-316 | ✅ | schedule.test.ts: an insulin starts with no name and is high-alert whatever its name; dec24-today.spec.ts: Save refuses an empty name, two insulins at 9:00 PM show their own names and doses, an old "Insulin" keeps its name and is asked about |
+| FR-143, FR-152 (IMP-231) | CK-231 | ✅ | dec24-today.spec.ts: "Stop {name}", an amber note, and no "every day", "Morning pills" or "reminders" on an as-needed medicine |

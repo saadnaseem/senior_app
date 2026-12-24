@@ -90,6 +90,7 @@ JTBD 1–2; principle "I can see in one second if Dad is OK"; D-005, D-014, D-01
 | FR-293 | (R23 web 5, IMP-256) IF a screen fails while drawing THEN THE app SHALL show "Something went wrong" with a Reload button and the tab bar, never a blank page, and tell the person to check that their last tap was saved; going to another tab SHALL work without a reload. | must |
 | FR-294 | (R23 web 5, IMP-256) IF the server's answer says OK but holds no JSON (a Wi-Fi sign-in page, a cut-off answer) THEN THE app SHALL treat it as a failure (`server_error`), never as data and never as "saved". | must |
 | FR-295 | (R23 web 10, IMP-260) WHEN a member taps an alert while the app is already open, THE app SHALL come to the front and move to the alert's screen without a reload; typed text not yet saved asks "Discard changes?" first. | should |
+| FR-296 | (IMP-236) Two buttons on one screen SHALL NOT share a name for a screen reader: on Today, the buttons of a dose still open from yesterday say so ("Given: Insulin 11:40 PM, yesterday"), and Edit and Remove of an entry with no number name the item ("Edit Paracetamol at 2:10 PM"), never "Edit Given at …" or "Edit Done at …". | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

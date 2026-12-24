@@ -54,14 +54,16 @@ export function valueProblem(
   range: [number | null, number | null] | null = null,
 ): string | null {
   if (!unit) return value === null ? null : 'This item has no unit, so it takes no number.';
-  if (value === null || !Number.isFinite(value) || value < VALUE.min || value > VALUE.max)
-    return `Enter a number in ${unit}.`;
+  if (value === null || !Number.isFinite(value)) return `Enter a number in ${unit}.`;
   const [lo, hi] = range ?? [null, null];
+  // 004 FR-350 (IMP-228): the item's own limits first, so a slip of the finger names them.
   if ((lo !== null && value < lo) || (hi !== null && value > hi)) {
     const n = (v: number) => formatNumber(v); // FR-332: "1,000 to 5,000 mL"
     if (lo !== null && hi !== null) return `Enter ${n(lo)} to ${n(hi)} ${unit}.`;
     return lo !== null ? `Enter ${n(lo)} ${unit} or more.` : `Enter up to ${n(hi!)} ${unit}.`;
   }
+  if (value < VALUE.min || value > VALUE.max)
+    return `Enter ${formatNumber(VALUE.min)} to ${formatNumber(VALUE.max)} ${unit}.`;
   return null;
 }
 
@@ -92,15 +94,18 @@ export function bpProblems(
 ): Partial<Record<BpField, string>> {
   const inside = (n: number | null, min: number, max: number) =>
     n !== null && Number.isInteger(n) && n >= min && n <= max;
+  // 004 FR-350 (IMP-228): "120.5" is in range, so the range alone does not say what is wrong.
+  const whole = (n: number | null) =>
+    n !== null && Number.isFinite(n) && !Number.isInteger(n) ? 'whole numbers, ' : '';
   const p: Partial<Record<BpField, string>> = {};
   if (!inside(systolic, BP.sysMin, BP.sysMax))
-    p.systolic = `Top number: ${BP.sysMin} to ${BP.sysMax}.`;
+    p.systolic = `Top number: ${whole(systolic)}${BP.sysMin} to ${BP.sysMax}.`;
   if (!inside(diastolic, BP.diaMin, BP.diaMax))
-    p.diastolic = `Bottom number: ${BP.diaMin} to ${BP.diaMax}.`;
+    p.diastolic = `Bottom number: ${whole(diastolic)}${BP.diaMin} to ${BP.diaMax}.`;
   if (!p.systolic && !p.diastolic && systolic! <= diastolic!)
     p.diastolic = 'The top number should be higher than the bottom one.';
   if (pulse !== null && !inside(pulse, BP.pulseMin, BP.pulseMax))
-    p.pulse = `Pulse: ${BP.pulseMin} to ${BP.pulseMax}, or leave it empty.`;
+    p.pulse = `Pulse: ${whole(pulse)}${BP.pulseMin} to ${BP.pulseMax}, or leave it empty.`;
   return p;
 }
 
@@ -145,7 +150,8 @@ export function urineProblem(volumeMl: number | null): string | null {
     volumeMl < URINE.min ||
     volumeMl > URINE.max
   )
-    return `Amount in mL: ${URINE.min} to ${URINE.max}.`;
+    // FR-350 (IMP-228): "150.5" is refused for its half, not its size.
+    return `Amount in mL: whole numbers, ${formatNumber(URINE.min)} to ${formatNumber(URINE.max)}.`;
   return null;
 }
 

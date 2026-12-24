@@ -58,7 +58,7 @@ test('CK-341 FR-341 Blood sugar can be logged with nothing scheduled', async ({ 
   await ctx.close();
 });
 
-test('CK-143 FR-143 FR-270 Stop sheet: one message, "Stop this item", Cancel first', async ({
+test('CK-143 FR-143 FR-270 Stop sheet: one message, a button that names the item, Cancel first', async ({
   browser,
 }) => {
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
@@ -73,11 +73,11 @@ test('CK-143 FR-143 FR-270 Stop sheet: one message, "Stop this item", Cancel fir
   await page.getByRole('button', { name: 'Stop this item' }).click();
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByRole('button', { name: 'Cancel' })).toBeFocused();
-  await expect(sheet.getByRole('button', { name: 'Stop this item' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Stop QA Dec10 stop' })).toBeVisible();
   await expect(sheet.getByText('still to come today')).toBeVisible();
   // One message box, not one per sentence.
   await expect(sheet.locator('[role="alert"], [role="status"]')).toHaveCount(1);
-  await sheet.getByRole('button', { name: 'Stop this item' }).click();
+  await sheet.getByRole('button', { name: 'Stop QA Dec10 stop' }).click();
   await expect(page).toHaveURL(/\/schedule$/);
   await ctx.close();
 });

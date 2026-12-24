@@ -54,6 +54,13 @@ export default defineConfig({
     { name: 'emergency', testMatch: 'emergency.spec.ts', dependencies: ['app-web-dec23'] },
     // On the clock server, with its own chart: needs nothing from the projects above.
     { name: 'clock', testMatch: 'clock.spec.ts', use: { baseURL: CLOCK_ORIGIN } },
+    // The same chart and clock, from the Tuesday after.
+    {
+      name: 'dec24-today',
+      testMatch: 'dec24-today.spec.ts',
+      use: { baseURL: CLOCK_ORIGIN },
+      dependencies: ['clock'],
+    },
   ],
   // Started one after the other: the second serves the first one's build.
   webServer: [

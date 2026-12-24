@@ -139,3 +139,9 @@
 | NFR-202 | CK-301b | ✅ | tests/e2e/clock.spec.ts: the other phone within 3 s |
 | NFR-205 | CK-205 | ✅ | tests/e2e/clock.spec.ts: the first download has Today and not the other tabs, which follow by themselves |
 | NFR-207 | CK-294d | ✅ | e2e-clock.test.ts: placement is in wrangler.jsonc |
+
+## Today and forms batch (2026-12-24)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-296 (IMP-236) | CK-236 | ✅ | dec24-today.spec.ts: "Edit Paracetamol at …"; last night's open dose and tonight's have different button names |

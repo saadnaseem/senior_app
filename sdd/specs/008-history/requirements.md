@@ -43,6 +43,7 @@ Replaces the "today only" limits of 003 FR-205 (undo) and 004 FR-306/FR-307 (tim
 | FR-735 | (N, IMP-274) `/history/trends` and `/history/report` SHALL open Trends and the Doctor report, not "Page not found". | could |
 | FR-736 | (B23, IMP-278) "Which item" (FR-722) SHALL list the items on the schedule first, then, under "Stopped items", only the stopped ones that have a dose marked or an entry recorded; one added and stopped without ever being used is left out (Search still finds its schedule changes). The item picked now always stays in the list. | should |
 | FR-737 | (IMP-269) Dates with a weekday SHALL read one way on every screen: "Mon, Dec 7" ("Mon, Dec 7, 2026" where the year matters: the report and the chart's start). Headings keep the day in full, "Monday, December 7". | should |
+| FR-738 | (IMP-230) A day outside the chart SHALL say why: a day still to come, "That day has not happened yet."; a day before the chart, "The chart started on Mon, Dec 7, 2026." Both offer "Back to History" (FR-733), and Previous day is off. | should |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

@@ -48,8 +48,10 @@ const LINK_AFTER_MS = 2 * 60 * 60_000;
 
 /**
  * Time field shared by the sheets (FR-306): Dad's time on `date`. Default now on today;
- * on a past day (008) the given time, or empty so the person has to pick. With `dose` from an earlier day still inside its 2-hour window, the
- * default is now, and a time earlier than the check's time means after midnight.
+ * on a past day (008) the given time, or empty so the person has to pick. With `dose` from an
+ * earlier day still inside its 2-hour window, the default is now, and a time earlier than the
+ * check's time means after midnight. FR-349: Day and Time go together at the top of a sheet, and
+ * say what is wrong with them right there.
  */
 function useTakenAt(
   zone: string,
@@ -81,7 +83,7 @@ function useTakenAt(
     late && initial === dose?.hhmm ? here.hhmm : (initial ?? (here.date === date ? here.hhmm : '')),
   );
   // 003 FR-250: the field with the problem is marked, so focus can go to it.
-  const [invalid, setInvalid] = useState<'day' | 'time' | null>(null);
+  const [invalid, setInvalid] = useState<{ field: 'day' | 'time'; error: string } | null>(null);
   const savedOn = useRef<string | undefined>(undefined);
   const check = ():
     | { error: string; field: 'day' | 'time'; iso?: undefined }
@@ -104,11 +106,8 @@ function useTakenAt(
   };
   const iso = () => {
     const r = check();
-    setInvalid(r.field ?? null);
+    setInvalid(r.field ? { field: r.field, error: r.error } : null);
     if (r.iso) savedOn.current = utcToLocal(r.iso, zone).date;
-    // The Day field can sit outside the sheet's form (urine), so it takes focus itself.
-    if (r.field === 'day')
-      requestAnimationFrame(() => document.getElementById('taken-on')?.focus());
     return r;
   };
   /** 004 FR-345: whether a reading at the picked time would still send the BP alert. */
@@ -136,7 +135,7 @@ function useTakenAt(
         value={date}
         min={earliest}
         max={here.date}
-        aria-describedby={invalid === 'day' ? 'taken-error taken-on-hint' : 'taken-on-hint'}
+        aria-describedby={invalid?.field === 'day' ? 'taken-error taken-on-hint' : 'taken-on-hint'}
         onChange={(e) => {
           const next = e.target.value;
           setDate(next);
@@ -145,7 +144,7 @@ function useTakenAt(
           // clock time unseen (FR-306); back to today, the time is now again.
           setHhmm(next === here.date ? here.hhmm : '');
         }}
-        aria-invalid={invalid === 'day' || undefined}
+        aria-invalid={invalid?.field === 'day' || undefined}
         className="mt-2 block min-h-14 w-full rounded-xl border-2 border-ink bg-surface px-4 text-button text-ink tabular-nums"
       />
     </div>
@@ -163,8 +162,8 @@ function useTakenAt(
           setHhmm(e.target.value);
           setInvalid(null);
         }}
-        aria-invalid={invalid === 'time' || undefined}
-        aria-describedby={invalid === 'time' ? 'taken-error' : undefined}
+        aria-invalid={invalid?.field === 'time' || undefined}
+        aria-describedby={invalid?.field === 'time' ? 'taken-error' : undefined}
         className="mt-2 block min-h-14 w-full rounded-xl border-2 border-ink bg-surface px-4 font-mono text-button text-ink"
       />
     </div>
@@ -173,10 +172,15 @@ function useTakenAt(
     <>
       {dayField}
       {timeField}
+      {invalid && (
+        <Message tone="error" id="taken-error">
+          {invalid.error}
+        </Message>
+      )}
     </>
   );
   // FR-343: the care day the entry was saved on (the late-link path can land on the day before).
-  return { field, dayField, timeField, iso, recent, day: () => savedOn.current };
+  return { field, iso, recent, day: () => savedOn.current };
 }
 
 /** 004 FR-320: the note limit, as 012 FR-1105. */
@@ -270,7 +274,7 @@ export function BpSheet({
           setProblems(p);
           if (Object.keys(p).length) return focusError();
           const t = time.iso();
-          if (t.error !== undefined) return (setError(t.error), focusError());
+          if (t.error !== undefined) return focusError(); // said under its field (FR-349)
           if (bpUnusual(num(sys), num(dia), num(pulse)) && !asking) {
             setChecked(typed);
             return;
@@ -293,6 +297,7 @@ export function BpSheet({
           }
         }}
       >
+        {time.field}
         {/* T13b (live QA 10): at Largest "Diastolic (bottom)" takes two lines; the boxes line up
             by their bottoms, unless only one has an error under it. */}
         <div
@@ -303,6 +308,7 @@ export function BpSheet({
             label="Systolic (top)"
             hint="mmHg"
             inputMode="numeric"
+            data-autofocus
             value={sys}
             onChange={(e) => setSys(e.target.value)}
             error={err('systolic')}
@@ -329,7 +335,6 @@ export function BpSheet({
           onChange={setNote}
           error={err('note')}
         />
-        {time.field}
         {asking && (
           <Message>
             <strong>Check the numbers: {typed}.</strong> They are far from most readings. Save them
@@ -345,11 +350,7 @@ export function BpSheet({
               : 'It was taken earlier, so no alert is sent.'}
           </Message>
         )}
-        {error && (
-          <Message tone="error" id="taken-error">
-            {error}
-          </Message>
-        )}
+        {error && <Message tone="error">{error}</Message>}
         <Button type="submit" className="mt-6" pendingLabel={pending && 'Saving…'}>
           {asking ? `Yes, save ${typed}` : edit ? 'Save changes' : 'Save reading'}
         </Button>
@@ -408,7 +409,7 @@ export function UrineSheet({
     const p = urineProblem(volumeMl);
     if (p) return which === 'custom' ? (setAmountError(p), focusError()) : setError(p);
     const t = time.iso();
-    if (t.error !== undefined) return (setError(t.error), focusError());
+    if (t.error !== undefined) return focusError(); // said under its field (FR-349)
     if (which === 'custom' && urineUnusual(volumeMl) && checked !== volumeMl) {
       setChecked(volumeMl);
       return;
@@ -429,29 +430,12 @@ export function UrineSheet({
   }
 
   return (
-    <Sheet title={edit ? 'Change urine' : 'Add urine'} onClose={onClose}>
-      {!edit && (
-        <>
-          {/* 004 FR-343: the day comes first, as an amount button saves at once. */}
-          {time.dayField}
-          <p className="mt-2 text-muted">
-            Tap the amount, or type it. To change the time or add a note, do that first.
-          </p>
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            {QUICK_VOLUMES.map((v) => (
-              <Button
-                key={v}
-                variant="ghost"
-                onClick={() => void save(v, v)}
-                pendingLabel={pending === v && 'Saving…'}
-                disabled={pending !== null}
-              >
-                <span className="tabular-nums">{formatMl(v)}</span>
-              </Button>
-            ))}
-          </div>
-        </>
-      )}
+    <Sheet
+      title={
+        edit ? `Change urine at ${formatHHMM(utcToLocal(edit.takenAt, zone).hhmm)}` : 'Add urine'
+      }
+      onClose={onClose}
+    >
       <form
         ref={ref}
         noValidate
@@ -460,6 +444,28 @@ export function UrineSheet({
           void save(num(custom), 'custom');
         }}
       >
+        {/* 004 FR-343, FR-349: the day and time come first, as an amount button saves at once. */}
+        {time.field}
+        {!edit && (
+          <>
+            <p className="mt-5 text-muted">
+              Tap an amount to save it, or type it. To add a note, type the note first.
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              {QUICK_VOLUMES.map((v) => (
+                <Button
+                  key={v}
+                  variant="ghost"
+                  onClick={() => void save(v, v)}
+                  pendingLabel={pending === v && 'Saving…'}
+                  disabled={pending !== null}
+                >
+                  <span className="tabular-nums">{formatMl(v)}</span>
+                </Button>
+              ))}
+            </div>
+          </>
+        )}
         <Field
           label={edit ? 'Amount (mL)' : 'Other amount (mL)'}
           inputMode="numeric"
@@ -467,7 +473,6 @@ export function UrineSheet({
           onChange={(e) => setCustom(e.target.value)}
           error={amountError}
         />
-        {edit ? time.field : time.timeField}
         <NoteField value={note} hint='Like "in the night".' onChange={setNote} error={noteError} />
         {asking && (
           <Message>
@@ -475,18 +480,14 @@ export function UrineSheet({
             one entry. Save it if that is what you measured; otherwise change it above.
           </Message>
         )}
-        {error && (
-          <Message tone="error" id="taken-error">
-            {error}
-          </Message>
-        )}
+        {error && <Message tone="error">{error}</Message>}
         <Button
           type="submit"
           className="mt-6"
           pendingLabel={pending === 'custom' && 'Saving…'}
           disabled={pending !== null && pending !== 'custom'}
         >
-          {asking ? `Yes, save ${formatMl(typed)}` : edit ? 'Save changes' : 'Add amount'}
+          {asking ? `Yes, save ${formatMl(typed)}` : edit ? 'Save changes' : 'Save reading'}
         </Button>
       </form>
       <Button variant="ghost" className="mt-4" onClick={onClose}>
@@ -544,7 +545,15 @@ export function ValueSheet({
     !edit,
   );
   // 012 FR-1107: an entry keeps the unit it was saved with.
-  const unit = edit ? (edit.unit ?? null) : item.unit;
+  // FR-1114 (IMP-214): a new one, the unit the item had at the picked time, once the server says.
+  const [then, setThen] = useState<{
+    unit: string | null;
+    range: LogItem['range'];
+    day: string;
+  } | null>(null);
+  const { unit, range } = edit
+    ? { unit: edit.unit ?? null, range: item.range }
+    : (then ?? { unit: item.unit, range: item.range });
   // 013 FR-1306 (IMP-187): the server's as-needed check, shown here; Save anyway confirms it.
   const [check, setCheck] = useState<string | null>(null);
   const parsed = (): number | null => {
@@ -561,19 +570,20 @@ export function ValueSheet({
           e.preventDefault();
           setError(null);
           const n = unit ? parsed() : null;
-          const p = valueProblem(n, unit, item.range ?? null);
+          const p = valueProblem(n, unit, range ?? null);
           setProblem(p);
           const tooLong = [...note.trim()].length > NOTE_MAX;
           setNoteError(tooLong ? `Note: up to ${NOTE_MAX} characters.` : null);
           if (p || tooLong) return focusError();
           const t = time.iso();
-          if (t.error !== undefined) return (setError(t.error), focusError());
+          if (t.error !== undefined) return focusError(); // said under its field (FR-349)
           setPending(true);
           try {
             await saveEntry(edit, requestId, {
               kind: 'custom',
               itemId: item.itemId,
               value: n,
+              ...(edit ? {} : { unit }),
               note: note.trim() || null,
               takenAt: t.iso,
               dose: dose && { itemId: dose.itemId, at: dose.at },
@@ -582,15 +592,32 @@ export function ValueSheet({
             await onSaved(time.day(), savedWords.custom(item.name, n, unit));
           } catch (e2) {
             if (e2 instanceof ApiFailure && e2.code === 'as_needed_check') setCheck(e2.message);
-            else setError(messageOf(e2));
+            else if (e2 instanceof ApiFailure && e2.code === 'unit_changed') {
+              setThen({
+                unit: (e2.data.unit as string | null | undefined) ?? null,
+                range: e2.data.range as LogItem['range'],
+                day: time.day() ?? date,
+              });
+            } else setError(messageOf(e2));
             setPending(false);
           }
         }}
       >
+        {time.field}
+        {then && (
+          <Message tone="warning">
+            <p className="font-bold">
+              {then.unit
+                ? `${item.name} was in ${then.unit} on ${longDate(then.day)}. Check the number, then save.`
+                : `${item.name} had no number on ${longDate(then.day)}. Save it as done, or pick another day.`}
+            </p>
+          </Message>
+        )}
         {unit && (
           <Field
             label={`${item.name} (${unit})`}
             inputMode="decimal"
+            data-autofocus
             value={value}
             onChange={(e) => setValue(e.target.value)}
             error={problem}
@@ -603,25 +630,20 @@ export function ValueSheet({
           limit={NOTE_MAX}
           error={noteError}
         />
-        {time.field}
         {check && (
           <Message tone="warning">
             <p className="font-bold">{check}</p>
             <p className="mt-1">Save it only if it really was given then.</p>
           </Message>
         )}
-        {error && (
-          <Message tone="error" id="taken-error">
-            {error}
-          </Message>
-        )}
+        {error && <Message tone="error">{error}</Message>}
         <Button type="submit" className="mt-6" pendingLabel={pending && 'Saving…'}>
           {check
             ? 'Save anyway'
             : edit
               ? 'Save changes'
               : unit
-                ? 'Save'
+                ? 'Save reading'
                 : item.medicine
                   ? 'Mark given'
                   : 'Mark done'}
@@ -668,6 +690,8 @@ function EntryList({
   onEdit,
   onRemove,
   edge,
+  name = text,
+  inCard = false,
 }: {
   entries: Measurement[];
   zone: string;
@@ -678,14 +702,18 @@ function EntryList({
   onRemove: (m: Measurement) => void;
   /** 003 FR-283: the kind's coloured edge. */
   edge: Edge;
+  /** 003 FR-296: what Edit and Remove call it, when "Given" or "Done" would not say. */
+  name?: (m: Measurement) => string;
+  /** 013 FR-1311: rows inside an as-needed medicine's own card (never a card in a card). */
+  inCard?: boolean;
 }) {
   return (
-    <ul className="-mx-3 mt-2 flex flex-col gap-3" aria-label={label}>
+    <ul className={inCard ? 'mt-4' : '-mx-3 mt-2 flex flex-col gap-3'} aria-label={label}>
       {entries.map((m) => (
         <li
           key={m.id}
-          data-edge={edge}
-          className={`entry min-h-[72px] rounded-xl border border-line shadow-sm bg-surface px-3 py-3 ${kindEdge(edge)}`}
+          data-edge={inCard ? undefined : edge}
+          className={`entry min-h-[72px] ${inCard ? 'border-t border-line pt-3 pb-1 not-last:pb-3' : `rounded-xl border border-line shadow-sm bg-surface px-3 py-3 ${kindEdge(edge)}`}`}
         >
           <div className="entry-main">
             <span
@@ -705,7 +733,7 @@ function EntryList({
                     small
                     variant="ghost"
                     onClick={() => onEdit(m)}
-                    aria-label={`Edit ${text(m)} at ${formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}`}
+                    aria-label={`Edit ${name(m)} at ${formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}`}
                   >
                     Edit
                   </Button>
@@ -713,7 +741,7 @@ function EntryList({
                     small
                     variant="ghost"
                     onClick={() => onRemove(m)}
-                    aria-label={`Remove ${text(m)} at ${formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}`}
+                    aria-label={`Remove ${name(m)} at ${formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}`}
                   >
                     Remove
                   </Button>
@@ -745,6 +773,7 @@ export function Readings({
   editable = true,
   addButtons = true,
   hideEmpty = false,
+  inCard = false,
 }: {
   day?: string;
   editable?: boolean;
@@ -752,6 +781,8 @@ export function Readings({
   addButtons?: boolean;
   /** 003 FR-282: Today leaves out a section with nothing logged. */
   hideEmpty?: boolean;
+  /** 013 FR-1311: one as-needed medicine's doses, inside its card: no heading of its own. */
+  inCard?: boolean;
   bp: Measurement[];
   urine: Measurement[];
   urineTotalMl: number;
@@ -837,6 +868,9 @@ export function Readings({
   };
   const urineText = (m: Measurement) => formatMl(m.volumeMl ?? 0);
   const customText = (m: Measurement) => entryText(m.value, m.unit);
+  // 003 FR-296 (IMP-236): an entry with no number is named by its item, not "Given" or "Done".
+  const named = (l: LogItem) => (m: Measurement) =>
+    l.medicine || !m.unit ? l.name : customText(m);
   // 003 FR-282: an empty section is shown unless hidden, and always while its Undo is open.
   const show = (count: number, key: string) =>
     !hideEmpty || count > 0 || (removed !== null && section(removed.m) === key);
@@ -866,7 +900,7 @@ export function Readings({
       )}
       {editing?.m.kind === 'bp' && (
         <BpSheet
-          title={`Change reading at ${hhmm(editing.m)}`}
+          title={`Change blood pressure at ${hhmm(editing.m)}`}
           zone={zone}
           date={date}
           now={now}
@@ -973,12 +1007,18 @@ export function Readings({
       {logs
         .filter((l) => show(l.entries.length, l.itemId))
         .map((l) => (
-          <section key={l.itemId} className="mt-8" aria-labelledby={`log-${l.itemId}`}>
-            <h2 id={`log-${l.itemId}`} className="text-title font-bold break-words">
-              {l.name} {day}
-            </h2>
+          <section
+            key={l.itemId}
+            className={inCard ? undefined : 'mt-8'}
+            aria-label={`${l.name} ${day}`}
+          >
+            {!inCard && (
+              <h2 className="text-title font-bold break-words">
+                {l.name} {day}
+              </h2>
+            )}
             {undoNotice(l.itemId)}
-            {l.entries.length === 0 ? (
+            {l.entries.length === 0 && inCard ? null : l.entries.length === 0 ? (
               <p className="mt-1 text-muted">Nothing logged yet.</p>
             ) : (
               <EntryList
@@ -990,7 +1030,9 @@ export function Readings({
                 text={l.medicine ? () => 'Given' : customText}
                 editable={editable}
                 onEdit={edit(l)}
-                onRemove={ask(l.medicine ? () => l.name : customText)}
+                onRemove={ask(named(l))}
+                name={named(l)}
+                inCard={inCard}
               />
             )}
             {editable && addButtons && onAddCustom && (

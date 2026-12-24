@@ -54,3 +54,10 @@
 | FR-309 | CK-309 | ✅ | tests/e2e/clock.spec.ts: no high, low, normal or abnormal on Today, History, Trends or the report with a 191/112 reading |
 | FR-310, FR-311, NFR-301 | CK-301b | ✅ | tests/e2e/clock.spec.ts: urine in two taps; the other phone follows; Remove names the entry and Cancel keeps it |
 | NFR-302 | CK-13b | ✅ | tests/e2e/clock.spec.ts: axe on both sheets; number fields bring up the number pad |
+
+## Today and forms batch (2026-12-24)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-349 (IMP-227) | CK-227 | ✅ | dec24-today.spec.ts: title, Day and Time before the value, note and button on each sheet; a time problem under its field; axe |
+| FR-350 (IMP-228) | CK-228 | ✅ | measurements.test.ts, custom.test.ts |

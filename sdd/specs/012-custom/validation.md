@@ -34,3 +34,9 @@
 | ID | Check | Status | Evidence |
 |---|---|---|---|
 | NFR-1102 | CK-13b | ✅ | tests/e2e/clock.spec.ts: axe on the Other form |
+
+## Today and forms batch (2026-12-24)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-1114 (IMP-214) | CK-214 | ✅ | unit-changed.test.ts: refused with the old unit, saved once it is sent, no unit sent works as before; dec24-today.spec.ts: the sheet changes its label and keeps the number |

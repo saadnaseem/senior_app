@@ -96,6 +96,7 @@ export function DoseRow({
   busy,
   now,
   past,
+  day,
   alarms = true,
   onSnooze,
   onEnd,
@@ -113,6 +114,8 @@ export function DoseRow({
   now: number;
   /** 003 FR-291: on a History day: no alarm controls, and no buttons on a view-only day. */
   past?: { date: string; editable: boolean };
+  /** 003 FR-296: "yesterday" on last night's rows, so no two buttons sound the same. */
+  day?: string;
   /** 005 FR-415: false while nobody would be alerted, so Snooze and End alarm are not offered. */
   alarms?: boolean;
   onSnooze?: () => void;
@@ -125,7 +128,7 @@ export function DoseRow({
 }) {
   const r = dose.record;
   const clock = (iso: string) => formatHHMM(utcToLocal(iso, zone).hhmm);
-  const label = `${dose.name} ${formatHHMM(dose.hhmm)}`;
+  const label = `${dose.name} ${formatHHMM(dose.hhmm)}${day ? `, ${day}` : ''}`;
   const ringing = !past && isRinging(dose, now);
   const snoozed =
     ringing && dose.snooze && Date.parse(dose.snooze.until) > now ? dose.snooze : null;

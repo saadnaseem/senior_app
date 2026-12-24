@@ -12,7 +12,7 @@ import { AsNeededGrid, ReadingGrid } from '../components/dose/ReadingGrid';
 import { ReadingSheets, readingFor, type ReadingSheet } from '../components/dose/ReadingSheets';
 import { savedOn } from '../components/dose/saved';
 import { useDoseActions } from '../components/dose/useDoseActions';
-import { logText, longDate, shortDate } from '../format';
+import { dateWithYear, logText, longDate, shortDate } from '../format';
 import { realCareDate } from '../../shared/report';
 import { useLive } from '../live';
 import { useLoader } from '../loader';
@@ -66,7 +66,7 @@ function DayView({ date }: { date: string }) {
   const {
     data: answer,
     updating,
-    error: loadError,
+    error: failed,
     code,
     reload: load,
     update,
@@ -88,6 +88,14 @@ function DayView({ date }: { date: string }) {
   const now = data?.ahead === undefined ? serverNow() : Date.now() + data.ahead;
   const zone = data?.timeZone ?? me.circle.timeZone;
   const today = careDate(now, zone);
+  // 008 FR-738 (IMP-230): why there is no such day.
+  const loadError = !unknown
+    ? failed
+    : date > today
+      ? 'That day has not happened yet.'
+      : date < me.circle.startDate
+        ? `The chart started on ${dateWithYear(me.circle.startDate)}.`
+        : failed;
   const on = `on ${shortDate(date)}`;
   const go = (d: string) => navigate(d >= today ? '/' : `/history/${d}`);
 

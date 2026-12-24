@@ -389,6 +389,10 @@ async function create(c: Context<AppEnv>, body: Body): Promise<Response> {
         `${v.name}: ${checkText(guard.check, t, circle.time_zone)}`,
       );
     }
+    // 012 FR-1114 (IMP-214): never a number under a unit the person did not see.
+    if (body.unit !== undefined && (body.unit ?? null) !== v.unit) {
+      throw new AppError('unit_changed', { unit: v.unit, range: v.range ?? null });
+    }
     const problem = valueProblem(body.value, v.unit, v.range ?? null);
     if (problem) throw new AppError('invalid_input', { fields: ['value'] }, problem);
     const note = optionalText(body.note);

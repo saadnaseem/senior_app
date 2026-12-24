@@ -60,7 +60,7 @@ export function ReadingSheets({
   };
   const title = dose && `${dose.name} ${formatHHMM(dose.hhmm)}`;
   return s.kind === 'bp' ? (
-    <BpSheet title={title ?? 'Add a reading'} {...shared} />
+    <BpSheet title={title ?? 'Add blood pressure'} {...shared} />
   ) : (
     <ValueSheet title={title ?? `Add ${s.item.name}`} item={s.item} {...shared} />
   );
