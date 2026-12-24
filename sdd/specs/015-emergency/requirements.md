@@ -23,11 +23,11 @@ D-041. Builds on 001 (members), 002 (schedule, D-009 anyone edits with a log), 0
 | FR-1503 | Medicines SHALL list every medicine and insulin item in force now, read from the schedule: name, dose and times (or "As needed", with its gap and daily limit, 013). It SHALL say it comes from the schedule. | must |
 | FR-1504 | Each contact SHALL have a name (required), a role or relation (optional) and a phone number (required); the number SHALL be a `tel:` link 48 px tall. At most 8 contacts. | must |
 | FR-1505 | Any member SHALL be able to edit and save it. Each save SHALL keep the earlier version (never deleted) and show "Updated {ago} by {name}". The latest 20 saves SHALL be listed with who, when and which parts changed. | must |
-| FR-1506 | WHEN someone else saved after this phone opened the editor, the save SHALL be refused with "{name} changed it just now. Your changes were not saved." and the latest version shown (`emergency_conflict`). Leaving the editor with typed changes SHALL ask first (001 leave guard). | must |
+| FR-1506 | WHEN someone else saved after this phone opened the editor, the save SHALL be refused with "{name} changed it just now. Your changes were not saved." and the latest version shown (`emergency_conflict`). Leaving the editor with typed changes, by Cancel too, SHALL ask first (001 leave guard). | must |
 | FR-1507 | Limits: allergies, conditions and notes up to 500 characters each; date of birth up to 40; contact name 60, role 40, phone 30 characters made of digits, spaces and + ( ) - . with at least 3 digits. Over a limit is refused with the field named. | must |
 | FR-1508 | A **Print or save as PDF** button SHALL open the phone's print dialog with the tabs and buttons hidden (D-020). | should |
 | FR-1509 | The export SHALL include `emergency.csv` (field, value) for the latest version and all versions in data.json. | should |
-| FR-1510 | Saving SHALL tell other open phones through live sync (D-017). | must |
+| FR-1510 | Saving SHALL tell other open phones through live sync (D-017). An older version that arrives late SHALL NOT replace a newer one on the screen. | must |
 
 ## 4. Non-functional
 | ID | Category | Target | Proof |

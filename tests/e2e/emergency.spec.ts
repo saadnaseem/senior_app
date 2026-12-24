@@ -72,3 +72,57 @@ test('CK-1505 emergency info: one tap from Today, edit, call link, medicines fro
   expect(wide).toBeLessThanOrEqual(view);
   await ctx.close();
 });
+
+test('CK-1506 FR-1506 FR-1510 Cancel asks before losing typed text; a late old answer never replaces a save', async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({ storageState: OWNER_STATE });
+  const page = await ctx.newPage();
+  await page.goto('/emergency');
+  const edit = page.getByRole('button', { name: 'Edit emergency info' });
+  const cancel = page.getByRole('button', { name: 'Cancel' });
+  const text = `Aspirin ${Date.now() % 100000}`;
+
+  // Nothing typed: Cancel closes at once.
+  await edit.click();
+  await cancel.click();
+  await expect(edit).toBeVisible();
+
+  // Typed: asked first; staying keeps the text, agreeing drops it.
+  await edit.click();
+  await page.getByLabel('Allergies').fill(text);
+  page.once('dialog', (d) => void d.dismiss());
+  await cancel.click();
+  await expect(page.getByLabel('Allergies')).toHaveValue(text);
+  page.once('dialog', (d) => void d.accept());
+  await cancel.click();
+  await expect(page.getByRole('region', { name: 'Allergies' })).not.toContainText(text);
+
+  // A refresh that read the old version is held until after the save.
+  await edit.click();
+  await page.getByLabel('Allergies').fill(text);
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  let caught = () => {};
+  const asked = new Promise<void>((r) => (caught = r));
+  let done = () => {};
+  const landed = new Promise<void>((r) => (done = r));
+  await page.route('**/api/emergency', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const old = await route.fetch();
+    caught();
+    await held;
+    await route.fulfill({ response: old });
+    done();
+  });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await asked;
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Saved. Everyone in the family sees it now.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Allergies' })).toContainText(text);
+  release();
+  await landed;
+  await page.waitForTimeout(300);
+  await expect(page.getByRole('region', { name: 'Allergies' })).toContainText(text);
+  await ctx.close();
+});

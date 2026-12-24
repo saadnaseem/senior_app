@@ -1,5 +1,5 @@
 // 015-emergency (D-041): allergies, conditions, medicines, contacts — one tap from Today.
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { limitsText } from '../../shared/asNeeded';
 import { EMERGENCY_LIMITS, isPhone, type EmergencyInfo } from '../../shared/emergency';
 import { formatHHMM } from '../../shared/tz';
@@ -12,8 +12,8 @@ import { Message } from '../components/Message';
 import { Heading, Loading, Screen } from '../components/Screen';
 import { PhoneIcon, PlusIcon } from '../components/icons';
 import { ago } from '../format';
-import { useLive } from '../live';
-import { navigate, useLeaveGuard, useTitle } from '../router';
+import { latestOnly, useLive } from '../live';
+import { DISCARD, navigate, useLeaveGuard, useTitle } from '../router';
 import { useSession } from '../session';
 
 type Problems = Record<string, string>;
@@ -55,18 +55,29 @@ export function Emergency() {
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      setData(await api<EmergencyBody>('GET', '/api/emergency'));
-      setLoadError(null);
-    } catch (err) {
-      setLoadError(messageOf(err));
-    }
-  }, []);
+  // FR-1510: an answer asked for before a save can land after it; an older version never
+  // replaces a newer one on the screen.
+  const show = useCallback(
+    (next: EmergencyBody) => setData((d) => (d && next.version < d.version ? d : next)),
+    [],
+  );
+  const load = useMemo(
+    () =>
+      latestOnly(
+        () => api<EmergencyBody>('GET', '/api/emergency'),
+        (next) => {
+          show(next);
+          setLoadError(null);
+        },
+        (err) => setLoadError(messageOf(err)),
+      ),
+    [show],
+  );
   useEffect(() => void load(), [load]);
   useLive(() => void load()); // FR-1510
   // 001: typed text is not lost by a stray tap on a tab, or by an app update.
-  useLeaveGuard(editing !== null && JSON.stringify(editing) !== opened);
+  const dirty = editing !== null && JSON.stringify(editing) !== opened;
+  useLeaveGuard(dirty);
 
   function startEdit() {
     if (!data) return;
@@ -93,7 +104,7 @@ export function Emergency() {
         version: baseVersion,
         info: editing,
       });
-      setData(saved);
+      show(saved);
       setEditing(null);
       setNotice('Saved. Everyone in the family sees it now.');
       window.scrollTo({ top: 0 });
@@ -101,7 +112,7 @@ export function Emergency() {
       // FR-1506: someone else saved first; show theirs and keep nothing silently.
       if (err instanceof ApiFailure && err.code === 'emergency_conflict' && err.data.latest) {
         const latest = err.data.latest as EmergencyBody;
-        setData(latest);
+        show(latest);
         setEditing(null);
       }
       if (err instanceof ApiFailure && Array.isArray(err.data.fields)) {
@@ -134,6 +145,7 @@ export function Emergency() {
           pending={pending}
           onSave={() => void save()}
           onCancel={() => {
+            if (dirty && !window.confirm(DISCARD)) return; // FR-1506
             setEditing(null);
             setError(null);
             setProblems({});
