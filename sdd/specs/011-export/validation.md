@@ -27,3 +27,12 @@
 | CK-114 | e2e: Export screen, download passes `unzip -t`, axe | tests/e2e/history.spec.ts |
 | MV-111 | manual: real phones | after deploy |
 | OS-111 | review: 3 queries | src/worker/routes/export.ts |
+
+## IMP-294 checks named for their requirement (2026-12-23)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-1003 | CK-294e | ✅ | totals-agree.test.ts |
+| FR-1009 | CK-1009 | ✅ | tests/e2e/clock.spec.ts: the files named on the screen are the files in the ZIP; the privacy note |
+| NFR-1001 | CK-294c | ✅ | req-ids.test.ts |
+| NFR-1003 | CK-13b | ✅ | tests/e2e/clock.spec.ts: axe |

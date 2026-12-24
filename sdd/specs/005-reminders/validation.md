@@ -33,3 +33,12 @@
 | CK-404, CK-409, CK-414, CK-N403, CK-N404 | a sweep that dies, hangs or races; its age; its cost | tests/api/alerts-delivery.test.ts, tests/unit/outbound.test.ts |
 | CK-55 | sweep retries a failed delivery (IMP-024) | tests/api/alerts.test.ts |
 | CK-54 | e2e: ringing dose shows Snooze / End, status lines, axe | tests/e2e/today.spec.ts |
+
+## IMP-294 checks named for their requirement (2026-12-23)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-408 | CK-408 | ✅ | tests/e2e/clock.spec.ts: Given and Skip before the time; Snooze and End too once it rings; End alarm quiets this phone only |
+| FR-401, FR-402, FR-403 | CK-294 | ✅ | long-day.test.ts: each stage once, on time, on the 25-hour day |
+| NFR-401 | CK-294c | ✅ | req-ids.test.ts |
+| NFR-402 | CK-294d | ✅ | e2e-clock.test.ts: one trigger a minute in wrangler.jsonc |

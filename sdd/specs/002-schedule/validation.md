@@ -103,3 +103,13 @@ No weekday/as-needed options, no instructions field, no reminder settings, no ti
 
 ## 10. Sign-off
 Owner approves after the matrix is filled.
+
+## IMP-294 checks named for their requirement (2026-12-23)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-104, FR-142, NFR-101 | CK-104 | ✅ | tests/e2e/clock.spec.ts: insulin added on one screen; the list shows it while its refresh is held back |
+| FR-133 | CK-133 | ✅ | tests/e2e/clock.spec.ts: Edit item and Loading… while held back; an unknown item says so |
+| FR-135, FR-138 | CK-135 | ✅ | tests/e2e/clock.spec.ts: Save refuses until a choice is made; "Yes" says alerts start at once, "No" does not |
+| FR-113, FR-115 | CK-294, CK-213 | ✅ | long-day.test.ts and tests/e2e/clock.spec.ts: one 1:30 AM dose on the 25-hour day; the empty Schedule |
+| NFR-103 | CK-13b | ✅ | tests/e2e/clock.spec.ts: axe on the Schedule and the form |
