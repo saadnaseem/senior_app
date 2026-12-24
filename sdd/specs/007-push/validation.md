@@ -15,6 +15,7 @@
 | FR-614 | CK-614 | ✅ | join.spec.ts: joining as a new member shows "Get alerts on this phone?" with Turn on alerts; Not now opens Today; axe clean |
 | FR-615 | CK-615 | ✅ | push-allow.test.ts: the four services pass; localhost, IP literals, look-alike hosts, other ports, user info and http are refused; subscribe 400 for another host; unsubscribe takes any endpoint |
 | FR-616 | CK-616 | ✅ | api review-dec11.test.ts: coverage.who names each member with a subscription and their phone count |
+| FR-613 (IMP-255) | CK-613 | ✅ | app-safety.test.ts: a failed subscribe leaves alerts off, a refusal counts as off, no connection does not; app-web-dec23.spec.ts: Today shows the amber card after a 500 |
 | NFR-601 | OS-71 | ✅ | no push dependency in package.json |
 | NFR-602 | OS-71 | ✅ | private key only read in vapidOf |
 

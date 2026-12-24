@@ -1,5 +1,5 @@
 import { limitsText } from '../../shared/asNeeded';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   dayCount,
   daysInRange,
@@ -15,10 +15,10 @@ import { entryText, formatMl } from '../../shared/measurements';
 import { durationText } from '../../shared/today';
 import { bpStats, seriesLine } from '../../shared/trends';
 import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
-import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
-import { Loading, Screen } from '../components/Screen';
+import { Loading, Screen, Updating } from '../components/Screen';
+import { useLoader } from '../loader';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 import { serverNow } from '../clock';
@@ -39,29 +39,14 @@ export function Report() {
   const from = clamp(wanted);
   const [to, setTo] = useState(today);
   const [picked, setPicked] = useState<number | null>(30);
-  const [data, setData] = useState<ReportBody | null>(null);
-  const [error, setError] = useState<string | null>(null);
   // FR-920: say which date is wrong, under it, and do not ask the server until it is fixed.
   const problems = rangeFieldProblems(from, to, today);
   const bad = Boolean(problems.from || problems.to);
 
-  const load = useCallback(async () => {
-    if (bad) {
-      setData(null);
-      setError(null);
-      return;
-    }
-    try {
-      setData(await api<ReportBody>('GET', `/api/report?from=${from}&to=${to}`));
-      setError(null);
-    } catch (err) {
-      setData(null);
-      setError(messageOf(err));
-    }
-  }, [from, to, bad]);
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // FR-292 (IMP-191): the report on screen, and on paper, is always the picked range's.
+  const { data, updating, error, reload } = useLoader<ReportBody>(
+    bad ? null : `/api/report?from=${from}&to=${to}`,
+  );
 
   const quick = (n: number) => {
     setWanted(addDays(today, -(n - 1)));
@@ -127,9 +112,10 @@ export function Report() {
             covers {dayCount(cut.days)}, not {dayCount(cut.wanted)}.
           </Message>
         ) : null}
+        <Updating show={updating} />
         {error && <Message tone="error">{error}</Message>}
-        <Loading show={!data && !bad} error={error} onRetry={() => void load()} shape="card" />
-        <Button className="mt-4" disabled={!data} onClick={() => window.print()}>
+        <Loading show={!data && !bad} error={error} onRetry={() => void reload()} shape="card" />
+        <Button className="mt-4" disabled={!data || updating} onClick={() => window.print()}>
           Print or save as PDF
         </Button>
       </div>

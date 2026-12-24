@@ -1,0 +1,213 @@
+// December 2026 app and charts batch (IMP-250 to IMP-278): a broken screen, an updated app, alerts
+// the server refused, out-of-order answers, close marks and dates on charts, old addresses.
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+test.describe.configure({ mode: 'serial' });
+const OWNER_STATE = '.wrangler/e2e/owner.json';
+test.use({ storageState: OWNER_STATE });
+
+const boxes = (page: Page, id: string, nth = 0) =>
+  page
+    .locator('svg[role=img]')
+    .nth(nth)
+    .getByTestId(id)
+    .evaluateAll((els) =>
+      els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { left: r.left, right: r.right };
+      }),
+    );
+
+test('CK-293 FR-293 a screen that breaks says so and the tabs still work', async ({ page }) => {
+  await page.route('**/api/history', (r) => r.fulfill({ json: { days: [null] } }));
+  await page.goto('/history');
+  await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
+  await page.getByRole('link', { name: 'Family' }).click();
+  await expect(page.getByRole('heading', { name: 'Family' })).toBeVisible();
+});
+
+test('CK-215 NFR-215 another build reloads an open app once, not over typed text', async ({
+  page,
+}) => {
+  const front = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  const mark = () => page.evaluate(() => ((window as { kept?: boolean }).kept = true));
+  const kept = () => page.evaluate(() => (window as { kept?: boolean }).kept === true);
+  await page.goto('/history/activity');
+  await expect(page.getByLabel('Search')).toBeVisible();
+  await mark();
+  // The same build: nothing happens.
+  await front();
+  await page.waitForTimeout(300);
+  expect(await kept()).toBe(true);
+
+  await page.route('**/build.json', (r) => r.fulfill({ json: { id: 'another', assets: [] } }));
+  await page.getByLabel('Search').fill('insulin');
+  await front();
+  await page.waitForTimeout(300);
+  expect(await kept()).toBe(true);
+
+  await page.getByLabel('Search').fill('');
+  await front();
+  await expect.poll(() => kept().catch(() => true)).toBe(false);
+  await expect(page.getByLabel('Search')).toBeVisible();
+  // Still another build after the reload: no loop.
+  await mark();
+  await front();
+  await page.waitForTimeout(500);
+  expect(await kept()).toBe(true);
+});
+
+test('CK-613 FR-613 Today says alerts are off when the server refuses this phone', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
+    const sub = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/test',
+      toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/test', keys: {} }),
+    };
+    PushManager.prototype.getSubscription = () =>
+      Promise.resolve(sub as unknown as PushSubscription);
+  });
+  let status = 200;
+  await page.route('**/api/alerts/push/subscribe', (r) =>
+    r.fulfill({ status, json: status === 200 ? { ok: true } : { error: {} } }),
+  );
+  await page.goto('/');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  const sent = page.waitForResponse('**/api/alerts/push/subscribe');
+  await page.reload();
+  await sent;
+  await expect(page.getByText('Alerts are off on this phone.')).toHaveCount(0);
+  status = 500;
+  await page.reload();
+  await expect(page.getByText('Alerts are off on this phone.')).toBeVisible();
+});
+
+test('CK-735 FR-735 the old addresses open Trends and the report', async ({ page }) => {
+  await page.goto('/history/trends');
+  await expect(page.getByRole('heading', { name: 'Trends' })).toBeVisible();
+  await expect(page).toHaveURL(/\/trends$/);
+  await page.goto('/history/report');
+  await expect(page.getByRole('heading', { name: 'Doctor report' })).toBeVisible();
+  await expect(page).toHaveURL(/\/report$/);
+});
+
+test('CK-292 FR-292 a slow answer for another range never replaces the picked one', async ({
+  page,
+}) => {
+  await page.route('**/api/trends?days=90', async (r) => {
+    const res = await r.fetch();
+    const body = await res.json();
+    await new Promise((done) => setTimeout(done, 800));
+    await r.fulfill({ json: { ...body, bp: [] } });
+  });
+  await page.request.post('/api/measurements', {
+    data: { kind: 'bp', systolic: 128, diastolic: 79 },
+  });
+  await page.goto('/trends');
+  await expect(page.getByRole('img', { name: /^Blood pressure readings/ })).toBeVisible();
+  const late = page.waitForResponse('**/api/trends?days=90');
+  await page.getByRole('button', { name: '90 days' }).click();
+  await expect(page.getByRole('img', { name: /^Blood pressure readings/ })).toHaveCount(0);
+  await page.getByRole('button', { name: '7 days' }).click();
+  await expect(page.getByRole('img', { name: /^Blood pressure readings/ })).toBeVisible();
+  await late;
+  await page.waitForTimeout(200);
+  await expect(page.getByText('No readings in this range.')).toHaveCount(0);
+});
+
+for (const size of ['normal', 'largest']) {
+  test(`CK-844 FR-844 FR-845 close readings and dates stay apart (${size} text)`, async ({
+    page,
+  }) => {
+    await page.addInitScript((s) => localStorage.setItem('care.textSize', s), size);
+    await page.route('**/api/trends?days=*', async (r) => {
+      const days = Number(new URL(r.request().url()).searchParams.get('days'));
+      const iso = (d: number, min = 0) =>
+        new Date(Date.UTC(2026, 10, 1 + d, 12, min)).toISOString();
+      const bp = [0, 5, 10].map((min) => ({
+        takenAt: iso(days - 1, min),
+        systolic: 130 + min,
+        diastolic: 80,
+        pulse: null,
+      }));
+      const all = Array.from({ length: days }, (_, i) => ({
+        date: iso(i).slice(0, 10),
+        total: 0,
+        given: 0,
+        skipped: 0,
+        notMarked: 0,
+        urineTotalMl: 1200 + i,
+        bpCount: 0,
+      }));
+      await r.fulfill({
+        json: { from: all[0]!.date, to: all.at(-1)!.date, days: all, bp, custom: [] },
+      });
+    });
+    await page.goto('/trends');
+    for (const range of ['7 days', '30 days', '90 days']) {
+      await page.getByRole('button', { name: range }).click();
+      await expect(page.locator('svg[role=img]')).toHaveCount(2);
+      const plot = (await page.locator('svg[role=img]').first().boundingBox())!;
+      const scale = plot.width / 340;
+      for (const chart of [0, 1]) {
+        const dates = await boxes(page, 'chart-date', chart);
+        expect(dates.length, `${range} dates`).toBeGreaterThan(size === 'normal' ? 2 : 1);
+        for (let i = 0; i < dates.length; i++) {
+          expect(dates[i]!.left).toBeGreaterThanOrEqual(plot.x);
+          expect(dates[i]!.right).toBeLessThanOrEqual(plot.x + plot.width + 0.5);
+          if (i) expect(dates[i]!.left - dates[i - 1]!.right).toBeGreaterThan(1);
+        }
+      }
+      const marks = await page
+        .locator('svg[role=img]')
+        .first()
+        .locator('circle')
+        .evaluateAll((els) => [...new Set(els.map((e) => Number(e.getAttribute('cx'))))]);
+      expect(marks).toHaveLength(3);
+      expect(marks[1]! - marks[0]!).toBeGreaterThanOrEqual(7.99);
+      expect(marks[2]!).toBeLessThanOrEqual(324.01);
+      // A tap on the middle mark reads the middle reading.
+      await page.touchscreen.tap(plot.x + marks[1]! * scale, plot.y + 60 * scale);
+      await expect(page.getByText(/^\w{3}, \w{3} \d{1,2}, .*: 135\/80$/)).toBeVisible();
+    }
+    const r = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(bad.map((v) => `${v.id} ${v.help}`)).toEqual([]);
+    await page.screenshot({ path: `test-results/trends-${size}.png`, fullPage: true });
+  });
+}
+
+test('CK-736 FR-736 stopped items have their own group in Which item', async ({ page }) => {
+  const answer = page.waitForResponse('**/api/history/activity*');
+  await page.goto('/history/activity');
+  const items = (await (await answer).json()).choices.items as { name: string; stopped: boolean }[];
+  const stopped = items.filter((i) => i.stopped).map((i) => i.name);
+  expect(stopped.length).toBeGreaterThan(0);
+  const pick = page.getByLabel('Which item');
+  await expect(pick.locator('optgroup[label="Stopped items"] option')).toHaveText(stopped);
+  await expect(pick.locator(':scope > option')).toHaveCount(1 + items.length - stopped.length);
+});
+
+test('CK-712 Schedule changes ends by saying where doses and readings are', async ({ page }) => {
+  await page.goto('/schedule/changes');
+  await expect(page.getByText('Doses and readings are in All activity.')).toBeVisible();
+});
+
+test('CK-1010 FR-1010 the export asks for the chart by year', async ({ page }) => {
+  await page.goto('/export');
+  const asked: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/api/export')) asked.push(new URL(r.url()).search);
+  });
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download all data' }).click();
+  expect((await file).suggestedFilename()).toMatch(/^seniorApp-export-.*\.zip$/);
+  expect(asked.length).toBeGreaterThan(0);
+  for (const q of asked) expect(q).toMatch(/^\?year=\d{4}$/);
+});

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ScheduleChange } from '../../shared/types';
 import { api, messageOf } from '../api';
+import { serverNow } from '../clock';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Heading, Loading, Screen } from '../components/Screen';
@@ -14,7 +15,7 @@ export function Changes() {
   useTitle('Schedule changes');
   const { me } = useSession();
   const zone = me.circle.timeZone;
-  const today = utcToLocal(Date.now(), zone).date;
+  const today = utcToLocal(serverNow(), zone).date;
   const when = (at: string) => {
     const l = utcToLocal(at, zone);
     return `${l.date === today ? '' : `${shortDate(l.date)}, `}${formatHHMM(l.hhmm)}`;
@@ -48,13 +49,13 @@ export function Changes() {
           ))}
         </ul>
       )}
-      {/* FR-712 (008): doses and readings are in All activity. */}
-      <p className="mt-6 text-muted">Doses given and readings recorded are in All activity.</p>
+      <Button variant="ghost" className="mt-6" onClick={() => navigate('/schedule')}>
+        Back to the schedule
+      </Button>
+      {/* FR-712 (008), IMP-274: the last words say where the rest is. */}
+      <p className="mt-6 text-muted">Doses and readings are in All activity.</p>
       <Button variant="ghost" className="mt-3" onClick={() => navigate('/history/activity')}>
         See all activity
-      </Button>
-      <Button variant="ghost" className="mt-3" onClick={() => navigate('/schedule')}>
-        Back to the schedule
       </Button>
     </Screen>
   );

@@ -4,6 +4,7 @@ import '@fontsource-variable/atkinson-hyperlegible-next';
 import '@fontsource-variable/atkinson-hyperlegible-mono';
 import './styles.css';
 import { App, startRoute } from './App';
+import { ErrorScreen } from './components/ErrorScreen';
 import { registerWorker } from './push';
 import { applyPrefs } from './prefs';
 
@@ -19,7 +20,9 @@ window.addEventListener('popstate', () => startRoute(location.pathname));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorScreen path={location.pathname}>
+      <App />
+    </ErrorScreen>
   </StrictMode>,
 );
 

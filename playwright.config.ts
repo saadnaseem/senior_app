@@ -44,6 +44,7 @@ export default defineConfig({
     { name: 'review-dec11', testMatch: 'review-dec11.spec.ts', dependencies: ['dec10-today'] },
     { name: 'dec13', testMatch: 'dec13.spec.ts', dependencies: ['review-dec11'] },
     { name: 'audit-dec13', testMatch: 'audit-dec13.spec.ts', dependencies: ['dec13'] },
+    { name: 'app-web-dec23', testMatch: 'app-web-dec23.spec.ts', dependencies: ['audit-dec13'] },
   ],
   webServer: {
     command: 'bash scripts/e2e-server.sh',

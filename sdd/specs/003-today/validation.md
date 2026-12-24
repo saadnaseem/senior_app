@@ -100,3 +100,10 @@
 | FR-277 (slide) | CK-277, CK-277b | ✅ | swipe.test.ts: direction lock at 10px, 35% / 70px in 0.8 s / flick, resistance ends. dec13.spec.ts: mid-swipe the page is 100px over and the tab bar did not move; past Family it moves 25px and slides back; a short slow drag slides back; the window never scrolls sideways; reduced motion changes tab with no movement. Frames at 40, 90, 150 ms after release show the old page leaving beside the new one |
 | FR-282 | CK-086, CK-264, CK-44, CK-181 | ⏳ | review.spec.ts: Log a reading comes before Today's doses and the overdue Given is still on the first screen; today.spec.ts, batch8.spec.ts, custom.spec.ts: no empty reading section on Today; checked in the browser at 375 × 812 |
 | FR-283 | CK-283 | ⏳ | kinds.spec.ts: each row carries its kind's edge (data-edge, 8px left border) on Today, Schedule and the reading lists; checked in the browser, light and dark |
+| FR-292 | CK-292 | ✅ | loader.test.ts: the newest request wins, another path never shows the previous one's data; app-web-dec23.spec.ts: a slow 90-day answer never replaces 7 days |
+| FR-293 | CK-293 | ✅ | app-safety.test.ts; app-web-dec23.spec.ts: a broken History shows the message, and Family opens from the tab bar |
+| FR-294 | CK-294 | ✅ | app-safety.test.ts: 200 with HTML is `server_error` |
+| FR-295 | CK-295 | ✅ | sw.test.ts: a tap focuses the open app and sends the address; app-safety.test.ts. A tap on a real phone: MV-295 ⏳ |
+| NFR-215 | CK-215 | ✅ | app-safety.test.ts shouldReload; app-web-dec23.spec.ts: same build stays, typed text stays, another build reloads once and does not loop |
+| NFR-216 | CK-216 | ✅ | live-socket.test.ts with a fake socket |
+| NFR-217 | CK-217 | ✅ | sw.test.ts with a fake cache |

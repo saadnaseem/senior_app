@@ -1,6 +1,7 @@
 import type { FieldChange } from '../shared/schedule';
 import type { LogEntry } from '../shared/history';
 import { formatHHMM, utcToLocal } from '../shared/tz';
+import { serverNow } from './clock';
 
 /**
  * 001 FR-035 (IMP-018): the invite token in a pasted link ("https://…/join/<token>", with or
@@ -33,8 +34,8 @@ export function logText(e: LogEntry, zone: string): string {
   return `${verb} ${thing}${e.value} at ${t(e.takenAt)}`;
 }
 
-/** "active now", "Active 5 min ago", "Active yesterday" (FR-013). */
-export function lastActive(iso: string | null, now: Date = new Date()): string {
+/** "active now", "Active 5 min ago", "Active yesterday" (FR-013). IMP-261: by the server's clock, not the phone's. */
+export function lastActive(iso: string | null, now: Date = new Date(serverNow())): string {
   if (!iso) return 'Not active yet';
   const diff = Math.max(0, now.getTime() - Date.parse(iso));
   const min = Math.floor(diff / 60_000);
@@ -67,7 +68,7 @@ export function clockTime(iso: string): string {
  * 001 FR-010, FR-065 (IMP-132): the words for a PIN lock. A pause of more than an hour is the
  * family-wide daily one, so it names the day and says who can help.
  */
-export function lockedText(retryAt: string, now: number = Date.now()): string {
+export function lockedText(retryAt: string, now: number = serverNow()): string {
   const at = clockTime(retryAt);
   if (Date.parse(retryAt) - now <= 60 * 60_000) return `Too many tries. Try again at ${at}.`;
   const sameDay = new Date(retryAt).toDateString() === new Date(now).toDateString();
@@ -76,8 +77,8 @@ export function lockedText(retryAt: string, now: number = Date.now()): string {
   }. Ask an admin in the family to help.`;
 }
 
-/** "just now", "5 min ago", "yesterday" (FR-108). */
-export function ago(iso: string, now: Date = new Date()): string {
+/** "just now", "5 min ago", "yesterday" (FR-108), by the server's clock (IMP-261). */
+export function ago(iso: string, now: Date = new Date(serverNow())): string {
   const min = Math.floor(Math.max(0, now.getTime() - Date.parse(iso)) / 60_000);
   if (min < 2) return 'just now';
   if (min < 60) return `${min} min ago`;
@@ -104,25 +105,19 @@ export function longDate(date: string): string {
   });
 }
 
-/** "6 December 2026" for a care date. */
-export function dateWithYear(date: string): string {
-  return utcDate(date).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-}
+const inWords = (date: string, parts: Intl.DateTimeFormatOptions) =>
+  utcDate(date).toLocaleDateString('en-US', { ...parts, timeZone: 'UTC' });
 
-/** "Sun 6 Dec" for a care date. */
-export function shortDate(date: string): string {
-  return utcDate(date).toLocaleDateString('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  });
-}
+/** 008 FR-737: "Sun, Dec 6" for a care date. */
+export const shortDate = (date: string): string =>
+  inWords(date, { weekday: 'short', month: 'short', day: 'numeric' });
+
+/** 008 FR-737: "Sun, Dec 6, 2026" for a care date. */
+export const dateWithYear = (date: string): string =>
+  inWords(date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+
+/** 009 FR-845: "Dec 6" for a care date. */
+export const monthDay = (date: string): string => inWords(date, { month: 'short', day: 'numeric' });
 
 const FIELD_LABEL: Record<FieldChange['field'], string> = {
   name: 'name',

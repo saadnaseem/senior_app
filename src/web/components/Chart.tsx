@@ -1,10 +1,13 @@
 // 009-trends: a small hand-built SVG chart kit (NFR-803). Ink marks only (D-019).
 import { useState, type ReactNode } from 'react';
-import { axisLabels, niceTicks, rangeFloor } from '../../shared/trends';
+import { axisLabels, dateTicks, niceTicks, rangeFloor, spreadMarks } from '../../shared/trends';
+import { monthDay } from '../format';
 
 const W = 340;
 const H = 200;
-const RIGHT = 8;
+const RIGHT = 16; // FR-844
+const MARK_GAP = 8; // FR-844: the least space between two marks
+const MARK_R = 5.5; // a mark's dot with its outline
 const TOP = 12;
 
 /**
@@ -21,7 +24,9 @@ function layout(labels: string[]) {
   const chars = Math.max(1, ...labels.map((l) => l.length));
   const left = Math.ceil(chars * 0.62 * em + 12);
   const bottom = Math.ceil(em * 1.2 + 12);
-  return { left, bottom, plotW: W - left - RIGHT, plotH: H - TOP - bottom };
+  // FR-845: the widest date ("Dec 28") and a space.
+  const dateW = Math.ceil(em * 3.4);
+  return { left, bottom, dateW, plotW: W - left - RIGHT, plotH: H - TOP - bottom };
 }
 type Layout = ReturnType<typeof layout>;
 
@@ -36,7 +41,7 @@ function Frame({
   ticks,
   y,
   labels,
-  xLabels,
+  dates,
   box,
   children,
 }: {
@@ -44,10 +49,12 @@ function Frame({
   ticks: number[];
   y: (v: number) => number;
   labels: string[];
-  xLabels: [string, string];
+  /** Every care date on the x axis, in order. */
+  dates: string[];
   box: Layout;
   children: ReactNode;
 }) {
+  const centre = (i: number) => box.left + ((i + 0.5) / dates.length) * box.plotW;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 block w-full" role="img" aria-label={label}>
       {ticks.map((t, i) => (
@@ -72,12 +79,18 @@ function Frame({
         </g>
       ))}
       {children}
-      <text x={box.left} y={H - 6} className="fill-muted text-body">
-        {xLabels[0]}
-      </text>
-      <text x={W - RIGHT} y={H - 6} textAnchor="end" className="fill-muted text-body">
-        {xLabels[1]}
-      </text>
+      {dateTicks(dates.length, centre, box.dateW, W).map((i) => (
+        <text
+          key={dates[i]}
+          x={centre(i)}
+          y={H - 6}
+          textAnchor="middle"
+          className="fill-muted text-body"
+          data-testid="chart-date"
+        >
+          {monthDay(dates[i]!)}
+        </text>
+      ))}
     </svg>
   );
 }
@@ -93,7 +106,7 @@ function Readout({ text }: { text: string | null }) {
 export interface BarItem {
   key: string;
   value: number | null;
-  /** Words for the readout and table, e.g. "Sun 6 Dec: 1,450 mL". */
+  /** Words for the readout and table, e.g. "Sun, Dec 6: 1,450 mL". */
   words: string;
 }
 
@@ -103,13 +116,13 @@ export function BarChart({
   items,
   max,
   format,
-  xLabels,
+  dates,
 }: {
   label: string;
   items: BarItem[];
   max?: number;
   format: (v: number) => string;
-  xLabels: [string, string];
+  dates: string[];
 }) {
   const [sel, setSel] = useState<number | null>(null);
   const top = max ?? Math.max(1, ...items.map((i) => i.value ?? 0));
@@ -124,7 +137,7 @@ export function BarChart({
   return (
     <>
       <Readout text={sel === null ? null : items[sel]!.words} />
-      <Frame label={label} ticks={ticks} y={y} labels={labels} xLabels={xLabels} box={box}>
+      <Frame label={label} ticks={ticks} y={y} labels={labels} dates={dates} box={box}>
         {sel !== null && (
           <rect
             x={box.left + sel * slot}
@@ -158,6 +171,7 @@ export function BarChart({
   );
 }
 
+/** In time order. */
 export interface RangeItem {
   key: string;
   at: number;
@@ -172,14 +186,14 @@ export function RangeChart({
   items,
   from,
   to,
-  xLabels,
+  dates,
   pad = 10,
 }: {
   label: string;
   items: RangeItem[];
   from: number;
   to: number;
-  xLabels: [string, string];
+  dates: string[];
   /** Space above and below the data, in its own units. */
   pad?: number;
 }) {
@@ -193,14 +207,21 @@ export function RangeChart({
   const labels = axisLabels(ticks);
   const box = layout(labels);
   const y = (v: number) => TOP + box.plotH - ((v - t0) / (t1 - t0)) * box.plotH;
-  const x = (at: number) => box.left + ((at - from) / (to - from)) * box.plotW;
-  const hitW = Math.max(16, Math.min(32, box.plotW / Math.max(1, items.length)));
+  // FR-844 (IMP-269): marks close in time are moved apart; a tap picks the nearest one.
+  const right = W - RIGHT;
+  const xs = spreadMarks(
+    items.map((it) => box.left + ((it.at - from) / (to - from)) * box.plotW),
+    box.left + MARK_R,
+    right,
+    MARK_GAP,
+  );
+  const edges = [box.left, ...xs.slice(1).map((x, i) => (x + xs[i]!) / 2), right + MARK_R];
   return (
     <>
       <Readout text={sel === null ? null : items[sel]!.words} />
-      <Frame label={label} ticks={ticks} y={y} labels={labels} xLabels={xLabels} box={box}>
+      <Frame label={label} ticks={ticks} y={y} labels={labels} dates={dates} box={box}>
         {items.map((it, i) => {
-          const cx = x(it.at);
+          const cx = xs[i]!;
           return (
             <g key={it.key} opacity={sel === null || sel === i ? 1 : 0.35}>
               <line
@@ -228,9 +249,9 @@ export function RangeChart({
         {items.map((it, i) => (
           <rect
             key={`hit-${it.key}`}
-            x={x(it.at) - hitW / 2}
+            x={edges[i]}
             y={0}
-            width={hitW}
+            width={edges[i + 1]! - edges[i]!}
             height={H - box.bottom}
             fill="transparent"
             onClick={() => setSel(i === sel ? null : i)}

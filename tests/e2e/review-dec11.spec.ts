@@ -91,7 +91,7 @@ test('CK-146 FR-146 Schedule changes: the name and a clock time on each change',
   await expect(page.getByRole('heading', { name: 'Schedule changes' })).toBeVisible();
   await expect(page).toHaveTitle(/Schedule changes/);
   await expect(page.locator('main li p.text-muted').first()).toHaveText(
-    /· (\w{3} \d{1,2} \w{3}, )?\d{1,2}:\d{2} [AP]M$/,
+    /· (\w{3}, \w{3} \d{1,2}, )?\d{1,2}:\d{2} [AP]M$/,
   );
   await ctx.close();
 });

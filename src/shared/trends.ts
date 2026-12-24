@@ -169,3 +169,52 @@ export function niceTicks(lo: number, hi: number, count = 4): number[] {
   for (let v = start; v < hi + step - 1e-9; v += step) ticks.push(Math.round(v * 1000) / 1000);
   return ticks;
 }
+
+/**
+ * 009 FR-844: x positions at least `gap` apart, inside `lo` to `hi`, each moved as little as
+ * possible and none overtaking another. When they cannot all fit, they share the width evenly.
+ * `xs` is in time order.
+ */
+export function spreadMarks(xs: number[], lo: number, hi: number, gap: number): number[] {
+  const n = xs.length;
+  if (n < 2) return xs.map((x) => Math.min(hi, Math.max(lo, x)));
+  const step = Math.min(gap, (hi - lo) / (n - 1));
+  // Take the gaps out, then the task is "never decreasing": neighbours that cross are averaged.
+  const blocks: { sum: number; count: number }[] = [];
+  xs.forEach((x, i) => {
+    let b = { sum: x - i * step, count: 1 };
+    for (let p = blocks.at(-1); p && p.sum / p.count > b.sum / b.count; p = blocks.at(-1)) {
+      b = { sum: b.sum + p.sum, count: b.count + p.count };
+      blocks.pop();
+    }
+    blocks.push(b);
+  });
+  const top = hi - (n - 1) * step;
+  return blocks
+    .flatMap((b) => Array.from({ length: b.count }, () => b.sum / b.count))
+    .map((x, i) => Math.min(top, Math.max(lo, x)) + i * step);
+}
+
+const LABEL_SPACE = 6;
+
+/**
+ * 009 FR-845: which days get a date under the chart, from the first day on: about every 7, closer
+ * on a short range, further apart when `labelW` does not fit. `labelW`
+ * includes the space to the next label; `centre(i)` is a day's middle.
+ */
+export function dateTicks(
+  days: number,
+  centre: (i: number) => number,
+  labelW: number,
+  right: number,
+): number[] {
+  const slot = days > 1 ? centre(1) - centre(0) : 0;
+  const wanted = days > 7 ? 7 : 1;
+  const step =
+    [1, 2, 3, 7, 10, 14, 21, 28, 42].find((s) => s >= wanted && s * slot >= labelW) ?? days;
+  const out: number[] = [];
+  for (let i = 0; i < days; i += step) {
+    if (i === 0 || centre(i) + (labelW - LABEL_SPACE) / 2 <= right) out.push(i);
+  }
+  return out;
+}

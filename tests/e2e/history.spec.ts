@@ -98,7 +98,7 @@ test('CK-86 FR-711/FR-712: All activity from History and Recent changes, axe', a
   const feed = page.getByRole('list', { name: 'All activity' });
   const line = feed.getByRole('listitem').filter({ hasText: 'Added urine 135 mL' }).first();
   await expect(line).toBeVisible();
-  await expect(line).toContainText(/Omar · \w{3} \d{1,2} \w{3}, /);
+  await expect(line).toContainText(/Omar · \w{3}, \w{3} \d{1,2}, /);
   await axe(page, 'activity');
 
   // FR-722: Show → Doses hides the urine line; Urine brings it back; the item list goes away.

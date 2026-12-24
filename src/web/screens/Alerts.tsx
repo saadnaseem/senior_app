@@ -9,7 +9,7 @@ import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Heading, Loading, Screen } from '../components/Screen';
 import { Sheet } from '../components/Sheet';
-import { pushState, resync, turnOff, turnOn, type PushState } from '../push';
+import { confirmedState, pushState, turnOff, turnOn, type PushState } from '../push';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 
@@ -31,10 +31,9 @@ export function Alerts() {
     try {
       const [s, p] = await Promise.all([
         api<AlertSettings>('GET', '/api/alerts/settings'),
-        pushState(),
+        // 007 FR-610, FR-613: a phone that says "on" must be on the server's list too.
+        confirmedState({ again: true }),
       ]);
-      // 007 FR-610: a phone that says "on" must be on the server's list too.
-      if (p === 'on') await resync().catch(() => {});
       setSettings(s);
       setPhone(p);
     } catch (err) {
