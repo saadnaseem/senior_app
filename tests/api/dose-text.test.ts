@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { exportFiles } from '../../src/shared/export';
 import { sweep } from '../../src/worker/lib/alerts';
 import { setOutbound } from '../../src/worker/lib/outbound';
-import { MIN, freezeClock, setupCircle, type Phone } from './helpers';
+import { freezeClock, setupCircle, type Phone } from './helpers';
 
 const D5 = '2026-12-05';
 const D6 = '2026-12-06';
