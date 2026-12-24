@@ -32,13 +32,13 @@ one task at a time, and ship to the test app first and to Dad's app only after t
 **Sources:** `D9` = the owner's daily review of 2026-12-09 (pasted in; R2 is its second part, the tester's "Daily senior app test"; C9 is Critiquito's check-off in it) · `U` = owner's test report (2026-12-07) · `B` = browser testing of the test app ·
 `C` = code review (read-only bug hunt) · `Q` = second tester's full pass on the test app
 (2026-12-07, pasted in by the owner; numbered Q1 to Q4 for its "fix first" bugs). · `A` = independent audit of 2026-12-10
-(numbered A-R1 to A-R10 for its health-safety risks, H/M/L for its security findings). · `IA` = "Independent senior app analysis" (pasted in 2026-12-11; High 1–2, Medium, Low, and improvements 1–7) · `D10` = the owner's daily review of 2026-12-10 (pasted in 2026-12-11; numbered D10-1 to D10-19 for its "Worth fixing" list). · `T13` = full test pass and code audit of 2026-12-13 (browser on the test app and a fresh local build, API edge cases, three parallel code reviews). · `T13b` = the owner's UI requests of 2026-12-13 (leaner Today, readings on earlier days, kind colours) and a second pass that evening (live test app at phone size with gstack, and a code review of the new work).
+(numbered A-R1 to A-R10 for its health-safety risks, H/M/L for its security findings). · `IA` = "Independent senior app analysis" (pasted in 2026-12-11; High 1–2, Medium, Low, and improvements 1–7) · `D10` = the owner's daily review of 2026-12-10 (pasted in 2026-12-11; numbered D10-1 to D10-19 for its "Worth fixing" list). · `T13` = full test pass and code audit of 2026-12-13 (browser on the test app and a fresh local build, API edge cases, three parallel code reviews). · `T13b` = the owner's UI requests of 2026-12-13 (leaner Today, readings on earlier days, kind colours) and a second pass that evening (live test app at phone size with gstack, and a code review of the new work). · `R23` = independent review of 2026-12-23 (three code reviews: server, shared rules, web) · `B23` = that day's browser run on the test app · `N` = the nightly reviews of 2026-12-13 to 2026-12-22 (pasted in 2026-12-23; N19, W6 and the like are Critiquito's ids).
 
 ## Now working on
 
 | Task | Owner | Since |
 |---|---|---|
-| Nothing claimed. IMP-065 is in review on branch `perf-tap-speed`. | | 2026-12-08 |
+| Nothing claimed (2026-12-23). The newest tasks are IMP-237 to IMP-294, with their order of work, near the end of the Backlog. | | 2026-12-23 |
 
 ## Done and left
 
@@ -768,6 +768,302 @@ History day always asks first, naming who and when), IMP-194 (invisible and blan
 dropped from names), IMP-195 in part (As needed is rows with the medicine edge).
 
 
+### IMP-237 to IMP-294 (independent review `R23` and the nightly reviews `N`, 2026-12-23)
+
+**How it was reviewed.** Three read-only code reviews in parallel (Worker and database, shared
+rules and tests, the web app), each finding traced in the code and checked against this file. The
+gate on this tree: typecheck, lint, 544 unit/API tests, all green. The test app at 390 px with
+gstack's browser: joined with the PIN as a new member "Review Dec23", then Today, History, a day
+page, Trends, Doctor report, All activity, Schedule, Add item, Family, Alerts, Help; gave an
+as-needed dose, removed it (it stays in the day's log). Then the test app at 195 px and 320 px
+wide for the zoom reports. The nightly reviews of Dec 13 to Dec 22 (pasted in by the owner; ids
+like N19 are Critiquito's) were each checked against the code before becoming a task.
+
+**How to use these rows.** Each task below has a **Plan** (how), **Tests** (named after the
+requirement, written first) and **Check** (what to look at on the test app). Tick the boxes as
+they are done; the Status column in the table is still the live record (rule 4). Spec rows go in
+before code (rule 3); "new FR" means the requirement does not exist yet.
+
+**What held up.** Every data route has a session check and is scoped to the circle; admin routes
+check admin. Origin check and JSON-only writes. PINs, hashes, session ids and the invite token are
+in no log line or response. One dose can only be recorded once (unique index), Give all and undo
+are single guarded writes. The sweep never sends a stage twice. No API data is ever kept by the
+service worker. Today's refresh races are guarded and tested. Sheets trap focus and close on
+Escape; destructive ones start on Cancel. No `Date.now()` in the Worker outside `clock.ts`.
+
+| ID | Task | Pri | Status | Source |
+|---|---|---|---|---|
+| IMP-237 | A reminder whose sweep dies after claiming it is never sent or retried | P0 | todo | R23 server 1 (confirmed in code) |
+| IMP-238 | No timeout on Telegram or push calls; phones wait behind Telegram | P0 | todo | R23 server 2 |
+| IMP-239 | Nothing tells anyone when the reminder sweep has stopped | P0 | todo | R23 server 3 |
+| IMP-240 | "Due now" pushes go out at normal urgency; real-phone delivery (IMP-049, IMP-161) still unchecked | P0 (the check) · P1 (urgency) | todo · owner action | R23 server 4 |
+| IMP-241 | The sweep scans whole tables every minute and nothing prunes them | P1 | todo | R23 server 5 |
+| IMP-242 | Sweep cost on the free plan is unmeasured; one VAPID signature per phone | P1 | todo | R23 server 6 |
+| IMP-243 | Backups are Cloudflare's 7-day Time Travel only; no restore steps written down | P1 | todo | R23 server 7 |
+| IMP-244 | A phone whose pushes always fail still counts as "gets alerts" | P1 | todo | R23 server 8 |
+| IMP-245 | Over-limit BP alert is never retried, and editing a reading over the limit alerts nobody | P2 | todo | R23 server 9 |
+| IMP-246 | A retry after a combined alert sends one message per dose | P2 | todo | R23 server 10 |
+| IMP-247 | Saving a reading twice on a weak signal doubles it (doses are protected, readings are not) | P2 | todo | R23 server 11 |
+| IMP-248 | An alert can go out seconds after the dose was marked | P2 | todo | R23 server 12 |
+| IMP-249 | Telegram error text is stored and shown without hiding the bot token | P2 | todo (leak not confirmed) | R23 server 13 |
+| IMP-250 | Member and item caps are check-then-insert and can be raced | P2 | todo | R23 server 14 |
+| IMP-251 | Download all data loads every row ever recorded in one go | P2 | todo | R23 server 15 |
+| IMP-252 | "Pick the time it was given" on last night's dose saves a time on the wrong day | P0 | todo | R23 web 1 (confirmed in code) |
+| IMP-253 | A stalled request never times out while the row already shows a green Given chip | P1 | todo | R23 web 2 |
+| IMP-254 | A History day (and History) can show the state from before your tap | P1 | todo | R23 web 3; also fixes IMP-191 |
+| IMP-255 | A phone can say alerts are on while the server has no subscription for it | P1 | todo | R23 web 4 |
+| IMP-256 | No error screen: a render error leaves a blank page; an OK answer with no JSON is used as data | P1 | todo | R23 web 5 |
+| IMP-257 | An app left open keeps running old code after a deploy | P1 | todo | R23 web 6 |
+| IMP-258 | Sheets lose what was typed: phone Back leaves the page (IMP-225, raised to P1); a failed save closes the sheet | P1 | todo | R23 web 7, N |
+| IMP-259 | Screen readers: a tab change moves no focus (IMP-193, raised to P1); time-sheet error not tied to its field | P1 | todo | R23 web 8 |
+| IMP-260 | Service worker drops the lazy screens' files on each launch; a tapped alert does not open its screen when the app is already open; manifest icons | P2 | todo | R23 web 9, 10, 11 |
+| IMP-261 | "Active 3 hours ago", "7 min ago" and "Go to a day" use the phone's clock | P2 | todo | R23 web 12 |
+| IMP-262 | Today.tsx is 1,653 lines and Day.tsx re-implements it: shared dose row, sheets and actions; untested rules move to `src/shared` | P2 | todo | R23 web 13; resolves IMP-229 |
+| IMP-263 | A new live socket on every tab change; polling while hidden; Join in the main bundle | P2 | todo | R23 web 14 |
+| IMP-264 | DESIGN.md says "rows, not cards, no shadows" and also "each entry is a card with a light shadow" | P2 | todo | R23 web 15 |
+| IMP-265 | **Zoom: words stack one letter per line** (medicine names, the Overdue chip, tab words, report buttons) at 200% and up on a phone | P1 (reviewers: blocker) | todo | N19, N1 (reproduced at 195 px) |
+| IMP-266 | Early-Given sheet for medicines puts "Yes, given now" first; insulin has Cancel first | P1 | todo | N15 (confirmed, `Today.tsx:1328`) |
+| IMP-267 | Today has no at-a-glance status, and yesterday's not-marked doses are nowhere on Today | P1 | needs decision (the owner removed the band on 2026-12-14) | N17 |
+| IMP-268 | "A new phone wants to sign in as X" shows only the name | P1 | todo | N18; closes IMP-165(a) in part |
+| IMP-269 | Trends: readings on one day draw on one line at the right edge; two date labels; "Mon 7 Dec" here, "Mon, Dec 7" in the report | P2 | todo · needs decision (normal band, median first: IMP-141) | N13, W6 |
+| IMP-270 | Stop sheet: no way to clear today's passed, unmarked doses | P2 | needs decision | N |
+| IMP-271 | Alerts says "ask an admin to connect the Telegram group" when no bot is set up; "bot token" wording | P2 | todo | N20 (confirmed, `Alerts.tsx:330`) |
+| IMP-272 | As needed sits below the alerts card and the help card | P2 | todo | N16 |
+| IMP-273 | Add item: "…or remove the empty one" with one time row; the name stops at 40 letters with no word | P2 | todo | N14 (confirmed, `ItemForm.tsx:199`) |
+| IMP-274 | Small: `/history/trends` and `/history/report` say Page not found; BP form shows one error at a time; a bottom-row button can sit under the tab bar; "Saved." does not name the value; wordy undone note; Schedule changes has no link to All activity | P2 | todo | N, B23 |
+| IMP-275 | First open of the day sat on "Loading…" for 8 to 10 s (two nights) | P1 | todo (measure first) | N speed |
+| IMP-276 | History day page: seven empty reading sections, each with a full-width button (Today got a grid in IMP-198) | P2 | todo | B23; with IMP-229 |
+| IMP-277 | Snooze 10 min and End alarm still show 10 hours after the last alert went out | P2 | todo (extends IMP-183) | B23 |
+| IMP-278 | All activity "Which item" lists every item ever stopped (about 80 on the test app) | P2 | todo | B23 |
+| IMP-279 | Dad's app runs code that is not on `main` and not pushed; no CI runs the gate | P1 | todo (needs the owner for pushes and merges) | R23 process |
+| IMP-280 | Tracker upkeep: 26 rows still say `review`; "Now working on" and "Done and left" are from Dec 7 and 8; mission.md says DRAFT | P2 | todo | R23 process |
+| IMP-281 | 014 assistant connector (uncommitted spike): no on/off switch, no Disconnect, no rate limit; anyone can register clients | P1 before it goes anywhere but the test app | todo | R23 server 16, 17 |
+| IMP-282 | 014 smaller gaps: no CSP on the consent page, no API tests for `/oauth` and `/mcp`, `/mcp` answers 200 HTML on Dad's app | P2 | todo | R23 server 18 |
+| IMP-283 | Test app: member "Review Dec23" left from this pass (no live doses or readings); QA Bot, QA Claude, QA Bot Dec13 and the "QA Bot item …" items are still there (IMP-197) | P2 | todo (an admin removes them in Family) | B23 |
+| IMP-284 | A change saved as "Start tomorrow" starts today as soon as anyone saves another edit to that item | P1 | todo | R23 shared 2 (route traced, doses probed) |
+| IMP-285 | Moving the time of a passed, unmarked dose leaves two open doses for one intended dose | P1 | todo | R23 shared 3 (probed) |
+| IMP-286 | A dose-text change that starts now does not show on a dose that is already due and open | P1 | needs decision (002 FR-109) | R23 shared 4 (probed) |
+| IMP-287 | Insulin added as a Medicine under a brand name ("Lantus") gets no high-alert check and is in Give all | P1 | todo (the flag IMP-136 left out) | R23 shared 5 |
+| IMP-288 | As-needed check says "next from 3:00 PM" when the daily limit is already reached | P2 | todo | R23 shared 6 (probed) |
+| IMP-289 | A last alert that is a "snooze over" does not say it is the last; the combined last alert still says "They stay on Today" | P2 | todo | R23 shared 7 (probed) |
+| IMP-290 | Trends: urine "average a day" and median count today's part-day total | P2 | todo | R23 shared 8 (probed) |
+| IMP-291 | A 12:10 AM dose given at 11:55 PM cannot be recorded with its real time | P2 | todo | R23 shared 9 |
+| IMP-292 | "Start now" edit wrongly refused for a dose inside the spring-forward hour | P2 | todo (traced, not run; one day a year) | R23 shared 10 |
+| IMP-293 | The Dec 14 Today changes live only in the web app: the server, `band()`, two tests and 003's validation still follow the old rule; the band is hidden by comparing its wording | P1 | todo | R23 shared 12 |
+| IMP-294 | Tests: requirement ids with no test, behaviours with no test, e2e skips near midnight | P1 | todo | R23 shared 15, 16 |
+
+**Order of work.** 1. IMP-252 and IMP-237 (small, each can record or lose the wrong thing today).
+2. IMP-238, IMP-239, then the real-phone check in IMP-240: together they answer "will the reminder
+arrive". 3. IMP-265 and IMP-266 (ten nights open, both small). 4. IMP-279 so the code on Dad's app
+is safe on GitHub and the gate runs by itself. 5. IMP-241, 243, 253 to 259. 6. Bring IMP-267,
+IMP-270 and the list under "Needs the owner" to the owner as one decision list. 7. IMP-284, IMP-285 and IMP-287 (schedule rules that can show the wrong dose), then IMP-293 and IMP-294. 8. P2.
+
+#### Reminders must arrive (IMP-237 to IMP-251)
+
+**IMP-237 A claimed reminder is lost if the sweep dies — P0.** The sweep writes the `alert_sent`
+row first (`src/worker/lib/alerts.ts:163`), sends, then writes the outcome (`:209`). The retry
+(005 FR-409) only looks at rows with `pending` set (`:126`). If the run dies in between (a D1
+error, the CPU limit, a hung fetch), the row has no `pending`, so nothing is sent and nothing
+retries; the family hears nothing until the 30-minute overdue alert.
+- [ ] Spec: 005 FR-409 amended ("a stage claimed but with no outcome after 90 s is owed in full").
+- [ ] Plan: write `pending='["all"]'` in the claim insert; `recordOutcome` replaces it with the failed channels or clears it. `owed` already picks it up. `src/worker/lib/alerts.ts` only; no migration (`pending` exists since 0008).
+- [ ] Tests (`tests/api/alerts.test.ts`): `FR-409: a sweep that died after claiming is retried by the next sweep` (make the outcome write throw at 08:00; sweep at 08:02; exactly one Telegram message and one push); `FR-409: a claim younger than 90 s is not retried` (two sweeps overlapping send once).
+- [ ] Check: gate; on the test app nothing to see, so read the sweep log line after a deploy.
+
+**IMP-238 Timeouts on outbound calls — P0.** No `AbortSignal` in `src/worker` (`lib/outbound.ts:7`, `telegram.ts:14`, `webpush.ts:141`); Telegram is awaited (3 tries) before any phone is pushed (`alerts.ts:390` then `:416`).
+- [ ] Spec: 005 new FR ("each outbound call gives up after 5 s; Telegram and phones are sent at the same time").
+- [ ] Plan: `signal: AbortSignal.timeout(5000)` in `outbound`; `Promise.all` for Telegram and push in `deliver`; honour Telegram's 429 `retry_after` by leaving the channel in `pending` for the next sweep instead of retrying in a row.
+- [ ] Tests: `FR-4xx: a hung Telegram does not delay phones` (Telegram never answers; pushes are issued; `pending` is `["telegram"]`); `FR-4xx: an outbound call is aborted after 5 s` (unit, fake timers).
+
+**IMP-239 Know when reminders stop — P0.** A failed sweep only logs (`src/worker/index.ts:133`); `/api/health` says ok without looking at the database or the sweep.
+- [ ] Spec: 005 new NFR ("the app says so when no sweep has finished for 5 minutes").
+- [ ] Plan: migration 0016 adds `circle.last_sweep_at`; the sweep writes it at the end of each run. `/api/health` returns the age and answers 503 past 5 minutes. `/api/today` carries `sweepAgeMin`; Today shows the amber card "Reminders may not be working. Check the doses yourself." (DESIGN.md Warning) only then. Owner action: point a free uptime monitor at `/api/health` on Dad's app.
+- [ ] Tests: `NFR-4xx: health reports a stale sweep` (clock 6 min after the last sweep: 503); `NFR-4xx: Today carries the sweep age`; e2e: with a faked age the card shows, and not otherwise.
+- [ ] Check: test app `/api/health` shows an age under 2 min.
+
+**IMP-240 Urgency, and the real-phone check — P0/P1.** `webpush.ts:148` sends the due-time reminder with `Urgency: normal`; push services may hold that for a sleeping phone. IMP-049 (push on a real iPhone and Android phone, Telegram delivery) and IMP-161 (a Telegram bot on Dad's app) have been open since Dec 7: the product's first promise has never been seen working end to end.
+- [ ] Plan: every dose alert goes with `Urgency: high`. Test: `FR-602: a reminder push carries Urgency high`.
+- [ ] Owner action (P0): on Dad's app, connect the Telegram bot; with one iPhone (Home Screen app) and one Android phone, add a test item due in 5 minutes and write in the Work log when each alert arrived (due, +30, +45), with the phone locked for 20 minutes first. Also confirm Apple accepts the VAPID subject (`alerts.ts:29` falls back to an `example.invalid` address).
+
+**IMP-241 Indexes and pruning — P1.** Every minute: `alert_sent WHERE scheduled_at >= ?` (its key starts with `item_id`), `dose_snooze WHERE circle_id = ? AND scheduled_at >= ?`, `alert_mute WHERE scheduled_at = ?`; `/api/today` looks up `dose_record` by `entry_id` and `measurement_id` with no index. Nothing deletes old alert rows. Rows read grow with age times 1,440 sweeps a day, against the free plan's daily cap.
+- [ ] Plan: migration 0016: indexes on `alert_sent(scheduled_at)`, `dose_snooze(circle_id, scheduled_at)`, `alert_mute(scheduled_at)`, `dose_record(entry_id)`, `dose_record(measurement_id)` (the last two partial, non-null). Once a day in the cron, delete `alert_sent`, `dose_snooze` and `alert_mute` rows older than 7 days (they are delivery bookkeeping, not care events).
+- [ ] Tests: `NFR: the sweep's queries use an index` (`EXPLAIN QUERY PLAN` shows SEARCH for each statement); `alert rows older than 7 days are pruned; dose records are not`.
+
+**IMP-242 Sweep cost — P1.** Per phone: key generation, a derive, a signature and a fetch, against 10 ms CPU and 50 outbound calls per run. `last_ok_at` is written per phone per alert and read nowhere.
+- [ ] Plan: measure first: read `cpuTime` of the scheduled runs in Workers logs on the test app with 10 phones and two alert groups. Then one VAPID header per push origin per sweep; batch the outcome writes.
+- [ ] Tests: `NFR: one VAPID signature per push origin per sweep` (spy on `crypto.subtle.sign`); `a sweep with 20 phones makes at most 45 outbound calls`.
+
+**IMP-243 Backups — P1.** Time Travel keeps 7 days on the free plan. `npm run deploy` applies migrations to Dad's database in the same command as the deploy.
+- [ ] Plan: `scripts/backup.sh` (`wrangler d1 export dads-care-chart --remote` to a dated file outside the repo); the owner runs it weekly and before every production migration. `sdd/product/tech-stack.md` gets "Restore": the Time Travel command and restoring an export into a scratch database. `deploy` prints the Time Travel bookmark before migrating.
+- [ ] Check (drill, once): restore last week's export into a scratch D1 and run the API suite against it.
+
+**IMP-244 Failing phones count as covered — P1.** Only 404/410 drop a subscription; a phone answering 400/401/403 forever is still listed under "Who gets alerts".
+- [ ] Plan: `push_subscription.fail_count`, `last_error_at` (migration 0016), reset on success; Alerts shows "Last delivered …" per phone and "not receiving" after 5 straight failures; the coverage count leaves it out. Spec 007 FR-616 amended.
+- [ ] Tests: `FR-616: a phone that failed 5 alerts in a row is shown as not receiving`; `a success resets the count`.
+
+**IMP-245 to IMP-251 — P2.**
+- [ ] **IMP-245** Route the BP limit alert through one helper that records it under a key like `bp:<id>` so the sweep retries it, and call it from `PUT /api/measurements/:id` too. Tests: `FR-340: editing a recent reading to over the limit alerts once`; `FR-340: the BP alert is retried after a Telegram failure`.
+- [ ] **IMP-246** Group owed rows by `(scheduled_at, key)` and retry through `deliverGroup`. Test: `FR-412/FR-409: a failed combined alert is retried as one message`.
+- [ ] **IMP-247** Optional `requestId` on `POST /api/measurements` and custom entries, unique on `(recorded_by, request_id)`; the web app sends one per open sheet. Test: `FR-301: the same requestId twice saves one entry and returns it both times`.
+- [ ] **IMP-248** Re-read `dose_record` for the claimed doses in the same batch as the claim. Test: `FR-404: a dose marked between the sweep's read and its send is not alerted`.
+- [ ] **IMP-249** Replace the bot token with `***` before storing or returning Telegram's last error. Test: `NFR-003: an error naming the URL never stores the bot token`.
+- [ ] **IMP-250** `INSERT … SELECT … WHERE (SELECT COUNT(*) …) < ?` for members and items. Test: `FR-024: two joins at 19 members leave 20`.
+- [ ] **IMP-251** Export by year, or streamed. Test: bench like IMP-026 with 3 years of data.
+
+#### The web app (IMP-252 to IMP-264)
+
+**IMP-252 Picking a time on last night's dose — P0.** A 10:00 PM dose still ringing at 12:30 AM stays on Today. Given, then "Pick the time it was given": the sheet says "Dad's time, today" (`Today.tsx:848`, no `dayText`), and turns 12:30 AM into an instant on **yesterday's** date (`:1630`), 21 hours before the dose. The server accepts anything from the start of that day (`src/worker/routes/today.ts:117`). "Change time" on such a dose does the same. An after-midnight time cannot be entered correctly at all.
+- [ ] Spec: 003 new FR ("a time earlier than the dose's own time means the day after, when that is not in the future"); the sheet names the day.
+- [ ] Plan: `givenInstant(doseAt, date, hhmm, zone, now)` in `src/shared/today.ts`, the rule `useTakenAt` already has for readings (`Readings.tsx:93`); used by Today and Day's time sheets; `dayText` "last night" / "after midnight". Server: refuse a `givenAt` more than 12 hours before the dose time.
+- [ ] Tests: unit `FR-2xx: 12:30 AM picked for last night's 10:00 PM dose is the next day`; `…a time that would be in the future stays on the dose's day and is refused`; API `FR-2xx: givenAt 20 hours before the dose is refused`; e2e with the clock just after midnight: the row reads "12:30 AM".
+
+**IMP-253 Timeout and an honest pending chip — P1.** `api.ts:119` has no timeout; `pendingDose` draws the green Given chip with "Saving…" (`Today.tsx:1011`).
+- [ ] Plan: `AbortSignal.timeout(12000)` on writes (30 s on reads) mapped to the offline error; the pending chip is neutral "Saving…" with the clock icon (DESIGN.md: green is earned). Spec 003 FR-256 amended.
+- [ ] Tests: unit `FR-256: a write that never answers fails as offline after 12 s`; e2e: stall `POST /api/doses`, no Given chip while pending, the error shows.
+
+**IMP-254 Newest answer wins on Day and History — P1.** `Day.tsx:86` and `History.tsx:39` have no guard; a refresh that started before your tap can land after it.
+- [ ] Plan: a `useLoader(path)` hook (newest wins, `updating`, `loadError`) used by Day, History, Trends and Report (closes IMP-191).
+- [ ] Tests: unit for the hook with two answers resolved out of order; e2e: delay the first day answer, Undo, release it, the row stays open.
+
+**IMP-255 Alerts "on" without the server — P1.** `turnOn` (`push.ts:51`) subscribes in the browser, then posts; if the post fails the browser still says subscribed and Today's amber card stays hidden.
+- [ ] Plan: unsubscribe when the post fails; Today calls `resync()` once per launch and treats a failure as off. Spec 007 FR-613 amended.
+- [ ] Tests: unit `FR-613: a failed subscribe leaves alerts off`; e2e: 500 on subscribe, Today shows the card.
+
+**IMP-256 Error screen — P1.**
+- [ ] Plan: a root error boundary ("Something went wrong. Reload", tab bar kept); in `send`, an OK answer with no JSON body is `server_error`. Spec 003 new FR.
+- [ ] Tests: component test with a child that throws; unit `send` with a 200 HTML body rejects.
+
+**IMP-257 App update — P1.** The page never notices a new build; a screen file fetched after a deploy fails with "Check the connection".
+- [ ] Plan: a build id in the Vite build and in `/api/me`; on a mismatch reload when the app next becomes visible with no sheet open and no unsaved form; the lazy-load error says "The app was updated. Reload". Spec 003 new NFR.
+- [ ] Tests: unit `shouldReload(build, server, {sheetOpen, dirty})`; e2e: a different server build id reloads once on return to the tab.
+
+**IMP-258 Sheets keep what was typed — P1.**
+- [ ] Plan: opening a sheet pushes a history entry and Back closes it (`components/Sheet.tsx`); a failed Skip or time save keeps the sheet open with the error inside (as the reading sheets do, `Readings.tsx:336`), which replaces IMP-218's close-then-show. Spec 003 FR-206 amended.
+- [ ] Tests: e2e: type a skip reason, go offline, submit: sheet open, reason kept, error shown; Back closes the sheet and stays on Today.
+
+**IMP-259 Focus on navigation — P1.**
+- [ ] Plan: `Screen` focuses its `h1` (`tabIndex=-1`) when the path changes; `TimeSheet`'s error gets `aria-describedby` and `aria-invalid`; `Sheet` uses `useId` for its title. Spec 003 new FR (a11y).
+- [ ] Tests: e2e: tap History, `document.activeElement` is the heading; axe on an open time sheet with an error.
+
+**IMP-260 to IMP-264 — P2.**
+- [ ] **IMP-260** `sw.js`: prune only files absent from a generated asset list; `notificationclick` navigates the open window to the alert's URL; manifest icons as separate `any` and `maskable` entries, plus `id` and `lang`. Tests: worker unit tests with a fake cache and fake clients.
+- [ ] **IMP-261** Pass `new Date(serverNow())` to `lastActive`, `ago` and History's date limit. Test: extend `tests/unit/format.test.ts`.
+- [ ] **IMP-262** Move `DoseRow`, the sheets and `Chip` to `src/web/components/dose/`; merge Day's `PastDoseRow` into `DoseRow` (`past` mode), which gives the day page kind tags and the same verbs (IMP-229); one `<ReadingSheets>`; a `useDoseActions` hook so Day gets the per-row busy state (IMP-174). Move `rank`, `giveAllAt`, `giveAllRow`, `pendingDose`, the undo-asks rule and `useTakenAt.check` to `src/shared/today.ts` with unit tests. Carry `{tone, code}` on notices instead of matching message text (`Today.tsx:195`, `format.ts:166`). No behaviour change: the e2e suite is the check.
+- [ ] **IMP-263** One socket in `App` with a subscribe call; no polling while hidden; `Join` loaded on demand. Check: the timing marks (NFR-213) before and after.
+- [ ] **IMP-264** DESIGN.md: one statement of the card rule (2026-12-14 decision) in Layout, Elevation and the Don'ts.
+
+#### From the nightly reviews (IMP-265 to IMP-275)
+
+**IMP-265 Zoom word-breaking — P1 (the reviewers rate it a blocker).** Reproduced on the test app at 195 px wide (a 390 px phone at 200%): "telenol" is one letter per line, the kind icon and the chip fall below, the report's From year is cut. Cause: `body { overflow-wrap: anywhere }` (`src/web/styles.css:187`, from IMP-011) lets every flex child shrink to one letter, and chips, buttons and tab words have no `nowrap`. At 320 px (the WCAG reflow width) the page is fine, so this is high zoom on a phone; a senior may well use it.
+- [ ] Spec: 003 NFR-004 amended ("at 195 px wide no word, chip or button label is split; the page does not scroll sideways"); DESIGN.md Layout.
+- [ ] Plan: body uses `overflow-wrap: break-word` (it does not change the minimum width); `anywhere` stays only on the report's text cells and the invite link. `whitespace-nowrap` on chips, tab words and short button labels. Dose and Schedule rows stack the time above the name when the row is under 360 px (a container query; also does IMP-235 for Largest text). Report: the range buttons wrap as whole buttons, From and To stack. Tab words at 195 px: 14 px, never split.
+- [ ] Tests: e2e `NFR-004: at 195 px no text node is narrower than its longest word` on Today, Schedule, a History day and the report (measure each name, chip and tab word's box against its text width; `scrollWidth - innerWidth` is 0); the long-unbroken-name case from IMP-011 still wraps (CK for IMP-011 stays green).
+- [ ] Check: test app at 195, 320 and 390 px, Normal and Largest, with the 38-letter test name.
+
+**IMP-266 Cancel first on every early-Given sheet — P1.** Confirmed: only `careful` (insulin, early) gets Cancel first (`Today.tsx:1328` to `:1396`); for a pill hours early "Yes, given now" is the filled top button with first focus.
+- [ ] Spec: 003 FR-218 amended ("when a dose is marked 15 minutes or more early, Cancel is first and has focus, for every kind"); FR-273 keeps insulin's extra warning.
+- [ ] Plan: `const cancelFirst = early && !reading` drives the order, variant and `data-autofocus`; `careful` only adds the high-alert box. "Yes, given now" stays the ghost button (the reviewer's amber outline would be a new button style; DESIGN.md has none, so not taken).
+- [ ] Tests: e2e `FR-218: an early medicine sheet starts on Cancel` (focus is on Cancel, Enter closes with nothing recorded); the late sheet still starts on "Given just now".
+
+**IMP-267 A status line on Today — needs decision.** The owner removed the band on 2026-12-14 ("instead of a red banner…", "remove yesterday from the today tab"). Since then nothing on Today says a day was missed: the test app has shown "0 given, 3 not marked" for 16 days running with a calm Today. The reviewers ask for one slim line, only when it matters.
+- Options: **A (recommended).** One line under the date, absent while doses are only upcoming: "All 3 given today" (done tint, check), "1 skipped today" (due tint, warning icon), and a second line "2 not marked yesterday · Review" that opens yesterday's page. Uses DESIGN.md's existing done and due colours, not the reviewer's hex values. **B.** Only the "not marked yesterday" line. **C.** Leave as is.
+- [ ] If A or B: spec 003 FR-207 and FR-259 rewritten first; `statusLine()` in `src/shared/today.ts` beside `band()`; unit tests per wording (all given, some skipped, nothing given, upcoming only → none, yesterday open); e2e for the Review link.
+- Related: IMP-135 (no word to anyone after the 2-hour alerts end) is still a decision, and the Dec 14 change removed what was covering for it. Example: 9:30 PM insulin never marked; the 9:00 PM summary lists it as still to come, alerts end at 11:30 PM, and from midnight it is on no screen but History and in no later summary. The cheapest alert-side half: the next evening summary names it ("Not marked yesterday: Night insulin 9:30 PM"), test `FR-507: yesterday's never-marked dose is named in today's summary`.
+
+**IMP-268 Join request says who is asking — P1.** `GET /api/members/requests` returns the name and time only (`src/worker/routes/members.ts:46`).
+- [ ] Spec: 001 FR-058 amended; decide with the owner whether the rough place is wanted (it comes free from Cloudflare's `request.cf.city`, and is only ever shown to admins of the same family).
+- [ ] Plan: migration adds `join_request.device` ("iPhone", "Android phone", "Computer", from the user agent) and `place`; the card reads "iPhone · Berkeley · 9:10 PM"; when the name is the viewer's own: "Is this you on a new phone?". An admin letting in their own second phone is the normal case and stays allowed; a request under an admin's name from someone else is what the extra line is for (IMP-165a).
+- [ ] Tests: API `FR-058: a request carries the device and time`; unit for the user-agent label; e2e: the admin's own name shows the question.
+
+**IMP-269 Trends — P2.** BP marks are placed by their time (`Chart.tsx:196`), so two readings minutes apart sit on one line at 30 days, and the last one touches the right edge.
+- [ ] Plan: marks closer than 8 px are spread 8 px apart; 16 px of padding on the right; a label about every 7 days; one date format across Trends, History and the report (decide which: the report's "Mon, Dec 7" or History's "Mon 7 Dec"). Spec 009.
+- [ ] Tests: unit for the spreading (`two readings 5 minutes apart are at least 8 px apart`, `a spread mark never leaves the plot`).
+- Needs decision (IMP-141): a shaded band and leading with the median. A fixed "normal" band is advice; the family's own BP limit (D-026) could be drawn as a line instead.
+
+**IMP-270 Stop sheet, today's passed doses — needs decision.** Today (002 FR-134) a passed, unmarked dose of a stopped item stays until someone marks it. Options: **A.** a checkbox "Also clear today's unmarked doses", recorded as skipped with the reason "Stopped"; **B.** leave as is (Skip does it by hand). A needs 002 and 003 rows and an API test that the alerts for those doses stop.
+
+**IMP-271 to IMP-275.**
+- [ ] **IMP-271** When no bot is set up, the top card ends at "…on at least one phone below."; the Telegram card says "Telegram alerts are not set up for this app yet." (`Alerts.tsx:212`, `:330`). Test: e2e on both states.
+- [ ] **IMP-272** As needed moves to right after the doses, above Log a reading. (The "Paracetamol" among the reading buttons on the test app is an Other item someone added there, not an as-needed medicine: test data.) Spec 013; e2e order check.
+- [ ] **IMP-273** One time row: "Pick a time."; at the limit the counter line says "40 of 40. That is the longest a name can be." (`ItemForm.tsx:199`). Always-on counters stay (FR-255). Unit test for the message.
+- [ ] **IMP-274** `/history/trends` → `/trends` and `/history/report` → `/report` (`App.tsx`); BP validation returns every field's error (`src/shared/measurements.ts:95`), unit test `400/300 gives both messages`; `scroll-padding-bottom` of the tab bar's height; "Saved 130/85."; the undone note becomes "Marked, then undone at 8:55 PM. Check before giving."; Schedule changes ends with "Doses and readings are in All activity".
+- [ ] **IMP-275** Measure before changing: the timing marks (NFR-213) for a first open after hours idle, on the test app and from a phone. Likely parts: a cold Worker and D1, and the service worker's 3-second wait before it falls back to the kept page. Write the numbers here, then decide.
+
+**Checked and not taken.**
+| Review point | Why not |
+|---|---|
+| Invite has only Copy link (M1) | "Share link" is already the main button wherever the browser can share (`Invite.tsx:28`); the review ran in a desktop browser that cannot |
+| An admin can approve their own new phone | That is the normal case (your own second phone). The real risk, a stranger asking under an admin's name, is IMP-268 |
+| No Redo after Undo | Tapping Given again is the redo |
+| A bad join link makes a failed request | That request is how the link is checked |
+| Given and Skip not in Schedule changes | By design (IMP-142); IMP-274 adds the link to All activity |
+| Banner colours (Dec 13) | The band is gone; see IMP-267 |
+
+**Needs the owner (each reverses an earlier choice).** "Later" chip → "Due 11:40 PM" (FR-251, IMP-144) · clock times in the body font (IMP-233; the slashed zero can read as an 8, so worth a look) · words beside the kind icons (D-027; on the test app the pill reads as a chain link and the syringe as a pencil) · darker secondary text (#4A5868 is 6.7:1 already) · Larger text by default (IMP-159) · the "Loading…" word (IMP-160) · active tab as a pill · counters only near the limit (FR-255).
+
+#### Found in this pass's browser run (IMP-276 to IMP-278)
+- [ ] **IMP-276** Day page: one "Add a reading" grid like Today's (004 FR-330) and only the sections that have entries. With IMP-262. e2e: a day with no readings shows the grid and no empty sections.
+- [ ] **IMP-277** After a dose's last alert (2 hours, or the snooze's end), the row drops Snooze 10 min and End alarm: they do nothing by then. `src/shared/today.ts` gives each dose `ringing`; spec 005 FR-408 amended; unit test at +1 h 59 and +2 h 01. IMP-183's question (hide them when nobody is alertable) stays the owner's.
+- [ ] **IMP-278** "Which item": items on the schedule first; stopped ones under "Stopped items", only those with activity in the range shown. Spec 008 FR-722; API test.
+
+#### Schedule and dose rules (IMP-284 to IMP-292)
+
+**IMP-284 A pending "Start tomorrow" starts today — P1.** `current()` returns the newest version even when it is not in force yet (`src/worker/routes/schedule.ts:257`), and the next edit is written from it with `effective_from = now` (`:286`). Example: at 10:00 the dose text goes from 10 to 12 units, "Start tomorrow". At 15:00 someone fixes the name; the times did not change, so nothing asks when to start. Tonight's 8:00 PM row now says 12 units.
+- [ ] Spec: 002 FR-110 amended ("an edit made while a change is waiting for tomorrow keeps that change for tomorrow").
+- [ ] Plan: when the newest version is not in force yet, the new version takes `effective_from = max(now, pending.effective_from)`; the form says "This item already has a change starting tomorrow" and offers "Start everything now".
+- [ ] Tests (API, `tests/api/schedule.test.ts`): `FR-110: an edit saved while a "tomorrow" change is pending does not start that change today` (today's 8:00 PM dose says 10 units, tomorrow's 12).
+
+**IMP-285 One dose, two open rows — P1.** Insulin 8:00 AM is overdue at 9:00; its time is changed to 10:00 "Start now". Today shows 8:00 overdue and 10:00 later; after 10:00 is given, 8:00 stays red with no hint (`src/shared/schedule.ts:165`, `withMoves` at `:194` pairs only marked doses). The same after: 8:00 given, moved to 12:00, then the 8:00 mark undone. 002's edge cases only cover a new time that has already passed.
+- [ ] Spec: 002 FR-139 amended ("a passed, unmarked time that was moved to a time still ahead is one dose, at the new time").
+- [ ] Plan: in `dosesOn`, an open, passed, removed time pairs with the earliest added time still ahead, like FR-139 does for marked doses; the row says "Moved from 8:00 AM".
+- [ ] Tests (unit, `tests/unit/schedule.test.ts`): `FR-139: an overdue unmarked 08:00 moved to 10:00 at 09:00 is one open dose`; `FR-139: undoing a moved dose leaves one open dose`.
+
+**IMP-286 New dose text on an open dose — needs decision.** FR-109 shows the name and dose text that were in force at the dose's time. So when the doctor changes insulin to 12 units at 8:40 and the 8:00 dose is still open, its row says 10 units. Options: **A (recommended).** an open dose shows the text in force now; a marked dose keeps what it was given under. **B.** keep FR-109 and add "Dose changed to 12 units at 8:40 AM" on the row. Test for A: `FR-109: an open overdue dose shows the dose text in force now`.
+
+**IMP-287 High-alert by more than the word "insulin" — P1.** `isHighAlert` is kind Insulin or a name containing "insulin" (`src/shared/today.ts`). "Lantus" under Medicine is in Give all and gets the plain early sheet. (IMP-266 gives every early sheet Cancel first, which covers half of this.)
+- [ ] Spec: 002 new FR (a "High-alert medicine" tick on Add and Edit item, on by default for Insulin); 003 FR-273 and Give all follow the flag.
+- [ ] Plan: migration adds `item_version.high_alert`; until the flag is set, names matching a short brand list (lantus, humalog, novorapid, novolog, basaglar, tresiba, toujeo, apidra, levemir) count.
+- [ ] Tests: `FR-273: a Medicine named Lantus is high-alert and never in Give all`; `FR-273: the flag wins over the name`.
+
+**IMP-288 to IMP-292 — P2.**
+- [ ] **IMP-288** `src/shared/asNeeded.ts:65`: at the daily limit say the limit, not a next time; a back-dated entry says "too close to the 10:00 AM dose". Test (new `tests/unit/asNeeded.test.ts`): `FR-1305: at the daily limit the check says the limit, not a next time`.
+- [ ] **IMP-289** `src/shared/alerts.ts:102`, `:138`: the snooze-over text adds the last-alert line at 2 hours or more; the group text says "on the chart"; `tests/unit/backlog.test.ts:20` asserts the old wording. Test: `FR-413: a snooze-over at or after 2 hours says it is the last alert`.
+- [ ] **IMP-290** `src/shared/trends.ts:96`: today's bar is drawn but left out of the average and median ("so far today" beside it). Test: `FR-803: today's running total is not in the daily average`.
+- [ ] **IMP-291** `src/worker/routes/today.ts:119`: accept a given time back to 2 hours before the dose, across midnight (do with IMP-252, same rule). Test: `FR-216: a 00:10 dose may be recorded as given at 23:55 the evening before`.
+- [ ] **IMP-292** `src/worker/routes/schedule.ts:322`: match a marked dose to its time by instant, not by reading the clock time back. Test in `tests/api/dst-gap.test.ts`.
+
+#### Code and specs that drifted, and tests (IMP-293, IMP-294)
+
+**IMP-293 — P1.** The owner's 2026-12-14 changes (no band, yesterday's never-marked doses off Today) were made in the web app only. The server still marks those doses `missed` and sends them (`src/worker/routes/today.ts:66`); `band()` still builds "Not marked yesterday" and "Nothing due yet"; `tests/unit/today.test.ts:211` and `tests/api/review-fixes.test.ts:42` assert the old rule; `sdd/specs/003-today/validation.md` rows for FR-259 and FR-207 are ticked with the old evidence. Today hides the band with `b.headline !== 'Nothing due yet'` (`Today.tsx:916`), so a wording change would bring it back.
+- [ ] Plan: decide IMP-267 first, since it rewrites the same rule. Then the rule lives in `src/shared/today.ts` only (`band()` returns `shown`), the dead `missed` path goes or feeds the new status line, and the tests and validation rows follow.
+- [ ] Tests: `FR-207: no band while doses are only upcoming` and `FR-259: yesterday's never-marked dose is not in Today's list` as unit tests of the shared rule, replacing the two stale ones.
+
+**IMP-294 — P1.** Counted by script against the test titles: 003 has 78 requirement ids, 13 in no test title at all (FR-223, FR-264, FR-278 to FR-283, five NFRs); 002 has 9 of 43; 010 has 9 of 25; 007 has 8 of 18; 005 has 3 of 15 (FR-408, NFR-401, NFR-402); 013 has 3 of 11. Every id has a validation row, so the gap is tests, not the table.
+- [ ] Write the missing ones for 003, 005 and 013 first (dose safety and reminders), named by id.
+- [ ] New tests for behaviour nothing covers: the 25-hour autumn day (doses, alerts, summary hour, as-needed "24 hours": also IMP-189); `summaryText` with a dose after the summary hour and at the 4,096-character cut; one seeded range where the report's totals, History's sums and `daily_summary.csv` are asserted equal.
+- [ ] e2e: 15 tests skip themselves near midnight and one always skips (`tests/e2e/dec13.spec.ts:237`); give the e2e server a settable clock (the API tests have `setClock`) so midnight and the DST days run end to end, and IMP-252 can be tested there.
+- [ ] With IMP-280: 25 of 90 test files are named by date or batch and 54 of 560 titles have no requirement id; fold them into feature files (`today-band`, `schedule-moves`, `as-needed`, `summary`) with no logic change.
+
+#### Process (IMP-279, IMP-280) and the assistant connector (IMP-281, IMP-282)
+**IMP-279 — P1.** `main` is ten or more commits behind the branch Dad's app was deployed from (`review-dec10`, which has no upstream), and the working tree mixes that with the uncommitted 014 spike. A lost laptop loses the code that is live. There is no CI.
+- [ ] Push `review-dec10` and open a PR to `main` (owner's go-ahead); keep the 014 spike on its own branch.
+- [ ] `.github/workflows/gate.yml`: Node 22, `npm ci`, typecheck, lint, test on every push; e2e with Playwright's Chromium on PRs.
+- [ ] `deploy` refuses to run from a dirty tree or a commit that is not pushed (a small check in `scripts/`).
+
+**IMP-280 — P2.**
+- [ ] One pass over the rows that still say `review` (IMP-014, IMP-025, IMP-186 to 188, 194, 198 to 224): most were deployed to Dad's app on 2026-12-14; check each on the test app and mark it done, or say what is left.
+- [ ] Replace "Now working on" and "Done and left" (Dec 7 and 8) with a short count taken from the Status columns; set `sdd/product/mission.md` and `tech-stack.md` (both say DRAFT, 2026-12-06) to approved or say what is still draft; the validation headers for 001 to 012 still say "155 tests"; 013 has no `plan.md`.
+- [ ] Name new test files after the feature, not the date (`review-dec11.test.ts`, `audit-dec13.test.ts`): CLAUDE.md asks for requirement ids, and a date says nothing about what broke.
+
+**IMP-281 — P1 before 014 leaves the test app.** Spec 014 asks for an "AI assistants can log" switch (FR-1401), a list with Disconnect (FR-1405) and a rate limit (FR-1434); none is built (`src/worker/mcp/server.ts:94`, `routes/connect.ts:109`). `/oauth/register` writes to KV for anyone (`index.ts:110`), so a script can use up the day's KV writes.
+- [ ] Build FR-1401 and FR-1405 before any write tool; a per-address counter in front of `/oauth/register`.
+- [ ] Tests: `FR-1401: /mcp refuses while the setting is off`; `FR-1405: a removed member's token gets 401 on its next call`; `FR-1405: Disconnect revokes the grant`; `FR-1402: the 6th registration from one address in 10 minutes is refused`.
+
+**IMP-282 — P2.**
+- [ ] `get_day` refuses a date that does not exist (`2026-02-30` is read as 2 March today, `mcp/server.ts:63`: use `realCareDate`), test `FR-1411: get_day refuses 2026-02-30`; the summary says "his time" and "Urine today" for any person and any day, and "ml" for "mL" (`src/shared/agent.ts:102`); as-needed items carry their last dose and limits (FR-1411).
+- [ ] CSP and `frame-ancestors 'none'` on the consent page; `/mcp` answers 404 JSON where there is no KV; API tests for `/oauth/authorize` and `/mcp`; confirmations for writes stay on the server (FR-1415), since notes and item names typed by the family reach the model.
+
+
 ## Work log
 
 | Date | Who | Task | What happened |
@@ -835,3 +1131,4 @@ dropped from names), IMP-195 in part (As needed is rows with the medicine edge).
 | 2026-12-14 | T13b session | FR-263 | Owner: "No one be alerted banner. Don't show in today tab, it's becoming crowded. Deploy and commit". Spec first (003 FR-263 superseded, FR-282 wording); Today no longer shows "Nobody will be alerted"; Alerts still says it (FR-612) and "Alerts are off on this phone" stays after the doses. CK-263 now checks the card is absent. Gate green (542), e2e 84/84 (one CK-277b swipe flake on the first run, passed twice after). Test app 999b1d99-3711-499e-97ce-878e62fed3a4. Dad's app not deployed. |
 | 2026-12-14 | T13b session | IMP-198–224, FR-263, FR-346 | Owner: "Deploy to Dad's app". Commit 4973b09 deployed with `npm run deploy`: no migrations to apply (0014, 0015 already on Dad's database), version 9bfbc3a6-1ee0-4394-8c92-1e4fb422cf82. Live check: the page serves index-eGhxK6Kk.js, which has "+ Add new" and no "Nobody will be alerted" card on Today; /readings/new 200. |
 | 2026-12-14 | T13b session | FR-207, FR-251, FR-259, FR-261, FR-283, FR-413 | Owner: "instead of showing a red banner … the entry which is overdue can be red", "remove the banner of Nothing due yet", "remove yesterday from the today tab", "the rows of entries, change the colors so easy to differentiate or know a new entry … the layout should be intuitive". Spec and DESIGN.md first. Today: no red band and no "Nothing due yet" band; overdue / not-marked cards tinted red with a solid red chip, due now amber, later pale blue, done white; yesterday's never-marked doses off Today (History has them; last night's still-ringing doses stay); every entry (Today, History day, readings, as-needed, Schedule) is its own card with a gap. Last-alert text and Help say "stays on the chart". e2e: axe scans now wait for the page and scroll to the bottom first (the sticky tab bar covered mid-page buttons); CK-277b waits for the page. Gate green (542), e2e 86/86; checked at 390 px light and dark locally. Test app a8ad4196-7e78-4a33-bcf7-585c327337b3. Dad's app not deployed. |
+| 2026-12-23 | review-dec23 session | IMP-237 to IMP-294 | Tracker only, no code. Owner: "do an independent review … provide your recommendations", then pasted the nightly reviews of Dec 13 to 22 to audit. Gate on this tree: typecheck, lint, 544 unit/API tests green (e2e not run). Three read-only code reviews; the test app at 390, 320 and 195 px with gstack's browser (signed in with the test PIN as a new member "Review Dec23"; one as-needed dose given and removed; the member is still there, IMP-283). Confirmed by reading the code: IMP-237 (claim with no `pending`), IMP-252 (time sheet uses the dose's date), IMP-265 (reproduced at 195 px), IMP-266, IMP-271, IMP-273. Not confirmed by running: the other server findings (read from the code by the reviewer, no test written yet), CPU cost of the sweep, the 8 to 10 s first open. Nothing deployed, nothing committed. |
