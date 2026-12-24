@@ -6,6 +6,7 @@ import { Message } from '../components/Message';
 import { PinInput } from '../components/PinInput';
 import { Heading, Screen } from '../components/Screen';
 import { useLocation, useTitle } from '../router';
+import { NEW_PIN_EFFECT, setFamilyPin } from '../pin';
 import { useSession } from '../session';
 
 /** FR-017, FR-018, FR-022. */
@@ -85,7 +86,11 @@ export function Invite() {
             setUrl(u);
             setNotice('New link made. The old link no longer works.');
           }}
-          onNewPin={(pin) => setNotice(`PIN changed to ${pin}. Tell the family.`)}
+          onNewPin={(pin) =>
+            setNotice(
+              `PIN changed to ${pin}. Everyone else is signed out: send them the link and tell them the new PIN.`,
+            )
+          }
         />
       )}
     </Screen>
@@ -132,14 +137,14 @@ function AdminTools({
             e.preventDefault();
             if (!PIN_RE.test(pin)) return setError('The new PIN is 6 digits.');
             void run(async () => {
-              await api('POST', '/api/circle/pin', { newPin: pin });
+              await setFamilyPin(pin);
               onNewPin(pin);
             });
           }}
         >
           <PinInput label="New 6-digit PIN" big={false} value={pin} onChange={setPin} autoFocus />
           <p className="mt-2 text-muted">
-            People already signed in stay signed in.
+            {NEW_PIN_EFFECT}
             {me.assistants && ' AI assistants are disconnected.'}
           </p>
           {error && <Message tone="error">{error}</Message>}

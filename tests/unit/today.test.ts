@@ -39,6 +39,7 @@ describe('CK-31 today rules', () => {
       tone: 'done',
       headline: 'All given so far today',
       detail: 'Next: Insulin at 8:00 PM',
+      shown: true,
     });
     expect(band([dose('given')])).toMatchObject({ tone: 'done', headline: 'All given today' });
   });
@@ -48,16 +49,19 @@ describe('CK-31 today rules', () => {
       tone: 'neutral',
       headline: 'Nothing scheduled today',
       detail: null,
+      shown: true,
     });
     expect(band([dose('later', 'Insulin', '20:00')])).toEqual({
       tone: 'neutral',
       headline: 'Nothing due yet',
       detail: 'Next: Insulin at 8:00 PM',
+      shown: false,
     });
     expect(band([dose('given'), dose('skipped')])).toEqual({
       tone: 'neutral',
       headline: '1 of 2 given · 1 skipped',
       detail: null,
+      shown: true,
     });
     expect(band([dose('skipped'), dose('skipped')])).toMatchObject({
       tone: 'neutral',
@@ -67,6 +71,7 @@ describe('CK-31 today rules', () => {
       tone: 'neutral',
       headline: 'No doses given yet · 1 skipped',
       detail: 'Next: Insulin at 8:00 PM',
+      shown: true,
     });
   });
 
@@ -92,6 +97,7 @@ describe('CK-230 band against the dose list (IMP-052)', () => {
       tone: 'done',
       headline: 'All given so far today',
       detail: 'Next: BP check at 9:40 PM',
+      shown: true,
     });
   });
 
@@ -102,6 +108,7 @@ describe('CK-230 band against the dose list (IMP-052)', () => {
       tone: 'neutral',
       headline: 'Nothing due yet',
       detail: 'Next: Insulin at 8:00 PM',
+      shown: false,
     });
     expect(band([pills, insulin], [lateSkipped])).toMatchObject({
       tone: 'done',
@@ -208,19 +215,18 @@ describe('review 2026-12-09: the band', () => {
     });
   });
 
-  it('FR-259: a dose missed yesterday adds a line, is no alarm, and stops the green', () => {
-    const missed = { ...dose('overdue', 'Night insulin', '21:00'), missed: true };
-    expect(band([dose('given')], [missed])).toEqual({
-      tone: 'neutral',
-      headline: 'All given today',
-      detail: null,
-      note: 'Not marked yesterday: Night insulin 9:00 PM',
-    });
-    expect(band([dose('due')], [missed])).toMatchObject({ tone: 'due', note: expect.any(String) });
-    // Yesterday's still-ringing dose (inside the window) stays an alarm, with no note.
-    expect(band([], [dose('overdue', 'Night insulin', '23:30')])).toMatchObject({
+  it("FR-259: yesterday's dose still inside its alert window is an alarm", () => {
+    expect(band([dose('given')], [dose('overdue', 'Night insulin', '23:30')])).toMatchObject({
       tone: 'overdue',
+      headline: 'Night insulin 11:30 PM last night is overdue',
     });
-    expect(band([], [dose('overdue', 'Night insulin', '23:30')]).note).toBeUndefined();
+  });
+
+  it('FR-207 (IMP-293): the band is shown once something is due, and not while a dose is overdue', () => {
+    expect(band([dose('later')]).shown).toBe(false);
+    expect(band([dose('overdue'), dose('due')]).shown).toBe(false);
+    expect(band([dose('due')]).shown).toBe(true);
+    expect(band([dose('given'), dose('later')]).shown).toBe(true);
+    expect(band([]).shown).toBe(true);
   });
 });

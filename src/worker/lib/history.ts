@@ -8,7 +8,7 @@ import {
   type LogEntry,
 } from '../../shared/history';
 import { entryText, formatMl, reading } from '../../shared/measurements';
-import { dosesOn, versionAt } from '../../shared/schedule';
+import { dosesOn, shownVersion, versionAt } from '../../shared/schedule';
 import { addDays, careDate, utcToLocal } from '../../shared/tz';
 import { AppError } from './http';
 import { loadItems } from './today';
@@ -176,12 +176,19 @@ export async function dayLog(
       }>(),
   ]);
 
-  // Name and time as scheduled that day (the version in force then).
-  const label = new Map<string, { name: string; hhmm: string }>();
+  // Time as scheduled that day; the name as the day's list shows it for that entry (002 FR-109).
+  type Entry = { given_at: string | null; recorded_at: string };
+  const label = new Map<string, { hhmm: string; name: (r: Entry) => string }>();
   const logged = new Set(recs.results.map((r) => `${r.item_id}|${Date.parse(r.scheduled_at)}`));
   for (const item of items) {
     for (const d of dosesOn(item.versions, date, zone, (at) => logged.has(`${item.id}|${at}`))) {
-      label.set(`${item.id}|${d.at}`, { name: d.version.name, hhmm: d.hhmm });
+      label.set(`${item.id}|${d.at}`, {
+        hhmm: d.hhmm,
+        name: (r) => {
+          const record = { givenAt: r.given_at, recordedAt: r.recorded_at };
+          return shownVersion(item.versions, d, { date, zone }, record, 0).name;
+        },
+      });
     }
   }
   const late = (at: string) => careDate(at, zone) > date;
@@ -205,13 +212,11 @@ export async function dayLog(
   }
   const folded = new Set(retimedFrom.values());
   for (const r of recs.results) {
-    const l = label.get(`${r.item_id}|${Date.parse(r.scheduled_at)}`) ?? {
-      name: items.find((i) => i.id === r.item_id)?.versions.at(-1)?.name ?? 'Dose',
-      hhmm: utcToLocal(r.scheduled_at, zone).hhmm,
-    };
+    const l = label.get(`${r.item_id}|${Date.parse(r.scheduled_at)}`);
     const base = {
       kind: 'dose' as const,
-      ...l,
+      name: l?.name(r) ?? items.find((i) => i.id === r.item_id)?.versions.at(-1)?.name ?? 'Dose',
+      hhmm: l?.hhmm ?? utcToLocal(r.scheduled_at, zone).hhmm,
       givenAt: r.given_at,
       reason: r.reason,
       reading:

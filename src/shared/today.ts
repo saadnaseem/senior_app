@@ -52,8 +52,6 @@ export interface Dose {
    * earlier schedule (a time change that started now).
    */
   alsoGiven?: { hhmm: string; by: string; givenAt: string | null } | null;
-  /** 003 FR-259: from yesterday, never marked, and past the alert window. */
-  missed?: boolean;
   /**
    * 002 FR-139 (D-029): this dose was marked, then its time was moved here "starting now"; the
    * new time is not a second dose today. The name is the item's name after the edit.
@@ -97,8 +95,11 @@ export interface Band {
   tone: 'overdue' | 'due' | 'done' | 'neutral';
   headline: string;
   detail: string | null;
-  /** 003 FR-259: yesterday's doses never marked, e.g. "Not marked yesterday: Insulin 9:00 PM". */
-  note?: string | null;
+  /**
+   * FR-207 (owner 2026-12-14, IMP-293): whether Today shows the band: not while a dose is overdue
+   * (its card is red), and not while nothing is due yet.
+   */
+  shown: boolean;
   /** 003 FR-269: last night's open doses when today's are the headline. */
   lastNight?: string | null;
 }
@@ -128,27 +129,18 @@ const named = (ds: Named[]) => {
 /**
  * FR-207: one sentence that says whether the person cared for is OK. FR-230: `yesterday`'s doses
  * (FR-217) count only while still open; "Next" is the earliest dose to come, in any input order.
- * FR-259: yesterday's doses past the alert window and never marked are not an alarm, but the band
- * says so on its own line and is never green while they stay. FR-261: with something overdue,
- * what is also due now is named too.
+ * FR-261: with something overdue, what is also due now is named too.
  */
 export function band(today: Dose[], yesterday: Dose[] = []): Band {
-  const b = bandWithout(today, yesterday);
-  const missed = yesterday.filter((d) => d.missed && !d.record);
-  if (!missed.length) return b;
-  // FR-259: never green while one stays unmarked.
-  return {
-    ...b,
-    tone: b.tone === 'done' ? 'neutral' : b.tone,
-    note: `Not marked yesterday: ${named(missed)}`,
-  };
+  const b = bandText(today, yesterday);
+  return { ...b, shown: b.tone !== 'overdue' && b.headline !== NOTHING_DUE };
 }
 
-function bandWithout(today: Dose[], yesterday: Dose[]): Band {
+const NOTHING_DUE = 'Nothing due yet';
+
+function bandText(today: Dose[], yesterday: Dose[]): Omit<Band, 'shown'> {
   // FR-269: last night's open doses are named with their day and never counted as today's.
-  const open = fromLastNight(
-    yesterday.filter((d) => !d.missed && (d.state === 'due' || d.state === 'overdue')),
-  );
+  const open = fromLastNight(yesterday.filter((d) => d.state === 'due' || d.state === 'overdue'));
   const overdueToday = today.filter((d) => d.state === 'overdue');
   const overdueNight = open.filter((d) => d.state === 'overdue');
   const due: Named[] = [
@@ -165,7 +157,7 @@ function bandWithout(today: Dose[], yesterday: Dose[]): Band {
         ? `${named(overdueToday)} is overdue`
         : `${overdueToday.length} overdue: ${named(overdueToday)}`
       : nightLine(overdueNight);
-    const b: Band = {
+    const b: Omit<Band, 'shown'> = {
       tone: 'overdue',
       headline,
       detail: due.length
@@ -202,7 +194,7 @@ function bandWithout(today: Dose[], yesterday: Dose[]): Band {
       : `${next ? 'So far ' : ''}${given} of ${given + skipped} given · ${skipped} skipped`;
     return { tone: 'neutral', headline, detail };
   }
-  if (!given) return { tone: 'neutral', headline: 'Nothing due yet', detail };
+  if (!given) return { tone: 'neutral', headline: NOTHING_DUE, detail };
   return {
     tone: 'done',
     headline: next ? 'All given so far today' : 'All given today',
@@ -332,7 +324,7 @@ export function offerOnTime(doseAt: string, givenAt: string): boolean {
  * a BP check, an item that needs a number, or a dose given before (undone, or at an earlier time).
  */
 export function canGiveAll(d: Dose): boolean {
-  if (d.record || d.missed || d.alsoGiven || d.undone?.status === 'given') return false;
+  if (d.record || d.alsoGiven || d.undone?.status === 'given') return false;
   if (isHighAlert(d)) return false;
   if (d.kind === 'custom') return !d.unit;
   return d.kind === 'medicine';
@@ -346,7 +338,7 @@ const LAST_ALERT_MS = STAGES.at(-1)! * 60_000;
  * something: from its time until its last alert, or until a snooze still running then ends.
  */
 export function isRinging(d: Dose, now: number): boolean {
-  if (d.record || d.missed) return false;
+  if (d.record) return false;
   const late = now - Date.parse(d.at);
   if (late < 0) return false;
   return late <= LAST_ALERT_MS || (d.snooze ? Date.parse(d.snooze.until) > now : false);
@@ -357,7 +349,7 @@ export const doseKey = (d: { itemId: string; at: string }) => `${d.itemId}|${d.a
 
 /** FR-264: what needs doing now (0 overdue, 1 due) leads; 2 is the rest, in time order. */
 export function doseRank(d: Dose): 0 | 1 | 2 {
-  if (d.missed || d.record) return 2;
+  if (d.record) return 2;
   return d.state === 'overdue' ? 0 : d.state === 'due' ? 1 : 2;
 }
 

@@ -90,7 +90,8 @@ export const patchMemberBody = z
   .object({ name: z.string().max(200).optional(), isAdmin: z.boolean().optional() })
   .refine((b) => (b.name === undefined) !== (b.isAdmin === undefined), 'one of');
 
-export const newPinBody = z.object({ newPin: pin });
+/** `endpoint`: this phone's alert subscription, which a new PIN keeps (001 FR-017). */
+export const newPinBody = z.object({ newPin: pin, endpoint: z.string().max(1000).optional() });
 
 const optional = (max: number) =>
   z

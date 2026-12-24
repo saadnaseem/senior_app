@@ -1001,3 +1001,50 @@ for (const [ids, path, open] of [
     await axe(page, path);
     await ctx.close();
   });
+
+// Last: it signs out every other phone of this chart.
+test('CK-017 FR-017 a new PIN says what it does, signs out the other phones at once, and they get back in with it', async ({
+  browser,
+}) => {
+  const NEW_PIN = '135790';
+  const { ctx, page } = await phone(browser);
+  const guestCtx = await browser.newContext({ timezoneId: ZONE, serviceWorkers: 'block' });
+  const guest = await guestCtx.newPage();
+  const enter = async (pin: string) => {
+    await guest.goto(inviteUrl());
+    await guest.getByLabel('Enter the family PIN').fill(pin);
+    await guest.getByRole('button', { name: 'Continue' }).click();
+  };
+  await enter(PIN);
+  await guest.getByLabel('Your name').fill('Nadia');
+  await guest.getByRole('button', { name: 'Join as a new member' }).click();
+  await expect.poll(async () => (await guest.request.get('/api/me')).status()).toBe(200);
+  await guest.goto('/');
+  await expect(guest.getByRole('heading', { level: 1, name: 'Dad', exact: true })).toBeVisible();
+
+  await page.goto('/invite');
+  await page.getByRole('button', { name: 'Change the PIN' }).click();
+  await expect(page.getByText(/signs out everyone else and your other phones/)).toBeVisible();
+  await axe(page, 'new PIN');
+  await page.getByLabel('New 6-digit PIN').fill(NEW_PIN);
+  await page.getByRole('button', { name: 'Save new PIN' }).click();
+  await expect(
+    page.getByText(`PIN changed to ${NEW_PIN}. Everyone else is signed out`),
+  ).toBeVisible();
+
+  // Nadia touches nothing: her open screen is signed out live.
+  await expect(
+    guest.getByRole('heading', { name: 'Ask the family for the invite link' }),
+  ).toBeVisible({ timeout: 10_000 });
+  // The phone it was set on goes on working.
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Dad', exact: true })).toBeVisible();
+
+  await enter(PIN);
+  await expect(guest.getByText(/That PIN isn't right/)).toBeVisible();
+  await enter(NEW_PIN);
+  await guest.getByRole('button', { name: /Nadia/ }).click();
+  await expect.poll(async () => (await guest.request.get('/api/me')).status()).toBe(200);
+  await guestCtx.close();
+  await ctx.close();
+});

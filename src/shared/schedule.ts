@@ -94,6 +94,30 @@ export function versionAt(versions: ItemVersion[], instant: number): ItemVersion
   return best && best.change !== 'stop' ? best : null;
 }
 
+/**
+ * FR-109 (IMP-286, D-045): the version whose name and dose text a dose shows. An open dose shows
+ * what is in force now; a given one what was in force when it was given, a skipped one when it was
+ * skipped. An edit after the dose's own day never reaches back into it, and stopping the item
+ * changes no text.
+ */
+export function shownVersion(
+  versions: ItemVersion[],
+  dose: { at: number; version: ItemVersion },
+  day: { date: string; zone: string },
+  record: { givenAt: string | null; recordedAt: string } | null,
+  now: number,
+): ItemVersion {
+  if (versions.length === 1) return dose.version;
+  const seen = record ? Date.parse(record.givenAt ?? record.recordedAt) : Math.max(now, dose.at);
+  const instant = Math.min(seen, dayClock(day.date, day.zone).end - 1);
+  let best: ItemVersion | null = null;
+  for (const v of versions) {
+    if (v.change === 'stop' || effectiveMs(v) > instant) continue;
+    if (!best || v.version > best.version) best = v;
+  }
+  return best ?? dose.version;
+}
+
 const parsedFrom = new WeakMap<ItemVersion, number>();
 /** A version's effective-from as ms, parsed once per loaded version (FR-141). */
 function effectiveMs(v: ItemVersion): number {

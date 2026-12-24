@@ -47,7 +47,7 @@ As an admin I want to remove someone and change the PIN or link so that a depart
 | FR-014 | WHEN a member renames themself (same rules as FR-008), THE system SHALL show the new name everywhere, including on past entries. | should |
 | FR-015 | WHEN a member taps "Sign out on this phone", THE system SHALL end only that phone's session. | must |
 | FR-016 | WHEN an admin removes a member, THE system SHALL end all of that member's sessions, hide them from the join list, and keep their name on past records. | must |
-| FR-017 | WHEN an admin changes the PIN (6 digits), THE system SHALL require the new PIN for all future joins and SHALL keep existing sessions signed in. | must |
+| FR-017 | WHEN an admin sets a new PIN (6 digits), in Invite someone or while removing a member, THE system SHALL require it for all future joins and, in the same write, sign out every phone in the circle except the one it was set on and drop their alert subscriptions; an open screen shows the signed-out screen at once. The form SHALL say so before it is saved, and that those phones get no alerts until they open the invite link and enter the new PIN; the message after it SHALL say to send the link and tell the new PIN. A phone that joins again picks its own name (FR-056) and its alerts go on. *(Owner 2026-12-24, D-044: "if there's a new PIN then disconnect the phones too". Until then sessions were kept.)* | must |
 | FR-018 | WHEN an admin regenerates the invite link, THE system SHALL make the old link invalid immediately and keep existing sessions signed in. | must |
 | FR-019 | WHEN an admin grants or revokes another member's admin permission, THE system SHALL apply it on that member's next request. | should |
 | FR-020 | IF an action would leave the circle with no admin THEN THE system SHALL refuse it. | must |
@@ -186,7 +186,7 @@ None — greenfield. This feature establishes the session check and error shape 
 | PIN before member names | Link alone must not leak who is in the family | Names shown on link open |
 | Pick-from-list identity (USER) | Fewer duplicate members, multi-phone works | Always type name |
 | Remove member + change PIN (USER) | Handles departed caretaker / lost phone | Change PIN only |
-| PIN or link change keeps current sessions | Avoids locking out the whole family during care | Sign everyone out |
+| A new PIN signs every other phone out; a new link keeps sessions (USER, D-044) | A new PIN is set to shut someone out | Keep sessions on both |
 | Setup guarded by a deployment setup code | Stops a stranger claiming a fresh deployment | First visitor becomes admin |
 
 ## 13. Assumptions

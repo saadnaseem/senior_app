@@ -38,11 +38,10 @@ const dose = (name: string, min: number, p: Partial<Dose> = {}): Dose => ({
 });
 
 describe('IMP-262 shared dose rules', () => {
-  it('FR-264: overdue first, then due, then the rest; marked and missed doses are the rest', () => {
+  it('FR-264: overdue first, then due, then the rest; marked doses are the rest', () => {
     expect(doseRank(dose('a', -40))).toBe(0);
     expect(doseRank(dose('a', -5))).toBe(1);
     expect(doseRank(dose('a', 60))).toBe(2);
-    expect(doseRank(dose('a', -40, { missed: true }))).toBe(2);
     expect(doseRank(dose('a', -40, { record: record(), state: 'given' }))).toBe(2);
   });
 
@@ -96,8 +95,7 @@ describe('005 FR-408 (IMP-277) when Snooze and End are offered', () => {
     expect(isRinging(dose('a', -130, snooze(-1)), NOW)).toBe(false);
   });
 
-  it('FR-408: never once marked, or for one missed yesterday', () => {
+  it('FR-408: never once marked', () => {
     expect(isRinging(dose('a', -5, { record: record() }), NOW)).toBe(false);
-    expect(isRinging(dose('a', -5, { missed: true }), NOW)).toBe(false);
   });
 });

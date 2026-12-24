@@ -1,6 +1,6 @@
 // 010-report: one report from three queries (NFR-901), with the 008 counting rules (FR-908).
 import { LATE_REPORT_MIN, byDateTime, type ReportBody, type ReportItem } from '../../shared/report';
-import { dosesOn } from '../../shared/schedule';
+import { dosesOn, shownVersion } from '../../shared/schedule';
 import { OVERDUE_AFTER_MS } from '../../shared/today';
 import { addDays, careDate, utcToLocal } from '../../shared/tz';
 import { customSeries } from './history';
@@ -21,7 +21,8 @@ export async function buildReport(
     loadItems(db, circle.id),
     db
       .prepare(
-        `SELECT r.item_id, r.scheduled_at, r.care_date, r.status, r.reason, r.given_at, m.name AS by_name
+        `SELECT r.item_id, r.scheduled_at, r.care_date, r.status, r.reason, r.given_at, r.recorded_at,
+                m.name AS by_name
          FROM dose_record r JOIN member m ON m.id = r.recorded_by
          WHERE r.circle_id = ? AND r.care_date BETWEEN ? AND ? AND r.undone_at IS NULL
          ORDER BY r.scheduled_at`,
@@ -34,6 +35,7 @@ export async function buildReport(
         status: 'given' | 'skipped';
         reason: string | null;
         given_at: string | null;
+        recorded_at: string;
         by_name: string;
       }>(),
     db
@@ -69,9 +71,17 @@ export async function buildReport(
       const recorded = (at: number) => recByDose.has(`${item.id}|${at}`); // FR-117
       for (const d of dosesOn(item.versions, date, zone, recorded)) {
         const key = `${item.id}|${d.at}`;
-        label.set(key, { name: d.version.name, hhmm: d.hhmm });
-        latestName.set(item.id, d.version.name); // FR-903: latest name in the range
         const r = recByDose.get(key);
+        // 002 FR-109 (IMP-286): the name and dose text as the day's list shows them.
+        const text = shownVersion(
+          item.versions,
+          d,
+          { date, zone },
+          r ? { givenAt: r.given_at, recordedAt: r.recorded_at } : null,
+          t,
+        );
+        label.set(key, { name: text.name, hhmm: d.hhmm });
+        latestName.set(item.id, d.version.name); // FR-903: latest name in the range
         if (!r && d.at + OVERDUE_AFTER_MS > t) continue; // not due yet (008 FR-702)
         let row = rows.get(item.id);
         if (!row) {
@@ -95,7 +105,7 @@ export async function buildReport(
             late.push({
               date,
               hhmm: d.hhmm,
-              name: d.version.name,
+              name: text.name,
               givenAt: r.given_at!,
               minutes,
               by: r.by_name,
@@ -106,8 +116,8 @@ export async function buildReport(
           notMarked.push({
             date,
             hhmm: d.hhmm,
-            name: d.version.name,
-            doseText: d.version.doseText,
+            name: text.name,
+            doseText: text.doseText,
           });
         }
       }
