@@ -64,6 +64,7 @@ function onDemand<P extends object>(
 
 const Activity = onDemand(() => import('./screens/Activity'), 'Activity');
 const Alerts = onDemand(() => import('./screens/Alerts'), 'Alerts');
+const Assistants = onDemand(() => import('./screens/Assistants'), 'Assistants');
 const Welcome = onDemand(() => import('./screens/Alerts'), 'Welcome');
 const Changes = onDemand(() => import('./screens/Changes'), 'Changes');
 const Help = onDemand(() => import('./screens/Help'), 'Help');
@@ -205,6 +206,8 @@ export function App() {
   if (path === '/family') screen = <Family />;
   else if (path === '/invite') screen = <Invite />;
   else if (path === '/alerts') screen = <Alerts />;
+  // 014 FR-1435: only where assistants can be connected at all.
+  else if (path === '/assistants' && session.me.assistants) screen = <Assistants />;
   else if (path === '/welcome') screen = <Welcome />;
   else if (path === '/help') screen = <Help />;
   else if (path === '/history') screen = <History />;
