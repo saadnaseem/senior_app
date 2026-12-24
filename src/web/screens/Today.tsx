@@ -1,5 +1,5 @@
 import { KindTag, kindEdge, kindShown } from '../components/KindTag';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   REASON_MAX,
   band,
@@ -9,6 +9,7 @@ import {
   isHighAlert,
   quickReasons,
   durationText,
+  givenInstant,
   timingText,
   markTiming,
   offerOnTime,
@@ -17,9 +18,9 @@ import {
   withDose,
 } from '../../shared/today';
 import {
+  addDays,
   careDate,
   formatHHMM,
-  localToUtc,
   phoneZone,
   utcToLocal,
   viewerTime,
@@ -33,7 +34,7 @@ import type {
   TodayBody,
 } from '../../shared/types';
 import { SUGAR_ITEM, isSugar } from '../../shared/measurements';
-import { ApiFailure, api, failedMessage, messageOf, peek, shown } from '../api';
+import { ApiFailure, api, failedMessage, isFinal, messageOf, peek, shown } from '../api';
 import { useShown } from '../perf';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
@@ -58,6 +59,29 @@ const UNDO_ASK_MS = 5 * 60_000;
 let lastAlertsOff = false;
 let alertsChecked = false;
 
+type TodaySheet =
+  | { kind: 'skip'; dose: Dose }
+  | { kind: 'time'; dose: Dose }
+  | { kind: 'confirm'; dose: Dose }
+  | { kind: 'check-reading'; dose: Dose }
+  | { kind: 'undo'; dose: Dose }
+  | { kind: 'given-at'; dose: Dose }
+  | { kind: 'give-all'; at: string }
+  | { kind: 'prn'; item: Prn }
+  | { kind: 'bp'; dose?: Dose }
+  | { kind: 'urine' }
+  | {
+      kind: 'value';
+      item: {
+        itemId: string;
+        name: string;
+        unit: string | null;
+        range?: [number | null, number | null] | null;
+      };
+      dose?: Dose;
+    }
+  | null;
+
 export function Today() {
   useTitle('Today');
   const { me } = useSession();
@@ -78,29 +102,28 @@ export function Today() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
-  const [sheet, setSheet] = useState<
-    | { kind: 'skip'; dose: Dose }
-    | { kind: 'time'; dose: Dose }
-    | { kind: 'confirm'; dose: Dose }
-    | { kind: 'check-reading'; dose: Dose }
-    | { kind: 'undo'; dose: Dose }
-    | { kind: 'given-at'; dose: Dose }
-    | { kind: 'give-all'; at: string }
-    | { kind: 'prn'; item: Prn }
-    | { kind: 'bp'; dose?: Dose }
-    | { kind: 'urine' }
-    | {
-        kind: 'value';
-        item: {
-          itemId: string;
-          name: string;
-          unit: string | null;
-          range?: [number | null, number | null] | null;
-        };
-        dose?: Dose;
-      }
-    | null
-  >(null);
+  const [sheet, openSheet] = useState<TodaySheet>(null);
+  // FR-206 (IMP-258): a failed save says so in its own sheet, which stays open with what was typed.
+  const [sheetError, setSheetError] = useState<string | null>(null);
+  const sheetNow = useRef<TodaySheet>(null);
+  const setSheet = useCallback((s: TodaySheet) => {
+    sheetNow.current = s;
+    setSheetError(null);
+    openSheet(s);
+  }, []);
+  /** Close the sheet a save came from, but not one opened since. */
+  const closeSheet = (from: TodaySheet) => {
+    if (from === sheetNow.current) setSheet(null);
+  };
+  /**
+   * FR-206: where a failed save says so: in its sheet, or on the page when it has none, it was
+   * closed meanwhile, or trying again cannot help (T13b, live QA 2: never behind a sheet).
+   */
+  const failed = (from: TodaySheet, err: unknown, message: string) => {
+    if (from && from === sheetNow.current && !isFinal(err)) return setSheetError(message);
+    setError(message);
+    closeSheet(from);
+  };
   // IMP-174: every request in flight, by row. One slot lost the first row's "Saving…" (and
   // opened its buttons again) when a second row was tapped before the first had answered.
   const [busy, setBusySet] = useState<ReadonlySet<string>>(() => new Set());
@@ -139,17 +162,12 @@ export function Today() {
       setBusy('sugar', false);
     }
   }
-  // FR-256 (IMP-094): the tap being saved, drawn on its row before the server answers.
-  const [saving, setSavingMap] = useState<
-    ReadonlyMap<string, { key: string; status: 'given' | 'skipped'; reason: string | null }>
-  >(() => new Map());
-  const setSaving = (
-    k: string,
-    v: { key: string; status: 'given' | 'skipped'; reason: string | null } | null,
-  ) =>
-    setSavingMap((prev) => {
-      const next = new Map(prev);
-      if (v) next.set(k, v);
+  // FR-256 (IMP-094, IMP-253): the rows whose Given or Skip is being saved: they say "Saving…".
+  const [saving, setSavingSet] = useState<ReadonlySet<string>>(() => new Set());
+  const setSaving = (k: string, on: boolean) =>
+    setSavingSet((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(k);
       else next.delete(k);
       return next;
     });
@@ -205,7 +223,7 @@ export function Today() {
     if (!item) return;
     clearReadingNext();
     setSheet({ kind: 'value', item });
-  }, [data]);
+  }, [data, setSheet]);
 
   // FR-221: when refreshes overlap, only the newest one is shown.
   const load = useMemo(
@@ -303,6 +321,8 @@ export function Today() {
 
   async function giveAll(at: string, onTime: boolean) {
     const list = slot(at).filter(canGiveAll);
+    const from = sheetNow.current;
+    setSheetError(null);
     setBusy(`all|${at}`, true);
     setNotice(null);
     setError(null);
@@ -312,7 +332,7 @@ export function Today() {
         doses: list.map((d) => ({ itemId: d.itemId, at: d.at })),
         ...(onTime ? { givenAt: at } : {}),
       });
-      setSheet(null);
+      closeSheet(from);
       setData((prev) => r.doses.reduce((p, d) => (p && withDose(p, d)) ?? p, prev));
       const mine = r.doses.filter((d) => !r.alreadyMarked.some((m) => m.itemId === d.itemId));
       setNotice(
@@ -328,7 +348,7 @@ export function Today() {
       );
       void load();
     } catch (err) {
-      setError(messageOf(err));
+      failed(from, err, messageOf(err));
       void load();
     } finally {
       setBusy(`all|${at}`, false);
@@ -340,8 +360,10 @@ export function Today() {
     status: 'given' | 'skipped',
     extra: { reason?: string; givenAt?: string } = {},
   ) {
+    const from = sheetNow.current;
+    setSheetError(null);
     setBusy(key(dose), true);
-    setSaving(key(dose), { key: key(dose), status, reason: extra.reason ?? null });
+    setSaving(key(dose), true);
     setNotice(null);
     setOnTimeFix(null);
     setError(null);
@@ -352,7 +374,7 @@ export function Today() {
         status,
         ...extra,
       });
-      setSheet(null);
+      closeSheet(from);
       show(saved);
       const r = saved.record;
       setOnTimeFix(
@@ -361,12 +383,11 @@ export function Today() {
           : null,
       );
     } catch (err) {
-      setError(failedMessage(dose, err, me.member.id));
-      // T13b (live QA 2): the error is on the page, so the sheet closes to show it.
-      setSheet(null);
-      if (err instanceof ApiFailure && err.code === 'dose_taken') void load();
+      failed(from, err, failedMessage(dose, err, me.member.id));
+      // FR-286: a save with no answer may have been recorded, so look before anyone tries again.
+      if (isFinal(err) || (err instanceof ApiFailure && err.code === 'offline')) void load();
     } finally {
-      setSaving(key(dose), null);
+      setSaving(key(dose), false);
       setBusy(key(dose), false);
     }
   }
@@ -407,16 +428,18 @@ export function Today() {
 
   async function changeTime(dose: Dose, givenAt: string) {
     if (!dose.record) return;
+    const from = sheetNow.current;
+    setSheetError(null);
     setBusy(key(dose), true);
     setError(null);
     try {
       // FR-216: one step on the server, so a failure leaves the dose as it was.
       const saved = await api<Dose>('POST', `/api/doses/${dose.record.id}/time`, { givenAt });
-      setSheet(null);
+      closeSheet(from);
       setOnTimeFix(null);
       show(saved);
     } catch (err) {
-      setError(messageOf(err));
+      failed(from, err, messageOf(err));
       void load();
     } finally {
       setBusy(key(dose), false);
@@ -427,10 +450,10 @@ export function Today() {
     <li
       key={key(d)}
       data-edge={kindShown(d.kind, d.exercise)}
-      className={`rounded-xl border border-line shadow-sm px-3 py-3 ${kindEdge(kindShown(d.kind, d.exercise))} ${rowTint(pendingDose(d, saving.get(key(d)) ?? null).state)}`}
+      className={`entry rounded-xl border border-line shadow-sm px-3 py-3 ${kindEdge(kindShown(d.kind, d.exercise))} ${rowTint(d.state)}`}
     >
       <DoseRow
-        dose={pendingDose(d, saving.get(key(d)) ?? null)}
+        dose={d}
         saving={saving.has(key(d))}
         zone={zone}
         mine={showMine ? viewerTime(dateOf(d), d.hhmm, zone, mine) : null}
@@ -791,6 +814,7 @@ export function Today() {
           now={now}
           pending={busy.has(key(sheet.dose))}
           onClose={() => setSheet(null)}
+          error={sheetError}
           onGiven={() => void record(sheet.dose, 'given')}
           onOnTime={() => void record(sheet.dose, 'given', { givenAt: sheet.dose.at })}
           onPickTime={() => setSheet({ kind: 'given-at', dose: sheet.dose })}
@@ -842,6 +866,7 @@ export function Today() {
           now={now}
           pending={busy.has(`all|${sheet.at}`)}
           onClose={() => setSheet(null)}
+          error={sheetError}
           onGive={(onTime) => void giveAll(sheet.at, onTime)}
         />
       )}
@@ -854,6 +879,7 @@ export function Today() {
           now={now}
           pending={busy.has(key(sheet.dose))}
           onClose={() => setSheet(null)}
+          failed={sheetError}
           onSave={(iso) => void record(sheet.dose, 'given', { givenAt: iso })}
         />
       )}
@@ -862,6 +888,7 @@ export function Today() {
           dose={sheet.dose}
           pending={busy.has(key(sheet.dose))}
           onClose={() => setSheet(null)}
+          error={sheetError}
           onSkip={(reason) => void record(sheet.dose, 'skipped', { reason })}
         />
       )}
@@ -874,6 +901,7 @@ export function Today() {
           now={now}
           pending={busy.has(key(sheet.dose))}
           onClose={() => setSheet(null)}
+          failed={sheetError}
           onSave={(iso) => void changeTime(sheet.dose, iso)}
         />
       )}
@@ -935,7 +963,7 @@ function StatusBand({ band, label }: { band: Band; label: string }) {
     <section
       aria-live="polite"
       aria-label={label}
-      className={`-mx-5 -mt-6 flex items-start gap-3 px-5 pt-6 pb-5 transition-colors duration-200 motion-reduce:transition-none ${BAND_STYLE[band.tone]}`}
+      className={`band -mx-5 -mt-6 flex items-start gap-3 px-5 pt-6 pb-5 transition-colors duration-200 motion-reduce:transition-none ${BAND_STYLE[band.tone]}`}
     >
       <span className="mt-1">
         {band.tone === 'done' ? (
@@ -947,7 +975,7 @@ function StatusBand({ band, label }: { band: Band; label: string }) {
         )}
       </span>
       <div className="min-w-0">
-        <p className="text-band font-extrabold break-words">{band.headline}</p>
+        <p className="band-headline text-band font-extrabold break-words">{band.headline}</p>
         {/* FR-269: last night's open doses, apart from today's. */}
         {band.lastNight && (
           <p className="mt-1 font-bold" data-band-last-night>
@@ -974,58 +1002,49 @@ export function Chip({ dose, past = false }: { dose: Dose; past?: boolean }) {
   switch (dose.state) {
     case 'given':
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-lg bg-done-tint px-2 font-bold text-done-text">
+        <span className="chip inline-flex items-center gap-1.5 rounded-lg bg-done-tint px-2 font-bold text-done-text">
           {/* FR-262: a check or an Other item is done, not given. */}
           <CheckIcon /> {dose.kind === 'bp' || dose.kind === 'custom' ? 'Done' : 'Given'}
         </span>
       );
     case 'skipped':
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-lg border-2 border-muted px-2 font-bold text-muted">
+        <span className="chip inline-flex items-center gap-1.5 rounded-lg border-2 border-muted px-2 font-bold text-muted">
           <SkipIcon /> Skipped
         </span>
       );
     case 'overdue':
       return (
         // FR-251 (owner 2026-12-14): solid red, on a red-tinted row: the row is the alarm now.
-        <span className="inline-flex items-center gap-1.5 rounded-lg bg-over px-2 font-bold text-white">
+        <span className="chip inline-flex items-center gap-1.5 rounded-lg bg-over px-2 font-bold text-white">
           <AlertIcon /> {past ? 'Not marked' : 'Overdue'}
         </span>
       );
     case 'due':
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-lg bg-due-tint px-2 font-bold text-due-text">
+        <span className="chip inline-flex items-center gap-1.5 rounded-lg bg-due-tint px-2 font-bold text-due-text">
           <BellIcon /> Due now
         </span>
       );
     default:
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-lg border-2 border-accent-text/40 px-2 font-bold text-accent-text">
+        <span className="chip inline-flex items-center gap-1.5 rounded-lg border-2 border-accent-text/40 px-2 font-bold text-accent-text">
           <ClockIcon /> Later
         </span>
       );
   }
 }
 
-/** FR-256: the row as it will be once the tap is saved; the band is not changed by this. */
-function pendingDose(
-  d: Dose,
-  saving: { key: string; status: 'given' | 'skipped'; reason: string | null } | null,
-): Dose {
-  if (!saving || saving.key !== `${d.itemId}|${d.at}` || d.record) return d;
-  return {
-    ...d,
-    state: saving.status,
-    record: {
-      id: '',
-      status: saving.status,
-      by: '',
-      byId: '',
-      at: new Date().toISOString(),
-      givenAt: null,
-      reason: saving.reason,
-    },
-  };
+/** FR-256 (IMP-253): neutral until the server answers: green is earned (DESIGN.md). */
+function SavingChip() {
+  return (
+    <span
+      role="status"
+      className="chip inline-flex items-center gap-1.5 rounded-lg border-2 border-muted bg-surface px-2 font-bold text-muted"
+    >
+      <ClockIcon /> Saving…
+    </span>
+  );
 }
 
 function DoseRow({
@@ -1066,7 +1085,7 @@ function DoseRow({
     ringing && dose.snooze && Date.parse(dose.snooze.until) > now ? dose.snooze : null;
   return (
     <div>
-      <div className="flex gap-3">
+      <div className="entry-main">
         <div className={`${TIME_COL} pt-0.5`}>
           <p className="font-mono text-title font-bold whitespace-nowrap tabular-nums">
             {formatHHMM(dose.hhmm)}
@@ -1083,7 +1102,7 @@ function DoseRow({
             </p>
           )}
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="entry-text">
           {/* FR-257 (D-025, D-027): the kind icon stays on the name's first line. IMP-168: a word
               is never cut to make room for it; when the longest word and the icon do not fit on
               one line the icon goes under the name. */}
@@ -1095,19 +1114,13 @@ function DoseRow({
           </p>
           {dose.doseText && <p className="break-words text-muted">{dose.doseText}</p>}
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Chip dose={dose} past={dose.missed} />
-            {saving ? (
-              <span className="font-bold text-muted" role="status">
-                Saving…
+            {saving && !r ? <SavingChip /> : <Chip dose={dose} past={dose.missed} />}
+            {r && (
+              <span className="text-muted">
+                {r.by} · {clock(r.givenAt ?? r.at)}
+                {/* 003 FR-218 (audit 2026-12-10): given far from its time says so. */}
+                {r.status === 'given' && timingText(dose.at, r.givenAt ?? r.at)}
               </span>
-            ) : (
-              r && (
-                <span className="text-muted">
-                  {r.by} · {clock(r.givenAt ?? r.at)}
-                  {/* 003 FR-218 (audit 2026-12-10): given far from its time says so. */}
-                  {r.status === 'given' && timingText(dose.at, r.givenAt ?? r.at)}
-                </span>
-              )
             )}
           </p>
           {r && dose.movedTo && (
@@ -1293,6 +1306,7 @@ export function ConfirmGivenSheet({
   now,
   pending,
   reading = false,
+  error,
   onClose,
   onGiven,
   onOnTime,
@@ -1302,6 +1316,8 @@ export function ConfirmGivenSheet({
   now: number;
   pending: boolean;
   reading?: boolean;
+  /** FR-206: the save failed; said here, and the sheet stays. */
+  error?: string | null;
   onClose: () => void;
   onGiven: () => void;
   /** 003 FR-275: record it at the dose's own time. */
@@ -1324,8 +1340,10 @@ export function ConfirmGivenSheet({
       : early
         ? `${what} is not due for ${durationText(t!.minutes)}`
         : `${what} was due ${durationText(t?.minutes ?? 0)} ago`;
-  // FR-273 (IMP-136): insulin given early names its last dose and makes Cancel the main button.
-  const careful = early && !reading && isHighAlert(dose);
+  // FR-218 (IMP-266): marking any dose well early starts on Cancel, so a stray tap or Enter gives
+  // nothing. FR-273 (IMP-136): a high-alert one also names its last dose.
+  const cancelFirst = early && !reading;
+  const careful = cancelFirst && isHighAlert(dose);
   const last = dose.lastGiven;
   const lastText = last
     ? `Last given by ${last.by} at ${clock(last.at)}${
@@ -1334,10 +1352,10 @@ export function ConfirmGivenSheet({
     : 'Not given today or yesterday.';
   const cancel = (
     <Button
-      variant={careful ? 'primary' : 'ghost'}
-      className={careful ? 'mt-6' : 'mt-3'}
+      variant={cancelFirst ? 'primary' : 'ghost'}
+      className={cancelFirst ? 'mt-6' : 'mt-3'}
       onClick={onClose}
-      data-autofocus={careful || undefined}
+      data-autofocus={cancelFirst || undefined}
     >
       Cancel
     </Button>
@@ -1386,10 +1404,11 @@ export function ConfirmGivenSheet({
           {dose.doseText && <p className="mt-1">Dose: {dose.doseText}</p>}
         </Message>
       )}
-      {careful && cancel}
+      <SheetError text={error} />
+      {cancelFirst && cancel}
       <Button
-        variant={careful ? 'ghost' : 'primary'}
-        className={careful ? 'mt-3' : 'mt-6'}
+        variant={cancelFirst ? 'ghost' : 'primary'}
+        className={cancelFirst ? 'mt-3' : 'mt-6'}
         onClick={onGiven}
         pendingLabel={pending && 'Saving…'}
       >
@@ -1412,7 +1431,7 @@ export function ConfirmGivenSheet({
           Pick the time it was given
         </Button>
       )}
-      {!careful && cancel}
+      {!cancelFirst && cancel}
     </Sheet>
   );
 }
@@ -1425,12 +1444,14 @@ export function GiveAllSheet({
   doses,
   now,
   pending,
+  error,
   onClose,
   onGive,
 }: {
   doses: Dose[];
   now: number;
   pending: boolean;
+  error?: string | null;
   onClose: () => void;
   onGive: (onTime: boolean) => void;
 }) {
@@ -1459,6 +1480,7 @@ export function GiveAllSheet({
           </ul>
         </>
       )}
+      <SheetError text={error} />
       <Button className="mt-6" onClick={() => onGive(false)} pendingLabel={pending && 'Saving…'}>
         Yes, all given now
       </Button>
@@ -1483,6 +1505,7 @@ export function UndoSheet({
   zone,
   mine,
   pending,
+  error,
   onClose,
   onUndo,
 }: {
@@ -1490,6 +1513,7 @@ export function UndoSheet({
   zone: string;
   mine: boolean;
   pending: boolean;
+  error?: string | null;
   onClose: () => void;
   onUndo: () => void;
 }) {
@@ -1509,6 +1533,7 @@ export function UndoSheet({
         and its alerts start again if it is late.
         {r.reading ? ' Its reading is removed too.' : ''}
       </p>
+      <SheetError text={error} />
       <Button
         variant="danger"
         className="mt-6"
@@ -1524,14 +1549,25 @@ export function UndoSheet({
   );
 }
 
+/** FR-206 (IMP-258): why the save failed, in the sheet it came from. */
+function SheetError({ text }: { text?: string | null }) {
+  return text ? (
+    <Message tone="error" reveal>
+      {text}
+    </Message>
+  ) : null;
+}
+
 export function SkipSheet({
   dose,
   pending,
+  error,
   onClose,
   onSkip,
 }: {
   dose: Dose;
   pending: boolean;
+  error?: string | null;
   onClose: () => void;
   onSkip: (reason: string) => void;
 }) {
@@ -1565,6 +1601,7 @@ export function SkipSheet({
           Pick or type a reason to skip.
         </p>
       )}
+      <SheetError text={error} />
       <Button
         className="mt-6"
         disabled={!reason.trim()}
@@ -1580,36 +1617,54 @@ export function SkipSheet({
   );
 }
 
+/**
+ * 003 FR-211, FR-216: pick the time a dose was given. FR-284, FR-285 (IMP-252): the day that time
+ * falls on is worked out by the rule the server uses, and named before it is saved.
+ */
 export function TimeSheet({
   dad,
-  dayText = 'today',
+  past = false,
   dose,
   zone,
   date,
   now,
   pending,
+  failed,
   onClose,
   onSave,
 }: {
   dad: string;
   dose: Dose;
   zone: string;
+  /** The dose's own care day. */
   date: string;
   now: number;
   pending: boolean;
   onClose: () => void;
   onSave: (iso: string) => void;
-  dayText?: string;
+  /** FR-206: the save failed; said here, and the picked time stays. */
+  failed?: string | null;
+  /** A History day (008): starts at the dose's own time; Today starts at now. */
+  past?: boolean;
 }) {
-  // A past day (008) defaults to the dose's own time; today defaults to now.
-  const current =
-    dose.record?.givenAt ?? (dayText === 'today' ? new Date(now).toISOString() : dose.at);
+  const current = dose.record?.givenAt ?? (past ? dose.at : new Date(now).toISOString());
   const [hhmm, setHhmm] = useState(utcToLocal(current, zone).hhmm);
+  // FR-289: what is wrong with the time itself, tied to its field.
   const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const picked = hhmm ? givenInstant(dose.at, date, hhmm, zone, now) : { error: 'Pick a time.' };
   return (
     <Sheet title={`When was ${dose.name} given?`} onClose={onClose}>
-      <p className="mt-2 text-muted">
-        {dad}'s time, {dayText}.
+      <p id="given-day" className="mt-2 text-muted" aria-live="polite">
+        {dad}'s time
+        {picked.at !== undefined && `, ${dayWords(picked.date, utcToLocal(now, zone).date)}`}.
+        {picked.at !== undefined && picked.date !== date && (
+          <span className="block font-bold text-ink">
+            {picked.date > date
+              ? 'This is after midnight, the day after the dose.'
+              : 'This is the evening before the dose.'}
+          </span>
+        )}
       </p>
       <label className="mt-5 block font-bold" htmlFor="given-at">
         Given at
@@ -1618,18 +1673,28 @@ export function TimeSheet({
         id="given-at"
         type="time"
         value={hhmm}
-        onChange={(e) => setHhmm(e.target.value)}
+        onChange={(e) => {
+          setHhmm(e.target.value);
+          setError(null); // FR-219
+        }}
+        ref={input}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? 'given-error given-day' : 'given-day'}
         className="mt-2 block min-h-14 w-full rounded-xl border-2 border-ink bg-surface px-4 font-mono text-button text-ink"
       />
-      {error && <Message tone="error">{error}</Message>}
+      {error && (
+        <Message tone="error" id="given-error">
+          {error}
+        </Message>
+      )}
+      {!error && <SheetError text={failed} />}
       <Button
         className="mt-6"
         pendingLabel={pending && 'Saving…'}
         onClick={() => {
-          if (!hhmm) return setError('Pick a time.');
-          const t = localToUtc(date, hhmm, zone);
-          if (t > now + 60_000) return setError('That time has not happened yet.');
-          onSave(new Date(t).toISOString());
+          if (picked.at !== undefined) return onSave(picked.at);
+          setError(picked.error);
+          input.current?.focus(); // FR-250
         }}
       >
         Save time
@@ -1645,6 +1710,12 @@ export function TimeSheet({
       </Button>
     </Sheet>
   );
+}
+
+/** FR-285: "today, Wednesday, December 23", "yesterday, …", or the date alone. */
+function dayWords(day: string, today: string): string {
+  const near = day === today ? 'today, ' : day === addDays(today, -1) ? 'yesterday, ' : '';
+  return near + longDate(day);
 }
 
 /** "Karachi" for Asia/Karachi, "Los Angeles" for America/Los_Angeles. */

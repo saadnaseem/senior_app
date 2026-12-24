@@ -129,7 +129,7 @@ function useTakenAt(
         value={date}
         min={earliest}
         max={here.date}
-        aria-describedby="taken-on-hint"
+        aria-describedby={invalid === 'day' ? 'taken-error taken-on-hint' : 'taken-on-hint'}
         onChange={(e) => {
           const next = e.target.value;
           setDate(next);
@@ -157,6 +157,7 @@ function useTakenAt(
           setInvalid(null);
         }}
         aria-invalid={invalid === 'time' || undefined}
+        aria-describedby={invalid === 'time' ? 'taken-error' : undefined}
         className="mt-2 block min-h-14 w-full rounded-xl border-2 border-ink bg-surface px-4 font-mono text-button text-ink"
       />
     </div>
@@ -333,7 +334,11 @@ export function BpSheet({
               : 'It was taken earlier, so no alert is sent.'}
           </Message>
         )}
-        {error && <Message tone="error">{error}</Message>}
+        {error && (
+          <Message tone="error" id="taken-error">
+            {error}
+          </Message>
+        )}
         <Button type="submit" className="mt-6" pendingLabel={pending && 'Saving…'}>
           {asking ? `Yes, save ${typed}` : edit ? 'Save changes' : 'Save reading'}
         </Button>
@@ -453,7 +458,11 @@ export function UrineSheet({
             one entry. Save it if that is what you measured; otherwise change it above.
           </Message>
         )}
-        {error && <Message tone="error">{error}</Message>}
+        {error && (
+          <Message tone="error" id="taken-error">
+            {error}
+          </Message>
+        )}
         <Button
           type="submit"
           className="mt-6"
@@ -583,7 +592,11 @@ export function ValueSheet({
             <p className="mt-1">Save it only if it really was given then.</p>
           </Message>
         )}
-        {error && <Message tone="error">{error}</Message>}
+        {error && (
+          <Message tone="error" id="taken-error">
+            {error}
+          </Message>
+        )}
         <Button type="submit" className="mt-6" pendingLabel={pending && 'Saving…'}>
           {check
             ? 'Save anyway'
@@ -605,9 +618,10 @@ export function ValueSheet({
 
 /**
  * 003 FR-232 / 004 FR-321 (IMP-044): the time column fits "12:59 PM" on one line at 390 px.
- * Shared by Today, a past day and the reading lists.
+ * Shared by Today, a past day and the reading lists. NFR-220: above the text on a narrow row
+ * (styles.css .entry).
  */
-export const TIME_COL = 'w-[7.5rem] shrink-0';
+export const TIME_COL = 'entry-time';
 
 /**
  * FR-321: a reading on its rows, the pulse on its own line ("120/80", then "pulse 72"). Only the
@@ -653,39 +667,41 @@ function EntryList({
         <li
           key={m.id}
           data-edge={edge}
-          className={`flex min-h-[72px] items-start gap-3 rounded-xl border border-line shadow-sm bg-surface px-3 py-3 ${kindEdge(edge)}`}
+          className={`entry min-h-[72px] rounded-xl border border-line shadow-sm bg-surface px-3 py-3 ${kindEdge(edge)}`}
         >
-          <span
-            className={`${TIME_COL} font-mono text-title font-bold whitespace-nowrap tabular-nums`}
-          >
-            {formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}
-          </span>
-          <div className="min-w-0 flex-1">
-            <ReadingLines text={text(m)} />
-            {m.note && <p className="break-words">“{m.note}”</p>}
-            <p className="text-muted">{m.by}</p>
-            {/* 004 FR-344 (IMP-167): the buttons sit under the reading, not beside it, so the
+          <div className="entry-main">
+            <span
+              className={`${TIME_COL} font-mono text-title font-bold whitespace-nowrap tabular-nums`}
+            >
+              {formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}
+            </span>
+            <div className="entry-text">
+              <ReadingLines text={text(m)} />
+              {m.note && <p className="break-words">“{m.note}”</p>}
+              <p className="text-muted">{m.by}</p>
+              {/* 004 FR-344 (IMP-167): the buttons sit under the reading, not beside it, so the
                 reading keeps the row's width at every text size. */}
-            {editable && (
-              <div className="mt-2 flex flex-wrap gap-3">
-                <Button
-                  small
-                  variant="ghost"
-                  onClick={() => onEdit(m)}
-                  aria-label={`Edit ${text(m)} at ${formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}`}
-                >
-                  Edit
-                </Button>
-                <Button
-                  small
-                  variant="ghost"
-                  onClick={() => onRemove(m)}
-                  aria-label={`Remove ${text(m)} at ${formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}`}
-                >
-                  Remove
-                </Button>
-              </div>
-            )}
+              {editable && (
+                <div className="mt-2 flex flex-wrap gap-3">
+                  <Button
+                    small
+                    variant="ghost"
+                    onClick={() => onEdit(m)}
+                    aria-label={`Edit ${text(m)} at ${formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}`}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    small
+                    variant="ghost"
+                    onClick={() => onRemove(m)}
+                    aria-label={`Remove ${text(m)} at ${formatHHMM(utcToLocal(m.takenAt, zone).hhmm)}`}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              )}
+            </div>
           </div>
         </li>
       ))}
