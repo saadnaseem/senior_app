@@ -128,24 +128,46 @@ export interface Subscription {
   auth: string;
 }
 
+/** One VAPID header per push service (NFR-406): the signature covers the origin, not the phone. */
+export type SignedOrigins = Map<string, Promise<string>>;
+
+export function vapidFor(
+  endpoint: string,
+  v: Vapid,
+  now: number,
+  signed: SignedOrigins,
+): Promise<string> {
+  const { origin } = new URL(endpoint);
+  let header = signed.get(origin);
+  if (!header) {
+    header = vapidHeader(endpoint, v, now);
+    signed.set(origin, header);
+  }
+  return header;
+}
+
 /** Send one push. Returns 'ok', 'gone' (drop the subscription) or 'error'. */
 export async function sendPush(
   sub: Subscription,
   data: unknown,
   v: Vapid,
   now: number,
-  urgent: boolean,
+  signed: SignedOrigins,
 ): Promise<'ok' | 'gone' | 'error'> {
   try {
-    const body = await encryptPayload(enc.encode(JSON.stringify(data)), sub.p256dh, sub.auth);
+    const [body, authorization] = await Promise.all([
+      encryptPayload(enc.encode(JSON.stringify(data)), sub.p256dh, sub.auth),
+      vapidFor(sub.endpoint, v, now, signed),
+    ]);
     const res = await outbound(sub.endpoint, {
       method: 'POST',
       headers: {
-        Authorization: await vapidHeader(sub.endpoint, v, now),
+        Authorization: authorization,
         'Content-Encoding': 'aes128gcm',
         'Content-Type': 'application/octet-stream',
         TTL: '3600',
-        Urgency: urgent ? 'high' : 'normal',
+        // FR-602 (IMP-240): a push service may hold a normal one while the phone sleeps.
+        Urgency: 'high',
       },
       body,
     });

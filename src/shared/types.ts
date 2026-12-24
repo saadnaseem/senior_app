@@ -84,6 +84,8 @@ export interface TodayBody {
   /** 003 FR-217: yesterday's doses still inside the 2-hour alert window. */
   yesterday?: { date: string; doses: Dose[] } | null;
   band: Band;
+  /** 005 NFR-403 (IMP-239): minutes since the last finished reminder sweep; null = none yet. */
+  sweepAgeMin: number | null;
   bp: Measurement[];
   urine: Measurement[];
   urineTotalMl: number;
@@ -111,13 +113,21 @@ export interface AlertSettings {
     phones: number;
     people: number;
     telegram: boolean;
-    /** 007 FR-616 (IMP-161): the people with alerts on, by name, and how many phones each. */
-    who: { name: string; phones: number }[];
+    /** 007 FR-616 (IMP-161, IMP-244): the people with alerts on, by name; `phones` = receiving. */
+    who: { name: string; phones: number; devices: AlertDevice[] }[];
   };
   /** 004 FR-340 (D-026): the family's BP alert limit; both null when none is set. */
   bpLimit: BpLimit;
   /** 006 FR-508 (D-030): the evening summary's local hour (18-23), or null when it is off. */
   summaryHour: number | null;
+}
+
+/** 007 FR-616: one phone with alerts on. */
+export interface AlertDevice {
+  /** When its push service last took an alert for it; null = none yet. */
+  lastSentAt: string | null;
+  /** It failed 5 alerts in a row. */
+  notReceiving: boolean;
 }
 
 export interface BpLimit {

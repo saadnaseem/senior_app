@@ -1,15 +1,25 @@
 // Telegram group alerts (006). Retries up to 3 times; failure is recorded, never blocks anything.
-import { outbound } from './outbound';
+import { OutboundTimeout, outbound } from './outbound';
 
 const api = (token: string, method: string) => `https://api.telegram.org/bot${token}/${method}`;
+
+/** 006 NFR-502 (IMP-249): an error can name the URL, and the URL holds the bot token. */
+const redact = (text: string, token: string) =>
+  text.replaceAll(token, '***').replaceAll(encodeURIComponent(token), '***');
+
+/** The most calls one message can take. */
+export const TELEGRAM_TRIES = 3;
 
 export async function sendTelegram(
   token: string,
   chatId: string,
   text: string,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+  tries = TELEGRAM_TRIES,
+): Promise<{ ok: true; calls: number } | { ok: false; error: string; calls: number }> {
   let last = 'unknown error';
-  for (let attempt = 0; attempt < 3; attempt++) {
+  let calls = 0;
+  while (calls < tries) {
+    calls++;
     try {
       const res = await outbound(api(token, 'sendMessage'), {
         method: 'POST',
@@ -17,15 +27,17 @@ export async function sendTelegram(
         body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
       });
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; description?: string };
-      if (res.ok && body.ok) return { ok: true };
+      if (res.ok && body.ok) return { ok: true, calls };
       last = body.description ?? `HTTP ${res.status}`;
       // A wrong chat or a removed bot will not fix itself on retry.
-      if (res.status === 400 || res.status === 401 || res.status === 403) break;
+      // 005 FR-414: nor will asking again at once after "too many requests"; the next sweep does.
+      if ([400, 401, 403, 429].includes(res.status)) break;
     } catch (err) {
       last = (err as Error).message;
+      if (err instanceof OutboundTimeout) break;
     }
   }
-  return { ok: false, error: last };
+  return { ok: false, error: redact(last, token), calls };
 }
 
 export interface TelegramChat {
@@ -35,7 +47,9 @@ export interface TelegramChat {
 
 /** Groups the bot has seen a message in recently, for "Find my group". */
 export async function recentGroups(token: string): Promise<TelegramChat[]> {
-  const res = await outbound(api(token, 'getUpdates'), { method: 'GET' });
+  const res = await outbound(api(token, 'getUpdates'), { method: 'GET' }).catch((err: Error) => {
+    throw new Error(redact(err.message, token));
+  });
   const body = (await res.json().catch(() => ({}))) as {
     ok?: boolean;
     result?: {

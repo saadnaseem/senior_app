@@ -14,6 +14,14 @@
 | FR-409 | CK-55 | ✅ | Telegram or a phone down for one sweep: the stage arrives at the next sweep, once, on the failed channel only; a success is not repeated; attempts stop at 3 and after 10 min; no retry while snoozed or after the next stage |
 | FR-410 | CK-55 | ✅ | alert_sent row shows attempts, delivered_at, pending and last_error |
 | FR-413 | CK-413 | ✅ | backlog.test.ts (unit): 120 min reads "Last alert: …", 105 min reads "Still not marked"; the combined alert too |
+| FR-404 (IMP-248) | CK-404 | ✅ | a dose marked between the sweep's read and its claim is not alerted, the others at that time are; nor is its retry sent |
+| FR-409 (IMP-237, IMP-246) | CK-409 | ✅ | died after claiming at 08:00: nothing at 08:01, one Telegram message and one push at 08:02; outcome lost after sending: repeated once; one failing alert does not stop the others; a failed combined alert is retried as one message naming the doses still open |
+| FR-413 (IMP-289) | CK-413 | ✅ | a snooze-over at 120 min says it is the last alert, at 119 min it does not |
+| FR-414 | CK-414 | ✅ | unit: aborted at 5 s, also when the body stalls; API: with Telegram hanging the phone has its push before the sweep ends and `pending` is `["telegram"]`; one call only after a timeout or a 429 |
+| NFR-403 | CK-N403 | ✅ | 5 min after a sweep 200, 6 min 503; Today carries the age; never swept: 200 and null; a failed sweep is not counted; database down: 503. The Today card is not built (batch 2) |
+| NFR-404 | CK-N404 | ✅ | EXPLAIN QUERY PLAN of every statement of a sweep, its retries and the prune: no scan except `circle` (one row) |
+| NFR-405 | CK-N404 | ✅ | through the cron handler: kept until 7 days, then gone at 10:17 UTC; the dose record stays |
+| NFR-406 | CK-N404 | ✅ calls and signatures · ⏳ CPU | two alerts to six phones on two services: 2 signatures; 20 phones and three alerts: 43 calls, the other 20 a minute later. CPU time per run is not measured |
 | FR-408 | CK-54 | ✅ | e2e: no Snooze before the time; Snooze appears when due |
 | NFR-401 | CK-52 | ✅ | stage boundaries hit on the minute |
 | NFR-402 | — | ✅ | one cron trigger per minute |
@@ -22,5 +30,6 @@
 |---|---|---|
 | CK-51 | decideAlert stages, catch-up, snooze end; alert words | tests/unit/alerts.test.ts |
 | CK-52 | sweep end to end with stand-in Telegram and push; snooze/end routes | tests/api/alerts.test.ts |
+| CK-404, CK-409, CK-414, CK-N403, CK-N404 | a sweep that dies, hangs or races; its age; its cost | tests/api/alerts-delivery.test.ts, tests/unit/outbound.test.ts |
 | CK-55 | sweep retries a failed delivery (IMP-024) | tests/api/alerts.test.ts |
 | CK-54 | e2e: ringing dose shows Snooze / End, status lines, axe | tests/e2e/today.spec.ts |

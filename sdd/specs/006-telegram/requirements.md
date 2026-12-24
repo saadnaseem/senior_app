@@ -14,7 +14,7 @@ JTBD 3; D-002 (alerts via Telegram group + web push). Roadmap Phase 2, feature 0
 |---|---|---|
 | FR-501 | WHEN an admin taps Find my group, THE system SHALL list the groups the bot has recently seen messages in (private chats excluded). | must |
 | FR-502 | WHEN an admin picks a group, THE system SHALL save it and send a test message there (and only there: not to members' phones), reporting whether it arrived. | must |
-| FR-503 | WHEN a Telegram send fails, THE system SHALL retry up to 3 times (not on 400/401/403), record the last error, show it on the Alerts screen, and carry on with push. | must |
+| FR-503 | WHEN a Telegram send fails, THE system SHALL retry up to 3 times (not on 400/401/403, nor after a timeout or 429: see 005 FR-414), record the last error, show it on the Alerts screen, and carry on with push. | must |
 | FR-504 | Only admins SHALL connect or disconnect the group; everyone sees which group is connected. | must |
 | FR-505 | Each alert SHALL end with a link to the app. | should |
 | FR-506 | (D-030, competitor scan 2026-12-13) WHILE a Telegram group is connected and the evening summary is on, THE system SHALL send one summary of the care day to the group at the summary hour in the recipient's time zone (default 9:00 PM), at most once per care day, even if two sweeps run at once. | must |
@@ -22,11 +22,13 @@ JTBD 3; D-002 (alerts via Telegram group + web push). Roadmap Phase 2, feature 0
 | FR-508 | An admin SHALL turn the summary on or off and pick its hour (whole hours, 6 PM to 11 PM) on the Alerts screen; everyone sees whether it is on and when. | must |
 | FR-509 | A failed summary send SHALL be recorded like an alert (FR-503) and retried on the next sweeps until 1 hour after the summary hour; it is never sent twice. | should |
 | FR-510 | (audit 2026-12-13, IMP-185, IMP-170, IMP-179) Disconnect group SHALL ask first in a sheet that names the group and says what stops, with Cancel focused. Notes on FR-507: a dose marked before its time is counted; an unmarked dose is "Not marked" only once it is overdue (30 minutes), before that it is listed under "Due now:"; Other items are grouped by item, not by name. Note on FR-509: a failure while building the text releases the day's claim too. | must |
+| FR-511 | (IMP-271) WHILE no bot is set up for the app, THE Alerts screen SHALL NOT tell anyone to connect a group: the "Nobody will be alerted" card ends at "Turn on alerts on at least one phone below." and the Telegram card says "Telegram alerts are not set up for this app yet." | should |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |
 |---|---|---|---|
 | NFR-501 | Secrets | bot token only in Worker secrets; never returned or logged | review |
+| NFR-502 | (IMP-249) Error text | the bot token is replaced with `***` in any error before it is stored, logged or returned | API test |
 
 ## 5. Interfaces & data
 ```

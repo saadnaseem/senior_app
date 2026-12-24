@@ -1,6 +1,5 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import {
-  bpLimitText,
   bpProblem,
   overBpLimit,
   urineProblem,
@@ -11,8 +10,8 @@ import {
 import { RECENT_MS, asNeededCheck, checkText } from '../../shared/asNeeded';
 import { optionalText, versionAt } from '../../shared/schedule';
 import { measurementBody } from '../../shared/schemas';
-import { addDays, careDate, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
-import { deliver } from '../lib/alerts';
+import { addDays, careDate, localToUtc } from '../../shared/tz';
+import { claimBpAlert, courier } from '../lib/alerts';
 import { now, nowIso } from '../lib/clock';
 import { isUniqueViolation } from '../lib/db';
 import { AppError, readBody } from '../lib/http';
@@ -212,6 +211,28 @@ async function asNeededNear(
 
 /** 004 FR-345: how old a BP reading may be and still send the over-the-limit alert. */
 const BP_ALERT_RECENT_MS = 6 * 60 * 60_000;
+
+/**
+ * 004 FR-340 (D-026, IMP-245): a saved reading at or above the family's own limit tells everyone
+ * with alerts on. FR-345: only one taken in the last 6 hours; an older one is history, and an
+ * urgent alert would read as a crisis now. `replaces` is the entry this one is an edit of.
+ */
+async function alertIfOver(
+  c: Context<AppEnv>,
+  m: { id: string; systolic: number; diastolic: number; takenAt: string },
+  t: number,
+  replaces?: string,
+): Promise<void> {
+  const circle = c.get('circle');
+  const limit = { systolic: circle.bp_alert_systolic, diastolic: circle.bp_alert_diastolic };
+  if (t - Date.parse(m.takenAt) > BP_ALERT_RECENT_MS) return;
+  if (!overBpLimit(m.systolic, m.diastolic, limit)) return;
+  // The reading is saved already: nothing here may turn its answer into an error.
+  const log = (err: unknown) =>
+    console.error(JSON.stringify({ event: 'bp_alert_failed', error: String(err) }));
+  const alert = await claimBpAlert(courier(c.env, circle, t), m.id, replaces).catch(log);
+  if (alert) waitUntil(c, alert.send().catch(log));
+}
 
 // FR-301, FR-302, FR-305, FR-306, FR-308
 measurements.post('/', async (c) => {
@@ -428,34 +449,7 @@ measurements.post('/', async (c) => {
         throw err;
       }
     }
-    // 004 FR-340 (D-026, review finding 10): at or above the family's own limit, everyone with
-    // alerts on is told, in plain words: what was recorded, by whom, when. No advice.
-    const limit = { systolic: circle.bp_alert_systolic, diastolic: circle.bp_alert_diastolic };
-    // 004 FR-345 (review of FR-343): only a reading taken in the last 6 hours alerts. One added
-    // for an earlier time or day is history, and an urgent alert would read as a crisis now.
-    const recent = t - Date.parse(takenAt) <= BP_ALERT_RECENT_MS;
-    if (recent && overBpLimit(body.systolic, body.diastolic, limit)) {
-      const dad = circle.recipient_name;
-      const when = formatHHMM(utcToLocal(takenAt, circle.time_zone).hhmm);
-      const reading = `${body.systolic}/${body.diastolic}`;
-      waitUntil(
-        c,
-        deliver(
-          c.env,
-          circle,
-          null,
-          {
-            title: `${dad}'s blood pressure: ${reading}`,
-            body: `${dad}'s blood pressure was recorded as ${reading} by ${me.name} at ${when}. That is at or above the family's alert limit of ${bpLimitText(limit)}.`,
-            urgent: true,
-          },
-          t,
-          { open: 0, sent: 0, retried: 0, telegram: 0, push: 0, pushGone: 0, failures: 0 },
-        ).catch((err: unknown) =>
-          console.error(JSON.stringify({ event: 'bp_alert_failed', error: String(err) })),
-        ),
-      );
-    }
+    await alertIfOver(c, { id, systolic: body.systolic, diastolic: body.diastolic, takenAt }, t);
   }
   notify(c, circle.id);
   return c.json(
@@ -888,6 +882,10 @@ measurements.put('/:id', async (c) => {
     throw err;
   }
   if (!res[0]!.meta.changes) throw new AppError('measurement_gone');
+  if (body.kind === 'bp') {
+    const { systolic, diastolic } = body;
+    await alertIfOver(c, { id, systolic, diastolic, takenAt }, t, old.id);
+  }
   notify(c, circle.id);
   return c.json(await asMeasurement(db, circle.id, old, v, id, me.name), 200);
 });

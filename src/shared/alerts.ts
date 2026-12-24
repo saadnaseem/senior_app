@@ -16,6 +16,23 @@ export const RETRY_MS = 10 * MIN;
 /** 005 FR-413: the last stage (2 hours late) is the last alert a dose gets. */
 const isLast = (minutesLate: number) => minutesLate >= STAGES[STAGES.length - 1]!;
 
+/** 005 NFR-403 (IMP-239): this long after the last finished sweep, reminders may not be working. */
+export const SWEEP_STALE_MS = 5 * MIN;
+
+/** Milliseconds since the last finished sweep; null when none has ever run. */
+export function sweepAgeMs(lastSweepAt: string | null, now: number): number | null {
+  return lastSweepAt === null ? null : Math.max(0, now - Date.parse(lastSweepAt));
+}
+
+/** The same in whole minutes, as `/api/today` and `/api/health` carry it. */
+export function sweepAgeMin(lastSweepAt: string | null, now: number): number | null {
+  const ms = sweepAgeMs(lastSweepAt, now);
+  return ms === null ? null : Math.floor(ms / MIN);
+}
+
+/** 007 FR-616 (IMP-244): a phone that failed this many alerts in a row is not receiving. */
+export const NOT_RECEIVING_AFTER = 5;
+
 export type AlertKind = 'reminder' | 'overdue' | 'still' | 'snooze-over';
 
 /** The kind of alert an alert_sent claim key stands for (FR-409 resends the same words). */
@@ -99,12 +116,17 @@ export function alertText(
         body: `${dad}: ${what} is ${minutesLate} min late and still not marked.`,
         urgent: true,
       };
-    case 'snooze-over':
-      return {
-        title: `Snooze over: ${what}`,
-        body: `${dad}: ${what} is still not marked${snoozedBy ? ` (${snoozedBy} snoozed it)` : ''}.`,
-        urgent: minutesLate >= 30,
-      };
+    case 'snooze-over': {
+      const body = `${dad}: ${what} is still not marked${snoozedBy ? ` (${snoozedBy} snoozed it)` : ''}.`;
+      // FR-413 (IMP-289): no stage is left after 2 hours, so this one is the last too.
+      if (isLast(minutesLate))
+        return {
+          title: `Last alert: ${what} still not marked`,
+          body: `${body} This is the last alert. It stays on the chart until someone marks it.`,
+          urgent: true,
+        };
+      return { title: `Snooze over: ${what}`, body, urgent: minutesLate >= 30 };
+    }
   }
 }
 
@@ -135,7 +157,7 @@ export function groupText(
       if (isLast(minutesLate))
         return {
           title: `Last alert: ${n} still not marked`,
-          body: `${dad}: ${n} are 2 hours late and still not marked: ${names}. This is the last alert. They stay on Today until someone marks them.`,
+          body: `${dad}: ${n} are 2 hours late and still not marked: ${names}. This is the last alert. They stay on the chart until someone marks them.`,
           urgent: true,
         };
       return {

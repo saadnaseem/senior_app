@@ -28,7 +28,7 @@ import {
   waitUntil,
   type AppEnv,
 } from '../lib/session';
-import { deliver } from '../lib/alerts';
+import { courier, deliver } from '../lib/alerts';
 import { formatHHMM, utcToLocal } from '../../shared/tz';
 import type { CircleRow } from '../lib/db';
 
@@ -254,11 +254,11 @@ async function tellAdminsLocked(c: Context<AppEnv>, circle: CircleRow, until: Da
       body: `Joining is paused until ${at}: someone entered the wrong PIN for ${circle.recipient_name}'s care chart many times. If that was not family, an admin can make a new invite link in Family.`,
       urgent: false,
     };
-    const result = { open: 0, sent: 0, retried: 0, telegram: 0, push: 0, pushGone: 0, failures: 0 };
-    const t = now().getTime();
-    await deliver(c.env, circle, null, text, t, result, undefined, true);
+    const run = courier(c.env, circle, now().getTime());
+    const notice = { doses: [], compose: () => text };
+    await deliver(run, notice, { telegramOnly: true });
     const admins = (await activeMembers(c.env.DB, circle.id)).filter((m) => m.is_admin === 1);
-    for (const a of admins) await deliver(c.env, circle, null, text, t, result, a.id);
+    for (const a of admins) await deliver(run, notice, { member: a.id });
   } catch (err) {
     console.error(JSON.stringify({ event: 'pin_lock_notice_failed', error: String(err) }));
   }

@@ -21,4 +21,11 @@
 ### TG-55 — Delivery outcome and retry [satisfies: FR-409, FR-410] (IMP-024)
 - [x] migration 0008 adds attempts, delivered_at, pending, last_error to alert_sent (old rows count as delivered)
 - [x] `deliver()` returns the channels that failed and can send to a subset; the sweep records the outcome
+- [x] (2026-12-23) a claim owes `["all"]` until its outcome is written; retries are grouped like first sends
 - [x] the next sweep reclaims a failed stage with `attempts = attempts + 1 WHERE attempts = ?` (one sweep wins) and resends to the owed channels only
+### TG-56 — Reminders must arrive [satisfies: FR-404, FR-409, FR-413, FR-414, NFR-403–NFR-406] (IMP-237 to IMP-249, 2026-12-23)
+- [x] `outbound()` gives up after 5 s, body included; Telegram and phones at once
+- [x] one `send()` for doses, groups, tests and BP alerts; a `Courier` carries one run's signatures, call budget and counts; the caller writes everything in one batch
+- [x] claim and retry check `dose_record` in the same statement
+- [x] migration 0016: `circle.last_sweep_at`, indexes, `push_subscription.fail_count` and `last_error_at`; daily prune
+- [ ] the Today card for a stale sweep (batch 2) and an uptime monitor on `/api/health` (owner)

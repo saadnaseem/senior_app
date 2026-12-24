@@ -3,8 +3,41 @@ type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 let override: Fetch | null = null;
 
-export function outbound(input: string, init?: RequestInit): Promise<Response> {
-  return override ? override(input, init) : fetch(input, init);
+/** 005 FR-414: how long one outbound call may take, answer included. */
+export const OUTBOUND_TIMEOUT_MS = 5000;
+
+export class OutboundTimeout extends Error {
+  constructor() {
+    super(`no answer in ${OUTBOUND_TIMEOUT_MS / 1000} seconds`);
+    this.name = 'OutboundTimeout';
+  }
+}
+
+/**
+ * One call, given up after 5 seconds (005 FR-414). The body is read here, so a service that sends
+ * its headers and then stalls is given up too. Only the status and body come back.
+ */
+export async function outbound(input: string, init?: RequestInit): Promise<Response> {
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new OutboundTimeout();
+      reject(err);
+      abort.abort(err);
+    }, OUTBOUND_TIMEOUT_MS);
+  });
+  const call = (async () => {
+    const opts = { ...init, signal: abort.signal };
+    const res = await (override ? override(input, opts) : fetch(input, opts));
+    const body = await res.arrayBuffer();
+    return new Response(body.byteLength ? body : null, { status: res.status });
+  })();
+  try {
+    return await Promise.race([call, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Tests only: replace outbound calls, or pass null to restore. */
