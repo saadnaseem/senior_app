@@ -13,6 +13,7 @@
 | FR-407 | CK-52, CK-54 | ✅ | after End only the other phone and Telegram get the +30 alert; dose still due; e2e "Alarm off on this phone" |
 | FR-409 | CK-55 | ✅ | Telegram or a phone down for one sweep: the stage arrives at the next sweep, once, on the failed channel only; a success is not repeated; attempts stop at 3 and after 10 min; no retry while snoozed or after the next stage |
 | FR-410 | CK-55 | ✅ | alert_sent row shows attempts, delivered_at, pending and last_error |
+| FR-411 | CK-57, CK-411 | ✅ | last alert at +120, snoozed at +126, +131, +180 or +600 min: rings once, 10 min later, in sweeps every minute; snoozed again: only the snooze that ran out rings; given or moved meanwhile: quiet; item stopped: the due dose is still on the chart and rings; Telegram down for one sweep: retried, once; two sweeps at once: once; a dose 3 days old rings; the daily prune during and after the snooze of an 8-day-old dose neither loses nor repeats it |
 | FR-413 | CK-413 | ✅ | backlog.test.ts (unit): 120 min reads "Last alert: …", 105 min reads "Still not marked"; the combined alert too |
 | FR-404 (IMP-248) | CK-404 | ✅ | a dose marked between the sweep's read and its claim is not alerted, the others at that time are; nor is its retry sent |
 | FR-409 (IMP-237, IMP-246) | CK-409 | ✅ | died after claiming at 08:00: nothing at 08:01, one Telegram message and one push at 08:02; outcome lost after sending: repeated once; one failing alert does not stop the others; a failed combined alert is retried as one message naming the doses still open |
@@ -31,5 +32,7 @@
 | CK-51 | decideAlert stages, catch-up, snooze end; alert words | tests/unit/alerts.test.ts |
 | CK-52 | sweep end to end with stand-in Telegram and push; snooze/end routes | tests/api/alerts.test.ts |
 | CK-404, CK-409, CK-414, CK-N403, CK-N404 | a sweep that dies, hangs or races; its age; its cost | tests/api/alerts-delivery.test.ts, tests/unit/outbound.test.ts |
+| CK-57 | a snooze at +118 min still ends with its alert (IMP-035) | tests/api/alerts-coverage.test.ts |
+| CK-411 | a snooze at any lateness rings once | tests/api/alerts-late-snooze.test.ts |
 | CK-55 | sweep retries a failed delivery (IMP-024) | tests/api/alerts.test.ts |
 | CK-54 | e2e: ringing dose shows Snooze / End, status lines, axe | tests/e2e/today.spec.ts |
