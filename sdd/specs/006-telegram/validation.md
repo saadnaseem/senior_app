@@ -24,3 +24,12 @@
 | CK-53 | settings, groups, connect, admin only, error recorded | tests/api/alerts.test.ts |
 | MV-61 | manual: add bot to the family group, Find my group, a real alert arrives | after deploy |
 | OS-61 | review: token never returned or logged | grep |
+
+## IMP-294 checks named for their requirement (2026-12-23)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-505, NFR-501 | CK-294c | ✅ | req-ids.test.ts |
+| FR-506 | CK-294 | ✅ | long-day.test.ts: the summary once, at its hour, on the 25-hour day |
+| FR-507 | CK-507 | ✅ | summary-text.test.ts: a dose after the summary hour; the cut at 4,096 characters |
+| FR-510 | CK-510 | ✅ | tests/e2e/clock.spec.ts: the sheet names the group, starts on Cancel, and only the second button disconnects |

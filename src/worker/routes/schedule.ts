@@ -11,6 +11,7 @@ import {
   optionalText,
   parseRange,
   rangeJson,
+  todayChange,
   type ItemKind,
   type VersionState,
 } from '../../shared/schedule';
@@ -293,9 +294,16 @@ schedule.put('/:id', async (c) => {
   // FR-110 (IMP-284): a change waiting for tomorrow keeps waiting, with this one in it, unless
   // the person chose to start everything now.
   const waiting = item.startsAt !== null;
+  // A page from before `startsNow` sends only `startsTomorrow: false`. It asked "When should this
+  // change start?" whenever the times left today differ, so then that false is the choice.
+  const startsNow =
+    body.startsNow ??
+    (body.startsTomorrow === false &&
+      !s.asNeeded &&
+      todayChange(item.todayTimes, s.times, now().getTime(), circle.time_zone) !== null);
   const unchanged = diffVersions(item, s, item.kind).length === 0;
-  if (unchanged && !(waiting && body.startsNow)) return c.json(item);
-  const tomorrow = body.startsNow ? false : body.startsTomorrow || waiting;
+  if (unchanged && !(waiting && startsNow)) return c.json(item);
+  const tomorrow = startsNow ? false : body.startsTomorrow || waiting;
   if (!tomorrow) await refuseIfMarkedDoseDropped(c.env.DB, circle, item, s.times);
   try {
     await insertVersion(

@@ -71,7 +71,6 @@ test('CK-211 NFR-211 after a saved change, History shows its earlier content wit
   browser,
 }) => {
   const ahead = local(10 * MIN);
-  test.skip(ahead.date !== local(0).date, 'the dose would fall tomorrow in Dad’s zone');
   const ctx = await browser.newContext({ storageState: OWNER_STATE, serviceWorkers: 'block' });
   const page = await ctx.newPage();
   await page.goto('/');

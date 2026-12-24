@@ -38,7 +38,7 @@ D-031. Competitor scan lesson 2 (sdd/product/competitors.md). Builds on 002 (sch
   An as-needed medicine is a `medicine` item whose version has no times.
 - `POST /api/schedule`, `PUT /api/schedule/:id` accept `asNeeded: {gapHours, maxPerDay}` (required for a medicine with no times).
 - `POST /api/measurements {kind:'custom', itemId, value:null, takenAt?, confirmed?}` gives an as-needed dose.
-- Today and day bodies: `logs[]` items gain `asNeeded: {gapHours, maxPerDay, recent: [{takenAt, by}]}` (doses in the last 24 hours, newest first); ScheduleItem gains `asNeeded`.
+- Today and day bodies: `logs[]` items gain `asNeeded: {gapHours, maxPerDay, recent: [{takenAt, by}]}` (doses in the last 24 hours and any earlier ones that care day, newest first); ScheduleItem gains `asNeeded`.
 
 ## 6. Edge cases
 | Case | Expected | Req |
@@ -50,6 +50,7 @@ D-031. Competitor scan lesson 2 (sdd/product/competitors.md). Builds on 002 (sch
 | Limit 3 reached and the last dose was 1 h ago, gap 4 h | "It has been given 3 times today; the limit is 3 a day." No next time | FR-1305 |
 | At 11:00 AM, 9:00 AM is picked; a dose was given at 10:00 AM, gap 4 h | "That is too close to the 10:00 AM dose: at least 4 hours apart." | FR-1305 |
 | Dose removed | the next check ignores it | FR-1304 |
+| The 25-hour day the clocks go back: limit 1 a day, given at 12:10 AM, tapped again at 11:50 PM (IMP-294) | asks first: the whole care day is looked at, not only the last 24 hours | FR-1303, FR-1305, FR-1306 |
 
 ## 7. Out of scope
 Pill counts and refills; as-needed insulin (needs units); reasons for giving; alerts for a missed as-needed dose.

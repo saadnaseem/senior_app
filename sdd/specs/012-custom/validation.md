@@ -28,3 +28,9 @@
 | CK-111 | export files with Other entries | tests/unit/export.test.ts |
 | CK-126 | e2e at phone size: form, Today section, value sheet, timed dose, export list, axe | tests/e2e/custom.spec.ts |
 | MV-121 | manual: real phone | after deploy |
+
+## IMP-294 checks named for their requirement (2026-12-23)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| NFR-1102 | CK-13b | ✅ | tests/e2e/clock.spec.ts: axe on the Other form |

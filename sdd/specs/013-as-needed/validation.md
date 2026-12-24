@@ -15,3 +15,11 @@
 | FR-276 (UI) | CK-276 | ✅ | dec13.spec.ts: Give all (2) on a due slot, sheet lists each, notice names them |
 | edge cases | CK-1309 | ✅ | edge-dec13.test.ts: exactly the gap is fine, a minute less asks; limit is per care day; confirmed saves past the limit; a stopped one keeps its doses as "Given" with no card; doctor report lists it with limits; the other carer's name in the check; e2e: gap 30 refused on the form |
 | FR-1305, FR-1303 (IMP-288) | CK-1310 | ✅ | asNeeded.test.ts: at the limit the limit is said, not a next time; a picked earlier time names the nearest dose and no next time |
+| FR-1303, FR-1305, FR-1306 (25-hour day, IMP-294) | CK-294 | ✅ | long-day.test.ts: a dose from the day's first hour counts in its last, and one from its last hour counts for a picked time in its first; a 24-hour day still looks back 24 hours |
+
+## IMP-294 checks named for their requirement (2026-12-23)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-1310, NFR-1302 | CK-1310b | ✅ | tests/e2e/clock.spec.ts: "Yes, give another now" is the moment of the tap, seven minutes after the sheet opened; the heading fits the case; axe on both sheets |
+| NFR-1301 | CK-1301m | ✅ | req-ids.test.ts: 0015 on a chart in use keeps every row |

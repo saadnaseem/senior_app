@@ -103,3 +103,15 @@ No weekday/as-needed options, no instructions field, no reminder settings, no ti
 
 ## 10. Sign-off
 Owner approves after the matrix is filled.
+
+## IMP-294 checks named for their requirement (2026-12-23)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-104, FR-142, NFR-101 | CK-104 | ✅ | tests/e2e/clock.spec.ts: insulin added on one screen; the list shows it while its refresh is held back |
+| FR-133 | CK-133 | ✅ | tests/e2e/clock.spec.ts: Edit item and Loading… while held back; an unknown item says so |
+| FR-135, FR-138 | CK-135 | ✅ | tests/e2e/clock.spec.ts: Save refuses until a choice is made; "Yes" says alerts start at once, "No" does not |
+| FR-113, FR-115 | CK-294, CK-213 | ✅ | long-day.test.ts and tests/e2e/clock.spec.ts: one 1:30 AM dose on the 25-hour day; the empty Schedule |
+| NFR-103 | CK-13b | ✅ | tests/e2e/clock.spec.ts: axe on the Schedule and the form |
+| FR-139 (pairing in the order of the day) | CK-139b | ✅ | move-pairs.test.ts (API): four insulin times 3 hours later with 8 AM given keeps 3, 7 and 11 PM, silent at 11 AM, alerts at 11 PM; two times; earlier; moved twice; overdue. move-pairs.test.ts (unit): 5,000 made-up edits and 3,000 pairs of edits: a coming time is left out only for a marked dose, one for one, no pair crosses, and the form's question says the same |
+| FR-110 (a page from before `startsNow`) | CK-148b | ✅ | schedule-rules.test.ts: its `startsTomorrow: false` starts a waiting change when it must have asked, and waits when it did not |

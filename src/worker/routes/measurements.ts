@@ -7,7 +7,7 @@ import {
   type LogItem,
   type Measurement,
 } from '../../shared/measurements';
-import { RECENT_MS, asNeededCheck, checkText } from '../../shared/asNeeded';
+import { asNeededCheck, checkText, nearTimes } from '../../shared/asNeeded';
 import { optionalText, versionAt } from '../../shared/schedule';
 import { measurementBody } from '../../shared/schemas';
 import { addDays, careDate, localToUtc } from '../../shared/tz';
@@ -79,7 +79,8 @@ export async function dayMeasurements(
     loadItems(db, circleId),
   ]);
   const end = Math.min(t, localToUtc(addDays(date, 1), '00:00', circle.time_zone) - 1);
-  // 013 FR-1303: as-needed doses in the 24 hours before the day's end (they may be yesterday's).
+  // 013 FR-1303: as-needed doses in the 24 hours before the day's end (they may be yesterday's),
+  // and since midnight.
   const asNeededItems = items.filter((i) => {
     const v = versionAt(i.versions, end);
     return v?.asNeeded && i.kind === 'medicine';
@@ -93,7 +94,11 @@ export async function dayMeasurements(
              WHERE e.circle_id = ? AND e.removed_at IS NULL AND e.taken_at >= ? AND e.taken_at <= ?
              ORDER BY e.taken_at DESC`,
           )
-          .bind(circleId, new Date(end - RECENT_MS).toISOString(), new Date(end).toISOString())
+          .bind(
+            circleId,
+            new Date(nearTimes(end, circle.time_zone).from).toISOString(),
+            new Date(end).toISOString(),
+          )
           .all<{ item_id: string; taken_at: string; by_name: string }>()
       ).results
     : [];
@@ -188,10 +193,12 @@ async function asNeededNear(
   limits: Parameters<typeof asNeededCheck>[0],
   at: number,
   today: string,
+  zone: string,
   except?: string,
 ) {
-  const lo = new Date(at - RECENT_MS).toISOString();
-  const hi = new Date(at + RECENT_MS).toISOString();
+  const span = nearTimes(at, zone);
+  const lo = new Date(span.from).toISOString();
+  const hi = new Date(span.to).toISOString();
   const { results: near } = await db
     .prepare(
       `SELECT e.id, e.taken_at, e.care_date, m.name AS by_name FROM custom_entry e
@@ -273,7 +280,14 @@ measurements.post('/', async (c) => {
     // 013 FR-1306: the server checks again, so a dose given on another phone is never missed.
     const guard =
       v.asNeeded && !body.confirmed && !body.dose
-        ? await asNeededNear(c.env.DB, item.id, v.asNeeded, Date.parse(takenAt), today)
+        ? await asNeededNear(
+            c.env.DB,
+            item.id,
+            v.asNeeded,
+            Date.parse(takenAt),
+            today,
+            circle.time_zone,
+          )
         : null;
     if (guard?.check) {
       throw new AppError(
@@ -324,6 +338,7 @@ measurements.post('/', async (c) => {
           v.asNeeded!,
           Date.parse(takenAt),
           today,
+          circle.time_zone,
         );
         const check = again.check;
         if (check) {
@@ -838,6 +853,7 @@ measurements.put('/:id', async (c) => {
         limits,
         Date.parse(takenAt),
         day,
+        circle.time_zone,
         old.id,
       );
       if (check) {

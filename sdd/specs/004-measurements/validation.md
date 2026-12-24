@@ -43,3 +43,11 @@
 | OS-41 | review: no high/low/normal wording anywhere in the UI | grep |
 | CK-180 | batch 8 logic: text size and theme parsing, intro visits, duplicate names, number format, compact axis labels | `tests/unit/prefs.test.ts`, `names.test.ts`, `measurements.test.ts`, `trends.test.ts` |
 | CK-181 | e2e batch 8 at 390 × 844: focus to first error, chips, not found, Help, intro card, text size Largest, Dark, type radios, duplicate warning, urine empty, Trends axis; axe on each | `tests/e2e/batch8.spec.ts` |
+
+## IMP-294 checks named for their requirement (2026-12-23)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-309 | CK-309 | ✅ | tests/e2e/clock.spec.ts: no high, low, normal or abnormal on Today, History, Trends or the report with a 191/112 reading |
+| FR-310, FR-311, NFR-301 | CK-301b | ✅ | tests/e2e/clock.spec.ts: urine in two taps; the other phone follows; Remove names the entry and Cancel keeps it |
+| NFR-302 | CK-13b | ✅ | tests/e2e/clock.spec.ts: axe on both sheets; number fields bring up the number pad |

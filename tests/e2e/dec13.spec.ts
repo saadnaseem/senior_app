@@ -225,16 +225,6 @@ test('CK-275 FR-275 a dose marked 20 minutes late offers "It was on time"', asyn
     minute: '2-digit',
     hourCycle: 'h23',
   }).format(new Date(Date.now() - 20 * 60_000));
-  if (
-    hhmm >
-    new Intl.DateTimeFormat('en-GB', {
-      timeZone: zone,
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(new Date())
-  )
-    test.skip(true, 'too close to midnight');
   const item = await (
     await page.request.post('/api/schedule', {
       data: { kind: 'medicine', name: 'Late pill', times: [hhmm], countToday: true },

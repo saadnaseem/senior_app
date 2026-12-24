@@ -1,5 +1,5 @@
 // 013 FR-1301 to FR-1308 (D-031): as-needed medicines.
-import { formatHHMM, utcToLocal } from './tz';
+import { addDays, careDate, formatHHMM, localToUtc, utcToLocal } from './tz';
 
 /** null fields = no limit. */
 export interface AsNeededLimits {
@@ -13,6 +13,18 @@ export const MAX_PER_DAY = { min: 1, max: 12 };
 export const NO_GAP_ASK_MS = 60 * 60_000;
 /** FR-1303: how far back "Last given" looks. */
 export const RECENT_MS = 24 * 60 * 60_000;
+
+/**
+ * The doses a check at `at` must know of: 24 hours either side, for the gap, and the whole care
+ * day, for the daily limit. Only a 25-hour day (IMP-294) reaches past the 24 hours.
+ */
+export function nearTimes(at: number, zone: string): { from: number; to: number } {
+  const day = careDate(at, zone);
+  return {
+    from: Math.min(at - RECENT_MS, localToUtc(day, '00:00', zone)),
+    to: Math.max(at + RECENT_MS, localToUtc(addDays(day, 1), '00:00', zone) - 1),
+  };
+}
 
 /** Stored form: two columns, read back as limits only for a medicine with no times. */
 export const limitsFrom = (

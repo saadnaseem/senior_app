@@ -5,7 +5,11 @@ import { pickZone } from './tests/e2e/zone';
 process.env.E2E_ZONE ??= pickZone();
 
 // E2E_PORT lets two checkouts run the suite at once (default 8788).
-const ORIGIN = `http://localhost:${process.env.E2E_PORT ?? 8788}`;
+const PORT = Number(process.env.E2E_PORT ?? 8788);
+const ORIGIN = `http://localhost:${PORT}`;
+// Tech-stack §8: the second server, whose clock the tests set. 100 above the first one's port.
+process.env.E2E_CLOCK_PORT ??= String(PORT + 100);
+const CLOCK_ORIGIN = `http://localhost:${process.env.E2E_CLOCK_PORT}`;
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -47,11 +51,22 @@ export default defineConfig({
     { name: 'schedule-rules', testMatch: 'schedule-rules.spec.ts', dependencies: ['audit-dec13'] },
     { name: 'dec23-today', testMatch: 'dec23-today.spec.ts', dependencies: ['schedule-rules'] },
     { name: 'app-web-dec23', testMatch: 'app-web-dec23.spec.ts', dependencies: ['dec23-today'] },
+    // On the clock server, with its own chart: needs nothing from the projects above.
+    { name: 'clock', testMatch: 'clock.spec.ts', use: { baseURL: CLOCK_ORIGIN } },
   ],
-  webServer: {
-    command: 'bash scripts/e2e-server.sh',
-    url: `${ORIGIN}/api/health`,
-    reuseExistingServer: false,
-    timeout: 120_000,
-  },
+  // Started one after the other: the second serves the first one's build.
+  webServer: [
+    {
+      command: 'bash scripts/e2e-server.sh',
+      url: `${ORIGIN}/api/health`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    {
+      command: 'bash scripts/e2e-server.sh clock',
+      url: `${CLOCK_ORIGIN}/api/health`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+  ],
 });

@@ -115,3 +115,21 @@
 | NFR-215 | CK-215 | ✅ | app-safety.test.ts shouldReload; app-web-dec23.spec.ts: same build stays, typed text stays, another build reloads once and does not loop |
 | NFR-216 | CK-216 | ✅ | live-socket.test.ts with a fake socket |
 | NFR-217 | CK-217 | ✅ | sw.test.ts with a fake cache |
+
+## IMP-294 checks named for their requirement (2026-12-23)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-213 | CK-213 | ✅ | tests/e2e/clock.spec.ts: the empty Today leads to the Schedule |
+| FR-210, FR-223 | CK-223 | ✅ | tests/e2e/clock.spec.ts: date, time and place in the header; a Karachi phone sees its own time and "next day", a New York one does not |
+| FR-214 | CK-214 | ✅ | tests/e2e/clock.spec.ts: with no touch, Today asks again within a minute and moves to the new day at midnight |
+| FR-202, FR-113 | CK-294b | ✅ | tests/e2e/clock.spec.ts: Sunday 1 November lasts 25 hours on screen |
+| FR-264, FR-282, NFR-203 | CK-264b | ✅ | tests/e2e/clock.spec.ts: the overdue Given on the first screen, header at most 80 px, readings after the doses; axe light and dark |
+| FR-278, FR-279, FR-294 | CK-278 | ✅ | tests/e2e/clock.spec.ts: two saves at once each keep their own Saving…; an HTML answer is an error, said in view from the foot of the page |
+| FR-280, FR-281 | CK-294c | ✅ | req-ids.test.ts |
+| FR-283 | CK-283b | ✅ | tests/e2e/clock.spec.ts: 8 px edge, one colour a kind, 12 px between cards, on Today and Schedule |
+| FR-284, FR-285 | CK-284c | ✅ | tests/e2e/clock.spec.ts: 12:30 AM given for last night's dose, saved by the real server on Friday's chart |
+| NFR-201 | CK-408 | ✅ | tests/e2e/clock.spec.ts: open, one tap, saved |
+| NFR-202 | CK-301b | ✅ | tests/e2e/clock.spec.ts: the other phone within 3 s |
+| NFR-205 | CK-205 | ✅ | tests/e2e/clock.spec.ts: the first download has Today and not the other tabs, which follow by themselves |
+| NFR-207 | CK-294d | ✅ | e2e-clock.test.ts: placement is in wrangler.jsonc |

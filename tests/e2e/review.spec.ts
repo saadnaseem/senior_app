@@ -53,7 +53,6 @@ async function addItem(page: Page, data: Record<string, unknown>) {
 
 test('CK-134 FR-134 Stop never calls a dose already given "still to come"', async ({ browser }) => {
   const ahead = local(40 * MIN);
-  test.skip(ahead.date !== local(0).date, 'the dose would fall tomorrow in Dad’s zone');
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
   const page = await ctx.newPage();
   await page.goto('/');
@@ -109,7 +108,6 @@ test('CK-086 FR-251 an overdue chip is solid red on a red row; FR-254 log a read
   browser,
 }) => {
   const past = local(-90 * MIN);
-  test.skip(past.date !== local(0).date, 'the passed time would be yesterday in Dad’s zone');
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
   const page = await ctx.newPage();
   await page.goto('/');
