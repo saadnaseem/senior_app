@@ -318,6 +318,40 @@ export function canGiveAll(d: Dose): boolean {
   return d.kind === 'medicine';
 }
 
+/** One dose, wherever it is listed: the same item can have several in a day. */
+export const doseKey = (d: { itemId: string; at: string }) => `${d.itemId}|${d.at}`;
+
+/** FR-264: what needs doing now (0 overdue, 1 due) leads; 2 is the rest, in time order. */
+export function doseRank(d: Dose): 0 | 1 | 2 {
+  if (d.missed || d.record) return 2;
+  return d.state === 'overdue' ? 0 : d.state === 'due' ? 1 : 2;
+}
+
+/** FR-276: the open doses at one time that Give all marks. */
+export const giveAllDoses = (doses: Dose[], at: string) =>
+  doses.filter((d) => d.at === at && canGiveAll(d));
+
+/**
+ * FR-276: the rows that carry a "Give all" button: the first of each time with 2 or more doses
+ * that can go together, once due (not well early, FR-218). `doses` in the order shown.
+ */
+export function giveAllRows(doses: Dose[], now: number): Set<string> {
+  const rows = [...new Set(doses.map((d) => d.at))].flatMap((at) => {
+    const all = giveAllDoses(doses, at);
+    return all.length >= 2 && markTiming(Date.parse(at), now)?.kind !== 'early' ? [all[0]!] : [];
+  });
+  return new Set(rows.map(doseKey));
+}
+
+/** FR-218, FR-258, FR-260: Given asks first: well early or late, undone before, already given. */
+export const givenAsks = (d: Dose, now: number): boolean =>
+  Boolean(markTiming(Date.parse(d.at), now) || d.alsoGiven || d.undone?.status === 'given');
+
+const UNDO_ASK_MS = 5 * 60_000;
+/** FR-258: undoing someone else's entry, or one older than 5 minutes, asks first. */
+export const undoAsks = (r: DoseRecord, meId: string, now: number): boolean =>
+  r.byId !== meId || now - Date.parse(r.at) > UNDO_ASK_MS;
+
 /** "20 minutes", "1 hour 5 minutes", "3 hours". */
 export function durationText(minutes: number): string {
   const h = Math.floor(minutes / 60);

@@ -156,11 +156,3 @@ export function changeText(
  */
 export const BAD_LINK_TEXT =
   "This invite link isn't valid, or a newer link has replaced it. Ask someone in the family to send you the latest link.";
-
-/**
- * T13b (live QA 8, DESIGN.md): green is only for a dose that was given. "Open again", "Alarm off"
- * and "Saved on …" are neutral information.
- */
-export function noticeTone(text: string): 'success' | 'info' {
-  return /^Marked given\b|\bgiven at \d/.test(text) ? 'success' : 'info';
-}

@@ -1,39 +1,25 @@
-import { kindEdge, kindShown } from '../components/KindTag';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { DayBody, LogEntry } from '../../shared/history';
-import { timingText, type Dose } from '../../shared/today';
+import { doseKey, timingText, withDose, type Dose } from '../../shared/today';
 import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
-import { ApiFailure, api, failedMessage, isFinal, messageOf, shown } from '../api';
+import { ApiFailure, api, messageOf, shown } from '../api';
 import { useShown } from '../perf';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Loading, Screen, Updating } from '../components/Screen';
-import { logText, longDate, noticeTone, shortDate } from '../format';
+import { Chip, DoseCard } from '../components/dose/DoseRow';
+import { DoseSheets, type DoseSheet } from '../components/dose/DoseSheets';
+import { ReadingSheets, readingFor, type ReadingSheet } from '../components/dose/ReadingSheets';
+import { useDoseActions } from '../components/dose/useDoseActions';
+import { logText, longDate, shortDate } from '../format';
 import { realCareDate } from '../../shared/report';
 import { useLive } from '../live';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
-import { BpSheet, ReadingLines, Readings, TIME_COL, UrineSheet, ValueSheet } from './Readings';
-import { Chip, SkipSheet, TimeSheet, UndoSheet } from './Today';
+import { ReadingLines, Readings, TIME_COL } from './Readings';
 import { syncClock } from '../clock';
 
-type Sheet =
-  | { kind: 'skip'; dose: Dose }
-  | { kind: 'undo'; dose: Dose }
-  | { kind: 'time'; dose: Dose }
-  | { kind: 'bp'; dose?: Dose }
-  | { kind: 'urine' }
-  | {
-      kind: 'value';
-      item: {
-        itemId: string;
-        name: string;
-        unit: string | null;
-        range?: [number | null, number | null] | null;
-      };
-      dose?: Dose;
-    }
-  | null;
+type DaySheet = DoseSheet | ReadingSheet;
 
 /** One past care day: FR-703 – FR-710. FR-732: a date that does not exist gets its own screen. */
 export function Day({ date }: { date: string }) {
@@ -74,23 +60,9 @@ function DayView({ date }: { date: string }) {
   const [updating, setUpdating] = useState(() => !!shown(`/api/history/${date}`)?.stale);
   useShown('day', !!data); // NFR-213
   const [offset, setOffset] = useState(0);
-  // FR-206: an action's error stays until the next action; a refresh only clears its own.
-  const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   // IMP-182: a day outside the chart cannot be tried again; the way on is back to History.
   const [unknown, setUnknown] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [sheet, openSheet] = useState<Sheet>(null);
-  // 003 FR-206 (IMP-258): a failed save says so in its own sheet, which stays open.
-  const [sheetError, setSheetError] = useState<string | null>(null);
-  const sheetNow = useRef<Sheet>(null);
-  const setSheet = (s: Sheet) => {
-    sheetNow.current = s;
-    setSheetError(null);
-    openSheet(s);
-  };
-  const [busy, setBusy] = useState<string | null>(null);
-
   const load = useCallback(async () => {
     try {
       const body = await api<DayBody>('GET', `/api/history/${date}`);
@@ -111,64 +83,28 @@ function DayView({ date }: { date: string }) {
   }, [date]);
   useEffect(() => {
     // Each day is its own screen (App keys it by date), so an earlier copy is never another day's.
-    setNotice(null);
     void load();
   }, [load]);
   useLive(load);
+  const actions = useDoseActions<DaySheet>({
+    apply: (dose) => setData((prev) => (prev && withDose(prev, dose)) ?? prev),
+    load,
+  });
+  const { sheet, setSheet, setNotice } = actions;
 
   const now = Date.now() + offset;
   const zone = data?.timeZone ?? me.circle.timeZone;
   const today = careDate(now, zone);
-  const key = (d: Dose) => `${d.itemId}|${d.at}`;
   const on = `on ${shortDate(date)}`;
   const go = (d: string) => navigate(d >= today ? '/' : `/history/${d}`);
 
-  async function act(dose: Dose, fn: () => Promise<unknown>, done?: string) {
-    const from = sheetNow.current;
-    setBusy(key(dose));
-    setNotice(null);
-    setError(null);
-    setSheetError(null);
-    try {
-      await fn();
-      if (from === sheetNow.current) setSheet(null); // not one opened since
-      if (done) setNotice(done);
-    } catch (err) {
-      const message = failedMessage(dose, err, me.member.id);
-      if (from && from === sheetNow.current && !isFinal(err)) setSheetError(message);
-      else {
-        // T13b (live QA 2): the error is on the page, not hidden behind the sheet.
-        setError(message);
-        if (from === sheetNow.current) setSheet(null);
-      }
-    } finally {
-      await load();
-      setBusy(null);
-    }
-  }
-  const mark = (dose: Dose, body: object) =>
-    act(dose, () => api('POST', '/api/doses', { itemId: dose.itemId, at: dose.at, ...body }));
   // 004 FR-343: a reading moved to another day is not on this page, so say where it went.
   const savedOn = (day?: string) =>
-    setNotice(day && day !== date ? `Saved on ${longDate(day)}. It is on that day's page.` : null);
-  const undo = (dose: Dose) =>
-    act(
-      dose,
-      () => api('POST', `/api/doses/${dose.record!.id}/undo`),
-      `${dose.name} ${formatHHMM(dose.hhmm)} is open again.`,
+    setNotice(
+      day && day !== date
+        ? { tone: 'info', text: `Saved on ${longDate(day)}. It is on that day's page.` }
+        : null,
     );
-  const changeTime = (dose: Dose, givenAt: string) =>
-    act(dose, async () => {
-      // FR-216: one step on the server.
-      if (dose.record) await api('POST', `/api/doses/${dose.record.id}/time`, { givenAt });
-      else
-        await api('POST', '/api/doses', {
-          itemId: dose.itemId,
-          at: dose.at,
-          status: 'given',
-          givenAt,
-        });
-    });
 
   return (
     <Screen tabs="history">
@@ -198,9 +134,9 @@ function DayView({ date }: { date: string }) {
         </Button>
       </nav>
       {loadError && <Message tone="error">{loadError}</Message>}
-      {error && (
+      {actions.error && (
         <Message tone="error" reveal>
-          {error}
+          {actions.error}
         </Message>
       )}
       <Loading
@@ -209,9 +145,9 @@ function DayView({ date }: { date: string }) {
         onRetry={unknown ? () => navigate('/history') : () => void load()}
         retryLabel={unknown ? 'Back to History' : undefined}
       />
-      {notice && (
-        <Message tone={noticeTone(notice)} reveal>
-          {notice}
+      {actions.notice && (
+        <Message tone={actions.notice.tone} reveal>
+          {actions.notice.text}
         </Message>
       )}
       {data && !data.editable && <Message>Days more than 30 days ago are view only.</Message>}
@@ -222,28 +158,20 @@ function DayView({ date }: { date: string }) {
       {data && data.doses.length > 0 && (
         <ul className="-mx-3 mt-4 flex flex-col gap-3" aria-label="Doses this day">
           {data.doses.map((d) => (
-            <li
-              key={key(d)}
-              data-edge={kindShown(d.kind, d.exercise)}
-              className={`entry rounded-xl border border-line shadow-sm bg-surface px-3 py-3 ${kindEdge(kindShown(d.kind, d.exercise))}`}
-            >
+            <DoseCard key={doseKey(d)} dose={d} tint="bg-surface">
               <PastDoseRow
                 dose={d}
                 date={date}
                 zone={zone}
                 now={now}
                 editable={data.editable}
-                busy={busy === key(d)}
+                busy={actions.busy.has(doseKey(d))}
                 onGiven={() =>
-                  d.kind === 'bp'
-                    ? setSheet({ kind: 'bp', dose: d })
-                    : d.kind === 'custom' && d.unit
-                      ? setSheet({
-                          kind: 'value',
-                          item: { itemId: d.itemId, name: d.name, unit: d.unit, range: d.range },
-                          dose: d,
-                        })
-                      : setSheet({ kind: 'time', dose: d })
+                  setSheet(
+                    d.kind === 'bp' || (d.kind === 'custom' && d.unit)
+                      ? readingFor(d)
+                      : { kind: 'time', dose: d },
+                  )
                 }
                 onSkip={() => setSheet({ kind: 'skip', dose: d })}
                 // 008 FR-734 (IMP-188): a past day's record is always older than 5 minutes, so
@@ -251,7 +179,7 @@ function DayView({ date }: { date: string }) {
                 onUndo={() => setSheet({ kind: 'undo', dose: d })}
                 onChangeTime={() => setSheet({ kind: 'time', dose: d })}
               />
-            </li>
+            </DoseCard>
           ))}
         </ul>
       )}
@@ -271,102 +199,33 @@ function DayView({ date }: { date: string }) {
           onAddUrine={() => setSheet({ kind: 'urine' })}
           onAddCustom={(l) => setSheet({ kind: 'value', item: l })}
           onChanged={load}
-          onError={setError}
+          onError={actions.setError}
         />
       )}
 
       {data && <Log entries={data.log} date={date} zone={zone} />}
 
-      {sheet?.kind === 'bp' && (
-        <BpSheet
-          title={sheet.dose ? `${sheet.dose.name} ${formatHHMM(sheet.dose.hhmm)}` : 'Add a reading'}
-          zone={zone}
-          date={date}
-          now={now}
-          dose={
-            sheet.dose
-              ? { itemId: sheet.dose.itemId, at: sheet.dose.at, hhmm: sheet.dose.hhmm }
-              : undefined
-          }
-          onClose={() => setSheet(null)}
-          onSaved={async (day) => {
-            setSheet(null);
-            savedOn(day);
-            await load();
-          }}
-        />
-      )}
-      {sheet?.kind === 'value' && (
-        <ValueSheet
-          title={
-            sheet.dose
-              ? `${sheet.dose.name} ${formatHHMM(sheet.dose.hhmm)}`
-              : `Add ${sheet.item.name}`
-          }
-          item={sheet.item}
-          zone={zone}
-          date={date}
-          now={now}
-          dose={sheet.dose ? { itemId: sheet.dose.itemId, at: sheet.dose.at } : undefined}
-          onClose={() => setSheet(null)}
-          onSaved={async (day) => {
-            setSheet(null);
-            savedOn(day);
-            await load();
-          }}
-        />
-      )}
-      {sheet?.kind === 'urine' && (
-        <UrineSheet
-          zone={zone}
-          date={date}
-          now={now}
-          onClose={() => setSheet(null)}
-          onSaved={async (day) => {
-            setSheet(null);
-            savedOn(day);
-            await load();
-          }}
-        />
-      )}
-      {sheet?.kind === 'undo' && sheet.dose.record && (
-        <UndoSheet
-          dose={sheet.dose}
-          zone={zone}
-          mine={sheet.dose.record.byId === me.member.id}
-          pending={busy === key(sheet.dose)}
-          onClose={() => setSheet(null)}
-          error={sheetError}
-          onUndo={() => void undo(sheet.dose)}
-        />
-      )}
-      {sheet?.kind === 'skip' && (
-        <SkipSheet
-          dose={sheet.dose}
-          pending={busy === key(sheet.dose)}
-          onClose={() => setSheet(null)}
-          error={sheetError}
-          onSkip={(reason) => void mark(sheet.dose, { status: 'skipped', reason })}
-        />
-      )}
-      {sheet?.kind === 'time' && (
-        <TimeSheet
-          dad={dad}
-          past
-          failed={sheetError}
-          dose={sheet.dose}
-          zone={zone}
-          date={date}
-          now={now}
-          pending={busy === key(sheet.dose)}
-          onClose={() => setSheet(null)}
-          onSave={(iso) =>
-            void (sheet.dose.record
-              ? changeTime(sheet.dose, iso)
-              : mark(sheet.dose, { status: 'given', givenAt: iso }))
-          }
-        />
-      )}
+      <DoseSheets
+        actions={actions}
+        sheet={sheet}
+        zone={zone}
+        dateOf={() => date}
+        now={now}
+        past
+        onClose={() => setSheet(null)}
+      />
+      <ReadingSheets
+        sheet={sheet}
+        zone={zone}
+        dateOf={() => date}
+        now={now}
+        onClose={() => setSheet(null)}
+        onSaved={async (day) => {
+          setSheet(null);
+          savedOn(day);
+          await load();
+        }}
+      />
     </Screen>
   );
 }
