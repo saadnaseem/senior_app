@@ -121,62 +121,78 @@ export interface Dose {
   movedFrom?: { hhmm: string; at: number }[];
 }
 
-/**
- * FR-139 (D-029): which new times of an edit take over a marked old time. Old times the edit
- * took away that are covered (marked, or covered by an earlier move) are paired in time order
- * with new times it added that are still open; each pair is one dose, not two.
- */
-export function pairMoves(
-  removedCovered: string[],
-  addedOpen: string[],
-): { from: string; to: string }[] {
-  const from = [...removedCovered].sort();
-  const to = [...addedOpen].sort();
-  return from.slice(0, to.length).map((f, i) => ({ from: f, to: to[i]! }));
+const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+
+interface Move {
+  from: string;
+  to: string;
 }
 
-const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+/**
+ * FR-139: which added time each removed time became: as many pairs as possible, in the order of
+ * the day, with the smallest total change. On a tie the removed time not in `last` is paired, then
+ * the later one; of two added times, the earlier.
+ */
+export function matchTimes(removed: string[], added: string[], last: string[] = []): Move[] {
+  const from = [...removed].sort();
+  const to = [...added].sort();
+  // A marked time costs a sliver more, so it only ever loses a tie (at most 6 times an item).
+  const cost = (f: string, t: string) =>
+    Math.abs(minutes(f) - minutes(t)) * 100 + (last.includes(f) ? 1 : 0);
+  type Best = { cost: number; pairs: Move[] };
+  const best = (i: number, j: number): Best => {
+    if (i === 0 || j === 0) return { cost: 0, pairs: [] };
+    const f = from[i - 1]!;
+    const t = to[j - 1]!;
+    const before = best(i - 1, j - 1);
+    const paired = {
+      cost: before.cost + cost(f, t),
+      pairs: [...before.pairs, { from: f, to: t }],
+    };
+    if (i === j) return paired;
+    // Only the longer list ever leaves one out.
+    if (i > j) {
+      const without = best(i - 1, j);
+      return without.cost < paired.cost ? without : paired;
+    }
+    const without = best(i, j - 1);
+    return without.cost <= paired.cost ? without : paired;
+  };
+  return best(from.length, to.length).pairs;
+}
 
 /**
  * FR-139 (D-029, IMP-285): what one "Start now" edit does to today's doses whose time it takes
  * away. `marked`: already given or skipped; `open`: passed and unmarked, or moved here earlier
- * today; `ahead`: still to come. A new time that is the nearest move of a time still ahead
- * belongs to that dose. The rest go to the marked doses first, then (only times still ahead) to
- * the open ones, in time order.
+ * today; `ahead`: still to come. Times are paired in the order of the day and never across a
+ * `kept` one, so a dose already given cannot take tonight's. A pair changes the day's list only
+ * for a marked dose, and for an open one that moves to a time still ahead.
  */
 export function editMoves(e: {
   marked: string[];
   open: string[];
   ahead: string[];
   added: string[];
+  kept: string[];
   /** Whether a new time was still to come when the edit started. */
   isAhead: (hhmm: string) => boolean;
   /** Whether a new time may be covered by a marked dose (it is not a marked dose itself). */
   coverable?: (hhmm: string) => boolean;
-}): { marked: { from: string; to: string }[]; open: { from: string; to: string }[] } {
-  const nearest = [...e.marked, ...e.open, ...e.ahead]
-    .flatMap((from) =>
-      e.added.map((to) => ({ from, to, gap: Math.abs(minutes(from) - minutes(to)) })),
-    )
-    .sort((a, b) => a.gap - b.gap || (a.from < b.from ? -1 : 1));
-  const used = new Set<string>();
-  const kept = new Set<string>();
-  for (const { from, to } of nearest) {
-    if (used.has(`from ${from}`) || used.has(`to ${to}`)) continue;
-    used.add(`from ${from}`).add(`to ${to}`);
-    if (e.ahead.includes(from)) kept.add(to);
-  }
-  const free = e.added.filter((t) => !kept.has(t));
-  const marked = pairMoves(
-    e.marked,
-    free.filter((t) => e.coverable?.(t) ?? true),
+}): { marked: Move[]; open: Move[] } {
+  // The part of the day a time is in: how many kept times come before it.
+  const part = (t: string) => e.kept.filter((k) => k < t).length;
+  const removed = [...e.marked, ...e.open, ...e.ahead];
+  const pairs = [...new Set(e.added.map(part))].flatMap((p) =>
+    matchTimes(
+      removed.filter((t) => part(t) === p),
+      e.added.filter((t) => part(t) === p),
+      e.marked,
+    ),
   );
-  const taken = new Set(marked.map((m) => m.to));
-  const open = pairMoves(
-    e.open,
-    free.filter((t) => !taken.has(t) && e.isAhead(t)),
-  );
-  return { marked, open };
+  return {
+    marked: pairs.filter((m) => e.marked.includes(m.from) && (e.coverable?.(m.to) ?? true)),
+    open: pairs.filter((m) => e.open.includes(m.from) && e.isAhead(m.to)),
+  };
 }
 
 /**
@@ -302,6 +318,7 @@ function withMoves(
       open,
       ahead,
       added: v.times.filter((t) => !prev.times.includes(t)),
+      kept: v.times.filter((t) => prev.times.includes(t)),
       isAhead: (t) => instant(t) >= start,
       coverable: (t) => {
         const d = byTime.get(t);
@@ -536,6 +553,7 @@ export function movesToday(
     open: late,
     ahead: removed.filter((t) => !marked.includes(t) && !late.includes(t) && isAhead(t)),
     added,
+    kept: next.filter((t) => todayTimes.includes(t)),
     isAhead,
   });
   const to = new Set([...pairs.marked, ...pairs.open].map((m) => m.to));
