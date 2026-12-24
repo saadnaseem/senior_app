@@ -14,6 +14,7 @@ import { isPruneTime, pruneAlerts, sweep } from './lib/alerts';
 import { sendSummary } from './lib/summary';
 import type { Env } from './env';
 import { members } from './routes/members';
+import { e2eClock } from './routes/e2eClock';
 import { exportData } from './routes/export';
 import { report } from './routes/report';
 import { schedule } from './routes/schedule';
@@ -79,6 +80,7 @@ app.route('/api/trends', trends);
 app.route('/api/report', report);
 app.route('/api/export', exportData);
 app.route('/api/timings', timings);
+app.route('/api/e2e/clock', e2eClock); // 404 everywhere but the local e2e clock server
 app.route('/api', today);
 
 // FR-208: live updates. The session is checked here; the hub only holds sockets.
