@@ -13,6 +13,10 @@ export class ApiFailure extends Error {
   }
 }
 
+/** FR-286: a change that got no answer may still have been saved, so it never says "not saved". */
+export const NO_ANSWER =
+  'No answer from the server. It may or may not have been saved: check before you try again.';
+
 type Listener = () => void;
 const signedOutListeners = new Set<Listener>();
 
@@ -116,9 +120,24 @@ export function prefetch(path: string): void {
   );
 }
 
+/** 003 FR-286 (IMP-253): how long to wait for an answer before giving up. */
+const WRITE_WAIT_MS = 12_000;
+const READ_WAIT_MS = 30_000;
+
+/** FR-286: kept copies are for drawing only until the server is asked again. */
+function markStale(): void {
+  generation++;
+  for (const hit of recent.values()) hit.stale = true;
+  inFlight.clear();
+}
+
 async function send<T>(method: string, path: string, body?: unknown, quiet = false): Promise<T> {
   const gen = generation;
   let res: Response;
+  let data: { error?: { code?: ErrorCode; message?: string } & Record<string, unknown> } | null;
+  // Not AbortSignal.timeout: phones older than 2022 do not have it.
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), method === 'GET' ? READ_WAIT_MS : WRITE_WAIT_MS);
   try {
     res = await fetch(path, {
       method,
@@ -126,16 +145,27 @@ async function send<T>(method: string, path: string, body?: unknown, quiet = fal
       // 003 FR-221: X-Live-Id lets the server skip echoing this write back to this tab.
       headers: method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-Live-Id': LIVE_ID },
       body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
+      signal: stop.signal,
     });
+    // The wait covers the whole answer: a body that stalls half way is no answer either.
+    data = (await res.json().catch((err: unknown) => {
+      if (stop.signal.aborted) throw err;
+      return null;
+    })) as typeof data;
   } catch {
-    if (quiet) throw new ApiFailure('offline', 'No connection — try again.', 0, {});
-    setUnreachable(true);
-    throw new ApiFailure('offline', 'No connection — try again.', 0, {});
+    if (!quiet) setUnreachable(true);
+    // FR-286: a change with no answer may have reached the server, so what is kept may be old.
+    if (method !== 'GET') markStale();
+    throw new ApiFailure(
+      'offline',
+      method !== 'GET' && stop.signal.aborted ? NO_ANSWER : 'No connection — try again.',
+      0,
+      {},
+    );
+  } finally {
+    clearTimeout(timer);
   }
   setUnreachable(false);
-  const data = (await res.json().catch(() => null)) as {
-    error?: { code?: ErrorCode; message?: string } & Record<string, unknown>;
-  } | null;
   if (!res.ok) {
     const e = data?.error ?? {};
     const failure = new ApiFailure(
@@ -151,12 +181,16 @@ async function send<T>(method: string, path: string, body?: unknown, quiet = fal
     throw failure;
   }
   if (method !== 'GET') {
-    generation++;
-    // NFR-211: kept for drawing, but out of date: the next read asks the server.
-    for (const hit of recent.values()) hit.stale = true;
-    inFlight.clear();
+    markStale(); // NFR-211: kept for drawing, but the next read asks the server.
   } else if (gen === generation) recent.set(path, { at: Date.now(), data, stale: false });
   return data as T;
+}
+
+/** 003 FR-206: a refusal that trying again cannot fix; its sheet closes and the page says why. */
+export function isFinal(err: unknown): boolean {
+  return (
+    err instanceof ApiFailure && ['dose_taken', 'dose_unknown', 'record_gone'].includes(err.code)
+  );
 }
 
 export function messageOf(err: unknown): string {
