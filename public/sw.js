@@ -88,6 +88,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return; // Dad's data: always the network, never kept
+  // 018: the way to Google and back. The kept page must never answer it, however slow it is.
+  if (url.pathname.startsWith('/auth/')) return;
   if (req.mode === 'navigate') event.respondWith(page(req, (p) => keepAlive(event, p)));
   else if (url.pathname.startsWith('/assets/')) event.respondWith(asset(req));
 });

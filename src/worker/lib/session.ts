@@ -4,6 +4,7 @@ import type { Env } from '../env';
 import { now, nowIso } from './clock';
 import { randomToken, sha256Hex } from './crypto';
 import { getCircle, type CircleRow, type MemberRow } from './db';
+import { googleOn } from './google';
 import { AppError } from './http';
 import { phoneHash, recordPhone } from './phone';
 
@@ -28,14 +29,18 @@ function cookieOptions(c: Context) {
 }
 
 /** Start a session for this phone and set the cookie (FR-007, FR-011). */
-export async function startSession(c: Context<AppEnv>, memberId: string): Promise<void> {
+export async function startSession(
+  c: Context<AppEnv>,
+  memberId: string,
+  method: 'pin' | 'google' = 'pin', // 018 FR-1823
+): Promise<void> {
   const raw = randomToken(32);
   const ts = nowIso();
   const [idHash, phone] = await Promise.all([sha256Hex(raw), phoneHash(c)]);
   await c.env.DB.batch([
     c.env.DB.prepare(
-      'INSERT INTO session (id_hash, member_id, created_at, last_used_at) VALUES (?, ?, ?, ?)',
-    ).bind(idHash, memberId, ts, ts),
+      'INSERT INTO session (id_hash, member_id, created_at, last_used_at, auth_method) VALUES (?, ?, ?, ?, ?)',
+    ).bind(idHash, memberId, ts, ts, method),
     c.env.DB.prepare('UPDATE member SET last_seen_at = ? WHERE id = ?').bind(ts, memberId),
     // 001 FR-056: this member has now used this phone.
     recordPhone(c.env.DB, memberId, phone),
@@ -213,8 +218,45 @@ export async function sessionAuth(c: Context<AppEnv>): Promise<Auth | null> {
   }
 }
 
-/** FR-021: admin-only routes. Reads is_admin fresh each request (FR-019). */
-export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
+/** 018 FR-1830: how long a "confirm with Google" lasts on a session started with the PIN. */
+export const CONFIRM_MS = 30 * 60_000;
+
+/** 018: SQL: an active admin of the bound circle has a Google account linked. */
+export const LINKED_ADMIN = `SELECT 1 FROM member g WHERE g.circle_id = ? AND g.is_admin = 1
+  AND g.user_id IS NOT NULL AND g.removed_at IS NULL`;
+
+/** 018 FR-1830, FR-1840: whether admin tools and recovery go through Google in this circle. */
+export async function googleRules(c: Context<AppEnv>, circleId: string): Promise<boolean> {
+  if (!googleOn(c.env)) return false; // FR-1801
+  return Boolean(await c.env.DB.prepare(LINKED_ADMIN).bind(circleId).first());
+}
+
+/**
+ * FR-021: the member is an admin (read fresh each request, FR-019). 018 FR-1830: and once an admin
+ * of the circle has linked Google, this session was started with Google, or its member confirmed
+ * with Google in the last 30 minutes. Where Google is off, only the first part applies.
+ */
+export async function checkAdmin(c: Context<AppEnv>): Promise<void> {
   if (c.get('member').is_admin !== 1) throw new AppError('not_admin');
+  await checkGoogle(c);
+}
+
+/** 018 FR-1830: the Google half of `checkAdmin`. */
+export async function checkGoogle(c: Context<AppEnv>): Promise<void> {
+  if (!googleOn(c.env)) return;
+  const s = await c.env.DB.prepare(
+    `SELECT auth_method, google_confirmed_at, EXISTS (${LINKED_ADMIN}) AS linked
+       FROM session WHERE id_hash = ?`,
+  )
+    .bind(c.get('circle').id, c.get('sessionHash'))
+    .first<{ auth_method: string; google_confirmed_at: string | null; linked: number }>();
+  if (s && (!s.linked || s.auth_method === 'google')) return;
+  const at = s?.google_confirmed_at ? Date.parse(s.google_confirmed_at) : 0;
+  if (now().getTime() - at > CONFIRM_MS) throw new AppError('google_needed');
+}
+
+/** FR-021: admin-only routes. */
+export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
+  await checkAdmin(c);
   await next();
 };

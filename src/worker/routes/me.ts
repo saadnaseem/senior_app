@@ -3,6 +3,8 @@ import { Hono } from 'hono';
 import { logoutBody } from '../../shared/schemas';
 import type { Me } from '../../shared/types';
 import { nowIso } from '../lib/clock';
+import { googleState } from './google';
+import { googleOn } from '../lib/google';
 import { phoneHash, recordPhone } from '../lib/phone';
 import { endSession, requireSession, waitUntil, type AppEnv } from '../lib/session';
 
@@ -31,6 +33,7 @@ me.get('/me', requireSession, async (c) => {
     },
     now: nowIso(),
     ...(c.env.OAUTH_KV ? { assistants: true as const } : {}), // 014 FR-1435
+    ...(googleOn(c.env) ? { google: await googleState(c.env.DB, circle.id, m) } : {}), // 018
   };
   return c.json(body);
 });

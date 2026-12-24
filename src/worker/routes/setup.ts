@@ -3,6 +3,7 @@ import { nameKey, normaliseName } from '../../shared/names';
 import { setupBody } from '../../shared/schemas';
 import { nowIso } from '../lib/clock';
 import { hashPin, newSalt, randomToken, timingSafeEqual } from '../lib/crypto';
+import { googleOn } from '../lib/google';
 import { getCircle, isUniqueViolation } from '../lib/db';
 import { reserveAttempt, rightPin, setupCounters, wrongPin } from '../lib/lockout';
 import { AppError, inviteUrl, readBody } from '../lib/http';
@@ -11,7 +12,13 @@ import { startSession, type AppEnv } from '../lib/session';
 export const setup = new Hono<AppEnv>();
 
 // FR-001: the app asks whether to show the setup screen.
-setup.get('/status', async (c) => c.json({ setupNeeded: !(await getCircle(c.env.DB)) }));
+// 018 FR-1820: and whether the signed-out screens offer Google.
+setup.get('/status', async (c) =>
+  c.json({
+    setupNeeded: !(await getCircle(c.env.DB)),
+    ...(googleOn(c.env) ? { google: true as const } : {}),
+  }),
+);
 
 // FR-002, FR-003, CON-002
 setup.post('/', async (c) => {

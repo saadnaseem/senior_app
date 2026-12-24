@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AdminGoogle } from '../components/AdminGoogle';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
@@ -43,6 +44,7 @@ export function NoAccess({ linkInvalid = false }: { linkInvalid?: boolean }) {
           </>
         )}
         <PasteLink />
+        <AdminGoogle />
       </div>
     </Screen>
   );

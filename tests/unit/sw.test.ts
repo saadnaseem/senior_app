@@ -98,6 +98,15 @@ describe('CK-217 the kept files', () => {
   });
 });
 
+describe('CK-1854 the way to Google and back', () => {
+  it('FR-1854: the kept page never answers /auth/google, even with no network', async () => {
+    const w = await worker({});
+    await w.cache.put('/index.html', html(page('b1')));
+    expect(await w.get('/', 'navigate')).toBeDefined(); // the kept page does answer the app itself
+    expect(await w.get('/auth/google/callback?code=x', 'navigate')).toBeUndefined();
+  });
+});
+
 describe('CK-295 a tapped alert', () => {
   it('FR-295: the open app comes to the front and is told where to go', async () => {
     const open = { url: `${ORIGIN}/history`, focus: vi.fn(), postMessage: vi.fn() };

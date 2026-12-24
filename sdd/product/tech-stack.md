@@ -12,7 +12,7 @@ Greenfield: every entry is PROPOSED unless marked USER (chosen by the owner).
 | 3 | Background jobs | Cloudflare Cron Trigger, every minute, runs the reminder/escalation sweep |
 | 4 | Database | Cloudflare D1 (SQLite); plain SQL migrations via `wrangler d1 migrations` |
 | 4 | Live sync | One Durable Object per care circle holding WebSocket connections (hibernation API); clients fall back to refetch on reconnect |
-| 5 | Auth | Invite token in link + member name + family PIN (USER). PIN stored as salted hash; session is a signed, HttpOnly, SameSite=Lax cookie, 90-day rolling. PIN attempts rate-limited |
+| 5 | Auth | Invite token in link + member name + family PIN (USER). PIN stored as salted hash; session is a signed, HttpOnly, SameSite=Lax cookie, 90-day rolling. PIN attempts rate-limited. Optional, for admins: Google sign-in (OpenID Connect code flow, ID token checked with `jose`), ending in the same session cookie (018, D-037) |
 | 6 | Telegram | Bot API `sendMessage` to one family group (USER). Failure posture: retry up to 3 times, record failure, never block logging |
 | 6 | Web Push | VAPID web push sent from the Worker (USER). Failure posture: drop expired subscriptions, Telegram remains the backstop |
 | 7 | Build / packages | npm, committed `package-lock.json`, `wrangler` for dev and deploy |
@@ -31,6 +31,9 @@ Greenfield: every entry is PROPOSED unless marked USER (chosen by the owner).
   unknown address. The variable lives only in `scripts/e2e-clock.vars`, never in `wrangler.jsonc`,
   `.dev.vars.example` or a secret, so the test app and Dad's app cannot have it. The clock is set
   through `src/worker/lib/clock.ts` and keeps ticking from the time given.
+- Google sign-in (018) is tested on a third local e2e server, the only one with a client id (made up,
+  in `scripts/e2e-google.vars`). `E2E_GOOGLE` points it at a stand-in for Google that the spec runs;
+  the Worker takes only an `http://localhost:<port>` address there, and uses Google for anything else.
 - The browser suite picks a zone for Dad where it is between 9 AM and 2 PM now, so no browser test
   skips itself near midnight; what must happen near midnight is tested on the settable clock.
 - Mergeable = `npm run typecheck && npm run lint && npm test` all green; e2e green before deploy.

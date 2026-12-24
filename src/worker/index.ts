@@ -26,6 +26,7 @@ import { timings } from './routes/timings';
 import { hubFor } from './lib/hub';
 import { requireSession } from './lib/session';
 import { connect } from './routes/connect';
+import { google, googleApi } from './routes/google';
 import { agents } from './routes/agents';
 import { agentFetch, isAgentPath } from './mcp/oauth';
 
@@ -60,6 +61,8 @@ app.use('/api/*', async (c, next) => {
 
 // 014 FR-1403: the page an AI assistant sends the member to.
 app.route('/', connect);
+// 018 (D-037): Google sign-in. 404 without its two secrets.
+app.route('/', google);
 
 // 005 NFR-403 (IMP-239): for an uptime monitor. 503 when the database does not answer or no sweep
 // has finished for 5 minutes. A chart no sweep has ever run for is new (or local): not an outage.
@@ -89,6 +92,7 @@ app.route('/api/export', exportData);
 app.route('/api/emergency', emergency);
 app.route('/api/timings', timings);
 app.route('/api/agents', agents);
+app.route('/api/google', googleApi);
 app.route('/api/e2e/clock', e2eClock); // 404 everywhere but the local e2e clock server
 app.route('/api', today);
 

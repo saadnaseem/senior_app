@@ -22,6 +22,8 @@ export interface Me {
   now: string;
   /** 014 FR-1435: only where AI assistants can be connected at all. */
   assistants?: true;
+  /** 018: only where Google sign-in is on. `email`: this member's linked account, or null. */
+  google?: { email: string | null; linkedAdmins: number };
 }
 
 /** 001 FR-057: a name on the join list, and whether this phone has been used by them. */
@@ -44,6 +46,8 @@ export interface PinOk {
   recipientName: string;
   members: JoinMember[];
   joinTicket: string;
+  /** 018 FR-1840: an admin gets back in with Google; the setup code no longer does it. */
+  googleInstead?: true;
 }
 
 export interface ScheduleItem {

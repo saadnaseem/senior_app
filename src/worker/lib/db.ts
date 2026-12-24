@@ -32,6 +32,8 @@ export interface MemberRow {
   created_at: string;
   last_seen_at: string | null;
   removed_at: string | null;
+  /** 018: the linked Google account (app_user.id). */
+  user_id: string | null;
 }
 
 export const MAX_MEMBERS = 20;

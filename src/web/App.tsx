@@ -9,7 +9,8 @@ import {
 } from 'react';
 import { realCareDate } from '../shared/report';
 import type { Me } from '../shared/types';
-import { ApiFailure, api, onSignedOut, prefetch } from './api';
+import { ApiFailure, api, onGoogleNeeded, onSignedOut, prefetch } from './api';
+import { googleReturn, type GoogleAsk } from './google';
 import { forgetOnServer } from './push';
 import { Button } from './components/Button';
 import { ErrorScreen } from './components/ErrorScreen';
@@ -157,7 +158,29 @@ type Boot =
   | { kind: 'out' }
   | { kind: 'error'; message: string };
 
+// 018: the sheets of Google sign-in, over whatever screen is open.
+const GoogleSheet = onDemand<{ ask: GoogleAsk; session: Session | null; onClose: () => void }>(
+  () => import('./screens/Google'),
+  'GoogleSheet',
+);
+
 export function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [ask, setAsk] = useState<GoogleAsk | null>(googleReturn);
+  useEffect(() => onGoogleNeeded(() => setAsk('needed')), []);
+  return (
+    <>
+      <Shell onSession={setSession} />
+      {ask && (
+        <Suspense fallback={null}>
+          <GoogleSheet ask={ask} session={session} onClose={() => setAsk(null)} />
+        </Suspense>
+      )}
+    </>
+  );
+}
+
+function Shell({ onSession }: { onSession: (s: Session | null) => void }) {
   const { path } = useLocation();
   const [boot, setBoot] = useState<Boot>({ kind: 'loading' });
 
@@ -199,6 +222,8 @@ export function App() {
         : null,
     [boot, load],
   );
+
+  useEffect(() => onSession(session), [onSession, session]);
 
   // NFR-215: only signed in; a join or setup screen is never reloaded under anyone.
   const signedIn = session !== null;

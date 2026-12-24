@@ -7,3 +7,7 @@ SESSION_SECRET=generate-with-openssl-rand-base64-32
 # VAPID_PUBLIC_KEY=
 # VAPID_PRIVATE_KEY=
 # VAPID_SUBJECT=mailto:you@example.com
+# Optional: Google sign-in for admins (feature 018). From a Google Cloud OAuth client (Web application);
+# its redirect URI is <this app's address>/auth/google/callback.
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=

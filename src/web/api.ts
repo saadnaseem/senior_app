@@ -29,6 +29,13 @@ export function onSignedOut(fn: Listener): () => void {
   return () => signedOutListeners.delete(fn);
 }
 
+// 018 FR-1830: any admin tool, on any screen, may answer that it needs Google first.
+const googleListeners = new Set<Listener>();
+export function onGoogleNeeded(fn: Listener): () => void {
+  googleListeners.add(fn);
+  return () => googleListeners.delete(fn);
+}
+
 // 003 FR-220 (improvements IMP-063): whether the last request reached the server.
 let unreachable = false;
 const connectionListeners = new Set<Listener>();
@@ -186,6 +193,7 @@ async function send<T>(method: string, path: string, body?: unknown, quiet = fal
       recent.clear();
       signedOutListeners.forEach((fn) => fn());
     }
+    if (failure.code === 'google_needed') googleListeners.forEach((fn) => fn());
     throw failure;
   }
   if (method !== 'GET') {

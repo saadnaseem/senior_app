@@ -30,6 +30,7 @@ import {
 import { ago, clockTime, lastActive } from '../format';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
+import { GoogleAccount, GoogleNotice } from './Google';
 
 type Open =
   | { kind: 'manage'; member: Member; remove?: boolean }
@@ -107,6 +108,7 @@ export function Family() {
         <HelpIcon />
         Help: how this works
       </Button>
+      <GoogleNotice />
       {notice && <Message tone="success">{notice}</Message>}
       {error && <Message tone="error">{error}</Message>}
       <Loading show={!members} error={error} onRetry={() => void load()} shape="line" />
@@ -431,6 +433,7 @@ function ThisPhone() {
           applyPrefs();
         }}
       />
+      <GoogleAccount />
     </section>
   );
 }

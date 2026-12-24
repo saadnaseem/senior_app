@@ -41,6 +41,11 @@ export const ERRORS = {
   agents_off: [403, 'AI assistants are turned off for this family.'], // 014 FR-1401
   agent_gone: [404, 'That assistant is already disconnected.'], // 014 FR-1405
   rate_limited: [429, 'Too many calls in a minute. Wait a moment, then try again.'], // 014 FR-1434
+  google_needed: [403, 'Sign in with Google to use admin tools.'], // 018 FR-1830
+  google_already_linked: [409, 'That Google account is already linked.'], // 018 FR-1812: the route names it
+  google_failed: [400, 'Google sign-in did not finish. Please try again.'], // 018 FR-1854
+  google_instead: [403, 'Sign in with Google instead.'], // 018 FR-1840
+  last_google_admin: [409, 'Link another admin first.'], // 018 FR-1814, FR-1833
   invalid_input: [400, 'Something in the form needs fixing.'],
   unsupported: [415, 'Send JSON.'],
   wrong_origin: [403, 'This request came from another website.'], // 001 FR-066

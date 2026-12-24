@@ -46,3 +46,21 @@ Live at https://dads-care-chart.saad455.workers.dev (D1 database `dads-care-char
 - The reminder sweep runs every minute from the cron trigger in `wrangler.jsonc`. Locally, trigger it
   with `curl "http://localhost:8787/cdn-cgi/handler/scheduled"` while running `wrangler dev --test-scheduled`.
 - iPhone: alerts work only after **Share → Add to Home Screen** and opening the app from there.
+
+### Google sign-in for admins (optional)
+
+An admin can link a Google account and then needs it for admin tools (feature 018). Off until both secrets are set.
+
+1. In Google Cloud, make a project, set up the OAuth consent screen with the scopes `openid`, `email` and `profile`
+   only, and create an OAuth client of type **Web application**. Its one authorized redirect URI is
+   `<this app's address>/auth/google/callback`.
+2. `npx wrangler secret put GOOGLE_CLIENT_ID`, then `npx wrangler secret put GOOGLE_CLIENT_SECRET`.
+   Removing either one turns Google off, and admin tools work with the PIN again.
+3. In the app: **Family → This phone → Sign in with Google**, then **Link**. Link a second admin too.
+
+**Every linked admin lost their Google account?** Clear the links; admin tools then work with the PIN until an admin
+links again (018 FR-1841). There is no way to do this in the app.
+
+```bash
+npx wrangler d1 execute dads-care-chart --remote --command "UPDATE member SET user_id = NULL; UPDATE session SET auth_method = 'pin', google_confirmed_at = NULL; DELETE FROM app_user"
+```

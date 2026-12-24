@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { MEMBER_NAME_MAX, nameProblem, validateName } from '../../shared/names';
 import type { JoinMember, PinOk } from '../../shared/types';
 import { ApiFailure, api, messageOf } from '../api';
+import { AdminGoogle } from '../components/AdminGoogle';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
@@ -13,7 +14,12 @@ import { BAD_LINK_TEXT, lockedText } from '../format';
 import { navigate, useTitle } from '../router';
 import { NoAccess } from './NoAccess';
 
-type Named = { recipientName: string; members: JoinMember[]; joinTicket: string };
+type Named = {
+  recipientName: string;
+  members: JoinMember[];
+  joinTicket: string;
+  googleInstead?: boolean;
+};
 
 type Step =
   | { kind: 'loading' }
@@ -113,6 +119,7 @@ export function Join({ token, onJoined }: { token: string; onJoined: () => Promi
     recipientName: step.recipientName,
     members: step.members,
     joinTicket: step.joinTicket,
+    googleInstead: step.googleInstead,
   };
   if (step.kind === 'claim')
     return (
@@ -120,6 +127,7 @@ export function Join({ token, onJoined }: { token: string; onJoined: () => Promi
         token={token}
         member={step.member}
         joinTicket={step.joinTicket}
+        googleInstead={step.googleInstead}
         onBack={() => setStep({ kind: 'name', ...named })}
         onExpired={expired}
         onJoined={joined}
@@ -245,6 +253,7 @@ function PinStep({
         </Button>
       </form>
       <p className="mt-6 text-muted">Don&apos;t know the PIN? Ask whoever sent you this link.</p>
+      <AdminGoogle />
     </Screen>
   );
 }
@@ -385,6 +394,7 @@ function ClaimStep({
   token,
   member,
   joinTicket,
+  googleInstead,
   onBack,
   onExpired,
   onJoined,
@@ -393,6 +403,8 @@ function ClaimStep({
   token: string;
   member: JoinMember;
   joinTicket: string;
+  /** 018 FR-1840: the setup code no longer lets an admin back in; Google does. */
+  googleInstead?: boolean;
   onBack: () => void;
   onExpired: (message: string) => void;
   onJoined: () => Promise<void>;
@@ -469,7 +481,9 @@ function ClaimStep({
       <Button variant="ghost" className="mt-3" disabled={pending !== null} onClick={onBack}>
         I&apos;m not {member.name}: go back
       </Button>
+      {member.isAdmin && googleInstead && <AdminGoogle />}
       {member.isAdmin &&
+        !googleInstead &&
         (owner ? (
           <form ref={ref} onSubmit={(e) => void submitCode(e)} noValidate className="mt-8">
             <Field
