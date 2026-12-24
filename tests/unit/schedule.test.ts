@@ -4,6 +4,9 @@ import {
   diffVersions,
   dosesOn,
   dropsToday,
+  movesToday,
+  nextHighAlert,
+  timesProblem,
   todayChange,
   versionAt,
   type ItemVersion,
@@ -158,5 +161,126 @@ describe('CK-130 new item with a time already past (IMP-015)', () => {
     const added = [v(1, '2026-12-06T10:00', ['08:00', '20:00'], 'add')];
     expect(hhmms(added, '2026-12-06')).toEqual(['20:00']);
     expect(hhmms(added, '2026-12-07')).toEqual(['08:00', '20:00']);
+  });
+});
+
+describe('FR-139 an open dose that moves (IMP-285)', () => {
+  const day = '2026-12-06';
+  const none = () => false;
+  const marked =
+    (...hhmm: string[]) =>
+    (t: number) =>
+      hhmm.some((h) => t === at(`${day}T${h}`));
+  const show = (vs: ItemVersion[], rec: (t: number) => boolean = none) =>
+    dosesOn(vs, day, Z, rec).map((d) => {
+      const from = d.movedFrom?.map((m) => m.hhmm).join('+');
+      return `${d.hhmm}${from ? ` from ${from}` : ''}${d.movedTo ? ` to ${d.movedTo.hhmm}` : ''}`;
+    });
+  const add = (...times: string[]) => v(1, '2026-12-01T09:00', times, 'add');
+
+  it('FR-139: an overdue unmarked 08:00 moved to 10:00 at 09:00 is one open dose', () => {
+    const vs = [add('08:00'), v(2, `${day}T09:00`, ['10:00'])];
+    expect(show(vs)).toEqual(['10:00 from 08:00']);
+    expect(show(vs, marked('10:00'))).toEqual(['10:00 from 08:00']);
+    // The days around it are untouched.
+    expect(hhmms(vs, '2026-12-05')).toEqual(['08:00']);
+    expect(hhmms(vs, '2026-12-07')).toEqual(['10:00']);
+  });
+
+  it('FR-139: undoing a moved dose leaves one open dose', () => {
+    const vs = [add('08:00'), v(2, `${day}T09:00`, ['12:00'])];
+    expect(show(vs, marked('08:00'))).toEqual(['08:00 to 12:00']);
+    expect(show(vs)).toEqual(['12:00 from 08:00']);
+  });
+
+  it('FR-139: moved to a time already past, or kept beside a new one, the old time stays', () => {
+    expect(show([add('08:00'), v(2, `${day}T10:00`, ['09:00'])])).toEqual(['08:00']);
+    expect(show([add('08:00'), v(2, `${day}T09:00`, ['08:00', '10:00'])])).toEqual([
+      '08:00',
+      '10:00',
+    ]);
+  });
+
+  it('FR-139: moved twice is one dose; a last move that is no dose never loses it', () => {
+    const once = [add('08:00'), v(2, `${day}T09:00`, ['10:00'])];
+    expect(show([...once, v(3, `${day}T09:30`, ['12:00'])])).toEqual(['12:00 from 08:00+10:00']);
+    expect(show([...once, v(3, `${day}T11:00`, ['12:00'])])).toEqual(['12:00 from 08:00+10:00']);
+    // 10:00 given, then moved again: still one dose, given.
+    expect(show([...once, v(3, `${day}T10:30`, ['12:00'])], marked('10:00'))).toEqual([
+      '10:00 from 08:00 to 12:00',
+    ]);
+    // At 09:30 the time becomes 09:15 (past): 08:00 is open again, not gone.
+    expect(show([...once, v(3, `${day}T09:30`, ['09:15'])])).toEqual(['08:00']);
+    expect(show([...once, v(3, `${day}T09:30`, ['08:00'])])).toEqual(['08:00']);
+  });
+
+  it('FR-139: a stop before the new time ends the dose; after it, the dose stays open', () => {
+    const once = [add('08:00'), v(2, `${day}T09:00`, ['10:00'])];
+    expect(show([...once, v(3, `${day}T09:30`, [], 'stop')])).toEqual([]);
+    expect(show([...once, v(3, `${day}T10:30`, [], 'stop')])).toEqual(['10:00 from 08:00']);
+  });
+
+  it('FR-139: a new time that is the move of a dose still ahead is never taken by another dose', () => {
+    const vs = [add('08:00', '20:00'), v(2, `${day}T09:00`, ['21:00'])];
+    expect(show(vs)).toEqual(['08:00', '21:00']);
+    // 08:00 given: tonight's dose must stay on the list.
+    expect(show(vs, marked('08:00'))).toEqual(['08:00', '21:00']);
+    const both = [add('08:00', '20:00'), v(2, `${day}T09:00`, ['09:30', '21:00'])];
+    expect(show(both)).toEqual(['09:30 from 08:00', '21:00']);
+    expect(show(both, marked('08:00'))).toEqual(['08:00 to 09:30', '21:00']);
+  });
+
+  it('FR-139: an item added after the time passed has no dose to move', () => {
+    const vs = [
+      v(1, `${day}T08:30`, ['08:00', '20:00'], 'add'),
+      v(2, `${day}T09:00`, ['10:00', '20:00']),
+    ];
+    expect(show(vs)).toEqual(['10:00', '20:00']);
+  });
+
+  it('FR-139: the question before saving follows the same rule', () => {
+    const now = at(`${day}T09:00`);
+    expect(movesToday(['08:00'], ['10:00'], [], now, Z, ['08:00'])).toEqual({
+      moved: [],
+      late: [{ from: '08:00', to: '10:00' }],
+      added: [],
+    });
+    expect(movesToday(['08:00', '20:00'], ['21:00'], ['08:00'], now, Z)).toEqual({
+      moved: [],
+      late: [],
+      added: ['21:00'],
+    });
+  });
+});
+
+describe('FR-147 the High-alert tick (IMP-287)', () => {
+  it('FR-147: what was sent wins, else it is carried; a rename never turns it off', () => {
+    expect(nextHighAlert('medicine', 'Lantus', undefined, null)).toBeNull();
+    expect(nextHighAlert('medicine', 'Lantus', false, null)).toBe(false);
+    expect(nextHighAlert('medicine', 'Warfarin', true, null)).toBe(true);
+    expect(nextHighAlert('medicine', 'Lantus', undefined, { name: 'Vitamin D' })).toBeNull();
+    expect(
+      nextHighAlert('medicine', 'Lantus', undefined, { name: 'Lantus', highAlert: false }),
+    ).toBe(false);
+    expect(nextHighAlert('medicine', 'Night shot', undefined, { name: 'Lantus' })).toBe(true);
+    // An "off" that says no more than the name is not kept, so "Lantus" later still counts.
+    expect(nextHighAlert('medicine', 'Vitamin D', false, null)).toBeNull();
+    expect(nextHighAlert('bp', 'BP check', true, null)).toBeNull();
+  });
+});
+
+describe('FR-148 the empty time (IMP-273)', () => {
+  it('FR-148: with one time and no Remove button it says only "Pick a time."', () => {
+    expect(timesProblem([''], false)).toBe('Pick a time.');
+    expect(timesProblem([''], true)).toBe('Pick a time, or remove the empty one.');
+    expect(timesProblem(['08:00', ''], false)).toBe('Pick a time, or remove the empty one.');
+    expect(timesProblem([], false)).toBe('Add at least one time.');
+    expect(timesProblem([], true)).toBeNull();
+    expect(timesProblem(['08:00', '08:00'], false)).toBe('Each time can appear once.');
+  });
+
+  it('FR-148: the counter line at the limit', async () => {
+    const { nameFull } = await import('../../src/shared/names');
+    expect(nameFull(40)).toBe('40 of 40. That is the longest a name can be.');
   });
 });

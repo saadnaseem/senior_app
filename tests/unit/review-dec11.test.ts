@@ -14,6 +14,12 @@ describe('003 FR-273 high-alert items (IMP-136)', () => {
     expect(isHighAlert({ kind: 'insulin', name: 'Night shot' })).toBe(true);
     expect(isHighAlert({ kind: 'medicine', name: 'Lantus insulin' })).toBe(true);
     expect(isHighAlert({ kind: 'medicine', name: 'Vitamin D' })).toBe(false);
+    // 002 FR-147 (IMP-287): brand names count, and the tick wins over kind and name.
+    for (const name of ['Lantus', 'NovoRapid pen', 'humalog mix', 'TRESIBA'])
+      expect(isHighAlert({ kind: 'medicine', name })).toBe(true);
+    expect(isHighAlert({ kind: 'medicine', name: 'Lantus', highAlert: false })).toBe(false);
+    expect(isHighAlert({ kind: 'insulin', name: 'Insulin', highAlert: null })).toBe(true);
+    expect(isHighAlert({ kind: 'medicine', name: 'Warfarin', highAlert: true })).toBe(true);
   });
 
   it('FR-273: the last dose is the latest live Given of that item, by when it was given', () => {

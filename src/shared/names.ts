@@ -55,6 +55,9 @@ export function nameProblem(reason: 'empty' | 'too_long' | 'no_letters', max = M
   }
 }
 
+/** 002 FR-148 (IMP-273): the counter line once a name cannot get longer. */
+export const nameFull = (max: number) => `${max} of ${max}. That is the longest a name can be.`;
+
 /**
  * 002 FR-151 (improvements IMP-032): the other item already called this name (case and outer
  * spaces ignored), for a warning that does not stop the save. Null when there is none.

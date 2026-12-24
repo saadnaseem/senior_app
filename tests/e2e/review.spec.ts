@@ -307,7 +307,7 @@ test('CK-255 FR-255 counters; CK-1113 Blood sugar choice; CK-731 same names told
   await expect(page.getByText('0/40')).toBeVisible();
   await name.pressSequentially('A'.repeat(45));
   await expect(name).toHaveValue('A'.repeat(40));
-  await expect(page.getByText('40/40')).toBeVisible();
+  await expect(page.getByText('40 of 40. That is the longest a name can be.')).toBeVisible(); // 002 FR-148
 
   // FR-1113: Blood sugar is its own choice and fills the shortcut.
   await page.locator('label', { hasText: 'Blood sugar (mg/dL)' }).click();

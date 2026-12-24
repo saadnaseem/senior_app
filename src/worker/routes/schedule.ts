@@ -5,6 +5,7 @@ import {
   ITEM_NAME_MAX,
   MAX_ITEMS,
   diffVersions,
+  nextHighAlert,
   versionAt,
   normaliseTimes,
   optionalText,
@@ -16,9 +17,16 @@ import {
 import { VALUE } from '../../shared/measurements';
 import { editItemBody, newItemBody, stopItemBody } from '../../shared/schemas';
 import type { Schedule, ScheduleChange, ScheduleItem } from '../../shared/types';
-import { addDays, careDate, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
+import {
+  addDays,
+  careDate,
+  doseInstant,
+  formatHHMM,
+  localToUtc,
+  utcToLocal,
+} from '../../shared/tz';
 import { now, nowIso } from '../lib/clock';
-import { KIND_SQL, loadItems } from '../lib/today';
+import { KIND_SQL, flagFrom, loadItems } from '../lib/today';
 import { CHANGE_AT, CHANGE_COLUMNS, CHANGE_FROM, toChange, type ChangeRow } from '../lib/changes';
 import { isUniqueViolation } from '../lib/db';
 import { notify } from '../lib/hub';
@@ -47,10 +55,11 @@ interface Row {
   value_range: string | null;
   gap_hours: number | null;
   max_per_day: number | null;
+  high_alert: number | null;
 }
 
 const LATEST = `
-  SELECT i.id, ${KIND_SQL} AS kind, i.is_exercise, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.unit, v.value_range, v.gap_hours, v.max_per_day
+  SELECT i.id, ${KIND_SQL} AS kind, i.is_exercise, v.version, v.name, v.dose_text, v.usual_by, v.times, v.effective_from, v.unit, v.value_range, v.gap_hours, v.max_per_day, v.high_alert
   FROM care_item i
   JOIN care_item_version v ON v.item_id = i.id
    AND v.version = (SELECT MAX(version) FROM care_item_version WHERE item_id = i.id)
@@ -67,6 +76,7 @@ const toItem = (r: Row): ScheduleItem => ({
   unit: r.unit,
   range: parseRange(r.value_range),
   asNeeded: limitsFrom(r.kind, JSON.parse(r.times) as string[], r.gap_hours, r.max_per_day),
+  highAlert: flagFrom(r.high_alert),
   times: JSON.parse(r.times) as string[],
   startsAt: r.effective_from,
   todayTimes: JSON.parse(r.times) as string[],
@@ -94,9 +104,11 @@ function state(
     unit?: string | null;
     range?: [number | null, number | null] | null;
     asNeeded?: AsNeededLimits | null;
+    highAlert?: boolean | null;
     times: string[];
   },
   kind: ItemKind,
+  prev: ScheduleItem | null = null,
 ): VersionState {
   const v = validateName(body.name, ITEM_NAME_MAX);
   if (!v.ok) throw new AppError('invalid_input', { fields: ['name'] });
@@ -114,6 +126,7 @@ function state(
     unit: kind === 'custom' ? optionalText(body.unit) : null,
     range: kind === 'custom' && optionalText(body.unit) ? checkRange(body.range ?? null) : null,
     asNeeded: asNeeded && { gapHours: asNeeded.gapHours, maxPerDay: asNeeded.maxPerDay },
+    highAlert: nextHighAlert(kind, v.name, body.highAlert, prev),
   };
 }
 
@@ -150,8 +163,8 @@ const insertVersion = (
   db
     .prepare(
       `INSERT INTO care_item_version
-        (item_id, version, name, dose_text, usual_by, times, effective_from, changed_by, change, saved_at, unit, value_range, gap_hours, max_per_day)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (item_id, version, name, dose_text, usual_by, times, effective_from, changed_by, change, saved_at, unit, value_range, gap_hours, max_per_day, high_alert)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       itemId,
@@ -168,6 +181,7 @@ const insertVersion = (
       rangeJson(s.range),
       s.asNeeded?.gapHours ?? null,
       s.asNeeded?.maxPerDay ?? null,
+      s.highAlert == null ? null : Number(s.highAlert),
     );
 
 // FR-101
@@ -256,7 +270,7 @@ schedule.put('/:id', async (c) => {
   const body = await readBody(c, editItemBody);
   const item = await current(c.env.DB, circle.id, c.req.param('id'));
   if (body.version !== item.version) throw new AppError('schedule_conflict', { item });
-  const s = state(body, item.kind);
+  const s = state(body, item.kind, item);
   // 013 FR-1307: set times and as needed do not switch by an edit.
   if (Boolean(item.asNeeded) !== Boolean(s.asNeeded)) {
     throw new AppError(
@@ -267,23 +281,29 @@ schedule.put('/:id', async (c) => {
         : 'A medicine with set times cannot become as needed. Stop it and add it again.',
     );
   }
-  if (diffVersions(item, s).length === 0) return c.json(item);
-  if (!body.startsTomorrow) await refuseIfMarkedDoseDropped(c.env.DB, circle, item.id, s.times);
+  // FR-110 (IMP-284): a change waiting for tomorrow keeps waiting, with this one in it, unless
+  // the person chose to start everything now.
+  const waiting = item.startsAt !== null;
+  const unchanged = diffVersions(item, s, item.kind).length === 0;
+  if (unchanged && !(waiting && body.startsNow)) return c.json(item);
+  const tomorrow = body.startsNow ? false : body.startsTomorrow || waiting;
+  if (!tomorrow) await refuseIfMarkedDoseDropped(c.env.DB, circle, item, s.times);
   try {
     await insertVersion(
       c.env.DB,
       item.id,
       item.version + 1,
       s,
-      body.startsTomorrow
-        ? new Date(
-            localToUtc(
-              addDays(careDate(now().getTime(), circle.time_zone), 1),
-              '00:00',
-              circle.time_zone,
-            ),
-          ).toISOString()
-        : nowIso(),
+      !tomorrow
+        ? nowIso()
+        : (item.startsAt ??
+            new Date(
+              localToUtc(
+                addDays(careDate(now().getTime(), circle.time_zone), 1),
+                '00:00',
+                circle.time_zone,
+              ),
+            ).toISOString()),
       c.get('member').id,
       'edit',
     ).run();
@@ -301,26 +321,32 @@ schedule.put('/:id', async (c) => {
 /**
  * FR-117: a "Start now" edit may not take away a dose of this item that is already marked
  * (given or skipped early) and still ahead of now, or its new time would start alerting for a
- * dose that was already given.
+ * dose that was already given. IMP-292: compared by instant, since a dose inside the spring-forward
+ * hour (FR-140) reads as a minute before the gap on the clock.
  */
 async function refuseIfMarkedDoseDropped(
   db: D1Database,
   circle: { id: string; time_zone: string },
-  itemId: string,
+  item: { id: string; todayTimes: string[] },
   newTimes: string[],
 ) {
   const t = now().getTime();
+  const date = careDate(t, circle.time_zone);
+  const instant = (hhmm: string) => doseInstant(date, hhmm, circle.time_zone);
+  const kept = new Set(newTimes.map(instant));
   const { results } = await db
     .prepare(
       `SELECT scheduled_at FROM dose_record
        WHERE circle_id = ? AND item_id = ? AND care_date = ? AND scheduled_at > ?
          AND undone_at IS NULL ORDER BY scheduled_at`,
     )
-    .bind(circle.id, itemId, careDate(t, circle.time_zone), new Date(t).toISOString())
+    .bind(circle.id, item.id, date, new Date(t).toISOString())
     .all<{ scheduled_at: string }>();
   for (const r of results) {
-    const hhmm = utcToLocal(r.scheduled_at, circle.time_zone).hhmm;
-    if (!newTimes.includes(hhmm)) {
+    const at = Date.parse(r.scheduled_at);
+    if (!kept.has(at)) {
+      const hhmm =
+        item.todayTimes.find((h) => instant(h) === at) ?? utcToLocal(at, circle.time_zone).hhmm;
       throw new AppError(
         'dose_marked_today',
         {},

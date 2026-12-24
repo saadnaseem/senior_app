@@ -58,6 +58,10 @@ export interface Dose {
    * new time is not a second dose today. The name is the item's name after the edit.
    */
   movedTo?: { hhmm: string; name: string } | null;
+  /** 002 FR-139 (IMP-285): this open dose was due earlier today, then its time was moved here. */
+  movedFrom?: { hhmm: string } | null;
+  /** 002 FR-147: the item's High-alert tick, only when someone set it (see isHighAlert). */
+  highAlert?: boolean;
   /**
    * 003 FR-273 (IMP-136): for a high-alert item, who gave it last, today or yesterday, and when
    * (UTC ISO); null when it was not given in that time. Absent for other items.
@@ -289,12 +293,20 @@ export function withDose<T extends { doses: Dose[]; yesterday?: { doses: Dose[] 
   return null;
 }
 
+/** 002 FR-147 (IMP-287): the word insulin, and the brand names people type instead of it. */
+const HIGH_ALERT_NAME =
+  /insulin|lantus|humalog|novorapid|novolog|basaglar|tresiba|toujeo|apidra|levemir/i;
+
 /**
- * 003 FR-273 (IMP-136): items where a second dose by mistake can do real harm: insulin items, and
- * any item whose name says insulin.
+ * 003 FR-273 (IMP-136): items where a second dose by mistake can do real harm: the item's own
+ * High-alert tick when it is set (002 FR-147), else insulin items and names that say insulin.
  */
-export function isHighAlert(d: { kind: string; name: string }): boolean {
-  return d.kind === 'insulin' || /insulin/i.test(d.name);
+export function isHighAlert(d: {
+  kind: string;
+  name: string;
+  highAlert?: boolean | null;
+}): boolean {
+  return d.highAlert ?? (d.kind === 'insulin' || HIGH_ALERT_NAME.test(d.name));
 }
 
 /**

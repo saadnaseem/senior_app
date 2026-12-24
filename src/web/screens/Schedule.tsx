@@ -155,7 +155,10 @@ function Row({
     item.unit && `in ${item.unit}`,
     item.asNeeded && limitsText(item.asNeeded),
     item.usualBy && `usually ${item.usualBy}`,
-    item.startsAt && 'new times start tomorrow',
+    item.startsAt &&
+      (item.times.join() === item.todayTimes.join()
+        ? 'changes start tomorrow'
+        : 'new times start tomorrow'),
   ].filter(Boolean);
   const href = `/schedule/${item.id}`;
   return (

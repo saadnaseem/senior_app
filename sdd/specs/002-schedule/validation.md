@@ -51,6 +51,11 @@
 | FR-145 | CK-144 | ✅ | review-dec10.test.ts zoneName; dec10-today.spec.ts heading text |
 | FR-146 | CK-146 | ✅ | schedule.spec.ts follows the Schedule changes link; review-dec11.spec.ts: the heading and a clock time on each change |
 | FR-137 | CK-257 | ✅ | kinds.spec.ts: Schedule rows show Exercise and Insulin tags; axe clean light and dark |
+| FR-110 (IMP-284) | CK-148 | ✅ | schedule-rules.test.ts: an edit while a change waits stays for tomorrow (also from an older app that sends `startsTomorrow: false`); `startsNow` starts it all, with nothing else edited too; a stop stops now. schedule-rules.spec.ts CK-148: Save for tomorrow, Start everything now, axe |
+| FR-139 (IMP-285) | CK-149 | ✅ | schedule.test.ts: overdue 08:00 → 10:00 is one dose, undo leaves one, moved twice, fallback when the last move is no dose, stop before and after, a new time belongs to the dose still ahead; moved-dose.test.ts: no alert at the old time, one at the new, a stale phone's tap on the old dose is refused, the undone note is kept. schedule-rules.spec.ts CK-149: the question and "Moved from" |
+| FR-117 (IMP-292) | CK-117 | ✅ | dst-gap.test.ts: a marked 02:15 on spring-forward day does not block an edit that keeps it; taking it away is refused by its own time |
+| FR-147 | CK-147 | ✅ | schedule-rules.test.ts: Lantus never in Give all with no tick, off and on win over the name, carried by edit, rename and stop, logged, in the export; schedule.test.ts nextHighAlert; review-dec11.test.ts isHighAlert; export.test.ts column. schedule-rules.spec.ts CK-147: the tick follows kind and name (axe) |
+| FR-148 | CK-147 | ✅ | schedule.test.ts timesProblem and nameFull; schedule-rules.spec.ts CK-147; review.spec.ts CK-255 |
 | NFR-101 | add ≤ 30 s, one screen | TG-14, TG-15 | CK-27, MV-11 | automated + manual | ✅ | e2e: one screen, well under 30 s automated; human timing (MV-11) not yet run |
 | NFR-102 | tz case table 100% | TG-11 | CK-21 | automated | ✅ | tz.test.ts: 11-case table + DST cases, 3 zones |
 | NFR-103 | WCAG 2.2 AA | TG-14, TG-15 | CK-28 | automated + manual | ✅ | axe: 0 serious/critical on schedule-empty, item-form, schedule, drop-warning, stop-sheet, changes |

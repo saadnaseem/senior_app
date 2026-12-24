@@ -4,7 +4,7 @@ import type { ExportBody } from '../../shared/export';
 import type { ItemKind, ItemVersion } from '../../shared/schedule';
 import { nowIso } from '../lib/clock';
 import { startDate } from '../lib/history';
-import { KIND_SHOWN_SQL } from '../lib/today';
+import { KIND_SHOWN_SQL, flagFrom } from '../lib/today';
 import { requireSession, type AppEnv } from '../lib/session';
 
 export const exportData = new Hono<AppEnv>();
@@ -18,7 +18,7 @@ exportData.get('/', async (c) => {
     db
       .prepare(
         `SELECT i.id, ${KIND_SHOWN_SQL} AS kind, v.version, v.change, v.name, v.dose_text, v.usual_by, v.times,
-                v.unit, v.effective_from, v.saved_at, m.name AS changed_by
+                v.unit, v.high_alert, v.effective_from, v.saved_at, m.name AS changed_by
          FROM care_item i
          JOIN care_item_version v ON v.item_id = i.id
          JOIN member m ON m.id = v.changed_by
@@ -35,6 +35,7 @@ exportData.get('/', async (c) => {
         usual_by: string | null;
         times: string;
         unit: string | null;
+        high_alert: number | null;
         effective_from: string;
         saved_at: string | null;
         changed_by: string;
@@ -124,6 +125,7 @@ exportData.get('/', async (c) => {
       usualBy: v.usual_by,
       times: JSON.parse(v.times) as string[],
       unit: v.unit,
+      highAlert: flagFrom(v.high_alert),
       effectiveFrom: v.effective_from,
       savedAt: v.saved_at,
       changedBy: v.changed_by,

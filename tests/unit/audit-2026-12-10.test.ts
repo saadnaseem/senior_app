@@ -18,13 +18,19 @@ describe('002 FR-139 (D-029): a moved marked time is one dose', () => {
     // 01:00 given; moved to 03:30 and a new 05:00.
     expect(movesToday(['01:00'], ['03:30', '05:00'], ['01:00'], now, Z)).toEqual({
       moved: [{ from: '01:00', to: '03:30' }],
+      late: [],
       added: ['05:00'],
     });
     // Nothing marked: nothing moves, both are new doses.
-    expect(movesToday(['01:00'], ['03:30'], [], now, Z)).toEqual({ moved: [], added: ['03:30'] });
+    expect(movesToday(['01:00'], ['03:30'], [], now, Z)).toEqual({
+      moved: [],
+      late: [],
+      added: ['03:30'],
+    });
     // A kept time is never a move.
     expect(movesToday(['01:00'], ['01:00', '03:30'], ['01:00'], now, Z)).toEqual({
       moved: [],
+      late: [],
       added: ['03:30'],
     });
   });

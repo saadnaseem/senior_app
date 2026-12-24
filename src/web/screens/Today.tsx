@@ -1119,6 +1119,12 @@ function DoseRow({
               today.
             </p>
           )}
+          {dose.movedFrom && (
+            // 002 FR-139 (IMP-285): one dose, moved here while it was open.
+            <p className="mt-1 text-muted" data-moved-from>
+              Moved from {formatHHMM(dose.movedFrom.hhmm)}.
+            </p>
+          )}
           {snoozed && (
             <p className="mt-1 flex items-center gap-1.5 font-bold text-muted">
               <ClockIcon /> Snoozed by {snoozed.by} until {clock(snoozed.until)}
