@@ -92,7 +92,7 @@ const notEdited = (table: string, alias: string) =>
   `NOT EXISTS (SELECT 1 FROM ${table} y WHERE y.replaces = ${alias}.id AND y.replace_kind = 'edit')`;
 
 const doseSql = (ts: string, who: string, prefix: string, extra = '') =>
-  `SELECT r.id, r.care_date, ${ts} AS at, m.name AS by_name, r.item_id, r.scheduled_at, r.status,
+  `SELECT r.id, r.care_date, ${ts} AS at, ${who === 'r.recorded_by' ? byVoice('r', 'm') : 'm.name'} AS by_name, r.item_id, r.scheduled_at, r.status,
           r.reason, r.given_at, r.recorded_at, x.systolic, x.diastolic, x.pulse,
           r.entry_id, e.value AS e_value, e.unit AS e_unit
    FROM dose_record r LEFT JOIN member m ON m.id = ${who}

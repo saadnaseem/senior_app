@@ -127,7 +127,7 @@ test('CK-171 Speak: off until an admin turns it on; record, check, fill in, save
   await page.waitForTimeout(1200);
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
   await page.getByRole('button', { name: 'Type it instead', exact: true }).click();
-  await page.getByLabel('What did you measure?').fill('urine 137 ml');
+  await page.getByLabel('What should I log?').fill('urine 137 ml');
   await page.getByRole('button', { name: 'Next: check it', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Is this right?', exact: true })).toBeVisible();
   expect(sent.at(-1)).toEqual({ text: 'urine 137 ml' });
@@ -155,7 +155,7 @@ test('CK-172 Speak at Largest text and in the dark fits a phone; a refused micro
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.getByText('did not let the app use the microphone')).toBeVisible();
   await check(page, 'speak-refused-dark-largest');
-  await page.getByLabel('What did you measure?').fill('Hello');
+  await page.getByLabel('What should I log?').fill('Hello');
   await page.getByRole('button', { name: 'Next: check it', exact: true }).click();
   await expect(page.getByText('I did not find a reading in that.')).toBeVisible();
   await check(page, 'speak-none-dark-largest');
@@ -255,5 +255,101 @@ test('CK-1711 FR-1711 a Cancel pressed while the microphone starts cancels, and 
   ).toBeVisible();
   await page.mouse.up();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await ctx.close();
+});
+
+test('CK-1740 FR-1740 to FR-1746 doses: check, pick, answer, then one Save', async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({ storageState: OWNER_STATE });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => localStorage.setItem('cc-speak-told', 'Google'));
+  const hour = 3_600_000;
+  const iso = (ms: number) => new Date(Date.now() + ms).toISOString();
+  const d = (name: string, more: object) => ({
+    action: 'given',
+    itemId: name,
+    name,
+    doseText: null,
+    at: iso(-60_000),
+    takenAt: iso(0),
+    check: null,
+    ...more,
+  });
+  await page.route('**/api/speech/read', (route) =>
+    route.fulfill({
+      json: {
+        heard: 'Insulin and the medicines were given, pressure 131 over 82',
+        drafts: [
+          {
+            ...draft,
+            kind: 'bp',
+            systolic: 131,
+            diastolic: 82,
+            takenAt: iso(0),
+            dose: { itemId: 'bp', at: iso(-60_000), name: 'BP check', hhmm: '08:00' },
+          },
+        ],
+        doses: [
+          d('Lantus', { at: iso(2 * hour), check: 'Not due for 2 hours.', doseText: '10 units' }),
+          d('Metformin', { at: iso(-2 * hour), takenAt: null, askWhen: 'When was it given?' }),
+          d('Aspirin', { at: null, choices: [d('Aspirin', {}), d('Aspirin', { at: iso(-hour) })] }),
+        ],
+        already: ['Vitamin D 7:30 AM: given by Ayesha at 7:32 AM'],
+        notSaved: [],
+      },
+    }),
+  );
+  const saves: { entries: Record<string, unknown>[] }[] = [];
+  await page.route('**/api/speech/save', async (route) => {
+    saves.push(route.request().postDataJSON());
+    if (saves.length > 1) return route.fulfill({ status: 201, json: { saved: 3 } });
+    await route.fulfill({
+      status: 409,
+      json: {
+        error: {
+          code: 'dose_taken',
+          message: 'Ayesha already recorded this at 8:02 AM.',
+          index: 1,
+        },
+      },
+    });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Speak', exact: true }).click();
+  await page.waitForTimeout(1500);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(page.getByText(/^Vitamin D 7:30 AM: given by Ayesha/)).toBeVisible();
+  await check(page, 'speak-doses');
+
+  const save = page.getByRole('button', { name: 'Save 4 entries', exact: true });
+  await save.click();
+  await expect(page.getByText('Answer what is asked above, or remove it.')).toBeVisible();
+  expect(saves).toHaveLength(0);
+  await page.getByRole('button', { name: /^Yes: Lantus/ }).click();
+  await page.getByRole('button', { name: /^Metformin .+: just now$/ }).click();
+  await page
+    .getByRole('button', { name: /^Aspirin \d/ })
+    .first()
+    .click();
+  await expect(page.getByText('Ticks BP check 8:00 AM')).toBeVisible();
+  await check(page, 'speak-doses-ready');
+  await save.click();
+
+  // FR-1743: someone marked insulin first. Its card goes, and the rest wait for another Save.
+  await expect(page.getByText(/^Lantus .+: Ayesha already recorded this/)).toBeVisible();
+  await page.getByRole('button', { name: 'Don’t tick BP check 8:00 AM', exact: true }).click();
+  await page.getByRole('button', { name: 'Save 3 entries', exact: true }).click();
+  await expect(
+    page.getByText(/^Metformin .+ given\. Aspirin .+ given\. Saved 1 reading\./),
+  ).toBeVisible();
+  expect(saves[0]!.entries.map((e) => e.itemId ?? e.kind)).toEqual([
+    'bp',
+    'Lantus',
+    'Metformin',
+    'Aspirin',
+  ]);
+  expect(saves[0]!.entries[0]!.dose).toMatchObject({ itemId: 'bp' });
+  expect(saves[1]!.entries[0]!.dose).toBeUndefined();
   await ctx.close();
 });

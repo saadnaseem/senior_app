@@ -98,6 +98,7 @@ export interface RecordRow {
   recorded_at: string;
   recorded_by: string;
   by_name: string;
+  via: string | null;
   /** 003 FR-258: set on an entry that was undone (it is read too, to say so on the row). */
   undone_at: string | null;
   undone_by_name: string | null;
@@ -118,7 +119,7 @@ export interface RecordRow {
  * on an open row that it was marked and undone.
  */
 const RECORDS_SQL = `SELECT r.id, r.item_id, r.scheduled_at, r.status, r.reason, r.given_at, r.recorded_at,
-              r.recorded_by, m.name AS by_name, x.systolic, x.diastolic, x.pulse, x.note AS x_note,
+              r.recorded_by, m.name AS by_name, r.via, x.systolic, x.diastolic, x.pulse, x.note AS x_note,
               r.entry_id, e.value AS e_value, e.unit AS e_unit, e.note AS e_note,
               r.undone_at, u.name AS undone_by_name
        FROM dose_record r JOIN member m ON m.id = r.recorded_by
@@ -148,6 +149,7 @@ export const toRecord = (r: RecordRow): DoseRecord => ({
   status: r.status,
   by: r.by_name,
   byId: r.recorded_by,
+  ...(r.via === 'voice' ? { voice: true } : {}),
   at: r.recorded_at,
   givenAt: r.given_at,
   // 012: a custom dose's note shows where a skip reason would; 004 FR-320: a BP check's too.
@@ -355,6 +357,29 @@ export function doseFromRows(
     state: doseState(at, null, t),
     record: null,
   };
+}
+
+/** 003 FR-205: takes a mark off, with the entry or reading that completed it. The first says if it did. */
+export function undoStatements(db: D1Database, recordId: string, me: string, ts: string) {
+  return [
+    db
+      .prepare(
+        'UPDATE dose_record SET undone_at = ?, undone_by = ? WHERE id = ? AND undone_at IS NULL',
+      )
+      .bind(ts, me, recordId),
+    // 012: undoing a custom dose also removes the entry that completed it (kept, marked removed),
+    // only if the line above undid it now (not a stale tap on an entry a time change replaced).
+    // FR-262 (review finding 9): and a BP check's reading, so recording it again is no duplicate.
+    ...(['custom_entry', 'measurement'] as const).map((table) =>
+      db
+        .prepare(
+          `UPDATE ${table} SET removed_at = ?, removed_by = ?
+           WHERE removed_at IS NULL AND id = (SELECT ${table === 'measurement' ? 'measurement_id' : 'entry_id'}
+             FROM dose_record WHERE id = ? AND undone_at = ? AND undone_by = ?)`,
+        )
+        .bind(ts, me, recordId, ts, me),
+    ),
+  ];
 }
 
 /** 003 FR-206: the error for a dose someone else already recorded, naming them. */

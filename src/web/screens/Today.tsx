@@ -586,16 +586,10 @@ export function Today() {
           zone={zone}
           now={now}
           onClose={() => setSheet(null)}
-          onSaved={async (count, days) => {
+          onSaved={async (text) => {
             setSheet(null);
             setError(null);
-            const past = days.some((d) => d !== data!.date);
-            setNotice({
-              tone: 'info',
-              text: `Saved ${count} ${count === 1 ? 'reading' : 'readings'}. ${
-                past ? 'Those from another day are in History.' : 'See the readings further down.'
-              }`,
-            });
+            setNotice({ tone: 'info', text });
             await load();
           }}
         />

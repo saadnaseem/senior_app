@@ -14,6 +14,8 @@ export interface DoseRecord {
   by: string;
   /** 003 FR-258: who recorded it, so undoing someone else's entry asks first. */
   byId: string;
+  /** 017 FR-1747: marked with Speak. */
+  voice?: boolean;
   at: string; // when it was recorded
   givenAt: string | null;
   reason: string | null;

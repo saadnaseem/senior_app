@@ -42,10 +42,14 @@ Includes the "1 and 1/2" fix, which is not on the test app yet. Real voices not 
 | FR-1734 | CK-1734: same value within 10 min named with who and when; at 11 min not | ✅ | api |
 | FR-1735 | CK-1735: entry on the second phone within 3 s, "by voice" in all four places, BP limit alert sent, Undo works | 🟡 | api: Today, History, activity. Export, BP alert, Undo and the second phone not tested for spoken entries |
 | FR-1736 | CK-1736: a card in kg for a day in lb saves nothing, opens with lb and waits | ✅ | api; speak.spec.ts |
-| FR-1740 | CK-1740: named dose proposed; unclear name lists choices | ⏳ | |
-| FR-1741 | CK-1741: "morning medicines done" leaves insulin out and names it | ⏳ | |
-| FR-1742 | CK-1742: early, late, repeat and as-needed questions appear on the card | ⏳ | |
-| FR-1743 | CK-1743: already given dose not saved again | ⏳ | |
+| FR-1740 | CK-1740: named dose, due first, next, unclear name lists choices | ✅ | unit, api, screen CK-1740, real Gemini |
+| FR-1741 | CK-1741: "morning medicines done" leaves insulin out and names it | ✅ | unit, real Gemini |
+| FR-1742 | CK-1742: early, late, repeat, units and as-needed questions appear on the card | ✅ | unit, api, screen |
+| FR-1743 | CK-1743: already given dose not saved again; marked before Save | ✅ | unit, api, screen |
+| FR-1744 | CK-1744: undo and skip | ✅ | unit, api, real Gemini |
+| FR-1745 | CK-1745: not given, plans and questions propose nothing | ✅ | unit, real Gemini |
+| FR-1746 | CK-1746: a spoken reading ticks its check | ✅ | unit, api, by voice |
+| FR-1747 | CK-1747: all or none, by voice everywhere | ✅ | api, by voice |
 | FR-1750 | CK-1750: code works once, expires at 10 min; Dad's session is refused every other route | ⏳ | |
 | FR-1751 | CK-1751: second-person words; "Dad, by voice" | ⏳ | |
 | FR-1752 | CK-1752: switched-off phone refused on its next call | ⏳ | |
@@ -61,3 +65,11 @@ Real app in Chrome, a computer voice as the microphone, real Gemini, a made-up p
 (blood pressure, urine, blood sugar; two sentences about yesterday). Right number, day and time in the database,
 Today, History, the day and Trends: 9 of 9. Two runs before that each lost one sentence, never a wrong number: once
 Google took over 5 s, once it was busy (503). Hence one try 10 s and up to 3 tries (FR-1715).
+
+## Doses, 2026-12-24
+`scripts/speech/doses.ts`, real Gemini, typed sentences: 42 of 43 right. The miss, "Everything this morning is done" (in one run also
+"He took one pill"), saves nothing. Readings again after the change of instructions: 56 of 56. By voice through the real app (computer voice, a
+made-up person): insulin, metformin and a BP check ticked from one sentence, aspirin skipped, metformin undone, insulin
+said twice shown as already marked. Not tried: a real phone, a real voice.
+An outside review of the rules found ten faults before release (a group ignoring "except", units said in the next
+sentence, one pill read as all of them, a yes to an as-needed question reused); each is fixed and has a test.

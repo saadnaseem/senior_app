@@ -36,14 +36,14 @@ export const cloudflare: Speech = {
     if (typeof out?.text !== 'string') throw new SpeechFailure('bad_shape');
     return out.text.trim();
   },
-  async understand({ text, items }, env, signal) {
+  async understand({ text, items, tasks }, env, signal) {
     const out = (await run(
       env,
       LANGUAGE_MODEL,
       {
         messages: [
           { role: 'system', content: INSTRUCTIONS },
-          { role: 'user', content: describe(text, items) },
+          { role: 'user', content: describe(text, items, tasks) },
         ],
         response_format: { type: 'json_schema', json_schema: SCHEMA },
         max_tokens: 1200,

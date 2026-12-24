@@ -9,12 +9,14 @@ import {
   urineUnusual,
   valueProblem,
 } from './measurements';
+import type { DoseDraft } from './speechDoses';
 import { addDays, localToUtc, utcToLocal } from './tz';
 
 export const MAX_SECONDS = 60;
 export const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
 export const MAX_TEXT = 1000;
 export const MAX_DRAFTS = 10;
+export const MAX_DOSES = 20;
 /** FR-1734: an entry with the same values this recent is pointed out. */
 export const SAME_MS = 10 * 60_000;
 
@@ -29,8 +31,18 @@ export interface HeardReading {
   pulse: string;
   time: string;
 }
+/** Phase B: a medicine, insulin or task said to be done, skipped, or marked by mistake. */
+export interface HeardDose {
+  item: string;
+  action: 'given' | 'skipped' | 'undo';
+  /** Which dose, when named: "morning", "8 o'clock". */
+  slot: string;
+  /** When it was given. */
+  time: string;
+}
 export interface Understood {
   readings: HeardReading[];
+  doses?: HeardDose[];
   notSaved: string[];
 }
 
@@ -59,12 +71,18 @@ export interface Draft {
   ask: string[];
   /** FR-1734. */
   same?: { by: string; at: string };
+  /** FR-1746: the check it also ticks. */
+  dose?: { itemId: string; at: string; name: string; hhmm: string };
 }
 
 export interface SpeechRead {
   heard: string;
   drafts: Draft[];
   notSaved: string[];
+  /** Phase B. */
+  doses?: DoseDraft[];
+  /** FR-1743: said, but marked before. */
+  already?: string[];
 }
 
 // ---- Numbers ----
@@ -230,7 +248,7 @@ const NIGHT = /\bnight\b/;
 /** Words that say a reading was not taken just now. */
 const TIMED =
   /\b(yesterday|last night|ago|earlier|this (morning|afternoon|evening)|tonight|o'?clock|noon|midnight|(mon|tues|wednes|thurs|fri|satur|sun)day)\b|\b\d{1,2}([:.]\d{2})? ?(am|pm)\b|\bat (\d|(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b)/;
-const tidy = (s: string) =>
+export const tidy = (s: string) =>
   s
     .toLowerCase()
     .replace(/\b([ap])\.? ?m\b\.?/g, '$1m')
@@ -321,7 +339,7 @@ export function whenSaid(
 
 // ---- Readings ----
 
-const plain = (s: string) =>
+export const plain = (s: string) =>
   s
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')

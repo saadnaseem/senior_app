@@ -16,7 +16,7 @@ import { isValidHHMM } from './tz';
 import { REASON_MAX } from './today';
 import { NOTE_MAX } from './measurements';
 import { REASON_LIMIT, isEmergencyNumber } from './companion';
-import { MAX_DRAFTS, MAX_TEXT } from './speech';
+import { MAX_DOSES, MAX_DRAFTS, MAX_TEXT } from './speech';
 
 export { PIN_RE };
 
@@ -203,14 +203,16 @@ export const speechReadBody = z.union([
   z.object({ audio: z.string().min(1), type: z.string().max(80) }),
   z.object({ text: z.string().trim().min(1).max(MAX_TEXT) }),
 ]);
-const spokenAt = { takenAt: instant };
+const spokenDose = z.object({ itemId: z.string().min(1).max(64), at: instant });
+/** FR-1746: `dose` is the check a reading also ticks. */
+const spokenAt = { takenAt: instant, dose: spokenDose.optional() };
 /** 017 FR-1733: the checked readings, saved together. */
 export const speechSaveBody = z.object({
   requestId: z.string().regex(/^[A-Za-z0-9-]{8,64}$/),
   entries: z
     .array(
       z.discriminatedUnion('kind', [
-        z.object({ kind: z.literal('urine'), volumeMl: int, ...spokenAt }),
+        z.object({ kind: z.literal('urine'), volumeMl: int, takenAt: instant }),
         z.object({
           kind: z.literal('bp'),
           systolic: int,
@@ -226,10 +228,22 @@ export const speechSaveBody = z.object({
           unit: z.string().max(200).nullable().optional(),
           ...spokenAt,
         }),
+        // Phase B (FR-1740 to FR-1744).
+        z.object({
+          kind: z.literal('dose'),
+          action: z.enum(['given', 'skipped', 'undo']),
+          itemId: z.string().min(1).max(64),
+          /** Null: an as-needed medicine. */
+          at: instant.nullable(),
+          takenAt: instant.nullable(),
+          recordId: z.string().max(64).optional(),
+          /** As needed: the question the person answered yes to (FR-1742). Another one is asked. */
+          confirmed: z.string().max(100).optional(),
+        }),
       ]),
     )
     .min(1)
-    .max(MAX_DRAFTS),
+    .max(MAX_DRAFTS + MAX_DOSES),
 });
 export const speechSwitchBody = z.object({ on: z.boolean() });
 /** 019 FR-1901, NFR-1904: on needs an emergency number and the admin's word that the plan is paid. */

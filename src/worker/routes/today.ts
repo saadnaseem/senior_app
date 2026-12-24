@@ -28,6 +28,7 @@ import {
   liveRecordsStmt,
   recordsBeside,
   loadItems,
+  undoStatements,
   type RecordRow,
 } from '../lib/today';
 import { checkEditable } from '../lib/history';
@@ -285,22 +286,7 @@ today.post('/doses/:id/undo', async (c) => {
   const ts = nowIso();
   const me = member.id;
   const [res, , , back] = await c.env.DB.batch([
-    c.env.DB.prepare(
-      'UPDATE dose_record SET undone_at = ?, undone_by = ? WHERE id = ? AND undone_at IS NULL',
-    ).bind(ts, me, c.req.param('id')),
-    // 012: undoing a custom dose also removes the entry that completed it (kept, marked removed),
-    // only if the line above undid it now (not a stale tap on an entry a time change replaced).
-    // FR-262 (review finding 9): and a BP check's reading, so recording it again is no duplicate.
-    c.env.DB.prepare(
-      `UPDATE custom_entry SET removed_at = ?, removed_by = ?
-       WHERE removed_at IS NULL AND id = (SELECT entry_id FROM dose_record WHERE id = ?
-         AND undone_at = ? AND undone_by = ?)`,
-    ).bind(ts, me, c.req.param('id'), ts, me),
-    c.env.DB.prepare(
-      `UPDATE measurement SET removed_at = ?, removed_by = ?
-       WHERE removed_at IS NULL AND id = (SELECT measurement_id FROM dose_record WHERE id = ?
-         AND undone_at = ? AND undone_by = ?)`,
-    ).bind(ts, me, c.req.param('id'), ts, me),
+    ...undoStatements(c.env.DB, c.req.param('id'), me, ts),
     // NFR-208: the read-back rides in the same batch.
     liveRecordsStmt(c.env.DB, circle.id, rec.care_date),
   ]);

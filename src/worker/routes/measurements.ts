@@ -152,7 +152,12 @@ export async function dayMeasurements(
 const LINK_AFTER_MS = 2 * 60 * 60_000;
 
 /** A reading links to a dose on the same care day, or up to 2 hours after it across midnight. */
-function linkable(doseAt: string, doseDate: string, takenAt: string, takenDate: string): boolean {
+export function linkable(
+  doseAt: string,
+  doseDate: string,
+  takenAt: string,
+  takenDate: string,
+): boolean {
   if (doseDate === takenDate) return true;
   const gap = Date.parse(takenAt) - Date.parse(doseAt);
   return gap >= 0 && gap <= LINK_AFTER_MS;
@@ -188,7 +193,7 @@ const toEntry = (e: EntryRow, name: string): Measurement => ({
  * 013 FR-1306: the as-needed doses near `at` (by others too), and the check they raise.
  * `except` leaves out the entry being edited (IMP-187).
  */
-async function asNeededNear(
+export async function asNeededNear(
   db: D1Database,
   itemId: string,
   limits: Parameters<typeof asNeededCheck>[0],
