@@ -1,6 +1,7 @@
 // Pure rules for today's checklist (003). Shared by the Worker, the web app and the cron sweep.
+import { STAGES } from './alerts';
 import type { ItemKind } from './schedule';
-import { addDays, formatHHMM, localToUtc } from './tz';
+import { addDays, formatHHMM, localToUtc, utcToLocal } from './tz';
 
 export const OVERDUE_AFTER_MS = 30 * 60_000; // D-014
 export const REASON_MAX = 80;
@@ -58,8 +59,8 @@ export interface Dose {
    * new time is not a second dose today. The name is the item's name after the edit.
    */
   movedTo?: { hhmm: string; name: string } | null;
-  /** 002 FR-139 (IMP-285): this open dose was due earlier today, then its time was moved here. */
-  movedFrom?: { hhmm: string } | null;
+  /** 002 FR-139 (IMP-285): this dose was due earlier today, then its time was moved here. First time. */
+  movedFrom?: { hhmm: string; at: string } | null;
   /** 002 FR-147: the item's High-alert tick, only when someone set it (see isHighAlert). */
   highAlert?: boolean;
   /**
@@ -253,48 +254,67 @@ const PICKED_EARLY_MS = 12 * 60 * 60_000;
 /** 003 FR-284 (IMP-291): always allowed, also across midnight. */
 const PICKED_ACROSS_MS = 2 * 60 * 60_000;
 
+/** What the given-time rule needs of a dose: its time, and its first time if it was moved. */
+type DoseTimes = Pick<Dose, 'at' | 'movedFrom'>;
+const firstTime = (d: DoseTimes) => Date.parse(d.movedFrom?.at ?? d.at);
+
+const NOT_YET = 'That time has not happened yet.';
+const TOO_EARLY = 'That is more than 12 hours before the dose.';
+
 /**
- * 003 FR-284 (IMP-252, IMP-291): whether a picked given time is accepted for a dose of care day
- * `date`. The sheets and the server both ask this, so they never disagree. Not in the future; not
- * before its care day, nor (once the dose is past) more than 12 hours before it, which is a time
- * picked on the wrong day; but always back to 2 hours before it, across midnight.
+ * 003 FR-284 (IMP-252, IMP-291): why a picked given time is refused for a dose of care day `date`,
+ * or null when it is accepted. The sheets and the server both ask this, so they never disagree.
+ * Not in the future; not before its care day, nor (once the dose is past) more than 12 hours
+ * before it, which is a time picked on the wrong day; but always back to 2 hours before it, across
+ * midnight. A moved dose counts from its first time (002 FR-139): it may have been given then.
  */
-export function givenAtAllowed(
-  doseAt: string,
+export function givenAtProblem(
+  dose: DoseTimes,
   date: string,
   givenAt: number,
   zone: string,
   now: number,
-): boolean {
-  if (Number.isNaN(givenAt) || givenAt > now + CLOCK_SLACK_MS) return false;
-  const dose = Date.parse(doseAt);
+): string | null {
+  if (Number.isNaN(givenAt)) return 'Pick a time.';
+  if (givenAt > now + CLOCK_SLACK_MS) return NOT_YET;
+  const first = firstTime(dose);
   const dayStart = localToUtc(date, '00:00', zone);
-  const earliest = now < dose ? dayStart : Math.max(dayStart, dose - PICKED_EARLY_MS);
-  return givenAt >= Math.min(earliest, dose - PICKED_ACROSS_MS);
+  const earliest =
+    now < Date.parse(dose.at) ? dayStart : Math.max(dayStart, first - PICKED_EARLY_MS);
+  if (givenAt >= Math.min(earliest, first - PICKED_ACROSS_MS)) return null;
+  return givenAt < first - PICKED_EARLY_MS ? TOO_EARLY : 'That is too long before the dose.';
 }
 
 /**
  * 003 FR-284: the instant a clock time means for a dose of care day `date`, and the day it falls
  * on: of the evening before, the day and the day after, the allowed one nearest the dose. So
- * 12:30 AM for last night's 10:00 PM dose is the day after.
+ * 12:30 AM for last night's 10:00 PM dose is the day after. For a moved dose, any time between its
+ * first time and its time now is nearest.
  */
 export function givenInstant(
-  doseAt: string,
+  dose: DoseTimes,
   date: string,
   hhmm: string,
   zone: string,
   now: number,
 ): { at: string; date: string; error?: undefined } | { error: string; at?: undefined } {
-  const dose = Date.parse(doseAt);
-  const best = [0, -1, 1]
-    .map((days) => {
-      const day = addDays(date, days);
-      return { day, t: localToUtc(day, hhmm, zone) };
-    })
-    .filter(({ t }) => givenAtAllowed(doseAt, date, t, zone, now))
-    .sort((a, b) => Math.abs(a.t - dose) - Math.abs(b.t - dose))[0];
-  if (!best) return { error: 'That time has not happened yet.' };
-  return { at: new Date(best.t).toISOString(), date: best.day };
+  const [first, last] = [firstTime(dose), Date.parse(dose.at)];
+  const away = (t: number) => Math.max(first - t, t - last, 0);
+  const days = [0, -1, 1].map((n) => {
+    const day = addDays(date, n);
+    const t = localToUtc(day, hhmm, zone);
+    return { day, t, problem: givenAtProblem(dose, date, t, zone, now) };
+  });
+  const best = days.filter((d) => !d.problem).sort((a, b) => away(a.t) - away(b.t))[0];
+  if (best) return { at: new Date(best.t).toISOString(), date: best.day };
+  // Why not: the dose's own day decides, unless the same clock time is still to come today.
+  const [own, , next] = days;
+  if (own!.problem === TOO_EARLY && next!.day === utcToLocal(now, zone).date)
+    return {
+      error:
+        'That time has not happened yet today. On the day of the dose it is more than 12 hours too early.',
+    };
+  return { error: own!.problem! };
 }
 
 /**
@@ -317,6 +337,54 @@ export function canGiveAll(d: Dose): boolean {
   if (d.kind === 'custom') return !d.unit;
   return d.kind === 'medicine';
 }
+
+/** 005 FR-402: the last alert goes out this long after the dose's time. */
+const LAST_ALERT_MS = STAGES.at(-1)! * 60_000;
+
+/**
+ * 005 FR-408 (IMP-277): whether alerts for this open dose may still go out, so Snooze and End do
+ * something: from its time until its last alert, or until a snooze still running then ends.
+ */
+export function isRinging(d: Dose, now: number): boolean {
+  if (d.record || d.missed) return false;
+  const late = now - Date.parse(d.at);
+  if (late < 0) return false;
+  return late <= LAST_ALERT_MS || (d.snooze ? Date.parse(d.snooze.until) > now : false);
+}
+
+/** One dose, wherever it is listed: the same item can have several in a day. */
+export const doseKey = (d: { itemId: string; at: string }) => `${d.itemId}|${d.at}`;
+
+/** FR-264: what needs doing now (0 overdue, 1 due) leads; 2 is the rest, in time order. */
+export function doseRank(d: Dose): 0 | 1 | 2 {
+  if (d.missed || d.record) return 2;
+  return d.state === 'overdue' ? 0 : d.state === 'due' ? 1 : 2;
+}
+
+/** FR-276: the open doses at one time that Give all marks. */
+export const giveAllDoses = (doses: Dose[], at: string) =>
+  doses.filter((d) => d.at === at && canGiveAll(d));
+
+/**
+ * FR-276: the rows that carry a "Give all" button: the first of each time with 2 or more doses
+ * that can go together, once due (not well early, FR-218). `doses` in the order shown.
+ */
+export function giveAllRows(doses: Dose[], now: number): Set<string> {
+  const rows = [...new Set(doses.map((d) => d.at))].flatMap((at) => {
+    const all = giveAllDoses(doses, at);
+    return all.length >= 2 && markTiming(Date.parse(at), now)?.kind !== 'early' ? [all[0]!] : [];
+  });
+  return new Set(rows.map(doseKey));
+}
+
+/** FR-218, FR-258, FR-260: Given asks first: well early or late, undone before, already given. */
+export const givenAsks = (d: Dose, now: number): boolean =>
+  Boolean(markTiming(Date.parse(d.at), now) || d.alsoGiven || d.undone?.status === 'given');
+
+const UNDO_ASK_MS = 5 * 60_000;
+/** FR-258: undoing someone else's entry, or one older than 5 minutes, asks first. */
+export const undoAsks = (r: DoseRecord, meId: string, now: number): boolean =>
+  r.byId !== meId || now - Date.parse(r.at) > UNDO_ASK_MS;
 
 /** "20 minutes", "1 hour 5 minutes", "3 hours". */
 export function durationText(minutes: number): string {

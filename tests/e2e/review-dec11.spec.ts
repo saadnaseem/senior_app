@@ -63,8 +63,8 @@ test('CK-342 FR-342 a reading sheet for an earlier day says the day and saves th
   });
   await page.goto(`/history/${day}`);
   await page
-    .locator('section[aria-labelledby="bp-h"]')
-    .getByRole('button', { name: 'Add a reading' })
+    .getByRole('region', { name: 'Add a reading' })
+    .getByRole('button', { name: 'Blood pressure' })
     .click();
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByText(`Time on ${longDate(day)}`)).toBeVisible();
