@@ -22,6 +22,9 @@
 | FR-843 | CK-843 | ✅ | review-dec11.test.ts median; custom.test.ts seriesLine with 3 entries |
 | FR-844 | CK-844 | ✅ | trends.test.ts spreadMarks; app-web-dec23.spec.ts: three readings in 10 minutes are ≥ 8 px apart on 7, 30 and 90 days, inside the plot, and a tap reads the right one |
 | FR-845 | CK-844 | ✅ | trends.test.ts dateTicks; app-web-dec23.spec.ts: dates never touch or leave the chart, at normal and Largest text |
+| FR-846 | CK-805 | ✅ | clock.spec.ts: Next, End, Left and Home on the urine chart, and the words each one reads |
+| FR-847 | CK-847 | ✅ | app-web-dec23.spec.ts: reload, Back, no extra Back steps, a range that is not offered |
+| FR-848 | CK-842 | ✅ | review-dec10.spec.ts: the toggle names its chart |
 | FR-830 | bench | ✅ | summaries 90 days 273 ms → 5.1 ms warm, 13 ms first call in a new zone (local, Node). Cloudflare CPU on the test app: not measured |
 
 | Check | Proves | File |

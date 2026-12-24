@@ -8,13 +8,26 @@ import {
   type LogEntry,
 } from '../../shared/history';
 import { entryText, formatMl, reading } from '../../shared/measurements';
-import { dosesOn, shownVersion, versionAt } from '../../shared/schedule';
+import { dosesOn, shownVersion, versionAt, type ItemVersion } from '../../shared/schedule';
+import { reportDate } from '../../shared/report';
 import { addDays, careDate, utcToLocal } from '../../shared/tz';
 import { AppError } from './http';
 import { loadItems } from './today';
 
 /** A note after a value in a log line: ' (“…”)'. */
 export const noted = (note: string | null | undefined) => (note ? ` (“${note}”)` : '');
+
+/** An Other entry in a log line; FR-738: an as-needed dose is "given", not "Done". */
+export function entryLine(
+  item: { kind: string; versions: ItemVersion[] } | undefined,
+  e: { value: number | null; unit: string | null; note: string | null; taken_at: string },
+): string {
+  const versions = item?.versions ?? [];
+  const name = (versionAt(versions, Date.parse(e.taken_at)) ?? versions.at(-1))?.name ?? 'Entry';
+  const what =
+    item?.kind === 'medicine' ? ' (as needed): given' : `: ${entryText(e.value, e.unit)}`;
+  return `${name}${what}${noted(e.note)}`;
+}
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -25,9 +38,12 @@ export const startDate = (circle: CircleLike) => careDate(circle.created_at, cir
 /** A day that exists in the chart: not before it started, not in the future. */
 export function checkDay(date: string, circle: CircleLike, t: number): void {
   if (!DATE_RE.test(date) || addDays(date, 0) !== date) throw new AppError('day_unknown');
-  if (date < startDate(circle) || date > careDate(t, circle.time_zone)) {
-    throw new AppError('day_unknown');
-  }
+  // FR-739: say why.
+  const start = startDate(circle);
+  if (date < start)
+    throw new AppError('day_unknown', {}, `The chart started on ${reportDate(start)}.`);
+  if (date > careDate(t, circle.time_zone))
+    throw new AppError('day_unknown', {}, 'That day has not happened yet.');
 }
 
 /** FR-707: changes are allowed only in the correction window (D-018). */
@@ -250,16 +266,14 @@ export async function dayLog(
       // 004 FR-320: a note shows as it does on an Other entry.
       value: `${m.kind === 'urine' ? formatMl(m.volume_ml ?? 0) : reading(m)}${noted(m.note)}`,
     })),
-    ...entries.results.map((e) => {
-      const versions = items.find((i) => i.id === e.item_id)?.versions ?? [];
-      const name =
-        (versionAt(versions, Date.parse(e.taken_at)) ?? versions.at(-1))?.name ?? 'Entry';
-      return {
-        ...e,
-        kind: 'custom' as const,
-        value: `${name}: ${entryText(e.value, e.unit)}${noted(e.note)}`,
-      };
-    }),
+    ...entries.results.map((e) => ({
+      ...e,
+      kind: 'custom' as const,
+      value: entryLine(
+        items.find((i) => i.id === e.item_id),
+        e,
+      ),
+    })),
   ];
   const valueOf = new Map(rows.map((r) => [r.id, r.value]));
   const edited = new Set(rows.filter((r) => r.replace_kind === 'edit').map((r) => r.replaces));

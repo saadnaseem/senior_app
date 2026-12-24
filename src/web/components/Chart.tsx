@@ -1,7 +1,8 @@
 // 009-trends: a small hand-built SVG chart kit (NFR-803). Ink marks only (D-019).
-import { useState, type ReactNode } from 'react';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { axisLabels, dateTicks, niceTicks, rangeFloor, spreadMarks } from '../../shared/trends';
 import { monthDay } from '../format';
+import { Button } from './Button';
 
 const W = 340;
 const H = 200;
@@ -95,11 +96,75 @@ function Frame({
   );
 }
 
-function Readout({ text }: { text: string | null }) {
+/**
+ * FR-805, FR-846 (IMP-192): the picked value in words above the chart. A bar can be 3px wide, so
+ * once one is picked Previous and Next step from it; the arrow keys do the same.
+ */
+function Picker({
+  label,
+  words,
+  sel,
+  onPick,
+  children,
+}: {
+  label: string;
+  words: string[];
+  sel: number | null;
+  onPick: (i: number) => void;
+  children: ReactNode;
+}) {
+  const last = words.length - 1;
+  const [focused, setFocused] = useState(false);
+  const step = (by: 1 | -1) =>
+    onPick(sel === null ? (by > 0 ? 0 : last) : Math.min(last, Math.max(0, sel + by)));
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') step(1);
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') step(-1);
+    else if (e.key === 'Home') onPick(0);
+    else if (e.key === 'End') onPick(last);
+    else return;
+    e.preventDefault();
+  };
+  const text = sel === null ? null : words[sel]!;
   return (
-    <p className="mt-3 min-h-[1.4em] font-bold" aria-live="polite">
-      {text ?? <span className="font-normal text-muted">Tap the chart to read a value.</span>}
-    </p>
+    <>
+      {/* The slider says its own value, so the line stays quiet while the keys are used. */}
+      <p
+        className="mt-3 min-h-[1.4em] font-bold"
+        aria-live={focused ? 'off' : 'polite'}
+        data-testid="chart-readout"
+      >
+        {text ?? <span className="font-normal text-muted">Tap the chart to read a value.</span>}
+      </p>
+      <div className="relative">
+        {children}
+        {/* Over the chart for the keyboard and its focus ring; taps go through to the bars. */}
+        <div
+          role="slider"
+          tabIndex={0}
+          aria-label={`Read a value: ${label}`}
+          aria-valuemin={1}
+          aria-valuemax={words.length}
+          aria-valuenow={(sel ?? last) + 1}
+          aria-valuetext={text ?? 'Nothing picked'}
+          onKeyDown={onKeyDown}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          className="pointer-events-none absolute inset-0 rounded-lg"
+        />
+      </div>
+      {sel !== null && (
+        <div className="mt-3 grid grid-cols-2 gap-3" role="group" aria-label={`Step: ${label}`}>
+          <Button small variant="ghost" disabled={sel === 0} onClick={() => step(-1)}>
+            Previous
+          </Button>
+          <Button small variant="ghost" disabled={sel === last} onClick={() => step(1)}>
+            Next
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -135,8 +200,7 @@ export function BarChart({
   const gap = Math.min(2, slot * 0.3);
   const w = Math.min(24, slot - gap);
   return (
-    <>
-      <Readout text={sel === null ? null : (items[sel]?.words ?? null)} />
+    <Picker label={label} words={items.map((i) => i.words)} sel={sel} onPick={setSel}>
       <Frame label={label} ticks={ticks} y={y} labels={labels} dates={dates} box={box}>
         {sel !== null && (
           <rect
@@ -152,7 +216,14 @@ export function BarChart({
           const v = it.value;
           if (v === null || v <= 0) return null;
           const x = box.left + i * slot + (slot - w) / 2;
-          return <path key={it.key} d={barPath(x, y(v), w, y(0) - y(v))} className="fill-ink" />;
+          return (
+            <path
+              key={it.key}
+              d={barPath(x, y(v), w, y(0) - y(v))}
+              className="fill-ink"
+              opacity={sel === null || sel === i ? 1 : 0.35}
+            />
+          );
         })}
         {items.map((it, i) => (
           <rect
@@ -167,7 +238,7 @@ export function BarChart({
           />
         ))}
       </Frame>
-    </>
+    </Picker>
   );
 }
 
@@ -217,8 +288,7 @@ export function RangeChart({
   );
   const edges = [box.left, ...xs.slice(1).map((x, i) => (x + xs[i]!) / 2), right + MARK_R];
   return (
-    <>
-      <Readout text={sel === null ? null : (items[sel]?.words ?? null)} />
+    <Picker label={label} words={items.map((i) => i.words)} sel={sel} onPick={setSel}>
       <Frame label={label} ticks={ticks} y={y} labels={labels} dates={dates} box={box}>
         {items.map((it, i) => {
           const cx = xs[i]!;
@@ -259,7 +329,7 @@ export function RangeChart({
           />
         ))}
       </Frame>
-    </>
+    </Picker>
   );
 }
 
@@ -282,6 +352,7 @@ export function TableView({
         className="inline-flex min-h-12 cursor-pointer list-none items-center justify-center rounded-xl border-2 border-accent-text bg-transparent px-4 font-bold text-accent-text [&::-webkit-details-marker]:hidden"
       >
         {open ? 'Hide table' : 'Show as table'}
+        <span className="sr-only">: {caption}</span>
       </summary>
       <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label={caption}>
         <table className="w-full text-left">

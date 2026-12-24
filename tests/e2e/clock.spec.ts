@@ -866,6 +866,17 @@ test('CK-805 FR-805 FR-806 a tapped mark is read out; the table holds the same v
   const urine = section('Urine per day');
   await urine.getByTestId('chart-slot').first().click(); // Friday
   await expect(urine.locator('[aria-live="polite"]')).toHaveText('Fri, Oct 30: 350 mL');
+  // FR-846: one day at a time from there, by button or by key.
+  await urine.getByRole('button', { name: 'Next' }).click();
+  await expect(urine.getByTestId('chart-readout')).toHaveText('Sat, Oct 31: nothing recorded');
+  const slider = urine.getByRole('slider');
+  await slider.press('End');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Mon, Nov 2: 90 mL');
+  await expect(urine.getByRole('button', { name: 'Next' })).toBeDisabled();
+  await slider.press('ArrowLeft');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Sun, Nov 1: nothing recorded');
+  await slider.press('Home');
+  await expect(urine.getByTestId('chart-readout')).toHaveText('Fri, Oct 30: 350 mL');
   await urine.getByText('Show as table').click();
   await expect(urine.getByRole('row')).toHaveText([
     'DayTotal',
@@ -928,7 +939,7 @@ test('CK-907 FR-907 FR-911 NFR-903 the report fits a phone, and prints dark on w
   const colours = () =>
     page.evaluate(() => {
       const paper = document.querySelector('[data-screen]')!;
-      const words = document.querySelector('article h1')!;
+      const words = document.querySelector('article h2')!;
       return [getComputedStyle(paper).backgroundColor, getComputedStyle(words).color];
     });
   expect((await colours())[0]).not.toBe('rgb(255, 255, 255)');
@@ -947,8 +958,11 @@ test('CK-1009 FR-1009 Export says what the file holds and that it is private', a
 }) => {
   const { ctx, page } = await phone(browser);
   await page.goto('/export');
-  await expect(page.getByText('doses.csv')).toBeVisible();
-  const names = await page.locator('main li .font-mono').allTextContents();
+  await expect(page.getByText('doses.csv', { exact: true })).toBeVisible();
+  const names = await page
+    .getByRole('list', { name: 'Files' })
+    .locator('li > :first-child')
+    .allTextContents();
   const file = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download all data' }).click();
   const zip = readFileSync(await (await file).path());

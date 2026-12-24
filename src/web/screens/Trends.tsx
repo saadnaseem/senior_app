@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { doseCounts, type DaySummary } from '../../shared/history';
 import {
   RANGES,
@@ -20,7 +20,7 @@ import { Message } from '../components/Message';
 import { Heading, Loading, Screen, Updating } from '../components/Screen';
 import { dateWithYear, shortDate } from '../format';
 import { useLoader } from '../loader';
-import { navigate, useTitle } from '../router';
+import { navigate, useLocation, useTitle } from '../router';
 import { useSession } from '../session';
 
 const span = (dates: string[]) => {
@@ -34,7 +34,9 @@ export function Trends() {
   useTitle('Trends');
   const { me } = useSession();
   const zone = me.circle.timeZone;
-  const [range, setRange] = useState<Range>(30);
+  // FR-847: the range lives in the address, so a reload and Back keep it.
+  const asked = Number(useLocation().search.get('days'));
+  const range: Range = RANGES.find((r) => r === asked) ?? 30;
   // FR-292 (IMP-191): only the picked range's answer; another range's numbers never stand in.
   const { data, updating, error, reload } = useLoader<TrendsBody>(`/api/trends?days=${range}`);
 
@@ -56,7 +58,7 @@ export function Trends() {
             key={r}
             type="button"
             aria-pressed={range === r}
-            onClick={() => setRange(r)}
+            onClick={() => navigate(`/trends?days=${r}`, { replace: true })}
             className={`min-h-12 rounded-xl border-2 border-accent-text font-bold ${
               range === r ? 'bg-accent text-on-accent' : 'bg-transparent text-accent-text'
             }`}

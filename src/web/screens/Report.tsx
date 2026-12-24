@@ -17,7 +17,7 @@ import { bpStats, seriesLine, urineLine } from '../../shared/trends';
 import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
-import { Loading, Screen, Updating } from '../components/Screen';
+import { Heading, Loading, Screen, Updating } from '../components/Screen';
 import { useLoader } from '../loader';
 import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
@@ -66,7 +66,9 @@ export function Report() {
         >
           Back to History
         </button>
-        <div role="group" aria-label="Range" className="mt-2 grid grid-cols-3 gap-2">
+        {/* FR-937 */}
+        <Heading>Doctor report</Heading>
+        <div role="group" aria-label="Range" className="mt-4 grid grid-cols-3 gap-2">
           {QUICK.map((n) => (
             <button
               key={n}
@@ -155,7 +157,7 @@ function DateField({
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-err` : undefined}
         onChange={(e) => e.target.value && onChange(e.target.value)}
-        className="mt-2 block min-h-14 w-full rounded-xl border-2 border-ink bg-surface px-3 font-mono text-ink"
+        className="mt-2 block min-h-14 w-full rounded-xl border-2 border-ink bg-surface px-3 text-ink tabular-nums"
       />
       {/* FR-920 */}
       {error && (
@@ -239,9 +241,9 @@ function Table({
 function Part({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section className="mt-8 break-inside-avoid-page" aria-labelledby={id}>
-      <h2 id={id} className="text-title font-bold">
+      <h3 id={id} className="text-title font-bold">
         {title}
-      </h2>
+      </h3>
       {children}
     </section>
   );
@@ -272,9 +274,9 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
   return (
     <article className="mt-8" aria-labelledby="report-h">
       <header>
-        <h1 id="report-h" className="text-heading font-extrabold tracking-tight">
+        <h2 id="report-h" className="text-heading font-extrabold tracking-tight">
           Care report: {data.recipientName}
-        </h1>
+        </h2>
         <p className="mt-1 font-bold">
           {reportDate(data.from)} to {reportDate(data.to)} ·{' '}
           {dayCount(daysInRange(data.from, data.to))}
@@ -405,7 +407,7 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
         )}
         {data.changes.length > 0 && (
           <>
-            <h3 className="mt-4 font-bold">Changes in this range</h3>
+            <h4 className="mt-4 font-bold">Changes in this range</h4>
             <ul className="mt-2 border-t border-line">
               {data.changes.map((c, i) => (
                 <li

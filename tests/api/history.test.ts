@@ -94,6 +94,15 @@ describe('CK-82 history list and day view', () => {
     }
   });
 
+  it('FR-739: a day outside the chart says why', async () => {
+    const { owner } = await twoDays();
+    const why = async (date: string) =>
+      (await owner.req('GET', `/api/history/${date}`)).body.error.message;
+    expect(await why('2026-12-05')).toBe('The chart started on Sun, Dec 6, 2026.');
+    expect(await why('2026-12-08')).toBe('That day has not happened yet.');
+    expect(await why('2026-02-30')).toBe('That day is not in the care chart.');
+  });
+
   it('FR-701: 30 days a page, then "show older"', async () => {
     const { owner, advance } = await twoDays();
     advance(31 * DAY); // 7 Jan: 33 days of chart

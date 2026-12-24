@@ -1,4 +1,5 @@
 // 011-export: the whole chart as a ZIP of CSV tables, built on the phone (D-021).
+import type { AsNeededLimits } from './asNeeded';
 import type { EmergencyInfo } from './emergency';
 import { versionAt, dosesOn, shownVersion, type ItemKind, type ItemVersion } from './schedule';
 import { OVERDUE_AFTER_MS, isHighAlert } from './today';
@@ -7,6 +8,8 @@ import { addDays, careDate, utcToLocal } from './tz';
 export interface ExportVersion extends ItemVersion {
   savedAt: string | null;
   changedBy: string;
+  /** FR-1011: null for an item with times or that is not a medicine; absent in older answers. */
+  asNeeded?: AsNeededLimits | null;
 }
 
 export interface ExportBody {
@@ -47,7 +50,7 @@ export interface ExportBody {
     removedAt: string | null;
     removedBy: string | null;
   }[];
-  /** 012: entries for "Other" items (FR-1110). */
+  /** 012: entries for "Other" items (FR-1110) and as-needed doses (013 FR-1304). */
   entries: {
     itemId: string;
     value: number | null;
@@ -120,6 +123,13 @@ export function exportFiles(body: ExportBody): { name: string; text: string }[] 
     const versions = body.items.find((i) => i.id === itemId)?.versions ?? [];
     return versionAt(versions, at)?.name ?? versions.at(-1)?.name ?? '';
   };
+  // FR-1011: an entry of a medicine is an as-needed dose.
+  const asNeeded = (e: { itemId: string }) => kindOf.get(e.itemId) === 'medicine';
+  const doseAt = (itemId: string, at: number) => {
+    const versions = body.items.find((i) => i.id === itemId)?.versions ?? [];
+    return (versionAt(versions, at) ?? versions.at(-1))?.doseText;
+  };
+  const liveEntries = body.entries.filter((e) => !e.removedAt);
 
   // doses.csv: every dose that came due, with its live record (008 FR-702 rule).
   const live = new Map(
@@ -223,12 +233,16 @@ export function exportFiles(body: ExportBody): { name: string; text: string }[] 
     ...body.entries.map((e) => ({
       at: e.recordedAt,
       row: [
-        'other',
+        asNeeded(e) ? 'as-needed dose' : 'other',
         e.itemId,
         nameAt(e.itemId, Date.parse(e.takenAt)),
         e.careDate,
         local(e.takenAt)!.hhmm,
-        e.value === null ? 'done' : `${e.value}${e.unit ? ` ${e.unit}` : ''}`,
+        asNeeded(e)
+          ? 'given'
+          : e.value === null
+            ? 'done'
+            : `${e.value}${e.unit ? ` ${e.unit}` : ''}`,
         e.note,
         e.by,
         e.recordedAt,
@@ -257,11 +271,14 @@ export function exportFiles(body: ExportBody): { name: string; text: string }[] 
     'urine.csv - every urine entry in mL, with the note.',
     'other.csv - every entry for items added as "Other": the value and the unit the family chose',
     '  (value is empty for a plain "done"), with the note. Scheduled ones also show in doses.csv.',
+    'as_needed.csv - every dose given of a medicine that is given as needed, with the note. These',
+    '  are not in doses.csv or in the daily counts.',
     'daily_summary.csv - one row per day: doses due, given, skipped, not marked; urine total and',
     '  entries; number of BP readings. The numbers match the app’s History screen.',
     'schedule.csv - every version of every care item: what changed, the times, when it took',
-    '  effect and who changed it. A row with change = stop ends the item.',
-    'audit_log.csv - every dose mark, reading and Other entry ever saved, including undone and removed ones,',
+    '  effect and who changed it. A row with change = stop ends the item. as_needed is yes for a',
+    '  medicine with no set times; min_hours_apart and max_per_day are its limits (empty = none).',
+    'audit_log.csv - every dose, reading and Other entry ever saved, including undone and removed ones,',
     '  with who saved them and who undid or removed them.',
     'emergency.csv - the latest emergency info (allergies, conditions, contacts, notes) and who saved',
     '  it. Not there when none was ever saved.',
@@ -327,14 +344,32 @@ export function exportFiles(body: ExportBody): { name: string; text: string }[] 
       name: 'other.csv',
       text: csv(
         ['date', 'time', 'item', 'value', 'unit', 'note', 'recorded_by', 'item_id', 'taken_at_utc'],
-        body.entries
-          .filter((e) => !e.removedAt)
+        liveEntries
+          .filter((e) => !asNeeded(e))
           .map((e) => [
             e.careDate,
             local(e.takenAt)!.hhmm,
             nameAt(e.itemId, Date.parse(e.takenAt)),
             e.value,
             e.unit,
+            e.note,
+            e.by,
+            e.itemId,
+            e.takenAt,
+          ]),
+      ),
+    },
+    {
+      name: 'as_needed.csv',
+      text: csv(
+        ['date', 'time', 'item', 'dose', 'note', 'given_by', 'item_id', 'given_at_utc'],
+        liveEntries
+          .filter(asNeeded)
+          .map((e) => [
+            e.careDate,
+            local(e.takenAt)!.hhmm,
+            nameAt(e.itemId, Date.parse(e.takenAt)),
+            doseAt(e.itemId, Date.parse(e.takenAt)),
             e.note,
             e.by,
             e.itemId,
@@ -385,6 +420,9 @@ export function exportFiles(body: ExportBody): { name: string; text: string }[] 
           'effective_from_utc',
           'saved_at_utc',
           'high_alert', // 002 FR-147
+          'as_needed', // FR-1011
+          'min_hours_apart',
+          'max_per_day',
         ],
         body.items.flatMap((i) =>
           i.versions.map((v) => [
@@ -402,6 +440,9 @@ export function exportFiles(body: ExportBody): { name: string; text: string }[] 
             v.effectiveFrom,
             v.savedAt,
             isHighAlert({ ...v, kind: i.kind }) ? 'yes' : 'no',
+            v.asNeeded ? 'yes' : 'no',
+            v.asNeeded?.gapHours,
+            v.asNeeded?.maxPerDay,
           ]),
         ),
       ),

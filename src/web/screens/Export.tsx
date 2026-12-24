@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { exportYears, exportZip, mergeExports, type ExportBody } from '../../shared/export';
+import { zoneLabel } from '../../shared/report';
 import { careDate } from '../../shared/tz';
 import { api, messageOf } from '../api';
 import { serverNow } from '../clock';
@@ -14,6 +15,7 @@ const FILES: [string, string][] = [
   ['blood_pressure.csv', 'every reading, with pulse'],
   ['urine.csv', 'every urine entry in mL'],
   ['other.csv', 'every entry for items added as Other, with its unit and note'],
+  ['as_needed.csv', 'every dose given of an as-needed medicine'],
   ['daily_summary.csv', 'one row per day, the same numbers as History'],
   ['schedule.csv', 'every version of the schedule and who changed it'],
   ['audit_log.csv', 'every entry ever saved, including undone and removed ones'],
@@ -74,21 +76,7 @@ export function Export() {
         Export data
       </Heading>
 
-      <p className="mt-6">
-        Inside are spreadsheet files (CSV) that open in Excel, Numbers, Google Sheets, R or Python:
-      </p>
-      <ul className="mt-2 border-t border-line">
-        {FILES.map(([name, what]) => (
-          <li key={name} className="border-b border-line py-2">
-            <span className="block font-mono font-bold">{name}</span>
-            <span className="block text-muted">{what}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-4">
-        Times are {me.circle.recipientName}'s local time ({me.circle.timeZone}), with UTC alongside.
-      </p>
-      <p className="mt-2 font-bold">
+      <p className="mt-4 font-bold">
         The file holds health information. Keep it somewhere private and share it only with people
         who should see it.
       </p>
@@ -102,6 +90,21 @@ export function Export() {
       <Button className="mt-6" onClick={() => void download()} pendingLabel={busy}>
         Download all data
       </Button>
+
+      {/* FR-1012: the button first, then what is inside. */}
+      <h2 className="mt-8 text-title font-bold">What is inside</h2>
+      <p className="mt-2">
+        Files that open in Excel, Numbers or Google Sheets. Times are {me.circle.recipientName}'s
+        local time, {zoneLabel(me.circle.timeZone)}.
+      </p>
+      <ul className="mt-2 border-t border-line" aria-label="Files">
+        {FILES.map(([name, what]) => (
+          <li key={name} className="border-b border-line py-2">
+            <span className="block font-bold">{name}</span>
+            <span className="block text-muted">{what}</span>
+          </li>
+        ))}
+      </ul>
     </Screen>
   );
 }

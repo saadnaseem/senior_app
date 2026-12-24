@@ -14,6 +14,8 @@
 | FR-1008 | CK-113 | ✅ | 401 without a session |
 | FR-1009 | CK-114 | ✅ | file list and privacy note on the screen |
 | FR-1010 | CK-1010 | ✅ | api export.test.ts: three years joined equal the whole export, bad years refused; app-web-dec23.spec.ts: the download asks by year |
+| FR-1011 | CK-111 | ✅ | unit export.test.ts: as_needed.csv, other.csv without it, the audit words and the schedule columns; as-needed.test.ts: the limits come from the server |
+| FR-1012 | CK-1009 | ✅ | clock.spec.ts: the files named on the screen are the files in the ZIP; wording checked by eye |
 | NFR-1001 | OS-111 | ✅ | versions, dose records, readings = 3 queries; ZIP built on the phone |
 | NFR-1002 | CK-112, CK-114 | ✅ | CRC-32 matches; `unzip -t` reports no errors |
 | NFR-1003 | CK-114 | ✅ | axe 0 serious on the Export screen |

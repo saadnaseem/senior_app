@@ -6,9 +6,9 @@ import {
   type ActivityFilter,
 } from '../../shared/history';
 import { entryText, formatMl, reading } from '../../shared/measurements';
-import { dosesOn, shownVersion, versionAt } from '../../shared/schedule';
+import { dosesOn, shownVersion } from '../../shared/schedule';
 import { careDate, utcToLocal } from '../../shared/tz';
-import { noted, startDate } from './history';
+import { entryLine, noted, startDate } from './history';
 import { loadItems } from './today';
 import { CHANGE_AT, CHANGE_COLUMNS, CHANGE_FROM, toChange, type ChangeRow } from './changes';
 
@@ -189,7 +189,10 @@ export async function activity(
   // Readings have no item: an item filter keeps doses and that item's Other entries only.
   const bp = (!w || w === 'bp') && !filter.item;
   const urine = (!w || w === 'urine') && !filter.item;
-  const other = !w || w === 'other';
+  const other = !w || w === 'other' || w === 'doses';
+  // FR-738: an as-needed dose is an entry of a medicine; Show has it under Doses.
+  const custom = `(SELECT i.is_custom FROM care_item i WHERE i.id = e.item_id)`;
+  const which = w === 'doses' ? ` AND ${custom} = 0` : w === 'other' ? ` AND ${custom} = 1` : '';
   const mKind = w === 'bp' || w === 'urine' ? w : undefined;
   // FR-724: schedule changes (added, changed, stopped), keyed sv:<item>_<version>.
   const schedule = !w || w === 'schedule';
@@ -258,7 +261,7 @@ export async function activity(
     ),
     run<EntryRow>(
       other,
-      (x) => entrySql('e.recorded_at', 'e.recorded_by', 'ca', false, x),
+      (x) => entrySql('e.recorded_at', 'e.recorded_by', 'ca', false, which + x),
       'e.recorded_by',
       'e.item_id',
       undefined,
@@ -266,7 +269,7 @@ export async function activity(
     ),
     run<EntryRow>(
       other,
-      (x) => entrySql('e.removed_at', 'e.removed_by', 'cr', true, x),
+      (x) => entrySql('e.removed_at', 'e.removed_by', 'cr', true, which + x),
       'e.removed_by',
       'e.item_id',
       undefined,
@@ -326,11 +329,11 @@ export async function activity(
     unit: string | null,
     note: string | null,
     takenAt: string,
-  ) => {
-    const versions = versionsOf(itemId);
-    const name = (versionAt(versions, Date.parse(takenAt)) ?? versions.at(-1))?.name ?? 'Entry';
-    return `${name}: ${entryText(value, unit)}${noted(note)}`;
-  };
+  ) =>
+    entryLine(
+      items.find((i) => i.id === itemId),
+      { value, unit, note, taken_at: takenAt },
+    );
 
   const lines: ActivityEntry[] = [
     ...given.map((r) => doseLine(r, r.status, 'dg')),

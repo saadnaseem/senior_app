@@ -273,4 +273,41 @@ describe('FR-1308 and the words', () => {
     const day = (await owner.req('GET', '/api/history/2026-12-06')).body;
     expect(JSON.stringify(day.logs)).toContain('Paracetamol');
   });
+
+  it('FR-738: the log and All activity say "given", under Doses and not Other readings', async () => {
+    const { owner, item, advance } = await family();
+    advance(7 * H + 10 * MIN);
+    await give(owner, item.id, { note: 'headache' });
+    const other = await owner.req('POST', '/api/schedule', {
+      kind: 'custom',
+      name: 'Walk',
+      times: [],
+    });
+    await owner.req('POST', '/api/measurements', {
+      kind: 'custom',
+      itemId: other.body.id,
+      value: null,
+    });
+    const values = async (path: string, key: 'log' | 'entries') =>
+      ((await owner.req('GET', path)).body[key] as { value?: string }[])
+        .map((e) => e.value)
+        .filter(Boolean);
+    const dose = 'Paracetamol (as needed): given (“headache”)';
+    expect((await values('/api/history/2026-12-06', 'log')).sort()).toEqual([dose, 'Walk: Done']);
+    const feed = '/api/history/activity';
+    expect((await values(feed, 'entries')).sort()).toEqual([dose, 'Walk: Done']);
+    expect(await values(`${feed}?what=doses`, 'entries')).toEqual([dose]);
+    expect(await values(`${feed}?what=other`, 'entries')).toEqual(['Walk: Done']);
+  });
+
+  it('FR-1011: the export carries the limits', async () => {
+    const { owner, item } = await family({ gapHours: 6, maxPerDay: null });
+    const { items } = (await owner.req('GET', '/api/export')).body as {
+      items: { id: string; versions: { asNeeded: unknown }[] }[];
+    };
+    expect(items.find((i) => i.id === item.id)!.versions[0]!.asNeeded).toEqual({
+      gapHours: 6,
+      maxPerDay: null,
+    });
+  });
 });

@@ -58,11 +58,7 @@ export function History() {
 
   return (
     <Screen tabs="history">
-      <Heading
-        sub={`Every day of ${me.circle.recipientName}'s care chart. Tap a day to see or fix it.`}
-      >
-        History
-      </Heading>
+      <Heading sub="Tap a day to see or fix it.">History</Heading>
       <Updating show={updating} />
       <div className="mt-4 grid grid-cols-2 gap-3">
         {/* FR-712 */}
@@ -84,10 +80,9 @@ export function History() {
           Download all data
         </Button>
       </div>
-      {/* FR-721 */}
+      {/* FR-721; short, so the first day is on the first screen at Largest (FR-740). */}
       <p className="mt-4">
-        You can add or fix entries on today and the {CORRECTION_DAYS} days before: open the day,
-        then mark a dose or add a reading.
+        You can add or fix entries on today and the {CORRECTION_DAYS} days before.
       </p>
       <GoToDay
         start={me.circle.startDate}
@@ -141,7 +136,8 @@ function GoToDay({ start, today }: { start: string; today: string }) {
       <label htmlFor="go-day" className="block font-bold">
         Go to a day
       </label>
-      <div className="mt-2 flex gap-3">
+      {/* FR-740: the button goes under the date where both do not fit whole. */}
+      <div className="mt-2 flex flex-wrap gap-3">
         <input
           id="go-day"
           type="date"
@@ -154,7 +150,7 @@ function GoToDay({ start, today }: { start: string; today: string }) {
             setDate(e.target.value);
             setError(null);
           }}
-          className="block min-h-14 min-w-0 flex-1 rounded-xl border-2 border-ink bg-surface px-3 font-mono text-ink"
+          className="block min-h-14 min-w-[min(100%,11rem)] flex-1 rounded-xl border-2 border-ink bg-surface px-3 text-ink tabular-nums"
         />
         <Button type="submit" small variant="ghost" className="shrink-0">
           Open day

@@ -327,3 +327,53 @@ for (const size of ['normal', 'largest']) {
     expect(hidden.out).toEqual([]);
   });
 }
+
+test('CK-847 FR-847 the range stays on reload and Back, and adds no step', async ({ page }) => {
+  const on = (name: string) => page.getByRole('button', { name, pressed: true });
+  await page.goto('/history');
+  await page.getByRole('button', { name: 'See trends' }).click();
+  await expect(on('30 days')).toBeVisible();
+  await page.getByRole('button', { name: '7 days' }).click();
+  await page.getByRole('button', { name: '90 days' }).click();
+  await expect(page).toHaveURL(/\/trends\?days=90$/);
+  await page.reload();
+  await expect(on('90 days')).toBeVisible();
+  await page.getByRole('link', { name: 'Schedule' }).click();
+  await expect(page.getByRole('heading', { name: 'Schedule', exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(on('90 days')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/history$/);
+  await page.goto('/trends?days=12');
+  await expect(on('30 days')).toBeVisible();
+});
+
+test('CK-937 FR-937 the report has its heading before its data', async ({ page }) => {
+  await page.route('**/api/report*', () => {}); // never answers
+  await page.goto('/report');
+  await expect(page.getByRole('heading', { level: 1, name: 'Doctor report' })).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(0);
+});
+
+for (const size of ['normal', 'largest'])
+  test(`CK-740 FR-740 the date in Go to a day shows whole (${size} text)`, async ({ page }) => {
+    await page.addInitScript((s) => localStorage.setItem('care.textSize', s), size);
+    await page.goto('/history');
+    const field = page.getByLabel('Go to a day');
+    // The room its own words and picker need, measured on a copy as wide as it likes.
+    const [has, needs] = await field.evaluate((el) => {
+      const copy = el.cloneNode() as HTMLInputElement;
+      copy.style.cssText = 'position:absolute;width:max-content;min-width:0;flex:none';
+      el.parentElement!.appendChild(copy);
+      const need = copy.getBoundingClientRect().width;
+      copy.remove();
+      return [el.getBoundingClientRect().width, need];
+    });
+    expect(has).toBeGreaterThanOrEqual(needs!);
+    // The first day's name is on the first screen, above the tab bar.
+    const first = page.getByRole('list', { name: 'Care days' }).getByText('Today', { exact: true });
+    const [name, bar] = [await first.boundingBox(), await page.locator('.tab-bar').boundingBox()];
+    expect(name!.y + name!.height).toBeLessThanOrEqual(bar!.y);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(wide).toBeLessThanOrEqual(390);
+  });
