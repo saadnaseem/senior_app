@@ -1,6 +1,7 @@
 // 011-export: every record, by name, from three queries (NFR-1001). No CSV or ZIP work here.
 import { Hono } from 'hono';
 import type { ExportBody } from '../../shared/export';
+import type { EmergencyInfo } from '../../shared/emergency';
 import type { ItemKind, ItemVersion } from '../../shared/schedule';
 import { careDate } from '../../shared/tz';
 import { now, nowIso } from '../lib/clock';
@@ -27,7 +28,7 @@ exportData.get('/', async (c) => {
   }
   const from = year === undefined || year === first ? '' : `${year}-01-01`;
   const to = year === undefined || year === last ? '9999-12-31' : `${year}-12-31`;
-  const [versions, doses, readings, entries] = await Promise.all([
+  const [versions, doses, readings, entries, emergency] = await Promise.all([
     db
       .prepare(
         `SELECT i.id, ${KIND_SHOWN_SQL} AS kind, v.version, v.change, v.name, v.dose_text, v.usual_by, v.times,
@@ -121,6 +122,15 @@ exportData.get('/', async (c) => {
         by_name: string;
         removed_name: string | null;
       }>(),
+    // 015 FR-1509 (D-041): every saved version of the emergency info, whatever the year.
+    db
+      .prepare(
+        `SELECT e.version, e.data, e.saved_at, m.name AS saved_by
+         FROM emergency_info e JOIN member m ON m.id = e.saved_by
+         WHERE e.circle_id = ? ORDER BY e.version`,
+      )
+      .bind(circle.id)
+      .all<{ version: number; data: string; saved_at: string; saved_by: string }>(),
   ]);
 
   const items = new Map<string, ExportBody['items'][number]>();
@@ -190,6 +200,12 @@ exportData.get('/', async (c) => {
       recordedAt: e.recorded_at,
       removedAt: e.removed_at,
       removedBy: e.removed_name,
+    })),
+    emergency: emergency.results.map((e) => ({
+      version: e.version,
+      info: JSON.parse(e.data) as EmergencyInfo,
+      savedAt: e.saved_at,
+      savedBy: e.saved_by,
     })),
   };
   return c.json(body);

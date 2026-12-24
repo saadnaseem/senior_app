@@ -15,6 +15,7 @@ import { sendSummary } from './lib/summary';
 import type { Env } from './env';
 import { members } from './routes/members';
 import { exportData } from './routes/export';
+import { emergency } from './routes/emergency';
 import { report } from './routes/report';
 import { schedule } from './routes/schedule';
 import { setup } from './routes/setup';
@@ -78,6 +79,7 @@ app.route('/api/history', history);
 app.route('/api/trends', trends);
 app.route('/api/report', report);
 app.route('/api/export', exportData);
+app.route('/api/emergency', emergency);
 app.route('/api/timings', timings);
 app.route('/api', today);
 
