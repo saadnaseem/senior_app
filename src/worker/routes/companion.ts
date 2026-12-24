@@ -75,8 +75,7 @@ companion.get('/talk', async (c) => {
   headers.delete('Cookie');
   headers.set('X-Member', c.get('member').id);
   headers.set('X-Session', c.get('sessionHash'));
-  const first = c.req.query('first') === '1' ? '?first=1' : '';
-  const res = await talksFor(c.env, circle.id).fetch(`https://hub/talks/new${first}`, { headers });
+  const res = await talksFor(c.env, circle.id).fetch('https://hub/talks/new', { headers });
   if (res.status !== 101) throw new AppError('companion_unavailable');
   return res;
 });

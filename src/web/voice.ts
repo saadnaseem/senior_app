@@ -18,7 +18,6 @@ export const canTalk = () =>
  * browser's own error when the microphone is refused. `onEnd` is called once, whatever ended it.
  */
 export async function talk(
-  first: boolean,
   on: (m: ToPhone) => void,
   onEnd: (why: EndReason) => void,
 ): Promise<Voice> {
@@ -82,9 +81,7 @@ export async function talk(
   stream.getAudioTracks()[0]?.addEventListener('ended', () => finish('left'));
 
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const socket = new WebSocket(
-    `${proto}://${location.host}/api/companion/talk${first ? '?first=1' : ''}`,
-  );
+  const socket = new WebSocket(`${proto}://${location.host}/api/companion/talk`);
   ws = socket;
   socket.binaryType = 'arraybuffer';
   let ready = false;

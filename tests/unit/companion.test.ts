@@ -122,7 +122,7 @@ describe('019 small rules', () => {
 });
 
 /** Both ends of a conversation, and a clock the test moves. */
-function stage(first = false) {
+function stage() {
   let t = 1_000_000;
   const phone: (string | ArrayBuffer)[] = [];
   const google: string[] = [];
@@ -145,7 +145,7 @@ function stage(first = false) {
     { send: (d) => phone.push(d), close: () => closed.push('phone') },
     { send: (d) => google.push(d as string), close: () => closed.push('google') },
     hooks,
-    { name: 'Dad', number: '115', first },
+    { name: 'Dad', number: '115' },
     () => t,
   );
   const say = (m: object) => talk.fromGoogle(JSON.stringify(m));
@@ -174,12 +174,12 @@ function stage(first = false) {
 
 describe('019 a conversation', () => {
   it('FR-1904, FR-1910: sound goes up only once Google is ready, and comes down as sound', async () => {
-    const s = stage(true);
+    const s = stage();
     s.talk.fromPhone(new ArrayBuffer(3200));
     expect(s.google).toHaveLength(1); // the setup
     await s.say({ setupComplete: {} });
     expect(s.told()).toEqual([{ t: 'ready' }]);
-    expect(s.prompts()[0]).toMatch(/an AI and not a person, that Google hears/);
+    expect(s.prompts()[0]).toContain('exactly "Salam! I am your AI companion." and nothing else');
     s.talk.fromPhone(new Int16Array([1, 2]).buffer);
     expect(JSON.parse(s.google.at(-1)!).realtimeInput.audio).toEqual({
       data: 'AQACAA==',
@@ -197,42 +197,45 @@ describe('019 a conversation', () => {
     expect(s.told().at(-1)).toEqual({ t: 'say', text: 'Salaam' });
   });
 
-  it('FR-1912: asks after a minute of quiet, then says goodbye and ends', async () => {
+  it('FR-1912: 45 seconds with nobody speaking ends it, with nothing more said', async () => {
     const s = stage();
     await s.say({ setupComplete: {} });
-    await s.run(59);
-    expect(s.prompts()).toHaveLength(1);
+    await s.run(44);
+    expect(s.ended).toEqual([]);
     await s.run(1);
-    expect(s.prompts().at(-1)).toContain('Are you still there?');
-    await s.run(20);
-    expect(s.prompts().at(-1)).toContain('goodbye');
-    await s.run(12);
-    expect(s.ended).toEqual([['silent', 92]]);
+    expect(s.ended).toEqual([['silent', 45]]);
+    expect(s.prompts()).toHaveLength(1); // the opening only
     expect(s.told().at(-1)).toEqual({ t: 'end', why: 'silent' });
     expect(s.closed).toEqual(['phone', 'google']);
     expect(s.alarms).toEqual([]); // quiet alone is no alarm
   });
 
-  it('FR-1912: an answer to "Are you still there?" keeps it going, even during the goodbye', async () => {
+  it('FR-1912: the 45 seconds start again when either of them speaks', async () => {
     const s = stage();
     await s.say({ setupComplete: {} });
-    await s.run(82);
+    await s.run(40);
     await s.heard('Yes, I am here');
-    await s.run(50);
+    await s.run(40);
+    // Ten seconds of its voice: quiet counts from where that ends.
+    const data = btoa('\0'.repeat(24_000 * 2 * 10));
+    await s.say({ serverContent: { modelTurn: { parts: [{ inlineData: { data } }] } } });
+    await s.run(54);
     expect(s.ended).toEqual([]);
+    await s.run(1);
+    expect(s.ended).toEqual([['silent', 135]]);
   });
 
   it('FR-1912: warns at 28 minutes and ends at 30', async () => {
     const s = stage();
     await s.say({ setupComplete: {} });
-    for (let m = 0; m < 28; m++) {
+    for (let m = 0; m < 56; m++) {
       await s.heard('still talking ');
-      await s.run(60);
+      await s.run(30);
     }
     expect(s.prompts().filter((p) => p.includes('Two minutes are left'))).toHaveLength(1);
-    for (let m = 0; m < 3; m++) {
+    for (let m = 0; m < 6; m++) {
       await s.heard('still talking ');
-      await s.run(58);
+      await s.run(29);
     }
     expect(s.ended[0]![0]).toBe('limit');
   });

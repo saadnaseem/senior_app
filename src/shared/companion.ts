@@ -1,8 +1,7 @@
 // 019 Companion: the rules both sides and the tests share. No I/O here.
 
 /** FR-1912, in seconds. */
-export const QUIET_ASK = 60;
-export const QUIET_END = 20;
+export const QUIET_END = 45;
 export const TALK_WARN = 28 * 60;
 export const TALK_MAX = 30 * 60;
 /** NFR-1905: a circle's talking time in 24 hours. */

@@ -20,7 +20,7 @@ Changes D-036, 014 FR-1407 and mission §3 (Dad has no app screens). Uses 017 FR
 | FR-1901 | Companion SHALL be off until an admin turns it on, giving an emergency number and confirming that billing is on. The sheet has no explanation (owner, 2026-12-24: "minimalist app, don't be verbose"); Companion's own screen says in one line that it is an AI, not a doctor, and which company hears it. Off SHALL end any conversation at once. | must |
 | FR-1902 | Today SHALL have a **Companion** button (icon and word, 48 px or taller) at the top right. Emergency info (015 FR-1501) is there now and SHALL stay visible beside or under it. | must |
 | FR-1903 | Dad's own phone SHALL be set up by an admin with a one-time code (017 FR-1750) and SHALL show only Companion, as a very large button, and **Get help**. No PIN, no other member's tools. An admin can switch that phone off at once. | must |
-| FR-1904 | The first time, it SHALL say aloud and in writing that it is an AI, not a person, that the company named hears what is said, and when it will tell the family. | must |
+| FR-1904 | Every talk SHALL open with "Salam! I am your AI companion." and nothing more (owner, 2026-12-24). The screen SHALL say in one line, before Talk, that it is an AI, not a doctor, and which company hears it. | must |
 
 ### Talking
 | ID | Requirement | Priority |
@@ -28,7 +28,7 @@ Changes D-036, 014 FR-1407 and mission §3 (Dad has no app screens). Uses 017 FR
 | FR-1910 | One tap SHALL start listening and one tap SHALL end. The screen SHALL say Listening, Thinking or Speaking in words, and show what the AI is saying as large text. Dad can interrupt it by speaking. | must |
 | FR-1915 | It SHALL answer in the language of the sentence just said, English or Pakistani Urdu. | must |
 | FR-1911 | It SHALL speak in short, plain sentences, one question at a time, and be patient with pauses. | must |
-| FR-1912 | IF nobody speaks for 60 seconds, THEN it SHALL ask "Are you still there?", and after 20 more seconds say goodbye and disconnect. A conversation SHALL end at 30 minutes, with a warning at 28. Locking the phone or leaving the page SHALL end it. The microphone SHALL be off after every ending. Unanswered silence alone is not an alarm. | must |
+| FR-1912 | IF neither speaks for 45 seconds, THEN the talk SHALL end by itself (owner, 2026-12-24). A conversation SHALL end at 30 minutes, with a warning at 28. Locking the phone or leaving the page SHALL end it. The microphone SHALL be off after every ending. Unanswered silence alone is not an alarm. | must |
 | FR-1913 | The date, time and day SHALL come from our clock in Dad's time zone, never from the model. | must |
 | FR-1914 | WHEN the connection drops, it SHALL say so on the screen in words and offer Talk again and Get help. | must |
 

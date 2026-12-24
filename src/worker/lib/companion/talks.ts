@@ -91,7 +91,6 @@ export class Talks {
       {
         name: circle.recipient_name,
         number: circle.emergency_number,
-        first: new URL(req.url).searchParams.get('first') === '1',
       },
       () => now().getTime(),
     );

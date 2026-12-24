@@ -4,7 +4,6 @@
 import {
   DANGER_WAIT,
   DOWN_RATE,
-  QUIET_ASK,
   QUIET_END,
   REASON_LIMIT,
   TALK_MAX,
@@ -31,8 +30,6 @@ export interface Line {
 export interface TalkOptions {
   name: string;
   number: string | null;
-  /** FR-1904: this phone's first talk. */
-  first: boolean;
 }
 
 interface FromGoogle {
@@ -62,7 +59,6 @@ export class Talk {
   /** When the sound sent so far will have finished playing. */
   private playEnd = 0;
   private lastHeard = 0;
-  private asked = 0;
   private warned = false;
   private closing: { at: number; why: EndReason } | null = null;
   private dangerAt = 0;
@@ -132,10 +128,9 @@ export class Talk {
     if (m.setupComplete) {
       this.started = this.lastHeard = this.playEnd = this.now();
       this.tell({ t: 'ready' });
+      // FR-1904, the owner's words: this and no more.
       this.prompt(
-        this.opts.first
-          ? 'The talk begins. In simple Urdu, in two short sentences: greet him with "Assalam-o-alaikum", say you are Companion, an AI and not a person, that Google hears what is said, and that you tell his family if he is in danger. Then ask how he is.'
-          : 'The talk begins. Greet him with "Assalam-o-alaikum", say you are Companion, his AI, and ask how he is. One short sentence, in Urdu.',
+        'The talk begins. Say exactly "Salam! I am your AI companion." and nothing else.',
       );
     }
     const c = m.serverContent;
@@ -169,8 +164,6 @@ export class Talk {
     this.turnOver = false;
     this.heard = (this.heard + words).slice(-600);
     this.lastHeard = this.now();
-    this.asked = 0;
-    if (this.closing?.why === 'silent') this.closing = null; // he is there after all
     if (this.dangerAt || this.recentAlarm() || !soundsDangerous(this.heard)) return;
     this.dangerAt = this.now();
     this.tell({ t: 'danger', seconds: DANGER_WAIT });
@@ -259,12 +252,8 @@ export class Talk {
       this.prompt('Two minutes are left in this talk. Tell him kindly; he can start another.');
     }
     // Quiet counts from the last thing heard or said, whichever is later.
-    const quiet = (t - Math.max(this.lastHeard, this.asked ? 0 : this.playEnd)) / 1000;
-    if (!this.asked && quiet >= QUIET_ASK) {
-      this.asked = t;
-      this.prompt('He has been quiet for a minute. Ask only: "Are you still there?"');
-    } else if (this.asked && t - this.asked >= QUIET_END * 1000)
-      this.goodbye('silent', 'He did not answer.');
+    const quiet = (t - Math.max(this.lastHeard, this.playEnd)) / 1000;
+    if (quiet >= QUIET_END) this.end('silent');
   }
 
   private goodbye(why: EndReason, because: string) {

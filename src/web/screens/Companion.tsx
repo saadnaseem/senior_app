@@ -12,23 +12,6 @@ import { navigate, useTitle } from '../router';
 import { useSession } from '../session';
 import { canTalk, talk, type Voice } from '../voice';
 
-/** FR-1904: this phone was told who hears it. */
-const TOLD_KEY = 'cc-companion-told';
-const wasTold = () => {
-  try {
-    return localStorage.getItem(TOLD_KEY) === '1';
-  } catch {
-    return false;
-  }
-};
-const remember = () => {
-  try {
-    localStorage.setItem(TOLD_KEY, '1');
-  } catch {
-    /* told again next time */
-  }
-};
-
 const ENDED: Record<EndReason, string> = {
   tapped: 'Talk ended.',
   silent: 'It was quiet, so the talk ended.',
@@ -68,7 +51,6 @@ export function Companion() {
   const [info, setInfo] = useState<CompanionInfo | null>(null);
   const voice = useRef<Voice | null>(null);
   const open = useRef(true);
-  const told = useRef(wasTold());
 
   const load = useCallback(() => {
     api<CompanionInfo>('GET', '/api/companion')
@@ -121,7 +103,7 @@ export function Companion() {
     fresh.current = true;
     setStep({ at: 'starting' });
     try {
-      const v = await talk(!told.current, heard, (why) => {
+      const v = await talk(heard, (why) => {
         voice.current = null;
         if (!open.current) return;
         setDanger(0);
@@ -135,8 +117,6 @@ export function Companion() {
       });
       if (!open.current) return v.end();
       voice.current = v;
-      told.current = true;
-      remember();
     } catch (err) {
       if (open.current) setStep({ at: 'idle', note: micProblem(err) });
     }

@@ -87,7 +87,7 @@ test('CK-1901 Companion: off until an admin turns it on; talk, danger, get help,
   await check(page, 'companion-idle');
   await button('Talk').click();
   await expect(page.getByRole('status').getByText('Listening')).toBeVisible();
-  expect(urls[0]).toContain('first=1');
+  expect(urls).toHaveLength(1);
   await expect.poll(() => pieces).toBeGreaterThan(5);
 
   // FR-1910: his voice up, its words large; FR-1924: the chart's own lines.

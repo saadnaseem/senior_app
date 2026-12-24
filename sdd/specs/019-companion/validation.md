@@ -7,10 +7,10 @@
 | FR-1901 | CK-1901 | ⏳ | |
 | FR-1902 | CK-1902 | ⏳ | |
 | FR-1903 | CK-1903 | ⏳ | |
-| FR-1904 | CK-1904 | ⏳ | |
+| FR-1904 | CK-1904 | ✅ | unit: the opening; CK-1901: the line on the screen |
 | FR-1910 | CK-1910 | ⏳ | |
 | FR-1911 | CK-1911 | ⏳ | |
-| FR-1912 | CK-1912 | ⏳ | |
+| FR-1912 | CK-1912 | ✅ | unit: 45 seconds, starts again on speech, 28 and 30 minutes |
 | FR-1913 | CK-1913 | ⏳ | |
 | FR-1914 | CK-1914 | ⏳ | |
 | FR-1920 | CK-1920 | ⏳ | |
