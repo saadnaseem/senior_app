@@ -1,3 +1,4 @@
+import { byVoice } from '../lib/db';
 // 011-export: every record, by name, from three queries (NFR-1001). No CSV or ZIP work here.
 import { Hono } from 'hono';
 import type { ExportBody } from '../../shared/export';
@@ -79,7 +80,7 @@ exportData.get('/', async (c) => {
     db
       .prepare(
         `SELECT x.kind, x.systolic, x.diastolic, x.pulse, x.volume_ml, x.note, x.taken_at, x.care_date,
-                x.recorded_at, x.removed_at, m.name AS by_name, u.name AS removed_name
+                x.recorded_at, x.removed_at, ${byVoice('x', 'm')} AS by_name, u.name AS removed_name
          FROM measurement x
          JOIN member m ON m.id = x.recorded_by
          LEFT JOIN member u ON u.id = x.removed_by
@@ -103,7 +104,7 @@ exportData.get('/', async (c) => {
     db
       .prepare(
         `SELECT e.item_id, e.value, e.unit, e.note, e.taken_at, e.care_date, e.recorded_at,
-                e.removed_at, m.name AS by_name, u.name AS removed_name
+                e.removed_at, ${byVoice('e', 'm')} AS by_name, u.name AS removed_name
          FROM custom_entry e
          JOIN member m ON m.id = e.recorded_by
          LEFT JOIN member u ON u.id = e.removed_by

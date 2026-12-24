@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
-import { newPinBody } from '../../shared/schemas';
+import { companionSwitchBody, newPinBody, speechSwitchBody } from '../../shared/schemas';
 import { nowIso } from '../lib/clock';
+import { tellTalks } from '../lib/companion/help';
 import { hashPin, newSalt, randomToken } from '../lib/crypto';
 import { inviteUrl, readBody } from '../lib/http';
 import { notify } from '../lib/hub';
@@ -21,6 +22,32 @@ circle.post('/invite/rotate', requireAdmin, async (c) => {
     .run();
   await clearCircleCounters(c.env.DB, c.get('circle').id); // FR-068
   return c.json({ inviteUrl: inviteUrl(c, token) });
+});
+
+// 017 FR-1701
+circle.post('/speech', requireAdmin, async (c) => {
+  const { on } = await readBody(c, speechSwitchBody);
+  await c.env.DB.prepare('UPDATE circle SET speech_enabled = ? WHERE id = ?')
+    .bind(on ? 1 : 0, c.get('circle').id)
+    .run();
+  return c.json({ on });
+});
+
+// 019 FR-1901: off ends any conversation at once.
+circle.post('/companion', requireAdmin, async (c) => {
+  const body = await readBody(c, companionSwitchBody);
+  const id = c.get('circle').id;
+  if (body.on)
+    await c.env.DB.prepare(
+      'UPDATE circle SET companion_enabled = 1, emergency_number = ? WHERE id = ?',
+    )
+      .bind(body.number, id)
+      .run();
+  else {
+    await c.env.DB.prepare('UPDATE circle SET companion_enabled = 0 WHERE id = ?').bind(id).run();
+    await tellTalks(c.env, id, { stop: true });
+  }
+  return c.json({ on: body.on });
 });
 
 // FR-017 (D-044): a new PIN signs out every phone but the one it was set on, and drops their alerts

@@ -7,25 +7,29 @@ let override: Fetch | null = null;
 export const OUTBOUND_TIMEOUT_MS = 5000;
 
 export class OutboundTimeout extends Error {
-  constructor() {
-    super(`no answer in ${OUTBOUND_TIMEOUT_MS / 1000} seconds`);
+  constructor(ms = OUTBOUND_TIMEOUT_MS) {
+    super(`no answer in ${ms / 1000} seconds`);
     this.name = 'OutboundTimeout';
   }
 }
 
 /**
- * One call, given up after 5 seconds (005 FR-414). The body is read here, so a service that sends
+ * One call, given up after 5 seconds (005 FR-414), or `ms` where an answer takes longer (017). The body is read here, so a service that sends
  * its headers and then stalls is given up too. Only the status and body come back.
  */
-export async function outbound(input: string, init?: RequestInit): Promise<Response> {
+export async function outbound(
+  input: string,
+  init?: RequestInit,
+  ms = OUTBOUND_TIMEOUT_MS,
+): Promise<Response> {
   const abort = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      const err = new OutboundTimeout();
+      const err = new OutboundTimeout(ms);
       reject(err);
       abort.abort(err);
-    }, OUTBOUND_TIMEOUT_MS);
+    }, ms);
   });
   const call = (async () => {
     const opts = { ...init, signal: abort.signal };

@@ -17,6 +17,7 @@ import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
 import type { Env } from '../env';
 import { now } from './clock';
 import { getCircle, type CircleRow } from './db';
+import { repeatHelp } from './companion/help';
 import { TELEGRAM_TRIES, sendTelegram } from './telegram';
 import { dosesFor, loadItems } from './today';
 import { sendPush, type SignedOrigins, type Vapid } from './webpush';
@@ -129,6 +130,10 @@ export async function sweep(env: Env, t = now().getTime()): Promise<SweepResult>
   if (!circle) return noResult();
   const c = courier(env, circle, t);
   const { result } = c;
+  // 019 FR-1933: a call for help goes before any reminder, and never stops the sweep.
+  await repeatHelp(c).catch((err: Error) =>
+    console.error(JSON.stringify({ event: 'help_repeat_failed', message: err.message })),
+  );
   const today = careDate(t, circle.time_zone);
   const since = new Date(t - HORIZON_MS - SNOOZE_MIN * MINUTE - SNOOZE_GRACE_MS).toISOString();
   // One round of queries, the items loaded once for both days.

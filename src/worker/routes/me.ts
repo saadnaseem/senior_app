@@ -4,6 +4,8 @@ import { logoutBody } from '../../shared/schemas';
 import type { Me } from '../../shared/types';
 import { nowIso } from '../lib/clock';
 import { phoneHash, recordPhone } from '../lib/phone';
+import { COMPANY } from '../lib/companion/prompt';
+import { speechFor } from '../lib/speech';
 import { endSession, requireSession, waitUntil, type AppEnv } from '../lib/session';
 
 export const me = new Hono<AppEnv>();
@@ -28,6 +30,11 @@ me.get('/me', requireSession, async (c) => {
       recipientName: circle.recipient_name,
       timeZone: circle.time_zone,
       startDate: careDate(circle.created_at, circle.time_zone),
+      speech: { on: circle.speech_enabled === 1, company: speechFor(c.env)?.company ?? null },
+      companion: {
+        on: circle.companion_enabled === 1,
+        company: c.env.GEMINI_API_KEY ? COMPANY : null,
+      },
     },
     now: nowIso(),
   };

@@ -91,6 +91,7 @@ const Setup = onDemand<{ onDone: () => Promise<void> }>(() => import('./screens/
 const Trends = onDemand(() => import('./screens/Trends'), 'Trends');
 const Export = onDemand(() => import('./screens/Export'), 'Export');
 const Emergency = onDemand(() => import('./screens/Emergency'), 'Emergency'); // 015
+const Companion = onDemand(() => import('./screens/Companion'), 'Companion'); // 019
 const Report = onDemand(() => import('./screens/Report'), 'Report');
 // 003 NFR-205 (IMP-073): the other tabs load on demand too, so the first screen is smaller,
 // and are fetched quietly once the app is up (warmTabs), so switching to them stays instant.
@@ -259,6 +260,7 @@ export function App() {
   else if (path === '/report') screen = <Report />;
   else if (path === '/export') screen = <Export />;
   else if (path === '/emergency') screen = <Emergency />;
+  else if (path === '/companion') screen = <Companion />;
   else if (dayPath) screen = <Day key={dayPath[1]} date={dayPath[1]!} />;
   else if (path === '/schedule') screen = <Schedule />;
   else if (path === '/schedule/new') screen = <ItemForm key="new" />;

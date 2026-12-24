@@ -17,7 +17,15 @@ export interface Member extends MemberSummary {
 export interface Me {
   member: { id: string; name: string; isAdmin: boolean };
   /** startDate: the care date the chart started (010 report range). */
-  circle: { recipientName: string; timeZone: string; startDate: string };
+  circle: {
+    recipientName: string;
+    timeZone: string;
+    startDate: string;
+    /** 017 FR-1701: whether Speak is on; `company` turns speech into text, null = not set up. */
+    speech: { on: boolean; company: string | null };
+    /** 019 FR-1901: whether Companion is on; `company` hears it, null = not set up. */
+    companion: { on: boolean; company: string | null };
+  };
   /** Server time when this was sent (010 FR-915: screens use Dad's clock, not the phone's). */
   now: string;
 }

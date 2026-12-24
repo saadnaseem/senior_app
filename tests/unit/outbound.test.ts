@@ -25,6 +25,20 @@ describe('CK-414 one outbound call has 5 seconds (IMP-238)', () => {
     expect(signal!.aborted).toBe(true);
   });
 
+  it('017 FR-1715: a slower service can be given longer', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    setOutbound(() => new Promise<Response>(() => {}));
+    let error: Error | null = null;
+    const call = outbound('https://example.invalid/', {}, 10_000).catch((e: Error) => {
+      error = e;
+    });
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(error).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    await call;
+    expect(error!.message).toBe('no answer in 10 seconds');
+  });
+
   it('FR-414: a service that sends its headers and then stalls is given up too', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     setOutbound(

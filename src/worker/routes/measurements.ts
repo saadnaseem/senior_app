@@ -14,7 +14,7 @@ import { measurementBody } from '../../shared/schemas';
 import { addDays, careDate, localToUtc } from '../../shared/tz';
 import { claimBpAlert, courier } from '../lib/alerts';
 import { now, nowIso } from '../lib/clock';
-import { isUniqueViolation } from '../lib/db';
+import { byVoice, isUniqueViolation } from '../lib/db';
 import { AppError, readBody } from '../lib/http';
 import { notify } from '../lib/hub';
 import { requireSession, waitUntil, type AppEnv } from '../lib/session';
@@ -59,7 +59,7 @@ export async function dayMeasurements(
   const [{ results }, custom, items] = await Promise.all([
     db
       .prepare(
-        `SELECT x.id, x.kind, x.systolic, x.diastolic, x.pulse, x.volume_ml, x.note, x.taken_at, m.name AS by_name
+        `SELECT x.id, x.kind, x.systolic, x.diastolic, x.pulse, x.volume_ml, x.note, x.taken_at, ${byVoice('x', 'm')} AS by_name
        FROM measurement x JOIN member m ON m.id = x.recorded_by
        WHERE x.circle_id = ? AND x.care_date = ? AND x.removed_at IS NULL
        ORDER BY x.taken_at, x.rowid`,
@@ -69,7 +69,7 @@ export async function dayMeasurements(
     // Entries that completed a dose show on that dose's row, not here.
     db
       .prepare(
-        `SELECT e.id, e.item_id, e.value, e.unit, e.note, e.taken_at, m.name AS by_name
+        `SELECT e.id, e.item_id, e.value, e.unit, e.note, e.taken_at, ${byVoice('e', 'm')} AS by_name
          FROM custom_entry e JOIN member m ON m.id = e.recorded_by
          WHERE e.circle_id = ? AND e.care_date = ? AND e.removed_at IS NULL
            AND NOT EXISTS (SELECT 1 FROM dose_record r WHERE r.entry_id = e.id)
@@ -234,7 +234,7 @@ const BP_ALERT_RECENT_MS = 6 * 60 * 60_000;
  * with alerts on. FR-345: only one taken in the last 6 hours; an older one is history, and an
  * urgent alert would read as a crisis now. `replaces` is the entry this one is an edit of.
  */
-async function alertIfOver(
+export async function alertIfOver(
   c: Context<AppEnv>,
   m: { id: string; systolic: number; diastolic: number; takenAt: string },
   t: number,

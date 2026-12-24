@@ -52,6 +52,28 @@ export default defineConfig({
     { name: 'dec23-today', testMatch: 'dec23-today.spec.ts', dependencies: ['schedule-rules'] },
     { name: 'app-web-dec23', testMatch: 'app-web-dec23.spec.ts', dependencies: ['dec23-today'] },
     { name: 'emergency', testMatch: 'emergency.spec.ts', dependencies: ['app-web-dec23'] },
+    {
+      name: 'speak',
+      testMatch: 'speak.spec.ts',
+      dependencies: ['emergency'],
+      // A microphone that beeps, already allowed.
+      use: {
+        launchOptions: {
+          args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+        },
+      },
+    },
+    {
+      name: 'companion',
+      testMatch: 'companion.spec.ts',
+      dependencies: ['speak'],
+      // A microphone that beeps, already allowed.
+      use: {
+        launchOptions: {
+          args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+        },
+      },
+    },
     // On the clock server, with its own chart: needs nothing from the projects above.
     { name: 'clock', testMatch: 'clock.spec.ts', use: { baseURL: CLOCK_ORIGIN } },
   ],

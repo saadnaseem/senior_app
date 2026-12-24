@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { isEmergencyNumber } from '../../shared/companion';
 import { PIN_RE } from '../../shared/pin';
 import { MEMBER_NAME_MAX, nameProblem, validateName } from '../../shared/names';
 import type { JoinRequest, Member } from '../../shared/types';
@@ -221,6 +222,12 @@ export function Family() {
         </p>
         <p className="mt-2 font-bold">{isAdmin ? 'You are an admin.' : 'You are a member.'}</p>
       </section>
+      {me.circle.speech.company && (isAdmin || me.circle.speech.on) && (
+        <SpeakSetting onChanged={refresh} />
+      )}
+      {me.circle.companion.company && (isAdmin || me.circle.companion.on) && (
+        <CompanionSetting onChanged={refresh} />
+      )}
       <ThisPhone />
 
       {/* 001 FR-028 (improvements IMP-056): a full-size button that asks first. */}
@@ -313,6 +320,131 @@ export function Family() {
         />
       )}
     </Screen>
+  );
+}
+
+/** 017 FR-1701: an admin turns Speak on or off for everyone. */
+function SpeakSetting({ onChanged }: { onChanged: () => Promise<void> }) {
+  const { me } = useSession();
+  const { on, company } = me.circle.speech;
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <section className="mt-6" aria-labelledby="speak-h">
+      <h2 id="speak-h" className="text-title font-bold">
+        Speak to log: {on ? 'on' : 'off'}
+      </h2>
+      <p className="mt-1">
+        A Speak button on Today: say a reading, check it, save it. The recording is sent to{' '}
+        {company} to be turned into text. This app does not keep it.
+      </p>
+      {error && <Message tone="error">{error}</Message>}
+      {me.member.isAdmin && (
+        <Button
+          variant="ghost"
+          className="mt-3"
+          pendingLabel={saving && 'Saving…'}
+          onClick={async () => {
+            setSaving(true);
+            setError(null);
+            try {
+              await api('POST', '/api/circle/speech', { on: !on });
+              await onChanged();
+            } catch (err) {
+              setError(messageOf(err));
+            }
+            setSaving(false);
+          }}
+        >
+          {on ? 'Turn off Speak' : 'Turn on Speak'}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+/** 019 FR-1901: an admin turns Companion on, after reading what it is, or off. */
+function CompanionSetting({ onChanged }: { onChanged: () => Promise<void> }) {
+  const { me } = useSession();
+  const { on, company } = me.circle.companion;
+  const dad = me.circle.recipientName;
+  const [asking, setAsking] = useState(false);
+  const [number, setNumber] = useState('');
+  const [paid, setPaid] = useState(false);
+  const [tried, setTried] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const goodNumber = isEmergencyNumber(number.trim());
+  const save = async (body: object) => {
+    setSaving(true);
+    setError(null);
+    try {
+      await api('POST', '/api/circle/companion', body);
+      setAsking(false);
+      await onChanged();
+    } catch (err) {
+      setError(messageOf(err));
+    }
+    setSaving(false);
+  };
+  return (
+    <section className="mt-6" aria-labelledby="companion-h">
+      <h2 id="companion-h" className="text-title font-bold">
+        Companion: {on ? 'on' : 'off'}
+      </h2>
+      <p className="mt-1">{dad} can talk with a voice AI.</p>
+      {error && !asking && <Message tone="error">{error}</Message>}
+      {me.member.isAdmin && (
+        <Button
+          variant="ghost"
+          className="mt-3"
+          pendingLabel={saving && !asking && 'Saving…'}
+          onClick={() => (on ? void save({ on: false }) : setAsking(true))}
+        >
+          {on ? 'Turn off Companion' : 'Turn on Companion'}
+        </Button>
+      )}
+      {asking && (
+        <Sheet title="Turn on Companion?" onClose={() => setAsking(false)}>
+          <form
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              setTried(true);
+              if (goodNumber && paid)
+                void save({ on: true, number: number.trim(), paidPlan: true });
+            }}
+          >
+            <Field
+              label="Emergency number"
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
+              value={number}
+              error={tried && !goodNumber ? 'Type the number.' : null}
+              onChange={(e) => setNumber(e.target.value)}
+            />
+            <label className="mt-5 flex min-h-12 items-center gap-3">
+              <input
+                type="checkbox"
+                className=" size-6 shrink-0 accent-accent"
+                checked={paid}
+                onChange={(e) => setPaid(e.target.checked)}
+              />
+              <span>{company} billing is on</span>
+            </label>
+            {tried && !paid && <Message tone="error">Turn on billing first.</Message>}
+            {error && <Message tone="error">{error}</Message>}
+            <Button type="submit" className="mt-6" pendingLabel={saving && 'Saving…'}>
+              Turn on
+            </Button>
+            <Button variant="ghost" className="mt-3" onClick={() => setAsking(false)}>
+              Cancel
+            </Button>
+          </form>
+        </Sheet>
+      )}
+    </section>
   );
 }
 

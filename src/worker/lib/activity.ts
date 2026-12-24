@@ -1,4 +1,5 @@
 // 008-history FR-711 (IMP-006): every care day's log as one feed, newest first.
+import { byVoice } from './db';
 import {
   ACTIVITY_PAGE,
   activityCursor,
@@ -100,7 +101,7 @@ const doseSql = (ts: string, who: string, prefix: string, extra = '') =>
    WHERE ${after(ts, prefix, 'r', extra)}`;
 
 const measureSql = (ts: string, who: string, prefix: string, removed: boolean, extra = '') =>
-  `SELECT x.id, x.care_date, ${ts} AS at, m.name AS by_name, x.kind, x.systolic, x.diastolic,
+  `SELECT x.id, x.care_date, ${ts} AS at, ${removed ? 'm.name' : byVoice('x', 'm')} AS by_name, x.kind, x.systolic, x.diastolic,
           x.pulse, x.volume_ml, x.note, x.taken_at, x.replace_kind, p.id AS p_id,
           p.systolic AS p_systolic, p.diastolic AS p_diastolic, p.pulse AS p_pulse,
           p.volume_ml AS p_volume_ml, p.note AS p_note
@@ -110,7 +111,7 @@ const measureSql = (ts: string, who: string, prefix: string, removed: boolean, e
 
 // 012: entries that completed a dose show on the dose's line instead (as dayLog).
 const entrySql = (ts: string, who: string, prefix: string, removed: boolean, extra = '') =>
-  `SELECT e.id, e.care_date, ${ts} AS at, m.name AS by_name, e.item_id, e.value, e.unit, e.note,
+  `SELECT e.id, e.care_date, ${ts} AS at, ${removed ? 'm.name' : byVoice('e', 'm')} AS by_name, e.item_id, e.value, e.unit, e.note,
           e.taken_at, e.replace_kind, p.id AS p_id, p.value AS p_value, p.note AS p_note,
           p.taken_at AS p_taken_at
    FROM custom_entry e LEFT JOIN member m ON m.id = ${who}

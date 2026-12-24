@@ -15,6 +15,8 @@ import {
 import { isValidHHMM } from './tz';
 import { REASON_MAX } from './today';
 import { NOTE_MAX } from './measurements';
+import { REASON_LIMIT, isEmergencyNumber } from './companion';
+import { MAX_DRAFTS, MAX_TEXT } from './speech';
 
 export { PIN_RE };
 
@@ -193,6 +195,49 @@ export const measurementBody = z.discriminatedUnion('kind', [
     requestId,
   }),
 ]);
+
+/** 017: a phone's recording (base64), or typed words (FR-1716). */
+export const speechReadBody = z.union([
+  z.object({ audio: z.string().min(1), type: z.string().max(80) }),
+  z.object({ text: z.string().trim().min(1).max(MAX_TEXT) }),
+]);
+const spokenAt = { takenAt: instant };
+/** 017 FR-1733: the checked readings, saved together. */
+export const speechSaveBody = z.object({
+  requestId: z.string().regex(/^[A-Za-z0-9-]{8,64}$/),
+  entries: z
+    .array(
+      z.discriminatedUnion('kind', [
+        z.object({ kind: z.literal('urine'), volumeMl: int, ...spokenAt }),
+        z.object({
+          kind: z.literal('bp'),
+          systolic: int,
+          diastolic: int,
+          pulse: int.nullable(),
+          ...spokenAt,
+        }),
+        z.object({
+          kind: z.literal('custom'),
+          itemId: z.string().min(1).max(64),
+          value: z.number().finite().nullable(),
+          ...spokenAt,
+        }),
+      ]),
+    )
+    .min(1)
+    .max(MAX_DRAFTS),
+});
+export const speechSwitchBody = z.object({ on: z.boolean() });
+/** 019 FR-1901, NFR-1904: on needs an emergency number and the admin's word that the plan is paid. */
+export const companionSwitchBody = z.union([
+  z.object({ on: z.literal(false) }),
+  z.object({
+    on: z.literal(true),
+    paidPlan: z.literal(true),
+    number: z.string().trim().refine(isEmergencyNumber),
+  }),
+]);
+export const helpBody = z.object({ reason: z.string().trim().max(REASON_LIMIT).default('') });
 
 /** 003 FR-216. */
 /** 003 FR-276: Give all for one time; every dose is the same care day. */

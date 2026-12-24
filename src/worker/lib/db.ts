@@ -19,6 +19,12 @@ export interface CircleRow {
   summary_sent_date: string | null;
   /** 005 NFR-403: when the last reminder sweep finished; null = none has run. */
   last_sweep_at: string | null;
+  /** 017 FR-1701: 1 = members can speak readings. */
+  speech_enabled: number;
+  /** 019 FR-1901: 1 = Companion is on. */
+  companion_enabled: number;
+  /** 019 FR-1930. */
+  emergency_number: string | null;
 }
 
 export interface MemberRow {
@@ -62,3 +68,7 @@ export function activeMember(db: D1Database, circleId: string, id: string) {
 export function isUniqueViolation(err: unknown): boolean {
   return err instanceof Error && /UNIQUE constraint failed/i.test(err.message);
 }
+
+/** 017 FR-1735: who logged a reading, "Saad, by voice" for a spoken one. SQL, for two aliases. */
+export const byVoice = (entry: string, member: string) =>
+  `${member}.name || CASE WHEN ${entry}.via = 'voice' THEN ', by voice' ELSE '' END`;

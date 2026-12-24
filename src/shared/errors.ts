@@ -38,6 +38,14 @@ export const ERRORS = {
   not_ringing: [409, 'That dose is not due yet.'],
   telegram_not_ready: [409, 'The Telegram bot is not set up on the server yet.'],
   push_not_ready: [409, 'Phone alerts are not set up on the server yet.'],
+  speech_off: [403, 'Speak is not turned on for this chart.'], // 017 FR-1701
+  speech_failed: [502, 'That did not work. Nothing was saved. Try again, or type it.'], // FR-1715
+  speech_too_big: [413, 'That recording is too long. Keep it under a minute.'], // FR-1713
+  speech_type: [415, 'This phone’s recording could not be read. Type it instead.'], // FR-1713
+  speech_limit: [429, 'Speak has been used a lot today. Use the usual buttons for now.'], // NFR-1704
+  companion_off: [403, 'Companion is not turned on for this chart.'], // 019 FR-1901
+  companion_day: [429, 'No more talk today.'], // NFR-1905
+  companion_unavailable: [502, 'Cannot talk right now.'], // 019 §5
   invalid_input: [400, 'Something in the form needs fixing.'],
   unsupported: [415, 'Send JSON.'],
   wrong_origin: [403, 'This request came from another website.'], // 001 FR-066
