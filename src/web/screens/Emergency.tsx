@@ -246,16 +246,16 @@ function View({ data, dad }: { data: EmergencyBody; dad: string }) {
             {info.contacts.map((c, i) => (
               <li
                 key={i}
-                className="flex min-h-[72px] items-center gap-3 border-b border-line px-5 py-3"
+                className="flex min-h-[72px] flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-5 py-3"
               >
-                <div className="min-w-0 flex-1">
+                <div className="max-w-full grow">
                   <p className="font-bold break-words">{c.name}</p>
                   {c.role && <p className="text-muted break-words">{c.role}</p>}
                 </div>
-                {/* FR-1504: tap to call, 48 px or more. */}
+                {/* FR-1504: tap to call, 48 px or more; under a long name (NFR-220). */}
                 <a
                   href={`tel:${c.phone.replace(/[^0-9+]/g, '')}`}
-                  className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-xl border-2 border-accent-text px-4 font-bold text-accent-text tabular-nums"
+                  className="inline-flex min-h-12 max-w-full items-center gap-2 rounded-xl border-2 border-accent-text px-4 font-bold text-accent-text tabular-nums"
                   aria-label={`Call ${c.name}, ${c.phone}`}
                 >
                   <PhoneIcon />

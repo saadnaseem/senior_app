@@ -851,7 +851,7 @@ Escape; destructive ones start on Cancel. No `Date.now()` in the Worker outside 
 | IMP-292 | "Start now" edit wrongly refused for a dose inside the spring-forward hour | P2 | todo (traced, not run; one day a year) | R23 shared 10 |
 | IMP-293 | The Dec 14 Today changes live only in the web app: the server, `band()`, two tests and 003's validation still follow the old rule; the band is hidden by comparing its wording | P1 | todo | R23 shared 12 |
 | IMP-294 | Tests: requirement ids with no test, behaviours with no test, e2e skips near midnight | P1 | todo | R23 shared 15, 16 |
-| IMP-295 | Emergency info one tap from Today (015, D-041): was on Dad's app on 2026-12-10 as bc08f831, then lost when a deploy from a branch without it replaced it. Moved onto `build-dec23` | P1 | review (built on branch `emergency-info`; not deployed; printed page not checked, FR-1508) | owner 2026-12-10, 2026-12-23 |
+| IMP-295 | Emergency info one tap from Today (015, D-041): was on Dad's app on 2026-12-10 as bc08f831, then lost when a deploy from a branch without it replaced it. Moved onto `build-dec23` | P1 | review (built on branch `emergency-info`; 672 unit/API tests and all 116 e2e checks green; not deployed; a paper print not checked) | owner 2026-12-10, 2026-12-23 |
 
 **Order of work.** 1. IMP-252 and IMP-237 (small, each can record or lose the wrong thing today).
 2. IMP-238, IMP-239, then the real-phone check in IMP-240: together they answer "will the reminder

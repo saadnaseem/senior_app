@@ -49,6 +49,21 @@ test('CK-1505 emergency info: one tap from Today, edit, call link, medicines fro
   expect((await call.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await expect(page.getByRole('region', { name: 'Changes' })).toContainText('changed allergies');
   await axe(page, 'emergency-view');
+  // NFR-220: on a narrow phone a long name keeps its room; the number goes under it.
+  await page.getByRole('button', { name: 'Edit emergency info' }).click();
+  await page.getByLabel('Name').fill('Dr Abdulrahman Siddiqui Chaudhry');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.setViewportSize({ width: 320, height: 844 });
+  const name = (await page.getByText('Dr Abdulrahman Siddiqui Chaudhry').boundingBox())!;
+  const long = page.getByRole('link', { name: /Call Dr Abdulrahman/ });
+  expect(name.width).toBeGreaterThan(200);
+  expect((await long.boundingBox())!.y).toBeGreaterThanOrEqual(name.y + name.height);
+  // FR-1508: printed, the tabs and buttons are gone.
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.getByRole('button', { name: 'Edit emergency info' })).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
+  await expect(long).toBeVisible();
+  await page.emulateMedia({ media: null });
   // Nothing sideways at phone width.
   const [wide, view] = await page.evaluate(() => [
     document.documentElement.scrollWidth,
