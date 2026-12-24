@@ -12,6 +12,7 @@ Node 22 is required (`nvm use`, see `.nvmrc`).
 
 - `npm run dev` — build the web app and run the Worker locally on http://localhost:8787
 - `npm run typecheck && npm run lint && npm test` — the pre-merge gate
+- `npm run test:object` — the API tests with the app inside a circle's own object (016 trial; not part of the gate)
 - `npm run e2e` — Playwright phone-viewport run against a fresh local database (`scripts/e2e-server.sh`).
   Needs Playwright's Chromium (`npx playwright install chromium`), or `PW_CHANNEL=chrome npm run e2e` to use installed Chrome.
   Set `E2E_PORT` (default 8788) when another e2e server is already using the port.
