@@ -445,7 +445,7 @@ describe('CK-1405 the list and Disconnect', () => {
     expect((await getDay(a)).status).toBe(401);
   });
 
-  it('FR-1405: a new family PIN ends every connection; phones stay signed in', async () => {
+  it('FR-1405: a new family PIN ends every connection and signs the other phones out (001 FR-017)', async () => {
     const { owner, ayesha } = await family();
     const o = await connectAs(owner);
     const a = await connectAs(ayesha);
@@ -455,9 +455,9 @@ describe('CK-1405 the list and Disconnect', () => {
       expect((await refresh(x)).status).toBe(400);
     }
     expect((await agentsApi(owner)).body.connections).toEqual([]);
-    expect((await ayesha.req('GET', '/api/me')).status).toBe(200);
+    expect((await ayesha.req('GET', '/api/me')).status).toBe(401);
     // Connecting again under the new PIN works.
-    expect((await getDay(await connectAs(ayesha))).status).toBe(200);
+    expect((await getDay(await connectAs(owner))).status).toBe(200);
   });
 
   it('FR-1405: connecting the same client again replaces the earlier connection', async () => {
