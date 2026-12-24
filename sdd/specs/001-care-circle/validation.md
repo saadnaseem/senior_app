@@ -162,3 +162,10 @@ First feature: nothing existing. From here on, CK-03–CK-10 are the regression 
 - MV-4 ⬜ needs a real phone (share sheet).
 - MV-5 ✅ no horizontal scroll at 195 px width; ⬜ keyboard-only pass not yet done by a human.
 - MV-6 ✅ remove sheet offers "Also change the PIN", ticked by default; e2e confirms the removed phone lands on no-access.
+
+## IMP-294 checks named for their requirement (2026-12-23)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-025, FR-027, NFR-001 | CK-25 | ✅ | tests/e2e/clock.spec.ts: six dots, Show PIN, nothing sent until Continue; each answer replaces the last; link to Today in four screens |
+| FR-064 | CK-64 | ✅ | tests/e2e/clock.spec.ts: the same words signed in and out; never "expired" |

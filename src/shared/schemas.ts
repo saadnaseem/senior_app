@@ -1,5 +1,6 @@
 import { GAP_HOURS, MAX_PER_DAY } from './asNeeded';
 import { z } from 'zod';
+import { EMERGENCY_LIMITS, isPhone } from './emergency';
 import { PIN_RE } from './pin';
 import { MEMBER_NAME_MAX, RECIPIENT_NAME_MAX, validateName } from './names';
 import {
@@ -155,6 +156,12 @@ export const doseBody = z.object({
 const int = z.number().int().min(-100000).max(100000);
 const takenAt = instant.optional();
 
+/** 004 FR-347 (IMP-247): one per open sheet. */
+const requestId = z
+  .string()
+  .regex(/^[A-Za-z0-9-]{8,64}$/)
+  .optional();
+
 export const measurementBody = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('bp'),
@@ -164,8 +171,15 @@ export const measurementBody = z.discriminatedUnion('kind', [
     note: optional(NOTE_MAX), // 004 FR-320
     takenAt,
     dose: z.object({ itemId: z.string().min(1).max(64), at: instant }).optional(),
+    requestId,
   }),
-  z.object({ kind: z.literal('urine'), volumeMl: int, note: optional(NOTE_MAX), takenAt }),
+  z.object({
+    kind: z.literal('urine'),
+    volumeMl: int,
+    note: optional(NOTE_MAX),
+    takenAt,
+    requestId,
+  }),
   z.object({
     kind: z.literal('custom'),
     itemId: z.string().min(1).max(64),
@@ -175,6 +189,7 @@ export const measurementBody = z.discriminatedUnion('kind', [
     // 013 FR-1306: the family saw the as-needed check and chose to give it.
     confirmed: z.boolean().optional(),
     dose: z.object({ itemId: z.string().min(1).max(64), at: instant }).optional(),
+    requestId,
   }),
 ]);
 
@@ -252,3 +267,29 @@ export const pushUnsubBody = z.object({ endpoint: pushEndpoint });
 
 /** 007 FR-609: sign-out may name this phone's push endpoint so the server drops it. */
 export const logoutBody = z.object({ endpoint: z.string().max(1000).optional() });
+
+const plainText = (max: number) =>
+  z
+    .string()
+    .max(max * 4)
+    .refine((v) => [...v.trim()].length <= max, { message: 'too_long' });
+
+/** 015 FR-1507 (D-041). */
+export const emergencyInfo = z.object({
+  dob: plainText(EMERGENCY_LIMITS.dob),
+  allergies: plainText(EMERGENCY_LIMITS.long),
+  conditions: plainText(EMERGENCY_LIMITS.long),
+  notes: plainText(EMERGENCY_LIMITS.long),
+  contacts: z
+    .array(
+      z.object({
+        name: plainText(EMERGENCY_LIMITS.name).refine((v) => v.trim() !== '', {
+          message: 'required',
+        }),
+        role: plainText(EMERGENCY_LIMITS.role),
+        phone: z.string().max(EMERGENCY_LIMITS.phone).refine(isPhone, { message: 'phone' }),
+      }),
+    )
+    .max(EMERGENCY_LIMITS.contacts),
+});
+export const emergencyBody = z.object({ version: z.number().int().min(0), info: emergencyInfo });

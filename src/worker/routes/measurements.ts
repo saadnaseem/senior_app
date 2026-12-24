@@ -1,13 +1,14 @@
 import { Hono, type Context } from 'hono';
+import type { z } from 'zod';
 import {
-  bpProblem,
+  bpProblems,
   overBpLimit,
   urineProblem,
   valueProblem,
   type LogItem,
   type Measurement,
 } from '../../shared/measurements';
-import { RECENT_MS, asNeededCheck, checkText } from '../../shared/asNeeded';
+import { asNeededCheck, checkText, nearTimes } from '../../shared/asNeeded';
 import { optionalText, versionAt } from '../../shared/schedule';
 import { measurementBody } from '../../shared/schemas';
 import { addDays, careDate, localToUtc } from '../../shared/tz';
@@ -79,7 +80,8 @@ export async function dayMeasurements(
     loadItems(db, circleId),
   ]);
   const end = Math.min(t, localToUtc(addDays(date, 1), '00:00', circle.time_zone) - 1);
-  // 013 FR-1303: as-needed doses in the 24 hours before the day's end (they may be yesterday's).
+  // 013 FR-1303: as-needed doses in the 24 hours before the day's end (they may be yesterday's),
+  // and since midnight.
   const asNeededItems = items.filter((i) => {
     const v = versionAt(i.versions, end);
     return v?.asNeeded && i.kind === 'medicine';
@@ -93,7 +95,11 @@ export async function dayMeasurements(
              WHERE e.circle_id = ? AND e.removed_at IS NULL AND e.taken_at >= ? AND e.taken_at <= ?
              ORDER BY e.taken_at DESC`,
           )
-          .bind(circleId, new Date(end - RECENT_MS).toISOString(), new Date(end).toISOString())
+          .bind(
+            circleId,
+            new Date(nearTimes(end, circle.time_zone).from).toISOString(),
+            new Date(end).toISOString(),
+          )
           .all<{ item_id: string; taken_at: string; by_name: string }>()
       ).results
     : [];
@@ -188,10 +194,12 @@ async function asNeededNear(
   limits: Parameters<typeof asNeededCheck>[0],
   at: number,
   today: string,
+  zone: string,
   except?: string,
 ) {
-  const lo = new Date(at - RECENT_MS).toISOString();
-  const hi = new Date(at + RECENT_MS).toISOString();
+  const span = nearTimes(at, zone);
+  const lo = new Date(span.from).toISOString();
+  const hi = new Date(span.to).toISOString();
   const { results: near } = await db
     .prepare(
       `SELECT e.id, e.taken_at, e.care_date, m.name AS by_name FROM custom_entry e
@@ -207,6 +215,15 @@ async function asNeededNear(
     given.some((x) => x === g && x.day === today),
   );
   return { check, count: near.length, lo, hi };
+}
+
+type Body = z.infer<typeof measurementBody>;
+
+/** FR-308: every field that is wrong, and what to say. */
+function checkBp(systolic: number, diastolic: number, pulse: number | null): void {
+  const p = bpProblems(systolic, diastolic, pulse);
+  const fields = Object.keys(p);
+  if (fields.length) throw new AppError('invalid_input', { fields }, Object.values(p).join(' '));
 }
 
 /** 004 FR-345: how old a BP reading may be and still send the over-the-limit alert. */
@@ -236,9 +253,92 @@ async function alertIfOver(
 
 // FR-301, FR-302, FR-305, FR-306, FR-308
 measurements.post('/', async (c) => {
+  const body = await readBody(c, measurementBody);
+  if (!body.requestId) return create(c, body);
+  // FR-347 (IMP-247): the same sheet tried again, or at the same moment, is one entry.
+  let first = await savedBy(c, body);
+  if (!first) {
+    try {
+      return await create(c, body);
+    } catch (err) {
+      // The other try may have got there first: its entry then answers for this one too.
+      first = await savedBy(c, body);
+      if (!first) throw err;
+    }
+  }
+  try {
+    return await sameSheet(c, body, first);
+  } catch (err) {
+    // Two changed tries at once: the other one's edit is the entry now, so look again.
+    if (!(err instanceof AppError) || err.code !== 'measurement_gone') throw err;
+    return sameSheet(c, body, first);
+  }
+});
+
+/** FR-347: the entry this member's requestId made, whatever became of it since. */
+async function savedBy(c: Context<AppEnv>, body: Body): Promise<string | null> {
+  const table = body.kind === 'custom' ? 'custom_entry' : 'measurement';
+  const row = await c.env.DB.prepare(
+    `SELECT id FROM ${table} WHERE recorded_by = ? AND request_id = ?`,
+  )
+    .bind(c.get('member').id, body.requestId)
+    .first<{ id: string }>();
+  return row?.id ?? null;
+}
+
+/** FR-347: whether a try says the same as an entry. No time sent means "whenever it was saved". */
+function sameValues(body: Body, e: Stored): boolean {
+  if (optionalText(body.note) !== e.note) return false;
+  if (body.takenAt && Date.parse(body.takenAt) !== Date.parse(e.taken_at)) return false;
+  if (body.kind === 'bp')
+    return (
+      body.systolic === e.systolic &&
+      body.diastolic === e.diastolic &&
+      (body.pulse ?? null) === e.pulse
+    );
+  if (body.kind === 'urine') return body.volumeMl === e.volume_ml;
+  return body.value === e.value;
+}
+
+/** FR-347: a try from a sheet whose entry `firstId` is already saved. */
+async function sameSheet(c: Context<AppEnv>, body: Body, firstId: string): Promise<Response> {
   const circle = c.get('circle');
   const me = c.get('member');
-  const body = await readBody(c, measurementBody);
+  const db = c.env.DB;
+  let entry = (await loadStored(db, circle.id, firstId))!;
+  if (body.kind !== entry.kind || (body.kind === 'custom' && body.itemId !== entry.item_id)) {
+    throw new AppError('invalid_input', { fields: ['requestId'] });
+  }
+  // Follow Edit and Undo to the entry as it is now.
+  let known = sameValues(body, entry);
+  let by = { id: me.id, name: me.name };
+  for (;;) {
+    const next = await db
+      .prepare(
+        `SELECT x.id, m.id AS by_id, m.name AS by_name FROM ${entry.table} x
+         JOIN member m ON m.id = x.recorded_by WHERE x.replaces = ?`,
+      )
+      .bind(entry.id)
+      .first<{ id: string; by_id: string; by_name: string }>();
+    if (!next) break;
+    entry = (await loadStored(db, circle.id, next.id))!;
+    by = { id: next.by_id, name: next.by_name };
+    if (by.id === me.id) known = sameValues(body, entry);
+  }
+  if (entry.removed_at) throw new AppError('measurement_gone');
+  if (known) {
+    return c.json(await asMeasurement(db, circle.id, entry, entry, entry.id, by.name), 200);
+  }
+  // Someone else changed it since: two people's numbers are not merged unseen.
+  if (by.id !== me.id) throw new AppError('measurement_restored');
+  return replaceEntry(c, body, entry.id);
+}
+
+/** A new entry. */
+async function create(c: Context<AppEnv>, body: Body): Promise<Response> {
+  const circle = c.get('circle');
+  const me = c.get('member');
+  const requestId = body.requestId ?? null;
   const t = now().getTime();
   const taken = body.takenAt ? Date.parse(body.takenAt) : t;
   if (Number.isNaN(taken) || taken > t + 60_000) {
@@ -273,7 +373,14 @@ measurements.post('/', async (c) => {
     // 013 FR-1306: the server checks again, so a dose given on another phone is never missed.
     const guard =
       v.asNeeded && !body.confirmed && !body.dose
-        ? await asNeededNear(c.env.DB, item.id, v.asNeeded, Date.parse(takenAt), today)
+        ? await asNeededNear(
+            c.env.DB,
+            item.id,
+            v.asNeeded,
+            Date.parse(takenAt),
+            today,
+            circle.time_zone,
+          )
         : null;
     if (guard?.check) {
       throw new AppError(
@@ -287,16 +394,16 @@ measurements.post('/', async (c) => {
     const note = optionalText(body.note);
     const entry = c.env.DB.prepare(
       `INSERT INTO custom_entry
-        (id, circle_id, item_id, value, unit, note, taken_at, care_date, recorded_by, recorded_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(id, circle.id, item.id, body.value, v.unit, note, takenAt, today, me.id, ts);
+        (id, circle_id, item_id, value, unit, note, taken_at, care_date, recorded_by, recorded_at, request_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(id, circle.id, item.id, body.value, v.unit, note, takenAt, today, me.id, ts, requestId);
     if (guard) {
       // IMP-186: written only if nobody added a dose near this time since the check, so two
       // phones giving it at the same moment cannot both pass the gap or the daily limit.
       const res = await c.env.DB.prepare(
         `INSERT INTO custom_entry
-          (id, circle_id, item_id, value, unit, note, taken_at, care_date, recorded_by, recorded_at)
-         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+          (id, circle_id, item_id, value, unit, note, taken_at, care_date, recorded_by, recorded_at, request_id)
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
          WHERE (SELECT COUNT(*) FROM custom_entry WHERE item_id = ? AND removed_at IS NULL
                 AND taken_at >= ? AND taken_at <= ?) = ?`,
       )
@@ -311,6 +418,7 @@ measurements.post('/', async (c) => {
           today,
           me.id,
           ts,
+          requestId,
           item.id,
           guard.lo,
           guard.hi,
@@ -324,6 +432,7 @@ measurements.post('/', async (c) => {
           v.asNeeded!,
           Date.parse(takenAt),
           today,
+          circle.time_zone,
         );
         const check = again.check;
         if (check) {
@@ -376,8 +485,8 @@ measurements.post('/', async (c) => {
   }
   const insert = c.env.DB.prepare(
     `INSERT INTO measurement
-      (id, circle_id, kind, systolic, diastolic, pulse, volume_ml, note, taken_at, care_date, recorded_by, recorded_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, circle_id, kind, systolic, diastolic, pulse, volume_ml, note, taken_at, care_date, recorded_by, recorded_at, request_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const note = optionalText(body.note); // 004 FR-320
 
@@ -398,12 +507,12 @@ measurements.post('/', async (c) => {
         today,
         me.id,
         ts,
+        requestId,
       )
       .run();
   } else {
     const pulse = body.pulse ?? null;
-    const problem = bpProblem(body.systolic, body.diastolic, pulse);
-    if (problem) throw new AppError('invalid_input', { fields: [problem.field] }, problem.message);
+    checkBp(body.systolic, body.diastolic, pulse);
     const row = insert.bind(
       id,
       circle.id,
@@ -417,6 +526,7 @@ measurements.post('/', async (c) => {
       today,
       me.id,
       ts,
+      requestId,
     );
     if (!body.dose) {
       await row.run();
@@ -466,7 +576,7 @@ measurements.post('/', async (c) => {
     }),
     201,
   );
-});
+}
 
 // FR-307
 measurements.delete('/:id', async (c) => {
@@ -774,12 +884,15 @@ measurements.post('/:id/restore', async (c) => {
 });
 
 // FR-313: Edit = remove the old entry and add the new values, in one step.
-measurements.put('/:id', async (c) => {
+measurements.put('/:id', async (c) =>
+  replaceEntry(c, await readBody(c, measurementBody), c.req.param('id')),
+);
+
+async function replaceEntry(c: Context<AppEnv>, body: Body, oldId: string): Promise<Response> {
   const circle = c.get('circle');
   const me = c.get('member');
   const db = c.env.DB;
-  const body = await readBody(c, measurementBody);
-  const old = await loadStored(db, circle.id, c.req.param('id'));
+  const old = await loadStored(db, circle.id, oldId);
   if (!old || old.removed_at) throw new AppError('measurement_gone');
   if (body.kind !== old.kind || (body.kind === 'custom' && body.itemId !== old.item_id)) {
     throw new AppError('invalid_input', { fields: ['kind'] });
@@ -814,8 +927,7 @@ measurements.put('/:id', async (c) => {
   };
   if (body.kind === 'bp') {
     const pulse = body.pulse ?? null;
-    const p = bpProblem(body.systolic, body.diastolic, pulse);
-    if (p) throw new AppError('invalid_input', { fields: [p.field] }, p.message);
+    checkBp(body.systolic, body.diastolic, pulse);
     Object.assign(v, { systolic: body.systolic, diastolic: body.diastolic, pulse });
   } else if (body.kind === 'urine') {
     const p = urineProblem(body.volumeMl);
@@ -838,6 +950,7 @@ measurements.put('/:id', async (c) => {
         limits,
         Date.parse(takenAt),
         day,
+        circle.time_zone,
         old.id,
       );
       if (check) {
@@ -888,4 +1001,4 @@ measurements.put('/:id', async (c) => {
   }
   notify(c, circle.id);
   return c.json(await asMeasurement(db, circle.id, old, v, id, me.name), 200);
-});
+}

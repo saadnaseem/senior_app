@@ -25,6 +25,14 @@ Greenfield: every entry is PROPOSED unless marked USER (chosen by the owner).
 - Must always have a test: occurrence generation from the schedule, due/overdue state, escalation
   timing, time-zone conversion, daily urine total, auth/PIN checks.
 - Time is injected (a clock function), never read directly, so reminder logic is testable.
+- Browser tests of midnight and of the 23- and 25-hour days run against a second local e2e server
+  whose clock can be set (`POST /api/e2e/clock`, IMP-294). It works only while the variable
+  `E2E_CLOCK` is `on` **and** the request is for `localhost`; anything else gets the same 404 as an
+  unknown address. The variable lives only in `scripts/e2e-clock.vars`, never in `wrangler.jsonc`,
+  `.dev.vars.example` or a secret, so the test app and Dad's app cannot have it. The clock is set
+  through `src/worker/lib/clock.ts` and keeps ticking from the time given.
+- The browser suite picks a zone for Dad where it is between 9 AM and 2 PM now, so no browser test
+  skips itself near midnight; what must happen near midnight is tested on the settable clock.
 - Mergeable = `npm run typecheck && npm run lint && npm test` all green; e2e green before deploy.
 
 ## 9. Code conventions

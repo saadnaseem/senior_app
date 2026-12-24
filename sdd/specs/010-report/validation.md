@@ -25,6 +25,7 @@
 | FR-933 | CK-933 | ✅ | review-dec10.spec.ts: item names in report tables are display:block, overflow-wrap:anywhere, min-width 8ch |
 | FR-934 | CK-934 | ✅ | review-2026-12-10-report.test.ts: sameNameNotes for a stopped and a current item with one name, three items, matching notes numbered, unique names untouched |
 | FR-935 | CK-935 | ✅ | review-dec11.test.ts byDateTime, and dosesOn gives no doses on the day before an item counted from today |
+| FR-906 (IMP-290) | CK-906 | ✅ | app-web-dec23.spec.ts: 1,200 and 1,400 average 1,300 over 2 days, with "200 mL so far today" beside it and "so far" in the table; trends.test.ts urineLine |
 
 | Check | Proves | File |
 |---|---|---|
@@ -36,3 +37,12 @@
 | CK-932 | zone in words, one date format | tests/unit/review-2026-12-10-report.test.ts, tests/e2e/review-dec10.spec.ts |
 | CK-933 | names wrap in cells at 300% zoom | tests/e2e/review-dec10.spec.ts |
 | CK-934 | same-name notes | tests/unit/review-2026-12-10-report.test.ts |
+
+## IMP-294 checks named for their requirement (2026-12-23)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-907, FR-911, NFR-903 | CK-907 | ✅ | tests/e2e/clock.spec.ts: nothing past a 390 px screen; print media is black on white with no buttons, rows not split. Paper: MV-101 ⏳ |
+| FR-908 | CK-294e | ✅ | totals-agree.test.ts |
+| FR-909 | CK-309 | ✅ | tests/e2e/clock.spec.ts |
+| NFR-902 | CK-13b | ✅ | tests/e2e/clock.spec.ts: axe |

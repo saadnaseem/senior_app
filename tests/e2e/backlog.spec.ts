@@ -13,7 +13,6 @@ test('CK-265 FR-265 a dose not due yet has an outlined Given; CK-267 FR-267 "you
   browser,
 }) => {
   const ahead = utcToLocal(Date.now() + 90 * MIN, ZONE);
-  test.skip(ahead.date !== utcToLocal(Date.now(), ZONE).date, 'the time would fall tomorrow');
   const ctx = await browser.newContext({ storageState: OWNER_STATE, serviceWorkers: 'block' });
   const page = await ctx.newPage();
   const made = await page.request.post('/api/schedule', {
@@ -50,7 +49,7 @@ test('CK-265 FR-265 a dose not due yet has an outlined Given; CK-267 FR-267 "you
   await ctx.close();
 });
 
-test('CK-266 FR-266 Today has one way to add a reading; the day page keeps its Add buttons', async ({
+test('CK-266 FR-266 Today has one way to add a reading; so has the day page', async ({
   browser,
 }) => {
   const ctx = await browser.newContext({ storageState: OWNER_STATE, serviceWorkers: 'block' });
@@ -68,7 +67,10 @@ test('CK-266 FR-266 Today has one way to add a reading; the day page keeps its A
   await page.waitForFunction(() => !history.state?.sheet); // 003 FR-287: the sheet's step is gone
   // The circle starts today in this run, so today's own day page stands for a past one.
   await page.goto(`/history/${utcToLocal(Date.now(), ZONE).date}`);
-  await expect(page.getByRole('button', { name: 'Add urine' })).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Add a reading' }).getByRole('button', { name: 'Urine' }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add urine' })).toHaveCount(0);
   await ctx.close();
 });
 
@@ -81,6 +83,8 @@ test('CK-268 FR-268 at Largest the tab words stop at 20px and do not touch', asy
   await page.evaluate(() => localStorage.setItem('care.textSize', 'largest'));
   await page.reload();
   const nav = page.getByRole('navigation', { name: 'Main' });
+  // The loading screen has a tab bar of its own: measure the one that stays.
+  await page.waitForLoadState('networkidle');
   await expect(nav).toBeVisible();
   const boxes = await nav.locator('a > span').evaluateAll((els) =>
     els.map((e) => {

@@ -13,7 +13,6 @@ test('CK-256 FR-256 a tap shows at once with Saving…, and goes back if the sav
   browser,
 }) => {
   const ahead = local(10 * MIN);
-  test.skip(ahead.date !== local(0).date, 'the dose would fall tomorrow in Dad’s zone');
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
   const page = await ctx.newPage();
   await page.goto('/');

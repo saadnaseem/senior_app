@@ -32,6 +32,14 @@ test('CK-1401 CK-1403 CK-1405 turn on, connect, disconnect', async ({ browser, b
   await expect(page.getByRole('heading', { name: 'AI assistants are off' })).toBeVisible();
   await axe(page, 'assistants off');
 
+  // FR-1435: Help and the PIN form say what a connected assistant means.
+  await page.goto('/help');
+  await expect(page.getByText(/except an AI assistant a member has connected/)).toBeVisible();
+  await page.goto('/invite');
+  await page.getByRole('button', { name: 'Change the PIN' }).click();
+  await expect(page.getByText('AI assistants are disconnected.')).toBeVisible();
+  await page.goto('/assistants');
+
   const made = await page.request.post('/oauth/register', {
     data: {
       client_name: 'Claude',

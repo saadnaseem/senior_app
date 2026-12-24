@@ -9,10 +9,8 @@ import { ZONE } from './zone';
 test.describe.configure({ mode: 'serial' });
 const OWNER_STATE = '.wrangler/e2e/owner.json';
 const shift = (min: number) => utcToLocal(Date.now() + min * 60_000, ZONE).hhmm;
-const hour = Number(utcToLocal(Date.now(), ZONE).hhmm.slice(0, 2));
 
 test('CK-273 FR-273 insulin given early names its last dose; Cancel leads', async ({ browser }) => {
-  test.skip(hour >= 20, 'needs a dose 3 hours ahead on the same day in Dad’s zone');
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
   const page = await ctx.newPage();
   const at = shift(180);
@@ -65,8 +63,8 @@ test('CK-342 FR-342 a reading sheet for an earlier day says the day and saves th
   });
   await page.goto(`/history/${day}`);
   await page
-    .locator('section[aria-labelledby="bp-h"]')
-    .getByRole('button', { name: 'Add a reading' })
+    .getByRole('region', { name: 'Add a reading' })
+    .getByRole('button', { name: 'Blood pressure' })
     .click();
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByText(`Time on ${longDate(day)}`)).toBeVisible();

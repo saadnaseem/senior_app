@@ -43,7 +43,7 @@
 | FR-135 | CK-130 | ✅ | batch6.spec.ts CK-130: neither choice checked; Save refuses with "Choose whether to count today's 12:00 AM dose." and focuses the choice; schedule.spec.ts picks No |
 | FR-136 | CK-257 | ✅ | kind-tags.test.ts: an Exercise item is custom + exercise on Schedule and Today, marked by its number like Other, `exercise` in the export; ignored on a medicine. kinds.spec.ts: Exercise in "What is it?" names it Walk, hides the Blood sugar shortcut |
 | FR-138 | CK-130 | ✅ | batch6.spec.ts CK-130: after Yes, count it today the form says "Alerts for it start as soon as you save." |
-| FR-139 | CK-139 | ✅ | moved-dose.test.ts: the audit case (11:30 PM given, retimed to 11:31 PM and renamed → one dose with movedTo); moved to a time ahead → no open dose, no Telegram alert through two hours; moved twice → one dose; an added time → a real second dose; undo → the moved time comes back open. today.test.ts CON-201; review-fixes.test.ts FR-260; audit-2026-12-10.test.ts movesToday and pairMoves; schedule.test.ts FR-117 |
+| FR-139 | CK-139 | ✅ | moved-dose.test.ts: the audit case (11:30 PM given, retimed to 11:31 PM and renamed → one dose with movedTo); moved to a time ahead → no open dose, no Telegram alert through two hours; moved twice → one dose; an added time → a real second dose; undo → the moved time comes back open; a later rename or added time keeps the move; moved away and back → one dose; an old moved-to time added again → a new dose; an open dose moved twice, then its middle time added again → a real dose (IMP-297); the question and the list pair a passed time the same way. today.test.ts CON-201; review-fixes.test.ts FR-260; audit-2026-12-10.test.ts movesToday and pairMoves; schedule.test.ts FR-117 |
 | FR-134 | CK-139 | ✅ | review-2026-12-09.test.ts: stopToday from today's doses; after a move nothing is called unmarked |
 | FR-142 | CK-142 | ✅ | api.ts patchShown; ItemForm puts the saved item into the kept Schedule list and drops a stopped one before going back |
 | FR-143 | CK-143 | ✅ | review-dec10.test.ts stopTodayText; dec10-today.spec.ts: one message, "Stop this item", Cancel focused |
@@ -103,3 +103,15 @@ No weekday/as-needed options, no instructions field, no reminder settings, no ti
 
 ## 10. Sign-off
 Owner approves after the matrix is filled.
+
+## IMP-294 checks named for their requirement (2026-12-23)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-104, FR-142, NFR-101 | CK-104 | ✅ | tests/e2e/clock.spec.ts: insulin added on one screen; the list shows it while its refresh is held back |
+| FR-133 | CK-133 | ✅ | tests/e2e/clock.spec.ts: Edit item and Loading… while held back; an unknown item says so |
+| FR-135, FR-138 | CK-135 | ✅ | tests/e2e/clock.spec.ts: Save refuses until a choice is made; "Yes" says alerts start at once, "No" does not |
+| FR-113, FR-115 | CK-294, CK-213 | ✅ | long-day.test.ts and tests/e2e/clock.spec.ts: one 1:30 AM dose on the 25-hour day; the empty Schedule |
+| NFR-103 | CK-13b | ✅ | tests/e2e/clock.spec.ts: axe on the Schedule and the form |
+| FR-139 (pairing in the order of the day) | CK-139b | ✅ | move-pairs.test.ts (API): four insulin times 3 hours later with 8 AM given keeps 3, 7 and 11 PM, silent at 11 AM, alerts at 11 PM; two times; earlier; moved twice; overdue. move-pairs.test.ts (unit): 5,000 made-up edits and 3,000 pairs of edits: a coming time is left out only for a marked dose, one for one, no pair crosses, and the form's question says the same |
+| FR-110 (a page from before `startsNow`) | CK-148b | ✅ | schedule-rules.test.ts: its `startsTomorrow: false` starts a waiting change when it must have asked, and waits when it did not |

@@ -90,6 +90,7 @@ const SignedInLink = onDemand<{ token: string }>(loadJoin, 'SignedInLink');
 const Setup = onDemand<{ onDone: () => Promise<void> }>(() => import('./screens/Setup'), 'Setup');
 const Trends = onDemand(() => import('./screens/Trends'), 'Trends');
 const Export = onDemand(() => import('./screens/Export'), 'Export');
+const Emergency = onDemand(() => import('./screens/Emergency'), 'Emergency'); // 015
 const Report = onDemand(() => import('./screens/Report'), 'Report');
 // 003 NFR-205 (IMP-073): the other tabs load on demand too, so the first screen is smaller,
 // and are fetched quietly once the app is up (warmTabs), so switching to them stays instant.
@@ -101,7 +102,8 @@ const History = onDemand(loadHistory, 'History');
 const Schedule = onDemand(loadSchedule, 'Schedule');
 const Family = onDemand(loadFamily, 'Family');
 const Day = onDemand<{ date: string }>(loadDay, 'Day');
-const TAB_SCREENS = [History, Schedule, Family, Day];
+// 015 FR-1501: Emergency info too, so it opens at once when it is needed.
+const TAB_SCREENS = [History, Schedule, Family, Day, Emergency];
 
 /**
  * NFR-205: opened straight onto a tab (a bookmark, a link, a reload), start that screen's file
@@ -122,6 +124,7 @@ export function startRoute(path: string): void {
   else if (path === '/readings/new') go(ItemForm, '/api/schedule');
   else if (path.startsWith('/join/')) go(Join);
   else if (path === '/family') go(Family, '/api/members');
+  else if (path === '/emergency') go(Emergency, '/api/emergency');
   // 003 FR-222: Today is what most launches open.
   else if (path === '/' || path === '/index.html') {
     prefetch('/api/today');
@@ -250,6 +253,7 @@ export function App() {
   else if (path === '/trends') screen = <Trends />;
   else if (path === '/report') screen = <Report />;
   else if (path === '/export') screen = <Export />;
+  else if (path === '/emergency') screen = <Emergency />;
   else if (dayPath) screen = <Day key={dayPath[1]} date={dayPath[1]!} />;
   else if (path === '/schedule') screen = <Schedule />;
   else if (path === '/schedule/new') screen = <ItemForm key="new" />;

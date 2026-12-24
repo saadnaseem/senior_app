@@ -30,6 +30,10 @@ migrations/0003_today.sql · src/shared/today.ts · src/worker/lib/today.ts · s
 - [x] IMP-265: `.entry`, `.chip`, `.tab-bar` in styles.css; one narrow layout for every row list
 - [x] IMP-253: time limits in src/web/api.ts; neutral "Saving…" chip
 - [x] IMP-258, IMP-259: src/web/sheetHistory.ts, errors inside sheets, focus on the heading
+### TG-37 — One set of dose parts for Today and a History day [satisfies: FR-258, FR-282, FR-290–FR-292]
+- [x] IMP-262: src/web/components/dose/ (`DoseRow`, `DoseSheets`, `ReadingSheets`, `useDoseActions`, `useSheet`); `doseRank`, `giveAllRows`, `givenAsks`, `undoAsks` in src/shared/today.ts; notices carry their tone
+- [x] IMP-254, IMP-276, IMP-229: Day.tsx on `useLoader`, Today's rows and `ReadingGrid`
+- [x] IMP-277: `isRinging`; IMP-272: As needed right after the doses; IMP-239: the reminders card; IMP-274: the undone note
 
 ## 4. Risks
 | Risk | Mitigation |

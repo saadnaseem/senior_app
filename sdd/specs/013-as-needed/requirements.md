@@ -19,7 +19,7 @@ D-031. Competitor scan lesson 2 (sdd/product/competitors.md). Builds on 002 (sch
 |---|---|---|
 | FR-1301 | WHEN adding a Medicine, THE form SHALL ask "When is it given?" with "At set times" and "As needed". As needed has no times and two optional fields: "At least ... hours apart" (1 to 24) and "At most ... a day" (1 to 12). Insulin, BP checks and Other items cannot be as needed. | must |
 | FR-1302 | An as-needed medicine SHALL never send alerts, never appear as a dose row, and never count in the status band, "not marked" or adherence. The Schedule lists it as "As needed" with its limits. | must |
-| FR-1303 | Today SHALL show an "As needed" section, after the doses, with each as-needed medicine: its name and dose, "Last given 2:10 PM by Ayesha" (or "yesterday", or "Not given in the last 24 hours"), how many today ("2 today · at most 4"), "Next from 6:10 PM" while its gap has not passed, and a Given button. *(IMP-288)* WHEN today's doses reach the daily limit, the line SHALL say "today's limit is reached" instead of a next time. | must |
+| FR-1303 | Today SHALL show an "As needed" section, right after the doses (IMP-272: before the alerts and help cards, and before "Log a reading" when that follows the doses, 003 FR-282), with each as-needed medicine: its name and dose, "Last given 2:10 PM by Ayesha" (or "yesterday", or "Not given in the last 24 hours"), how many today ("2 today · at most 4"), "Next from 6:10 PM" while its gap has not passed, and a Given button. *(IMP-288)* WHEN today's doses reach the daily limit, the line SHALL say "today's limit is reached" instead of a next time. | must |
 | FR-1304 | Given SHALL open a sheet: "Given now" (main), "Pick the time it was given" (that care day), Cancel. Each dose given is an entry (012) with who and when, listed under "{name} today" with Edit and Remove/Undo, and in History, the doctor report and the export. | must |
 | FR-1305 | WHEN the dose being given is less than its gap after (or before) another dose, or today already has its daily limit, or (with no gap set) another dose was given less than 1 hour before, THE sheet SHALL ask first: name who gave the last one and when, say the limit ("At least 4 hours apart: next from 6:10 PM"), make Cancel the main button and offer "Yes, give another now". *(IMP-288)* WHEN the daily limit is reached THE sheet SHALL say the limit, not a next time, even if the gap has not passed either. For a picked earlier time inside the gap it SHALL say "That is too close to the 10:00 AM dose: at least 4 hours apart.", naming the nearest dose, and no next time. | must |
 | FR-1306 | THE server SHALL refuse such a dose with `as_needed_check` (409, naming the last dose) unless the request says the family confirmed it, so a dose given on another phone a moment ago is never missed. | must |
@@ -38,7 +38,7 @@ D-031. Competitor scan lesson 2 (sdd/product/competitors.md). Builds on 002 (sch
   An as-needed medicine is a `medicine` item whose version has no times.
 - `POST /api/schedule`, `PUT /api/schedule/:id` accept `asNeeded: {gapHours, maxPerDay}` (required for a medicine with no times).
 - `POST /api/measurements {kind:'custom', itemId, value:null, takenAt?, confirmed?}` gives an as-needed dose.
-- Today and day bodies: `logs[]` items gain `asNeeded: {gapHours, maxPerDay, recent: [{takenAt, by}]}` (doses in the last 24 hours, newest first); ScheduleItem gains `asNeeded`.
+- Today and day bodies: `logs[]` items gain `asNeeded: {gapHours, maxPerDay, recent: [{takenAt, by}]}` (doses in the last 24 hours and any earlier ones that care day, newest first); ScheduleItem gains `asNeeded`.
 
 ## 6. Edge cases
 | Case | Expected | Req |
@@ -50,6 +50,7 @@ D-031. Competitor scan lesson 2 (sdd/product/competitors.md). Builds on 002 (sch
 | Limit 3 reached and the last dose was 1 h ago, gap 4 h | "It has been given 3 times today; the limit is 3 a day." No next time | FR-1305 |
 | At 11:00 AM, 9:00 AM is picked; a dose was given at 10:00 AM, gap 4 h | "That is too close to the 10:00 AM dose: at least 4 hours apart." | FR-1305 |
 | Dose removed | the next check ignores it | FR-1304 |
+| The 25-hour day the clocks go back: limit 1 a day, given at 12:10 AM, tapped again at 11:50 PM (IMP-294) | asks first: the whole care day is looked at, not only the last 24 hours | FR-1303, FR-1305, FR-1306 |
 
 ## 7. Out of scope
 Pill counts and refills; as-needed insulin (needs units); reasons for giving; alerts for a missed as-needed dose.

@@ -92,6 +92,7 @@ describe('CK-292 newest answer wins', () => {
       data: { n: 1 },
       updating: false,
       error: 'Broken.',
+      code: 'server_error',
     });
   });
 

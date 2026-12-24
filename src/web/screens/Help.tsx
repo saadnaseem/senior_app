@@ -122,7 +122,8 @@ export function Help() {
           Everyone in the family circle sees the same chart and can log on it: Today, History,
           readings and the schedule. Your name is shown on everything you log. Admins can also
           remove people, change the PIN and make a new invite link. Nobody outside the circle can
-          see anything. The doctor report leaves the app only if you print or send it.
+          see anything{me.assistants && ', except an AI assistant a member has connected'}. The
+          doctor report leaves the app only if you print or send it.
         </p>
         <p className="mt-2">
           If someone keeps typing a wrong PIN, new phones cannot join for 15 minutes, or until the

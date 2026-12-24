@@ -15,7 +15,7 @@
 | FR-311 | CK-44 | ✅ | e2e: Cancel keeps it, confirm removes it, axe on the sheet |
 | FR-312 | CK-45, CK-44 | ✅ | entry-replace.test.ts: put back once, by the undoer, log keeps the removal; BP check given again; refused with who if someone gave it meanwhile; e2e Undo updates the other phone, axe |
 | FR-313 | CK-45, CK-44 | ✅ | entry-replace.test.ts: one step, one "changed" line, old kept removed, re-edit / undo refused, bad values and kind change nothing, BP check stays given with new numbers, Other keeps its unit; e2e Edit prefilled, axe |
-| FR-308 | CK-41, CK-42 | ✅ | unit limits + API field messages; e2e 120/130 |
+| FR-308 | CK-41, CK-42 | ✅ | unit limits + API field messages; e2e 120/130; 400/300 gives both messages (measurements.test.ts, request-id.test.ts, app-web-dec23.spec.ts, IMP-274) |
 | FR-309 | CK-45 | Undo after Remove and Edit (FR-312, FR-313) | tests/api/entry-replace.test.ts |
 | OS-41 | ✅ | grep: no high/low/normal wording in src/web |
 | FR-310 | CK-42 | ✅ | e2e second phone updates ≤ 3 s |
@@ -34,6 +34,9 @@
 | FR-340 (IMP-245) | CK-340 | ✅ | alerts-delivery.test.ts: an edit to over the limit alerts once, further edits still over do not, under and over again does; an edit of a reading from over 6 hours ago does not; a Telegram failure is retried by the sweep; a reading removed meanwhile is not |
 | FR-346 | CK-346 | ⏳ | today.spec.ts: Add new opens "Add a reading"; picking Pulse fills unit and limits; saving lands on Today with "Add Pulse" open; the value saves and shows; Pulse is in the grid and no longer offered as a pick; axe; checked in the browser |
 | FR-343 | CK-343 | ⏳ | today.spec.ts: the Day field defaults to today; tomorrow and a day before the chart started are refused; yesterday 9:30 AM is sent as that moment and Today says "Saved on …" (the save is answered by the test, as a new family has no earlier days; the server side is 008 FR-706); checked in the browser |
+| FR-343 (the value) | CK-343 | ⏳ | saved.test.ts: Today and a day page, same day and another day, with and without the value |
+| FR-347 | CK-347 | ✅ | request-id.test.ts: same id twice returns one entry (also three at once, for BP, urine, Other and as-needed); changed values replace it and a BP check stays given; removed or changed by someone else is refused; one id is one member's; app-web-dec23.spec.ts: a save whose answer is lost, tried again, shows once |
+| FR-348 | CK-348 | ⏳ | measurements.test.ts: the words the sheets hand over ("130/85", "300 mL", "Blood sugar 123 mg/dL"); today.spec.ts: Today says "Saved … on …" with the value |
 
 | Check | Proves | File |
 |---|---|---|
@@ -43,3 +46,11 @@
 | OS-41 | review: no high/low/normal wording anywhere in the UI | grep |
 | CK-180 | batch 8 logic: text size and theme parsing, intro visits, duplicate names, number format, compact axis labels | `tests/unit/prefs.test.ts`, `names.test.ts`, `measurements.test.ts`, `trends.test.ts` |
 | CK-181 | e2e batch 8 at 390 × 844: focus to first error, chips, not found, Help, intro card, text size Largest, Dark, type radios, duplicate warning, urine empty, Trends axis; axe on each | `tests/e2e/batch8.spec.ts` |
+
+## IMP-294 checks named for their requirement (2026-12-23)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-309 | CK-309 | ✅ | tests/e2e/clock.spec.ts: no high, low, normal or abnormal on Today, History, Trends or the report with a 191/112 reading |
+| FR-310, FR-311, NFR-301 | CK-301b | ✅ | tests/e2e/clock.spec.ts: urine in two taps; the other phone follows; Remove names the entry and Cancel keeps it |
+| NFR-302 | CK-13b | ✅ | tests/e2e/clock.spec.ts: axe on both sheets; number fields bring up the number pad |

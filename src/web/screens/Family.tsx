@@ -91,6 +91,10 @@ export function Family() {
       <Button variant="ghost" className="mt-3" onClick={() => navigate('/alerts')}>
         Alerts
       </Button>
+      {/* 015 FR-1501. */}
+      <Button variant="ghost" className="mt-3" onClick={() => navigate('/emergency')}>
+        Emergency info
+      </Button>
       {/* 014 FR-1401, FR-1435. */}
       {me.assistants && (
         <Button variant="ghost" className="mt-3" onClick={() => navigate('/assistants')}>

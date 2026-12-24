@@ -119,8 +119,6 @@ test('CK-036 FR-036–FR-038 roles explained; Remove on the row; a member leaves
 });
 
 test('CK-130 FR-130 a new item with a passed time says it starts tomorrow', async ({ browser }) => {
-  const t = now().hhmm;
-  test.skip(t < '00:01' || t >= '23:59', 'needs a time before and after now');
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
   const page = await ctx.newPage();
   await page.goto('/schedule/new');
@@ -198,7 +196,6 @@ test('CK-720 FR-720/FR-721 History: go to a day; backfilling is explained', asyn
 test('CK-232 FR-232/FR-320/FR-321 notes on readings; one-line times; pulse on its own line', async ({
   browser,
 }) => {
-  test.skip(now().hhmm < '00:06', 'the 12:05 AM reading must be in the past');
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
   const page = await ctx.newPage();
   await page.goto('/');

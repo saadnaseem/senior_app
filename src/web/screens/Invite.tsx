@@ -99,6 +99,7 @@ function AdminTools({
   onNewLink: (url: string) => void;
   onNewPin: (pin: string) => void;
 }) {
+  const { me } = useSession();
   const [mode, setMode] = useState<'none' | 'pin' | 'link'>('none');
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -137,7 +138,10 @@ function AdminTools({
           }}
         >
           <PinInput label="New 6-digit PIN" big={false} value={pin} onChange={setPin} autoFocus />
-          <p className="mt-2 text-muted">People already signed in stay signed in.</p>
+          <p className="mt-2 text-muted">
+            People already signed in stay signed in.
+            {me.assistants && ' AI assistants are disconnected.'}
+          </p>
           {error && <Message tone="error">{error}</Message>}
           <Button type="submit" className="mt-4" pendingLabel={pending && 'Saving…'}>
             Save new PIN

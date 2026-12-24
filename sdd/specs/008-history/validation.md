@@ -45,3 +45,12 @@
 | OS-81 | review: list built from 3 queries | src/worker/lib/history.ts |
 | OS-82 | review: corrections reuse routes that notify | src/worker/routes/{today,measurements}.ts |
 | OS-83 | review: All activity built from 8 queries with LIMIT, no per-day loop | src/worker/lib/activity.ts |
+
+## IMP-294 checks named for their requirement (2026-12-23)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-709, FR-710, FR-733, FR-734 | CK-710 | ✅ | tests/e2e/clock.spec.ts: the day either side, a fix seen on the other phone within 3 s, Undo names who and when, an unknown day leads back |
+| FR-723 | CK-294e | ✅ | totals-agree.test.ts: History's sums, the report's totals and daily_summary.csv are equal over a fortnight |
+| NFR-701, NFR-703 | CK-294c | ✅ | req-ids.test.ts: counts D1 calls; they do not grow with the chart. All activity is 11, over its limit of 8 (known, reported under IMP-294) |
+| NFR-702 | CK-13b | ✅ | tests/e2e/clock.spec.ts: axe on History, a day and All activity |

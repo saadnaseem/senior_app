@@ -247,8 +247,6 @@ test('CK-114 Export: download one ZIP of CSV files that passes unzip -t, axe', a
 test('CK-27b FR-110: once today’s dose is marked, "Start tomorrow" is the main choice', async ({
   browser,
 }) => {
-  const hour = Number(utcToLocal(Date.now(), ZONE).hhmm.slice(0, 2));
-  test.skip(hour >= 22, 'the moved dose would cross midnight in Dad’s zone');
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
   const page = await ctx.newPage();
   await page.goto('/');

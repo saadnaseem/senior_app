@@ -28,4 +28,5 @@
 - [x] one `send()` for doses, groups, tests and BP alerts; a `Courier` carries one run's signatures, call budget and counts; the caller writes everything in one batch
 - [x] claim and retry check `dose_record` in the same statement
 - [x] migration 0016: `circle.last_sweep_at`, indexes, `push_subscription.fail_count` and `last_error_at`; daily prune
+- [x] (FR-411) snoozes are looked up by when they end, and their doses' alert rows and care dates are loaded with them; no new index: `dose_snooze_time` finds the circle's rows, and the daily prune bounds them
 - [ ] the Today card for a stale sweep (batch 2) and an uptime monitor on `/api/health` (owner)

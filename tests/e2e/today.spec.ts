@@ -40,12 +40,10 @@ async function axe(page: Page, screen: string) {
 
 // The server's clock is real, so doses are placed around the real time in Dad's zone.
 const shift = (min: number) => utcToLocal(Date.now() + min * 60_000, ZONE).hhmm;
-const hour = Number(utcToLocal(Date.now(), ZONE).hhmm.slice(0, 2));
 
 test('CK-35 two phones: given, skip with reason and undo show on the other within 3 s', async ({
   browser,
 }) => {
-  test.skip(hour < 2 || hour >= 22, 'needs room either side of now in Karachi');
   const overdue = shift(-60);
   const due = shift(-5);
   const later = shift(90);
@@ -118,7 +116,7 @@ test('CK-35 two phones: given, skip with reason and undo show on the other withi
     timeout: 3_000,
   });
   await expect(guest.locator('[data-undone]')).toContainText(
-    /Bilal marked this given at .+; Omar undid it at .+\. Check before giving\./,
+    /^Marked, then undone at \d{1,2}:\d{2} [AP]M\. Check before giving\.$/,
   );
 
   // FR-206 (IMP-061): a phone showing stale data taps Given after someone else recorded it:
@@ -275,7 +273,7 @@ test('CK-343 FR-343 a reading from Today can go on an earlier day', async ({ bro
     body.circle.startDate = start;
     await route.fulfill({ response: res, json: body });
   });
-  let sent: { takenAt?: string } | null = null;
+  let sent: { takenAt?: string; volumeMl?: number } | null = null;
   await page.route('**/api/measurements', async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     sent = route.request().postDataJSON();
@@ -311,7 +309,13 @@ test('CK-343 FR-343 a reading from Today can go on an earlier day', async ({ bro
   await sheet.getByLabel(/^Time/).fill('09:30');
   await axe(page, 'urine-sheet-day');
   await sheet.getByRole('button', { name: 'Add amount' }).click();
-  await expect(page.getByText(`Saved on ${longDate(yesterday)}. It is in History.`)).toBeVisible();
+  // 004 FR-348: the sentence names the amount that was saved.
+  await expect(
+    page
+      .getByText(/^Saved \d+ mL on /)
+      .filter({ hasText: `${longDate(yesterday)}. It is in History.` }),
+  ).toBeVisible();
+  await expect(page.getByText(`Saved ${sent!.volumeMl} mL on `)).toBeVisible();
   const at = utcToLocal(Date.parse(sent!.takenAt!), ZONE);
   expect([at.date, at.hhmm]).toEqual([yesterday, '09:30']);
   await ctx.close();
@@ -356,7 +360,6 @@ test('CK-346 FR-346 Add new: a reading type added from Today, then logged', asyn
 test('CK-54 a ringing dose: Snooze for everyone, End on this phone; Alerts screen', async ({
   browser,
 }) => {
-  test.skip(shift(0) >= '23:55', 'the dose must stay on today');
   test.setTimeout(240_000);
   const at = shift(2); // 1–2 minutes ahead: a dose added after its time only starts tomorrow
   const ctx = await browser.newContext({ storageState: OWNER_STATE });

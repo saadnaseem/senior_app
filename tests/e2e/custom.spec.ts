@@ -31,8 +31,6 @@ async function axe(page: Page, screen: string) {
 test('CK-126 Other items: add with a unit and no time, log a value; a timed one asks for its number', async ({
   browser,
 }) => {
-  const hour = Number(utcToLocal(Date.now(), ZONE).hhmm.slice(0, 2));
-  test.skip(hour >= 23, 'the timed dose would cross midnight in Dad’s zone');
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
   const page = await ctx.newPage();
 

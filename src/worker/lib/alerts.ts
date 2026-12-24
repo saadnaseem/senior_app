@@ -52,13 +52,17 @@ const noResult = (): SweepResult => ({
   failures: 0,
 });
 
-/** Latest snooze per dose, keyed "itemId|scheduledAt". */
+/**
+ * Latest snooze per dose, keyed "itemId|scheduledAt", of those that end after `sinceIso`. By when
+ * they end, not by the dose's time: a dose can be snoozed however late it is (FR-411). The daily
+ * prune bounds the rows read (NFR-404, NFR-405).
+ */
 export async function snoozesSince(db: D1Database, circleId: string, sinceIso: string) {
   const { results } = await db
     .prepare(
       `SELECT s.item_id, s.scheduled_at, s.until, m.name FROM dose_snooze s
        JOIN member m ON m.id = s.snoozed_by
-       WHERE s.circle_id = ? AND s.scheduled_at >= ? ORDER BY s.created_at, s.rowid`,
+       WHERE s.circle_id = ? AND s.until >= ? ORDER BY s.created_at, s.rowid`,
     )
     .bind(circleId, sinceIso)
     .all<{ item_id: string; scheduled_at: string; until: string; name: string }>();
@@ -126,27 +130,42 @@ export async function sweep(env: Env, t = now().getTime()): Promise<SweepResult>
   const c = courier(env, circle, t);
   const { result } = c;
   const today = careDate(t, circle.time_zone);
-  // FR-411: a snooze taken late in the window keeps its dose in the sweep until "snooze over" goes.
   const since = new Date(t - HORIZON_MS - SNOOZE_MIN * MINUTE - SNOOZE_GRACE_MS).toISOString();
   // One round of queries, the items loaded once for both days.
   const items = loadItems(env.DB, circle.id);
-  const [yesterday, todays, snoozes, { results: sentRows }] = await Promise.all([
-    dosesFor(env.DB, circle, addDays(today, -1), t, items),
-    dosesFor(env.DB, circle, today, t, items),
-    snoozesSince(env.DB, circle.id, since),
+  const days = [addDays(today, -1), today];
+  const snoozing = snoozesSince(env.DB, circle.id, since);
+  const ringing = (z: { until: string }) => t <= Date.parse(z.until) + SNOOZE_GRACE_MS;
+  // FR-411: the day of a snoozed dose older than yesterday, read only while there is one.
+  const older = async () => {
+    const dates = new Set<string>();
+    for (const [k, z] of await snoozing)
+      if (ringing(z)) dates.add(careDate(Date.parse(k.split('|')[1]!), circle.time_zone));
+    const more = [...dates].filter((d) => !days.includes(d));
+    return (await Promise.all(more.map((d) => dosesFor(env.DB, circle, d, t, items)))).flat();
+  };
+  const [snoozes, { results: sentRows }, ...doses] = await Promise.all([
+    snoozing,
+    // What went out for the doses of the window, and for any snoozed dose: none is sent twice.
     env.DB.prepare(
       `SELECT item_id, scheduled_at, key, sent_at, attempts, pending
-       FROM alert_sent WHERE scheduled_at >= ?`,
+       FROM alert_sent WHERE scheduled_at >= ?1
+       UNION ALL
+       SELECT item_id, scheduled_at, key, sent_at, attempts, pending
+       FROM alert_sent WHERE scheduled_at < ?1 AND (item_id, scheduled_at) IN (
+         SELECT item_id, scheduled_at FROM dose_snooze WHERE circle_id = ?2 AND until >= ?1)`,
     )
-      .bind(since)
+      .bind(since, circle.id)
       .all<SentRow>(),
+    ...days.map((d) => dosesFor(env.DB, circle, d, t, items)),
+    older(),
   ]);
-  const open = [...yesterday, ...todays].filter((d) => {
+  const open = doses.flat().filter((d) => {
     const at = Date.parse(d.at);
     if (d.record || at > t) return false;
     if (t - at <= HORIZON_MS) return true;
     const z = snoozes.get(`${d.itemId}|${d.at}`);
-    return z !== undefined && t <= Date.parse(z.until) + SNOOZE_GRACE_MS;
+    return z !== undefined && ringing(z);
   });
   result.open = open.length;
 
@@ -609,13 +628,17 @@ const KEEP_MS = 7 * 24 * 60 * MINUTE;
 /** NFR-405 (IMP-241): once a day, at this minute (UTC), from the cron trigger. */
 export const isPruneTime = (t: Date) => t.getUTCHours() === 10 && t.getUTCMinutes() === 17;
 
-/** NFR-405: drop old delivery bookkeeping. Dose records and readings are never touched. */
+/**
+ * NFR-405: drop old delivery bookkeeping. Dose records and readings are never touched. An old dose
+ * can be snoozed today, so its snooze and what was sent for it are kept as long (FR-411).
+ */
 export async function pruneAlerts(env: Env, t = now().getTime()): Promise<void> {
   const before = new Date(t - KEEP_MS).toISOString();
   await env.DB.batch([
-    env.DB.prepare('DELETE FROM alert_sent WHERE scheduled_at < ?').bind(before),
+    env.DB.prepare('DELETE FROM alert_sent WHERE scheduled_at < ?1 AND sent_at < ?1').bind(before),
     env.DB.prepare(
-      'DELETE FROM dose_snooze WHERE circle_id IN (SELECT id FROM circle) AND scheduled_at < ?',
+      `DELETE FROM dose_snooze
+       WHERE circle_id IN (SELECT id FROM circle) AND scheduled_at < ?1 AND until < ?1`,
     ).bind(before),
     env.DB.prepare('DELETE FROM alert_mute WHERE scheduled_at < ?').bind(before),
   ]);

@@ -28,3 +28,15 @@
 | CK-54 | e2e Alerts screen and nudge, axe | tests/e2e/today.spec.ts |
 | MV-71 | manual: Android Chrome and iPhone Home Screen app receive an alert; Snooze and End buttons work | after deploy |
 | MV-72 | manual: install from the browser; icon and standalone window | after deploy |
+
+## IMP-294 checks named for their requirement (2026-12-23)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-604 | CK-604 | ✅ | tests/e2e/clock.spec.ts: no push, iPhone in Safari, blocked, keys not set up: each says what to do |
+| FR-606 | CK-606 | ✅ | sw-alerts.test.ts: Snooze and End act without opening the app; signed out or offline it opens. A real phone: MV-71 ⏳ |
+| FR-607 | CK-607 | ✅ | tests/e2e/clock.spec.ts: manifest, standalone, icon sizes. A real phone: MV-72 ⏳ |
+| FR-608 | CK-608 | ✅ | tests/e2e/clock.spec.ts: unsubscribe on the server, then on the phone, then sign-out |
+| FR-611 | CK-611 | ✅ | sw-alerts.test.ts: new one registered, old one dropped |
+| FR-614 | CK-25 | ✅ | tests/e2e/clock.spec.ts: offered before Today; Not now goes on |
+| NFR-602 | CK-294c | ✅ | req-ids.test.ts |

@@ -17,6 +17,9 @@ export class ApiFailure extends Error {
 export const NO_ANSWER =
   'No answer from the server. It may or may not have been saved: check before you try again.';
 
+/** The request did not reach the server, or its answer did not reach us. */
+export const NO_CONNECTION = 'No connection';
+
 type Listener = () => void;
 const signedOutListeners = new Set<Listener>();
 
@@ -163,7 +166,7 @@ async function send<T>(method: string, path: string, body?: unknown, quiet = fal
     if (method !== 'GET') markStale();
     throw new ApiFailure(
       'offline',
-      method !== 'GET' && stop.signal.aborted ? NO_ANSWER : 'No connection — try again.',
+      method !== 'GET' && stop.signal.aborted ? NO_ANSWER : `${NO_CONNECTION} — try again.`,
       0,
       {},
     );

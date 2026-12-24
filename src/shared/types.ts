@@ -1,3 +1,4 @@
+import type { EmergencyInfo } from './emergency';
 import type { AsNeededLimits } from './asNeeded';
 import type { LogItem, Measurement } from './measurements';
 import type { FieldChange, ItemKind } from './schedule';
@@ -139,4 +140,24 @@ export interface AlertDevice {
 export interface BpLimit {
   systolic: number | null;
   diastolic: number | null;
+}
+
+/** 015 (D-041): the emergency info screen. */
+export interface EmergencyBody {
+  /** 0 when never saved. */
+  version: number;
+  info: EmergencyInfo;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  /** FR-1503: read live from the schedule. */
+  medicines: {
+    name: string;
+    kind: 'medicine' | 'insulin';
+    doseText: string | null;
+    times: string[];
+    /** 013: null for a medicine with set times. */
+    asNeeded: AsNeededLimits | null;
+  }[];
+  /** FR-1505: the latest 20 saves, newest first. */
+  history: { at: string; by: string; parts: string[] }[];
 }

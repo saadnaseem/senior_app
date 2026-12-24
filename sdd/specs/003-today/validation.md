@@ -72,7 +72,7 @@
 | FR-255 | CK-255 | ✅ | review.spec.ts: Name shows 0/40, typing 45 stops at 40 and shows 40/40 |
 | FR-256 | CK-256 | ✅ | speed.spec.ts: with the save held 1 s the row shows Saving… 25 ms after the tap and no Undo; a failed save puts Given back and shows the error; a good one shows who and when |
 | FR-257 | CK-257 | ✅ | kinds.spec.ts: icon-only tag beside the name (no visible word, kind name for screen readers), no status tint; axe clean light and dark. Contrast: Medicine 8.9:1, Insulin 8.9:1, Exercise 6.3:1 (dark 8.8, 9.3, 8.8) |
-| FR-258 | CK-258 | ✅ | review-fixes.test.ts: given by Ayesha, undone by Omar → the open dose carries both names and times; given again clears it. today.spec.ts: undoing Bilal's entry asks "Undo Bilal's entry?", and the guest's row then says "Bilal marked this given at …; Omar undid it at …. Check before giving." |
+| FR-258 | CK-258 | ✅ | review-fixes.test.ts: given by Ayesha, undone by Omar → the open dose carries both names and times; given again clears it. today.spec.ts: undoing Bilal's entry asks "Undo Bilal's entry?", and the guest's row then says "Marked, then undone at 8:55 PM. Check before giving." (IMP-274) |
 | FR-259 | CK-259 | ✅ | review-fixes.test.ts: a 23:30 insulin never marked is still on Today at 08:00 and 22:00 the next day as missed, band "Not marked yesterday: Night insulin 11:30 PM", neutral; skipped → gone. today.test.ts (unit): never green while one stays; yesterday's dose inside the window is still an alarm |
 | FR-260 | CK-260 | ✅ | review-fixes.test.ts: Metformin 01:00 given at 01:56, moved to 03:30 with Start now → the 03:30 dose says already given at the 01:00 dose by Omar; a second time of the same schedule (08:00 / 20:00) says nothing |
 | FR-261 | CK-261 | ✅ | today.test.ts (unit): Metformin 1:00 AM overdue with Insulin 2:40 AM due → "Also due now: Insulin 2:40 AM" |
@@ -80,7 +80,7 @@
 | FR-263 | CK-263 | ✅ | review-fixes.spec.ts: with no phone and no Telegram group, Today does not show "Nobody will be alerted" (owner 2026-12-14); Alerts says it (CK-56) |
 | FR-264 | CK-264 | ✅ | review.spec.ts: on a 390 × 844 phone the overdue dose's Given button is on the first screen, and Log a reading follows the doses |
 | FR-265 | CK-265 | ✅ | backlog.spec.ts: a Later dose's Given is outlined; a due dose's is solid |
-| FR-266 | CK-266 | ✅ | backlog.spec.ts: Today has no "Add urine" / "Add a reading" buttons; Log a reading opens the sheets; the day page still has them |
+| FR-266 | CK-266 | ✅ | backlog.spec.ts: Today has no "Add urine" / "Add a reading" buttons; Log a reading opens the sheets; the day page has the same grid (FR-291) |
 | FR-267 | CK-267 | ✅ | backlog.spec.ts: "you 9:00 PM" is one line at 390px |
 | FR-268 | CK-268 | ✅ | backlog.spec.ts: at Largest the tab words are 18–20px and at least 4px apart |
 | FR-269 | CK-269 | ✅ | audit-band.test.ts: at 00:05 a 22:30 open dose and a 00:00 dose are named with their days and counted apart |
@@ -101,6 +101,7 @@
 | FR-282 | CK-086, CK-264, CK-44, CK-181 | ⏳ | review.spec.ts: Log a reading comes before Today's doses and the overdue Given is still on the first screen; today.spec.ts, batch8.spec.ts, custom.spec.ts: no empty reading section on Today; checked in the browser at 375 × 812 |
 | FR-283 | CK-283 | ⏳ | kinds.spec.ts: each row carries its kind's edge (data-edge, 8px left border) on Today, Schedule and the reading lists; checked in the browser, light and dark |
 | FR-284 | CK-284 | ✅ | given-time.test.ts: which day a picked time means, the 12-hour and 2-hour limits, 23- and 25-hour days; dose-time.test.ts: the same rule on Given at, Change time and Give all; dec23-today.spec.ts: 12:30 AM picked for last night's 10:00 PM dose is sent as today 12:30 AM |
+| FR-284 (moved dose, the reason) | CK-284 | ✅ | dose-time.test.ts: moved 8:00 AM to 9:00 PM, 8:05 AM entered that evening, after an undo and the next morning, by Given, Change time and Give all; the refusal says why; given-time.test.ts: at every clock time the sheet and the server agree |
 | FR-285 | CK-284 | ✅ | dec23-today.spec.ts: the sheet names the day and changes it with the time; the row says "2 hours 30 minutes late" |
 | FR-218 (Cancel first) | CK-218b | ✅ | dec23-today.spec.ts: an early medicine's sheet starts on Cancel, above "Yes, given now", and Enter records nothing; the late sheet starts on Given just now |
 | FR-256 (neutral chip), FR-286 | CK-253, CK-286 | ✅ | api-timeout.test.ts: a change stops waiting at 12 s, a read at 30 s, a half-sent answer counts as none, kept copies are out of date; dec23-today.spec.ts: a save with no answer never shows green and then says it may or may not have been saved |
@@ -108,6 +109,10 @@
 | FR-288 | CK-288 | ✅ | dec23-today.spec.ts: History, Schedule, Family and Back put focus on the heading; first opening does not |
 | FR-289 | CK-289 | ✅ | dec23-today.spec.ts: the time field is invalid, described by its error and focused; axe finds nothing serious on that sheet |
 | NFR-220 | CK-265 | ✅ | dec23-today.spec.ts with layout.ts: every word's drawn lines measured on Today, Schedule, a History day and the report at 195, 320 and 390 px, Normal and Largest, with Hydrochlorothiazide and a 38-letter name |
+| FR-290 | CK-290 | ✅ | dec23-today.spec.ts: the card shows with a sweep 6 minutes old, not at 5 and not when none ever ran; the overdue Given stays on the first screen |
+| FR-291 | CK-291 | ✅ | dec23-today.spec.ts: a past day with no readings shows the grid and no empty sections, dose rows with the kind tag and Given, Skip; Given asks for the time; a view-only day has no buttons |
+| FR-282 (As needed order) | CK-272 | ✅ | dec23-today.spec.ts: doses, As needed, Log a reading while a dose is due; the first overdue Given is on the first screen |
+| FR-218, FR-258, FR-260, FR-264, FR-276 (rules) | — | ✅ | dose-rules.test.ts: the order, Give all rows, and when Given and Undo ask first |
 | FR-292 | CK-292 | ✅ | loader.test.ts: the newest request wins, another path never shows the previous one's data; app-web-dec23.spec.ts: a slow 90-day answer never replaces 7 days |
 | FR-293 | CK-293 | ✅ | app-safety.test.ts; app-web-dec23.spec.ts: a broken History shows the message, and Family opens from the tab bar |
 | FR-294 | CK-294 | ✅ | app-safety.test.ts: 200 with HTML is `server_error` |
@@ -115,3 +120,22 @@
 | NFR-215 | CK-215 | ✅ | app-safety.test.ts shouldReload; app-web-dec23.spec.ts: same build stays, typed text stays, another build reloads once and does not loop |
 | NFR-216 | CK-216 | ✅ | live-socket.test.ts with a fake socket |
 | NFR-217 | CK-217 | ✅ | sw.test.ts with a fake cache |
+| NFR-218 | CK-218 | ✅ | app-web-dec23.spec.ts: every button and link on Family, brought into view, is wholly above the bar at normal and Largest text |
+
+## IMP-294 checks named for their requirement (2026-12-23)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-213 | CK-213 | ✅ | tests/e2e/clock.spec.ts: the empty Today leads to the Schedule |
+| FR-210, FR-223 | CK-223 | ✅ | tests/e2e/clock.spec.ts: date, time and place in the header; a Karachi phone sees its own time and "next day", a New York one does not |
+| FR-214 | CK-214 | ✅ | tests/e2e/clock.spec.ts: with no touch, Today asks again within a minute and moves to the new day at midnight |
+| FR-202, FR-113 | CK-294b | ✅ | tests/e2e/clock.spec.ts: Sunday 1 November lasts 25 hours on screen |
+| FR-264, FR-282, NFR-203 | CK-264b | ✅ | tests/e2e/clock.spec.ts: the overdue Given on the first screen, header at most 80 px, readings after the doses; axe light and dark |
+| FR-278, FR-279, FR-294 | CK-278 | ✅ | tests/e2e/clock.spec.ts: two saves at once each keep their own Saving…; an HTML answer is an error, said in view from the foot of the page |
+| FR-280, FR-281 | CK-294c | ✅ | req-ids.test.ts |
+| FR-283 | CK-283b | ✅ | tests/e2e/clock.spec.ts: 8 px edge, one colour a kind, 12 px between cards, on Today and Schedule |
+| FR-284, FR-285 | CK-284c | ✅ | tests/e2e/clock.spec.ts: 12:30 AM given for last night's dose, saved by the real server on Friday's chart |
+| NFR-201 | CK-408 | ✅ | tests/e2e/clock.spec.ts: open, one tap, saved |
+| NFR-202 | CK-301b | ✅ | tests/e2e/clock.spec.ts: the other phone within 3 s |
+| NFR-205 | CK-205 | ✅ | tests/e2e/clock.spec.ts: the first download has Today and not the other tabs, which follow by themselves |
+| NFR-207 | CK-294d | ✅ | e2e-clock.test.ts: placement is in wrangler.jsonc |

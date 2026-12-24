@@ -116,10 +116,7 @@ export interface RecordRow {
  * 003 FR-258: undone entries come too (marked by undone_at); buildDoses uses them only to say
  * on an open row that it was marked and undone.
  */
-export function liveRecordsStmt(db: D1Database, circleId: string, date: string) {
-  return db
-    .prepare(
-      `SELECT r.id, r.item_id, r.scheduled_at, r.status, r.reason, r.given_at, r.recorded_at,
+const RECORDS_SQL = `SELECT r.id, r.item_id, r.scheduled_at, r.status, r.reason, r.given_at, r.recorded_at,
               r.recorded_by, m.name AS by_name, x.systolic, x.diastolic, x.pulse, x.note AS x_note,
               r.entry_id, e.value AS e_value, e.unit AS e_unit, e.note AS e_note,
               r.undone_at, u.name AS undone_by_name
@@ -127,10 +124,17 @@ export function liveRecordsStmt(db: D1Database, circleId: string, date: string) 
        LEFT JOIN member u ON u.id = r.undone_by
        LEFT JOIN measurement x ON x.id = r.measurement_id
        LEFT JOIN custom_entry e ON e.id = r.entry_id
-       WHERE r.circle_id = ? AND r.care_date = ?`,
-    )
-    .bind(circleId, date);
-}
+       WHERE r.circle_id = ? AND r.care_date = `;
+
+export const liveRecordsStmt = (db: D1Database, circleId: string, date: string) =>
+  db.prepare(`${RECORDS_SQL}?`).bind(circleId, date);
+
+/** The same for the day of one entry, before that day is known (NFR-208: no extra round trip). */
+export const recordsBeside = (db: D1Database, circleId: string, recordId: string) =>
+  db
+    .prepare(`${RECORDS_SQL}(SELECT care_date FROM dose_record WHERE id = ? AND circle_id = ?)`)
+    .bind(circleId, recordId, circleId)
+    .all<RecordRow>();
 
 /** Every entry of the day, undone ones included (see liveRecordsStmt). */
 export async function liveRecords(db: D1Database, circleId: string, date: string) {
@@ -158,6 +162,12 @@ const toUndone = (r: RecordRow): UndoneRecord => ({
   undoneBy: r.undone_by_name ?? 'Someone',
   undoneAt: r.undone_at!,
 });
+
+/** 002 FR-139: a moved dose's first time that day. */
+const firstOf = (moved: { hhmm: string; at: number }[]) => {
+  const first = moved.reduce((a, b) => (b.at < a.at ? b : a));
+  return { hhmm: first.hhmm, at: new Date(first.at).toISOString() };
+};
 
 export const doseKey = (itemId: string, at: number) => `${itemId}|${at}`;
 
@@ -223,7 +233,7 @@ export function buildDoses(
         undone: u ? toUndone(u) : null,
         alsoGiven: null,
         movedTo: d.movedTo ? { hhmm: d.movedTo.hhmm, name: d.movedTo.version.name } : null,
-        ...(d.movedFrom ? { movedFrom: { hhmm: d.movedFrom[0]!.hhmm } } : {}),
+        ...(d.movedFrom ? { movedFrom: firstOf(d.movedFrom) } : {}),
         ...flagOf(d.version),
       };
       mine.push({ dose, version: d.version.version });

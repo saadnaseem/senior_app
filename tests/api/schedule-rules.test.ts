@@ -37,6 +37,30 @@ describe('FR-110 a change waiting for tomorrow (IMP-284)', () => {
     expect(await doses()).toEqual(['20:00 Night insulin 12 units']);
   });
 
+  it('FR-110: an older page asked about new times: its "Start now" is not turned into tomorrow', async () => {
+    const { put, doses } = await waiting();
+    const r = await put(2, { doseText: '12 units', times: ['21:00'], startsTomorrow: false });
+    expect(r.body).toMatchObject({ version: 3, startsAt: null, times: ['21:00'] });
+    expect(await doses()).toEqual(['21:00 Insulin 12 units']);
+  });
+
+  it('FR-110: the older page also asked when only the waiting change moved the times', async () => {
+    const { put, doses } = await waiting();
+    await put(2, { doseText: '12 units', times: ['22:00'], startsNow: false });
+    expect(await doses()).toEqual(['20:00 Insulin 10 units']);
+    // Renamed there: today's 20:00 against 22:00 was asked, and Start now tapped.
+    const old = { name: 'Night insulin', doseText: '12 units', times: ['22:00'] };
+    await put(3, { ...old, startsTomorrow: false });
+    expect(await doses()).toEqual(['22:00 Night insulin 12 units']);
+  });
+
+  it('FR-110: this app sends both, and an unanswered edit of the times still waits', async () => {
+    const { put, doses } = await waiting();
+    const r = await put(2, { times: ['21:00'], startsTomorrow: false, startsNow: false });
+    expect(r.body.startsAt).toBe('2026-12-06T19:00:00.000Z');
+    expect(await doses()).toEqual(['20:00 Insulin 10 units']);
+  });
+
   it('FR-110: "Start everything now" starts it all, also with nothing else edited', async () => {
     const { owner, put, doses, advance } = await waiting();
     const r = await put(2, { doseText: '12 units', startsNow: true });

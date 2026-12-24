@@ -34,3 +34,13 @@
 | CK-181 | e2e batch 8 at 390 × 844: focus to first error, chips, not found, Help, intro card, text size Largest, Dark, type radios, duplicate warning, urine empty, Trends axis; axe on each | `tests/e2e/batch8.spec.ts` |
 | OS-92 | review: query count; no chart dependency | src/worker/routes/trends.ts, package.json |
 | CK-842 | e2e: table toggle look, words and aria-expanded | tests/e2e/review-dec10.spec.ts |
+
+## IMP-294 checks named for their requirement (2026-12-23)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-805, FR-806 | CK-805 | ✅ | tests/e2e/clock.spec.ts: a tapped mark read out; the table row for row |
+| FR-807 | CK-807 | ✅ | tests/e2e/clock.spec.ts: an empty chart in words |
+| FR-808 | CK-309 | ✅ | tests/e2e/clock.spec.ts |
+| NFR-801 | CK-294c | ✅ | req-ids.test.ts: 5 D1 calls, over its limit of 4 since 012 (known, reported under IMP-294) |
+| NFR-802 | CK-13b | ✅ | tests/e2e/clock.spec.ts: axe with a table open |
