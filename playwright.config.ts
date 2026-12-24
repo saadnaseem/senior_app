@@ -47,6 +47,7 @@ export default defineConfig({
     { name: 'schedule-rules', testMatch: 'schedule-rules.spec.ts', dependencies: ['audit-dec13'] },
     { name: 'dec23-today', testMatch: 'dec23-today.spec.ts', dependencies: ['schedule-rules'] },
     { name: 'app-web-dec23', testMatch: 'app-web-dec23.spec.ts', dependencies: ['dec23-today'] },
+    { name: 'assistants', testMatch: 'assistants.spec.ts', dependencies: ['app-web-dec23'] },
   ],
   webServer: {
     command: 'bash scripts/e2e-server.sh',

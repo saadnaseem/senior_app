@@ -23,6 +23,9 @@ import { trends } from './routes/trends';
 import { timings } from './routes/timings';
 import { hubFor } from './lib/hub';
 import { requireSession } from './lib/session';
+import { connect } from './routes/connect';
+import { agents } from './routes/agents';
+import { agentFetch, isAgentPath } from './mcp/oauth';
 
 export { CircleHub } from './lib/hub';
 
@@ -53,6 +56,9 @@ app.use('/api/*', async (c, next) => {
   await next();
 });
 
+// 014 FR-1403: the page an AI assistant sends the member to.
+app.route('/', connect);
+
 // 005 NFR-403 (IMP-239): for an uptime monitor. 503 when the database does not answer or no sweep
 // has finished for 5 minutes. A chart no sweep has ever run for is new (or local): not an outage.
 app.get('/api/health', async (c) => {
@@ -79,6 +85,7 @@ app.route('/api/trends', trends);
 app.route('/api/report', report);
 app.route('/api/export', exportData);
 app.route('/api/timings', timings);
+app.route('/api/agents', agents);
 app.route('/api', today);
 
 // FR-208: live updates. The session is checked here; the hub only holds sockets.
@@ -103,7 +110,12 @@ app.onError((err, c) => {
 });
 
 export default {
-  fetch: app.fetch,
+  fetch(request: Request, env: Env, ctx: ExecutionContext) {
+    // 014 FR-1435: only the assistants' own addresses go through the OAuth library.
+    return isAgentPath(new URL(request.url).pathname)
+      ? agentFetch(request, env, ctx, app.fetch)
+      : app.fetch(request, env, ctx);
+  },
   // 005: the reminder / escalation sweep, every minute.
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(

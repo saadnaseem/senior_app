@@ -19,6 +19,8 @@ export interface CircleRow {
   summary_sent_date: string | null;
   /** 005 NFR-403: when the last reminder sweep finished; null = none has run. */
   last_sweep_at: string | null;
+  /** 014 FR-1401: 1 when an admin turned AI assistants on. */
+  agents_enabled: number;
 }
 
 export interface MemberRow {

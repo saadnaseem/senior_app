@@ -19,6 +19,8 @@ export interface Me {
   circle: { recipientName: string; timeZone: string; startDate: string };
   /** Server time when this was sent (010 FR-915: screens use Dad's clock, not the phone's). */
   now: string;
+  /** 014 FR-1435: only where AI assistants can be connected at all. */
+  assistants?: true;
 }
 
 /** 001 FR-057: a name on the join list, and whether this phone has been used by them. */
