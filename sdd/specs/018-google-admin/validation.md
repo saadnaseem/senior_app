@@ -38,4 +38,4 @@
 | NFR-1803 | bundle size; dependency list | ✅ local | 2026-12-24 build: first script 102.6 kB gz, `Google` 1.6 kB gz on demand; the one new line in `package.json` is `jose` |
 | NFR-1804 | axe | ✅ local | `tests/e2e/google.spec.ts`: axe with no violations on Family, join, signed out, claim and every Google sheet. `/privacy` is not built |
 | NFR-1805 | migration | ✅ local | `tests/api/google.test.ts` |
-| NFR-1806 | existing e2e suite unedited and green | ✅ local, one test aside | The existing browser suite, unedited, with Google off (Chrome, in parts, 2026-12-24): all pass but `improvements.spec.ts` CK-259b (003 FR-259), which fails the same way on the base commit 9468541. `tests/e2e/google.spec.ts` CK-1820: with Google on, join, Today, History and Schedule never mention it to a member |
+| NFR-1806 | existing e2e suite unedited and green | ✅ local | The whole browser suite in one run at 9d8072e (Chrome, 2026-12-24): 165 passed. The existing specs run with Google off and were not edited for 018. `tests/e2e/google.spec.ts` CK-1820: with Google on, join, Today, History and Schedule never mention it to a member |
