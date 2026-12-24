@@ -37,6 +37,7 @@ Exit: a printable summary for any date range matches the logged data.
 | 010 | Doctor report: printable / PDF summary | S | JTBD 5 |
 | 011 | Export: all data as a ZIP of CSV tables (owner request, after Phase 3) | S | JTBD 5 |
 | 012 | Other items: anything to track, optional unit and times (owner request) | M | JTBD 1, 4, 5 |
+| 014 | AI assistant connector (MCP): log readings and doses by talking (owner request) | M | JTBD 1, 4 |
 
 ## 3. Sequencing
 

@@ -22,7 +22,7 @@ readings are scattered and not available at doctor visits.
 | **Caretaker** | On site, does most care tasks, not technical, on a phone | One-tap logging, clear "what's due now" |
 | **Family on site** (e.g. Mom) | Backup when something is missed | Being alerted quickly, knowing exactly what is outstanding |
 | **Remote family** (siblings) | Other time zones, phone | Reassurance, trends, being able to nudge someone |
-| **Dad (care recipient)** | Does not operate the app | Getting care on time; may look at a read-only view |
+| **Dad (care recipient)** | Does not use the app's screens; may log by talking to his own AI assistant (D-036, amends D-003) | Getting care on time; saying "I took my pills" once, in his own words; may look at a read-only view |
 
 ## 4. Jobs to be done (ranked)
 

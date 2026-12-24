@@ -17,8 +17,10 @@
     "deploy:test": "vite build && wrangler d1 migrations apply DB --remote --env test && wrangler deploy --env test"
   },
   "dependencies": {
+    "@cloudflare/workers-oauth-provider": "^1.4.2",
     "@fontsource-variable/atkinson-hyperlegible-mono": "^5.3.1",
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "hono": "^4.13.23",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

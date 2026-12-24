@@ -7,7 +7,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/mcp", "/mcp/*", "/oauth/*", "/.well-known/oauth-*"]
   },
   "d1_databases": [
     {
@@ -43,7 +43,10 @@
       "durable_objects": {
         "bindings": [{ "name": "HUB", "class_name": "CircleHub" }]
       },
-      "triggers": { "crons": ["* * * * *"] }
+      "triggers": { "crons": ["* * * * *"] },
+      // 014 (D-034): OAuth grants and tokens for AI assistants. Dad's app has none yet, so it
+      // serves no /mcp until 014 ships there.
+      "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "6823a4baa9a143ce9b4b982d9393d9ef" }]
     }
   }
 }

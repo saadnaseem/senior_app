@@ -21,6 +21,9 @@ import { trends } from './routes/trends';
 import { timings } from './routes/timings';
 import { hubFor } from './lib/hub';
 import { requireSession } from './lib/session';
+import { connect } from './routes/connect';
+import { mcpHandler } from './mcp/server';
+import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
 
 export { CircleHub } from './lib/hub';
 
@@ -50,6 +53,9 @@ app.use('/api/*', async (c, next) => {
   }
   await next();
 });
+
+// 014 FR-1403: the page an AI assistant sends the member to.
+app.route('/', connect);
 
 app.get('/api/health', (c) => c.json({ ok: true, time: nowIso() }));
 app.route('/api/setup', setup);
@@ -88,8 +94,41 @@ app.onError((err, c) => {
   return errorResponse(c, new AppError('server_error'));
 });
 
+const DAY_S = 86_400;
+
+/** 014 (D-034): one provider per address the app is served at (the resource URL must match). */
+const providers = new Map<string, OAuthProvider<Env>>();
+function providerFor(origin: string): OAuthProvider<Env> {
+  let p = providers.get(origin);
+  if (!p) {
+    p = new OAuthProvider<Env>({
+      apiRoute: '/mcp',
+      apiHandler: mcpHandler,
+      defaultHandler: { fetch: app.fetch as ExportedHandlerFetchHandler<Env> },
+      authorizeEndpoint: '/oauth/authorize',
+      tokenEndpoint: '/oauth/token',
+      clientRegistrationEndpoint: '/oauth/register',
+      scopesSupported: ['log'],
+      accessTokenTTL: 3600, // FR-1404
+      refreshTokenIdleTTL: 90 * DAY_S, // FR-1404: 90 days from last use
+      resourceMetadata: {
+        resource: `${origin}/mcp`,
+        authorization_servers: [origin],
+        bearer_methods_supported: ['header'],
+        resource_name: "Dad's care chart",
+      },
+    });
+    providers.set(origin, p);
+  }
+  return p;
+}
+
 export default {
-  fetch: app.fetch,
+  fetch(request: Request, env: Env, ctx: ExecutionContext) {
+    // Without the KV namespace (Dad's app until 014 ships) nothing changes: no /mcp, no OAuth.
+    if (!env.OAUTH_KV) return app.fetch(request, env, ctx);
+    return providerFor(new URL(request.url).origin).fetch(request, env, ctx);
+  },
   // 005: the reminder / escalation sweep, every minute.
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(

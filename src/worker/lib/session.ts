@@ -201,6 +201,18 @@ export async function readAhead<T>(
   return { auth, result: done.value };
 }
 
+/** 014: the signed-in member for a page (not an API route), or null instead of `not_signed_in`. */
+export async function sessionAuth(c: Context<AppEnv>): Promise<Auth | null> {
+  const sessionHash = await currentSessionHash(c);
+  if (!sessionHash) return null;
+  try {
+    return await authenticate(c, sessionHash);
+  } catch (err) {
+    if (err instanceof AppError && err.code === 'not_signed_in') return null;
+    throw err;
+  }
+}
+
 /** FR-021: admin-only routes. Reads is_admin fresh each request (FR-019). */
 export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (c.get('member').is_admin !== 1) throw new AppError('not_admin');
