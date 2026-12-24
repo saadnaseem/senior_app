@@ -25,6 +25,8 @@ D-021 (ZIP of CSV built on the phone). Owner request above; JTBD 5. Needs 002, 0
 | FR-1008 | Only signed-in members SHALL be able to export. | must |
 | FR-1009 | THE Export screen SHALL say what the file holds and that it contains health information to keep private. | must |
 | FR-1010 | (R23 server 15, IMP-251) THE app SHALL fetch the chart one calendar year at a time (`GET /api/export?year=YYYY`) and join the years on the phone into the same one file, so the server never holds more than a year of records. Joined, the years SHALL equal the whole chart: nothing missing, nothing twice. A year outside the chart is refused with `invalid_input`. WHILE it works the button SHALL say which year. | must |
+| FR-1011 | (IMP-190) As-needed doses (013) SHALL be in their own `as_needed.csv` (date, time, item, dose, note, given_by, item_id, given_at_utc), not in `other.csv`; `audit_log.csv` SHALL call them "as-needed dose" with the value "given". `schedule.csv` SHALL end with `as_needed` (yes / no), `min_hours_apart` and `max_per_day` (empty = no limit). | should |
+| FR-1012 | (IMP-234) The Export screen SHALL have its button before the list of files, and SHALL use plain words: no programming languages, no UTC, and the time zone in words (010 FR-932). The README keeps the technical detail. | should |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

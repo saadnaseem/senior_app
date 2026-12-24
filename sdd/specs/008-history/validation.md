@@ -30,6 +30,9 @@
 | FR-735 | CK-735 | ✅ | app-web-dec23.spec.ts: both old addresses open the real screens |
 | FR-736 | CK-736 | ✅ | app-web-dec23.test.ts: scheduled first, used stopped ones after, unused left out, the picked one stays; app-web-dec23.spec.ts: the "Stopped items" group |
 | FR-737 | CK-737 | ✅ | format.test.ts: shortDate, dateWithYear, monthDay; history.spec.ts and review-dec11.spec.ts check the format on screen |
+| FR-738 | CK-738 | ✅ | as-needed.test.ts: the log and All activity say "given"; Show → Doses has it, Other readings does not |
+| FR-739 | CK-739 | ✅ | history.test.ts: before the start, after today and a date that is not real; history.spec.ts: on the day page |
+| FR-740 | CK-740 | ✅ | app-web-dec23.spec.ts: the date field against the room it needs, Normal and Largest |
 | FR-724 | CK-88 | ✅ | history.test.ts CK-88: add / edit (times 20:00 → 21:00) / stop with who and when; schedule lines page with 49 urine lines, no repeats; CK-87 what=schedule and item filter |
 | FR-725 | CK-725 | ✅ | backlog.test.ts CK-725: item name, person, reason and note found; % and _ literal; combined with Show; blank or 61 characters refused. backlog.spec.ts: search on a phone, axe clean |
 | FR-730 | bench | ✅ | `scripts/bench/doses.bench.ts`: summaries 30 days 91 ms → 2.4 ms (local, Node, warm). Cloudflare CPU on the test app: not measured (no deploy from this batch) |

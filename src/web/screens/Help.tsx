@@ -32,6 +32,13 @@ export function Help() {
   const dad = me.circle.recipientName;
   return (
     <Screen tabs="family">
+      <button
+        type="button"
+        onClick={() => navigate('/family')}
+        className="min-h-12 font-bold text-link underline"
+      >
+        Back to Family
+      </button>
       <Heading sub={`How the family keeps ${dad}'s care chart.`}>Help</Heading>
 
       <Part id="help-today" title="Marking a dose on Today">
@@ -55,6 +62,22 @@ export function Help() {
             only; the dose stays open for everyone else.
           </Term>
         </ul>
+      </Part>
+
+      <Part id="help-readings" title="Log a reading">
+        <p className="mt-2">
+          Use the Log a reading buttons on Today for blood pressure, urine and anything else the
+          family keeps track of. The Day field starts on today; change it to add a reading you
+          forgot, up to 30 days back. It is then on that day&apos;s page in History.
+        </p>
+      </Part>
+
+      <Part id="help-as-needed" title="As-needed medicines">
+        <p className="mt-2">
+          A medicine given only when it is needed has no set times and never sends alerts. Today
+          shows when it was last given and by whom. If it is too soon, or the day&apos;s limit is
+          reached, the app asks before it saves another dose.
+        </p>
       </Part>
 
       <Part id="help-status" title="What the labels mean">
@@ -103,6 +126,16 @@ export function Help() {
             }
           >
             Not given on purpose, with the reason.
+          </Term>
+          <Term
+            name={
+              <>
+                <AlertIcon /> Not marked
+              </>
+            }
+          >
+            The day ended and nobody said if it was given. If you know, open that day in History and
+            mark it, up to 30 days back.
           </Term>
         </ul>
       </Part>

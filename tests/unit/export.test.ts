@@ -176,8 +176,8 @@ const BODY: ExportBody = {
   ],
 };
 
-const table = (name: string) => {
-  const f = exportFiles(BODY).find((x) => x.name === name)!;
+const table = (name: string, body = BODY) => {
+  const f = exportFiles(body).find((x) => x.name === name)!;
   const [head, ...rows] = parseCsv(f.text);
   return rows.map((r) => Object.fromEntries(head!.map((h, i) => [h, r[i]])));
 };
@@ -209,6 +209,7 @@ describe('CK-111 export files', () => {
       'blood_pressure.csv',
       'urine.csv',
       'other.csv',
+      'as_needed.csv',
       'daily_summary.csv',
       'schedule.csv',
       'audit_log.csv',
@@ -334,10 +335,77 @@ describe('CK-111 export files', () => {
     });
   });
 
+  it('FR-1011: as-needed doses have their own file, and their limits are in the schedule', () => {
+    const at = '2026-12-06T09:10:00.000Z';
+    const version = {
+      version: 1,
+      change: 'add' as const,
+      name: 'Paracetamol',
+      doseText: '500 mg',
+      usualBy: null,
+      unit: null,
+      times: [],
+      effectiveFrom: '2026-12-06T02:00:00.000Z',
+      savedAt: '2026-12-06T02:00:00.000Z',
+      changedBy: 'Omar',
+      asNeeded: { gapHours: 4, maxPerDay: null },
+    };
+    const entry = {
+      itemId: 'p1',
+      value: null,
+      unit: null,
+      note: 'headache',
+      takenAt: at,
+      careDate: '2026-12-06',
+      by: 'Ayesha',
+      recordedAt: at,
+      removedAt: null,
+      removedBy: null,
+    };
+    const body: ExportBody = {
+      ...BODY,
+      items: [...BODY.items, { id: 'p1', kind: 'medicine', versions: [version] }],
+      entries: [
+        ...BODY.entries,
+        entry,
+        { ...entry, note: 'twice by mistake', removedAt: at, removedBy: 'Omar' },
+      ],
+    };
+    expect(table('as_needed.csv', body)).toEqual([
+      {
+        date: '2026-12-06',
+        time: '14:10',
+        item: 'Paracetamol',
+        dose: '500 mg',
+        note: 'headache',
+        given_by: 'Ayesha',
+        item_id: 'p1',
+        given_at_utc: at,
+      },
+    ]);
+    expect(table('other.csv', body).map((r) => r.item)).toEqual(['Blood sugar']);
+    expect(
+      table('audit_log.csv', body)
+        .filter((r) => r.item_id === 'p1')
+        .map((r) => [r.record, r.value, r.status]),
+    ).toEqual([
+      ['as-needed dose', 'given', 'live'],
+      ['as-needed dose', 'given', 'removed'],
+    ]);
+    expect(
+      table('schedule.csv', body).map((r) => [r.as_needed, r.min_hours_apart, r.max_per_day]),
+    ).toEqual([
+      ['no', '', ''],
+      ['no', '', ''],
+      ['no', '', ''],
+      ['yes', '4', ''],
+    ]);
+  });
+
   it('FR-1002: an empty chart still has every file with its header row', () => {
     const empty: ExportBody = { ...BODY, items: [], doses: [], readings: [], entries: [] };
     const files = exportFiles(empty);
-    expect(files).toHaveLength(9);
+    expect(files).toHaveLength(10);
     expect(parseCsv(files[0]!.text)).toHaveLength(1);
   });
 });

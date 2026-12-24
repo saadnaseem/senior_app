@@ -40,7 +40,7 @@
 | FR-024 | 20-member cap | TG-04 | CK-06 | automated | ✅ | invite.test.ts (21st refused); app-web-dec23.test.ts: two joins at 19 members leave 20 (fails without the count in the insert) |
 | FR-050 | text size on this phone | — | CK-180, CK-181 | automated | ✅ | prefs.test.ts; batch8.spec.ts: Largest scales the root, no sideways scroll on Today and a sheet at 390 px, axe |
 | FR-051 | light / dark / automatic | — | CK-180, CK-181 | automated | ✅ | prefs.test.ts; batch8.spec.ts: Dark on a light phone, axe |
-| FR-052 | Help screen | — | CK-181 | automated | ✅ | batch8.spec.ts: Family → Help, axe, Go to Today |
+| FR-052 | Help screen | — | CK-181 | automated | ✅ | batch8.spec.ts: Family → Help, axe, Go to Today; Back to Family, Log a reading, As-needed medicines, Not marked |
 | FR-053 | Page not found | — | CK-181 | automated | ✅ | batch8.spec.ts: /no-such-page, axe, Go to Today |
 | FR-054 | wider column on tablets only | — | CK-181 | automated | ✅ | batch8.spec.ts: 390 px phone unchanged; 1024 px → 600 px column |
 | FR-035 | signed-out next steps, paste link | IMP-018 | CK-035 | automated | ✅ | e2e batch6: steps shown, bad paste refused, pasted link opens Join, axe |

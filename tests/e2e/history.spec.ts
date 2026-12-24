@@ -77,7 +77,7 @@ test('CK-84 History tab: today’s summary, the day view with its log, unknown d
 
   // FR-708: a day before the chart started.
   await page.goto(`/history/${addDays(today, -1)}`);
-  await expect(page.getByText('That day is not in the care chart.')).toBeVisible();
+  await expect(page.getByText(/^The chart started on \w{3}, /)).toBeVisible();
   await ctx.close();
 });
 
@@ -195,7 +195,7 @@ test('CK-104 Doctor report: renders, prints without navigation or buttons, axe',
   await expect(page.getByRole('button', { name: 'Print or save as PDF' })).toBeHidden();
   await expect(page.getByRole('group', { name: 'Range' })).toBeHidden();
   await expect(doc).toBeVisible();
-  const ink = await doc.locator('h1').evaluate((el) => getComputedStyle(el).color);
+  const ink = await doc.locator('h2').evaluate((el) => getComputedStyle(el).color);
   expect(ink).toBe('rgb(0, 0, 0)');
   await ctx.close();
 });

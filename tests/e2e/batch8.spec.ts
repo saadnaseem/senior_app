@@ -206,7 +206,16 @@ test('CK-181 FR-252 How this works on the first visits; FR-052 Help from Family'
   await page.getByRole('button', { name: 'Help: how this works' }).click();
   await expect(page).toHaveURL(/\/help$/);
   await expect(page.getByRole('heading', { name: 'Help', exact: true })).toBeVisible();
-  for (const h of ['Marking a dose on Today', 'What the labels mean', 'Alerts', 'Who sees what'])
+  await expect(page.getByRole('button', { name: 'Back to Family' })).toBeVisible();
+  await expect(page.getByText('Not marked', { exact: true })).toBeVisible();
+  for (const h of [
+    'Marking a dose on Today',
+    'Log a reading',
+    'As-needed medicines',
+    'What the labels mean',
+    'Alerts',
+    'Who sees what',
+  ])
     await expect(page.getByRole('heading', { name: h, exact: true })).toBeVisible();
   await axe(page, 'help');
   await page.getByRole('button', { name: 'Go to Today' }).click();

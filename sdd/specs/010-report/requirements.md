@@ -38,6 +38,7 @@ logged data). Needs 008.
 | FR-934 | (daily review 2026-12-10) WHEN two rows of Doses by item have the same name, each SHALL carry a note telling them apart from the item's own dates: "(stopped Dec 9)" for a stopped item, otherwise "(added Dec 7)"; if the notes still match, a number is added. The item dates are fetched only when names repeat, so the usual report keeps NFR-901's 4 queries. | should |
 | FR-935 | (audit 2026-12-10 R6, IMP-129) The not-marked and late lists SHALL run in date, then clock-time order. An item SHALL add nothing to days before its first version took effect. | must |
 | FR-936 | (audit 2026-12-13, IMP-169, IMP-180) On a phone the From and To dates SHALL be one under the other, each showing its whole date; side by side from 640 px. A percentage of doses given SHALL never read 100% with a dose missed nor 0% with one given (99% and 1%). | must |
+| FR-937 | (IMP-234) The screen SHALL open with the heading "Doctor report" above the range, there while the report loads and left off the paper, where the report's own title leads. | should |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |

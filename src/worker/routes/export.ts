@@ -1,5 +1,6 @@
 // 011-export: every record, by name, from three queries (NFR-1001). No CSV or ZIP work here.
 import { Hono } from 'hono';
+import { limitsFrom } from '../../shared/asNeeded';
 import type { ExportBody } from '../../shared/export';
 import type { EmergencyInfo } from '../../shared/emergency';
 import type { ItemKind, ItemVersion } from '../../shared/schedule';
@@ -32,7 +33,7 @@ exportData.get('/', async (c) => {
     db
       .prepare(
         `SELECT i.id, ${KIND_SHOWN_SQL} AS kind, v.version, v.change, v.name, v.dose_text, v.usual_by, v.times,
-                v.unit, v.high_alert, v.effective_from, v.saved_at, m.name AS changed_by
+                v.unit, v.high_alert, v.gap_hours, v.max_per_day, v.effective_from, v.saved_at, m.name AS changed_by
          FROM care_item i
          JOIN care_item_version v ON v.item_id = i.id
          JOIN member m ON m.id = v.changed_by
@@ -50,6 +51,8 @@ exportData.get('/', async (c) => {
         times: string;
         unit: string | null;
         high_alert: number | null;
+        gap_hours: number | null;
+        max_per_day: number | null;
         effective_from: string;
         saved_at: string | null;
         changed_by: string;
@@ -149,6 +152,7 @@ exportData.get('/', async (c) => {
       times: JSON.parse(v.times) as string[],
       unit: v.unit,
       highAlert: flagFrom(v.high_alert),
+      asNeeded: limitsFrom(v.kind, JSON.parse(v.times) as string[], v.gap_hours, v.max_per_day),
       effectiveFrom: v.effective_from,
       savedAt: v.saved_at,
       changedBy: v.changed_by,
