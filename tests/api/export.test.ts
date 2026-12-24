@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { env } from 'cloudflare:test';
-import { exportFiles, type ExportBody } from '../../src/shared/export';
+import { exportFiles, mergeExports, type ExportBody } from '../../src/shared/export';
 import { parseCsv } from '../support/files';
 import { DAY, MIN, Phone, freezeClock, joinAs, setupCircle } from './helpers';
 
@@ -122,5 +122,62 @@ describe('CK-113 export API', () => {
         .reverse()
         .map((h) => [h.date, h.given, h.skipped, h.notMarked, h.urineTotalMl, h.bpCount]),
     );
+  });
+});
+
+describe('CK-1010 one year at a time (IMP-251)', () => {
+  it('FR-1010: the years joined equal the whole chart', async () => {
+    const advance = freezeClock(Date.parse('2026-12-31T02:00:00Z')); // 07:00 on 31 Dec in Karachi
+    const { owner } = await setupCircle();
+    const item = (
+      await owner.req('POST', '/api/schedule', {
+        kind: 'insulin',
+        name: 'Insulin',
+        times: ['08:00', '23:30'],
+      })
+    ).body;
+    // 08:05 and 23:35 on 31 Dec, 08:05 on 1 Jan (still 2026-12-31T19:00Z at midnight there), then
+    // the same in 2028.
+    for (const step of [65 * MIN, 15.5 * 60 * MIN, 8.5 * 60 * MIN, 366 * DAY]) {
+      // Opened now and then on the way, so a year does not end the sign-in.
+      for (let left = step; left > 0; left -= 30 * DAY) {
+        advance(Math.min(left, 30 * DAY));
+        await owner.req('GET', '/api/me');
+      }
+      const clock = Date.parse((await owner.req('GET', '/api/health')).body.time);
+      const doses = (await owner.req('GET', '/api/today')).body.doses as {
+        at: string;
+        record: unknown;
+      }[];
+      const due = doses.filter((d) => !d.record && Date.parse(d.at) <= clock).at(-1)!;
+      const r = await owner.req('POST', '/api/doses', {
+        itemId: item.id,
+        at: due.at,
+        status: 'given',
+      });
+      expect(r.status).toBe(201);
+      await owner.req('POST', '/api/measurements', { kind: 'urine', volumeMl: 200 });
+    }
+    const whole = (await owner.req('GET', '/api/export')).body as ExportBody;
+    const years: ExportBody[] = [];
+    for (const y of [2026, 2027, 2028]) {
+      const r = await owner.req('GET', `/api/export?year=${y}`);
+      expect(r.status).toBe(200);
+      years.push(r.body);
+    }
+    expect(years.map((y) => [y.doses.length, y.readings.length])).toEqual([
+      [2, 2],
+      [1, 1],
+      [1, 1],
+    ]);
+    expect(mergeExports(years)).toEqual(whole);
+  });
+
+  it('FR-1010: a year outside the chart, or not a year, is refused', async () => {
+    const { owner } = await chart();
+    for (const y of ['2025', '2027', 'all', '']) {
+      const r = await owner.req('GET', `/api/export?year=${y}`);
+      expect([r.status, r.body.error.code]).toEqual([400, 'invalid_input']);
+    }
   });
 });

@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { exportZip, type ExportBody } from '../../shared/export';
+import { exportYears, exportZip, mergeExports, type ExportBody } from '../../shared/export';
+import { careDate } from '../../shared/tz';
 import { api, messageOf } from '../api';
+import { serverNow } from '../clock';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Heading, Screen } from '../components/Screen';
@@ -23,17 +25,24 @@ const FILES: [string, string][] = [
 export function Export() {
   useTitle('Export data');
   const { me } = useSession();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | false>(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
 
   const download = async () => {
-    setBusy(true);
+    setBusy('Preparing…');
     setError(null);
     setSaved(null);
     try {
-      const body = await api<ExportBody>('GET', '/api/export');
-      const { fileName, bytes } = exportZip(body);
+      // FR-1010 (IMP-251): one year at a time, joined here.
+      const { startDate, timeZone } = me.circle;
+      const years = exportYears(startDate, careDate(serverNow(), timeZone));
+      const parts: ExportBody[] = [];
+      for (const year of years) {
+        if (years.length > 1) setBusy(`Getting ${year}…`);
+        parts.push(await api<ExportBody>('GET', `/api/export?year=${year}`));
+      }
+      const { fileName, bytes } = exportZip(mergeExports(parts));
       const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
       const a = document.createElement('a');
       a.href = url;
@@ -90,7 +99,7 @@ export function Export() {
           Saved {saved}. On iPhone it is in the Files app, under Downloads.
         </Message>
       )}
-      <Button className="mt-6" onClick={() => void download()} pendingLabel={busy && 'Preparing…'}>
+      <Button className="mt-6" onClick={() => void download()} pendingLabel={busy}>
         Download all data
       </Button>
     </Screen>

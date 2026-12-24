@@ -24,6 +24,7 @@ D-021 (ZIP of CSV built on the phone). Owner request above; JTBD 5. Needs 002, 0
 | FR-1007 | THE export SHALL NOT contain PINs, PIN hashes, session ids, the invite link or token, or alert subscription keys. | must |
 | FR-1008 | Only signed-in members SHALL be able to export. | must |
 | FR-1009 | THE Export screen SHALL say what the file holds and that it contains health information to keep private. | must |
+| FR-1010 | (R23 server 15, IMP-251) THE app SHALL fetch the chart one calendar year at a time (`GET /api/export?year=YYYY`) and join the years on the phone into the same one file, so the server never holds more than a year of records. Joined, the years SHALL equal the whole chart: nothing missing, nothing twice. A year outside the chart is refused with `invalid_input`. WHILE it works the button SHALL say which year. | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |
@@ -34,7 +35,8 @@ D-021 (ZIP of CSV built on the phone). Owner request above; JTBD 5. Needs 002, 0
 
 ## 5. Interfaces & data
 ```
-GET /api/export -> ExportBody
+GET /api/export?year=YYYY -> ExportBody with that year's records and every item (FR-1010)
+GET /api/export -> ExportBody, everything (an app opened before FR-1010)
 ExportBody: {format: 1, recipientName, timeZone, startDate, generatedAt, generatedBy,
              items: [{id, kind, versions: [{version, change, name, doseText, usualBy, times,
                       effectiveFrom, savedAt, changedBy}]}],

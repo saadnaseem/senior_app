@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { crc32, csv, exportFiles, exportZip, zip, type ExportBody } from '../../src/shared/export';
+import {
+  crc32,
+  csv,
+  exportFiles,
+  exportYears,
+  exportZip,
+  zip,
+  type ExportBody,
+} from '../../src/shared/export';
 import { parseCsv, unzip } from '../support/files';
 
 // Dad in Karachi (UTC+5). Now is 7 Dec, 10:00 there.
@@ -358,5 +366,13 @@ describe('CK-112 ZIP', () => {
     const files = unzip(bytes);
     expect([...files.keys()][0]).toBe('seniorApp-export-2026-12-07/doses.csv');
     expect(JSON.parse(files.get('seniorApp-export-2026-12-07/data.json')!)).toEqual(BODY);
+  });
+});
+
+describe('CK-1010 the years to ask for (IMP-251)', () => {
+  it('FR-1010: every year from the first day to today, by date', () => {
+    expect(exportYears('2026-12-31', '2027-01-01')).toEqual([2026, 2027]);
+    expect(exportYears('2026-12-06', '2029-03-01')).toEqual([2026, 2027, 2028, 2029]);
+    expect(exportYears('2026-12-06', '2026-12-23')).toEqual([2026]);
   });
 });

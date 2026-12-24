@@ -13,6 +13,7 @@
 | FR-1007 | CK-113 | ✅ | no PIN hash, salt, invite token, session cookie or push keys in the response |
 | FR-1008 | CK-113 | ✅ | 401 without a session |
 | FR-1009 | CK-114 | ✅ | file list and privacy note on the screen |
+| FR-1010 | CK-1010 | ✅ | api export.test.ts: three years joined equal the whole export, bad years refused; app-web-dec23.spec.ts: the download asks by year |
 | NFR-1001 | OS-111 | ✅ | versions, dose records, readings = 3 queries; ZIP built on the phone |
 | NFR-1002 | CK-112, CK-114 | ✅ | CRC-32 matches; `unzip -t` reports no errors |
 | NFR-1003 | CK-114 | ✅ | axe 0 serious on the Export screen |
