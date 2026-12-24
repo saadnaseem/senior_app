@@ -149,8 +149,7 @@ test('CK-12 setup → invite → join on a second phone → removal signs them o
   await expect(owner.getByText(`Sara was removed. The new PIN is ${NEW_PIN}.`)).toBeVisible();
   await expect(owner.getByText('1 person can see and log')).toBeVisible();
 
-  // FR-016 / FR-012: Sara's phone loses access on its next action.
-  await guest.getByRole('link', { name: 'Family' }).click();
+  // FR-016 / FR-017: the new PIN signs Sara's open phone out at once, with no tap.
   await expect(
     guest.getByRole('heading', { name: 'Ask the family for the invite link' }),
   ).toBeVisible();
