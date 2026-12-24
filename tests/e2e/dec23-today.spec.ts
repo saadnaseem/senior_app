@@ -116,7 +116,7 @@ test('CK-289 FR-289 a time still to come: the error is tied to its field', async
   await sheet.getByRole('button', { name: 'Save time' }).click();
   await expect(time).toBeFocused();
   await expect(time).toHaveAttribute('aria-invalid', 'true');
-  await expect(time).toHaveAccessibleDescription(/That time has not happened yet\./);
+  await expect(time).toHaveAccessibleDescription(/That time has not happened yet today\./);
   const r = await new AxeBuilder({ page }).include('dialog').analyze();
   expect(r.violations.filter((v) => /serious|critical/.test(v.impact ?? ''))).toEqual([]);
   await time.fill('00:20');

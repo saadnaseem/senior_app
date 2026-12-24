@@ -1,5 +1,6 @@
 // 003 FR-216 (improvements IMP-023): change a given dose's time in one step.
 import { describe, expect, it } from 'vitest';
+import { givenInstant } from '../../src/shared/today';
 import { Phone, freezeClock, joinAs, setupCircle } from './helpers';
 
 const MIN = 60_000;
@@ -136,5 +137,155 @@ describe('CK-284 the given time across midnight', () => {
     const earlier = at('2026-12-06T08:15');
     const r = await owner.req('POST', `/api/doses/${g.body.record.id}/time`, { givenAt: earlier });
     expect(r.body.record.givenAt).toBe(earlier);
+  });
+});
+
+describe('CK-284 the given time of a dose that was moved', () => {
+  const at = (s: string) => new Date(`${s}+05:00`).toISOString(); // Karachi
+  const real = at('2026-12-06T08:05');
+  /** Insulin at 8:00 AM on 6 December, moved at 9:00 AM to 9:00 PM starting now; then `then`. */
+  async function moved(
+    then: string,
+    before?: (c: Awaited<ReturnType<typeof setupCircle>>, id: string) => Promise<void>,
+  ) {
+    let clock = Date.parse('2026-12-06T02:00:00Z'); // 07:00
+    const advance = freezeClock(clock);
+    const goTo = (s: string) => {
+      advance(Date.parse(at(s)) - clock);
+      clock = Date.parse(at(s));
+    };
+    const c = await setupCircle();
+    const item = (
+      await c.owner.req('POST', '/api/schedule', {
+        kind: 'medicine',
+        name: 'Pills',
+        times: ['08:00'],
+      })
+    ).body;
+    goTo('2026-12-06T08:10');
+    if (before) await before(c, item.id);
+    goTo('2026-12-06T09:00');
+    const edit = await c.owner.req('PUT', `/api/schedule/${item.id}`, {
+      version: 1,
+      startsTomorrow: false,
+      kind: 'medicine',
+      name: 'Pills',
+      times: ['21:00'],
+    });
+    expect(edit.status).toBe(200);
+    goTo(then);
+    const day = async () => (await c.owner.req('GET', '/api/history/2026-12-06')).body.doses;
+    return { ...c, item, day, dose: { itemId: item.id, at: at('2026-12-06T21:00') } };
+  }
+
+  it.each(['2026-12-06T21:30', '2026-12-07T09:00'])(
+    'FR-284: moved from 8:00 AM to 9:00 PM, really given at 8:05 AM, entered %s',
+    async (then) => {
+      const { owner, dose, day } = await moved(then);
+      const [open] = await day();
+      expect(open).toMatchObject({ hhmm: '21:00', movedFrom: { at: at('2026-12-06T08:00') } });
+      // The sheet means that morning, and the server takes it.
+      const picked = givenInstant(
+        open,
+        '2026-12-06',
+        '08:05',
+        'Asia/Karachi',
+        Date.parse(at(then)),
+      );
+      expect(picked).toEqual({ at: real, date: '2026-12-06' });
+      const r = await owner.req('POST', '/api/doses', { ...dose, status: 'given', givenAt: real });
+      expect(r.status).toBe(201);
+      expect(r.body.record.givenAt).toBe(real);
+    },
+  );
+
+  it('FR-284: given 8:05 AM, moved, then undone in the evening: the true time can be entered', async () => {
+    let id = '';
+    const { owner, dose, day } = await moved('2026-12-06T21:30', async (c, itemId) => {
+      const g = await c.owner.req('POST', '/api/doses', {
+        itemId,
+        at: at('2026-12-06T08:00'),
+        status: 'given',
+        givenAt: real,
+      });
+      id = g.body.record.id;
+    });
+    expect((await owner.req('POST', `/api/doses/${id}/undo`)).status).toBe(200);
+    const [open] = await day();
+    expect(open).toMatchObject({ hhmm: '21:00', record: null });
+    const r = await owner.req('POST', '/api/doses', { ...dose, status: 'given', givenAt: real });
+    expect(r.status).toBe(201);
+  });
+
+  it('FR-284: Change time follows the same rule for a moved dose', async () => {
+    const { owner, dose } = await moved('2026-12-06T21:30');
+    const g = await owner.req('POST', '/api/doses', { ...dose, status: 'given' });
+    const r = await owner.req('POST', `/api/doses/${g.body.record.id}/time`, { givenAt: real });
+    expect(r.status).toBe(200);
+    expect(r.body.record.givenAt).toBe(real);
+    // The dose keeps its first time once marked, so the sheet still agrees with the server.
+    expect(r.body.movedFrom.at).toBe(at('2026-12-06T08:00'));
+    const back = await owner.req('POST', `/api/doses/${r.body.record.id}/time`, {
+      givenAt: at('2026-12-05T21:00'),
+    });
+    expect(back.status).toBe(400);
+  });
+
+  it('FR-284: Give all takes a time only if it is right for each dose, moved or not', async () => {
+    const { owner, dose } = await moved('2026-12-06T21:30', async (c) => {
+      const r = await c.owner.req('POST', '/api/schedule', {
+        kind: 'medicine',
+        name: 'Evening pill',
+        times: ['21:00'],
+      });
+      expect(r.status).toBe(201);
+    });
+    const doses = (await owner.req('GET', '/api/today')).body.doses.map(
+      (d: { itemId: string; at: string }) => ({ itemId: d.itemId, at: d.at }),
+    );
+    expect(doses).toHaveLength(2);
+    expect(doses).toContainEqual(dose);
+    // 8:05 AM is right for the moved one only, in either order.
+    for (const list of [doses, [...doses].reverse()]) {
+      const r = await owner.req('POST', '/api/doses/all', { doses: list, givenAt: real });
+      expect(r.status).toBe(400);
+      expect(r.body.error.message).toBe('That is more than 12 hours before the dose.');
+    }
+    const both = at('2026-12-06T09:30');
+    const ok = await owner.req('POST', '/api/doses/all', { doses, givenAt: both });
+    expect(ok.status).toBe(201);
+    expect(ok.body.doses.map((d: { record: { givenAt: string } }) => d.record.givenAt)).toEqual([
+      both,
+      both,
+    ]);
+  });
+
+  it('FR-284: the refusal says why', async () => {
+    const start = Date.parse('2026-12-06T02:00:00Z');
+    const advance = freezeClock(start);
+    const { owner } = await setupCircle();
+    const item = (
+      await owner.req('POST', '/api/schedule', {
+        kind: 'medicine',
+        name: 'Pills',
+        times: ['22:00'],
+      })
+    ).body;
+    advance(15.5 * 60 * MIN); // 22:30
+    const give = (givenAt: string) =>
+      owner.req('POST', '/api/doses', {
+        itemId: item.id,
+        at: at('2026-12-06T22:00'),
+        status: 'given',
+        givenAt,
+      });
+    expect((await give(at('2026-12-06T09:00'))).body.error).toMatchObject({
+      code: 'invalid_input',
+      fields: ['givenAt'],
+      message: 'That is more than 12 hours before the dose.',
+    });
+    expect((await give(at('2026-12-06T23:00'))).body.error.message).toBe(
+      'That time has not happened yet.',
+    );
   });
 });

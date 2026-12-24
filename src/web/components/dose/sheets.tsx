@@ -374,7 +374,7 @@ export function TimeSheet({
   // FR-289: what is wrong with the time itself, tied to its field.
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const picked = hhmm ? givenInstant(dose.at, date, hhmm, zone, now) : { error: 'Pick a time.' };
+  const picked = hhmm ? givenInstant(dose, date, hhmm, zone, now) : { error: 'Pick a time.' };
   return (
     <Sheet title={`When was ${dose.name} given?`} onClose={onClose}>
       <p id="given-day" className="mt-2 text-muted" aria-live="polite">

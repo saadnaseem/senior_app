@@ -5,9 +5,10 @@ import {
   band,
   canGiveAll,
   EARLY_CONFIRM_MIN,
-  givenAtAllowed,
+  givenAtProblem,
   isHighAlert,
   lastGivenOf,
+  type Dose,
 } from '../../shared/today';
 import type { GiveAllResult, TodayBody } from '../../shared/types';
 import { HORIZON_MS, sweepAgeMin } from '../../shared/alerts';
@@ -25,6 +26,7 @@ import {
   findDose,
   liveRecords,
   liveRecordsStmt,
+  recordsBeside,
   loadItems,
   type RecordRow,
 } from '../lib/today';
@@ -102,6 +104,18 @@ today.get('/today', async (c) => {
   return c.json(body);
 });
 
+/** 003 FR-284: refuses a picked given time that cannot be right, saying why, as the sheet does. */
+function checkGivenAt(
+  dose: Dose,
+  date: string,
+  givenAt: number,
+  circle: { time_zone: string },
+  t: number,
+): void {
+  const problem = givenAtProblem(dose, date, givenAt, circle.time_zone, t);
+  if (problem) throw new AppError('invalid_input', { fields: ['givenAt'] }, problem);
+}
+
 // FR-203, FR-204, FR-206, FR-211, FR-212
 today.post('/doses', async (c) => {
   await requireCookie(c);
@@ -124,9 +138,7 @@ today.post('/doses', async (c) => {
   if (body.status === 'given') {
     const g = body.givenAt ? Date.parse(body.givenAt) : t;
     // FR-284: only a picked time has limits; "given now" is as early as the person confirmed.
-    if (body.givenAt && !givenAtAllowed(dose.at, date, g, circle.time_zone, t)) {
-      throw new AppError('invalid_input', { fields: ['givenAt'] });
-    }
+    if (body.givenAt) checkGivenAt(dose, date, g, circle, t);
     givenAt = new Date(Math.min(g, t)).toISOString();
   }
 
@@ -205,9 +217,8 @@ today.post('/doses/all', async (c) => {
   let givenAt = new Date(t).toISOString();
   if (body.givenAt) {
     const g = Date.parse(body.givenAt);
-    if (!givenAtAllowed(doses[0]!.at, date, g, circle.time_zone, t)) {
-      throw new AppError('invalid_input', { fields: ['givenAt'] });
-    }
+    // One time for all of them: right for each (one may have been moved here).
+    for (const d of doses) checkGivenAt(d, date, g, circle, t);
     givenAt = new Date(Math.min(g, t)).toISOString();
   }
   const ts = nowIso();
@@ -315,7 +326,7 @@ today.post('/doses/:id/time', async (c) => {
   // NFR-208: the record and the items are read in the sign-in check's round trip.
   const {
     auth: { circle, member: me },
-    result: [rec, items],
+    result: [rec, items, beside],
   } = await readAhead(c, (circle) =>
     Promise.all([
       db
@@ -336,15 +347,23 @@ today.post('/doses/:id/time', async (c) => {
           entry_id: string | null;
         }>(),
       loadItems(db, circle.id),
+      recordsBeside(db, circle.id, c.req.param('id')),
     ]),
   );
   if (!rec || rec.undone_at) throw new AppError('record_gone');
   if (rec.status !== 'given') throw new AppError('invalid_input', { fields: ['givenAt'] });
   checkEditable(rec.care_date, circle, t);
   const g = Date.parse(body.givenAt);
-  if (!givenAtAllowed(rec.scheduled_at, rec.care_date, g, circle.time_zone, t)) {
-    throw new AppError('invalid_input', { fields: ['givenAt'] });
-  }
+  const dose = doseFromRows(
+    items,
+    beside.results,
+    circle,
+    rec.item_id,
+    rec.scheduled_at,
+    rec.care_date,
+    t,
+  );
+  checkGivenAt(dose, rec.care_date, g, circle, t);
   const givenAt = new Date(Math.min(g, t)).toISOString();
   const ts = nowIso();
   const [res, , back] = await db.batch([

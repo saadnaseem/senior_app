@@ -1,6 +1,6 @@
 // 003 FR-284, FR-285 (IMP-252, IMP-291): one rule for a picked given time.
 import { describe, expect, it } from 'vitest';
-import { givenAtAllowed, givenInstant } from '../../src/shared/today';
+import { givenAtProblem, givenInstant } from '../../src/shared/today';
 import { doseInstant, localToUtc } from '../../src/shared/tz';
 
 const ZONE = 'Asia/Karachi';
@@ -10,7 +10,7 @@ const iso = (t: number) => new Date(t).toISOString();
 /** The day and time picked, for a dose on `date` at `dose`, looked at at `now` (day, time). */
 function pick(date: string, dose: string, hhmm: string, now: [string, string], zone = ZONE) {
   const at = iso(doseInstant(date, dose, zone));
-  return givenInstant(at, date, hhmm, zone, localToUtc(now[0], now[1], zone));
+  return givenInstant({ at }, date, hhmm, zone, localToUtc(now[0], now[1], zone));
 }
 const saved = (date: string, hhmm: string, zone = ZONE) => ({
   at: iso(localToUtc(date, hhmm, zone)),
@@ -26,7 +26,8 @@ describe('CK-284 which day a picked time is on', () => {
 
   it('FR-284: a time that would be in the future is refused, not saved on the wrong day', () => {
     expect(pick('2026-12-06', '22:00', '00:50', ['2026-12-07', '00:31'])).toEqual({
-      error: 'That time has not happened yet.',
+      error:
+        'That time has not happened yet today. On the day of the dose it is more than 12 hours too early.',
     });
     expect(pick('2026-12-06', '08:00', '09:00', ['2026-12-06', '08:30'])).toEqual({
       error: 'That time has not happened yet.',
@@ -78,7 +79,7 @@ describe('CK-284 which day a picked time is on', () => {
 describe('CK-284 which instants are accepted', () => {
   const at = (date: string, hhmm: string) => localToUtc(date, hhmm, ZONE);
   const ok = (dose: number, date: string, g: number, now: number) =>
-    givenAtAllowed(iso(dose), date, g, ZONE, now);
+    givenAtProblem({ at: iso(dose) }, date, g, ZONE, now) === null;
   const night = at('2026-12-06', '22:00');
 
   it('FR-284: once the dose is past, 12 hours before it is the limit', () => {
@@ -105,5 +106,45 @@ describe('CK-284 which instants are accepted', () => {
     const now = at('2026-12-07', '00:30');
     expect(ok(night, '2026-12-06', now + 60_001, now)).toBe(false);
     expect(ok(night, '2026-12-06', NaN, now)).toBe(false);
+  });
+});
+
+describe('CK-284 a refusal says why, and a moved dose counts from its first time', () => {
+  const at = (date: string, hhmm: string) => localToUtc(date, hhmm, ZONE);
+  const D = '2026-12-06';
+
+  it('FR-284: too early on the day of the dose is not "has not happened yet"', () => {
+    expect(pick(D, '22:00', '09:00', [D, '22:30'])).toEqual({
+      error: 'That is more than 12 hours before the dose.',
+    });
+  });
+
+  it('FR-284: every clock time: what the sheet picks the server takes, what it refuses is refused', () => {
+    const first = at(D, '08:00');
+    const doses = [
+      { at: iso(at(D, '21:00')) },
+      { at: iso(at(D, '21:00')), movedFrom: { hhmm: '08:00', at: iso(first) } },
+      { at: iso(at(D, '23:30')), movedFrom: { hhmm: '14:00', at: iso(at(D, '14:00')) } },
+    ];
+    for (const dose of doses)
+      for (const now of [at(D, '10:00'), at(D, '21:30'), at('2026-12-07', '09:00')])
+        for (let m = 0; m < 1440; m += 5) {
+          const hhmm = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+          const p = givenInstant(dose, D, hhmm, ZONE, now);
+          const days = ['2026-12-05', D, '2026-12-07'].map((d) => at(d, hhmm));
+          const taken = days.filter((t) => givenAtProblem(dose, D, t, ZONE, now) === null);
+          if (p.at) expect(taken).toContain(Date.parse(p.at));
+          else expect(taken).toEqual([]);
+        }
+  });
+
+  it('FR-284: 8:05 AM for a dose moved from 8:00 AM to 9:00 PM is that morning', () => {
+    const dose = { at: iso(at(D, '21:00')), movedFrom: { hhmm: '08:00', at: iso(at(D, '08:00')) } };
+    for (const now of [at(D, '10:00'), at(D, '21:30'), at('2026-12-07', '09:00')])
+      expect(givenInstant(dose, D, '08:05', ZONE, now)).toEqual(saved(D, '08:05'));
+    // After midnight still means after midnight.
+    expect(givenInstant(dose, D, '00:30', ZONE, at('2026-12-07', '09:00'))).toEqual(
+      saved('2026-12-07', '00:30'),
+    );
   });
 });
