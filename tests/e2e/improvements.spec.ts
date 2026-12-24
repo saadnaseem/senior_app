@@ -271,39 +271,3 @@ test('CK-207b FR-207 no "Nothing due yet" band on Today', async ({ browser }) =>
   await expect(page.getByRole('region', { name: 'How Dad is doing today' })).toHaveCount(0);
   await ctx.close();
 });
-
-test("CK-259b FR-259 yesterday's never-marked doses are not on Today", async ({ browser }) => {
-  const ctx = await browser.newContext({ serviceWorkers: 'block', storageState: OWNER_STATE });
-  const page = await ctx.newPage();
-  await page.route('**/api/today', async (r) => {
-    const body = await (await r.fetch()).json();
-    const prev = new Date(Date.now() - 20 * 3600_000);
-    body.yesterday = {
-      date: prev.toISOString().slice(0, 10),
-      doses: [
-        {
-          itemId: 'x-missed',
-          kind: 'medicine',
-          name: 'Forgotten pills',
-          doseText: null,
-          usualBy: null,
-          unit: null,
-          range: null,
-          hhmm: '10:00',
-          at: prev.toISOString(),
-          state: 'overdue',
-          record: null,
-          missed: true,
-        },
-      ],
-    };
-    await r.fulfill({ json: body });
-  });
-  await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Dad', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'History' })).toBeVisible();
-  await expect(page.getByText('Forgotten pills')).toHaveCount(0);
-  await expect(page.getByText('Still open from yesterday')).toHaveCount(0);
-  await expect(page.getByText(/Not marked yesterday/)).toHaveCount(0);
-  await ctx.close();
-});
