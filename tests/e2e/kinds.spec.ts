@@ -38,6 +38,12 @@ test('CK-257 FR-136 Exercise is a choice; FR-257/FR-137 kind tags on Today and S
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
   const page = await ctx.newPage();
 
+  // A second kind to compare with, so this file does not need today.spec.ts to have run.
+  const insulin = await ctx.request.post('/api/schedule', {
+    data: { kind: 'insulin', name: 'Kinds QA insulin', doseText: '10 units', times: [ahead.hhmm] },
+  });
+  expect(insulin.status()).toBe(201);
+
   // FR-136: Exercise in "What is it?", named Walk, with minutes.
   await page.goto('/schedule/new');
   await page.locator('label', { hasText: /^Exercise$/ }).click();
