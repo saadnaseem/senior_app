@@ -25,6 +25,7 @@ import { membersOnPhone, phoneHash, REQUEST_MS } from '../lib/phone';
 import {
   currentSessionHash,
   endSession,
+  googleRules,
   startSession,
   waitUntil,
   type AppEnv,
@@ -80,9 +81,10 @@ invite.post('/pin', async (c) => {
   }
 
   await rightPin(c.env.DB, counters);
-  const [members, known] = await Promise.all([
+  const [members, known, googleInstead] = await Promise.all([
     activeMembers(c.env.DB, circle.id),
     membersOnPhone(c.env.DB, phone),
+    googleRules(c, circle.id),
   ]);
   const body: PinOk = {
     recipientName: circle.recipient_name,
@@ -98,6 +100,7 @@ invite.post('/pin', async (c) => {
       ticketScope(circle),
       now().getTime() + TICKET_MS,
     ),
+    ...(googleInstead ? { googleInstead: true as const } : {}), // 018 FR-1840
   };
   return c.json(body);
 });
@@ -230,6 +233,7 @@ invite.post('/owner', async (c) => {
   const circle = await ticketed(c, body.token, body.joinTicket);
   const m = await existing(c, circle.id, body.memberId);
   if (m.is_admin !== 1) throw new AppError('not_admin');
+  if (await googleRules(c, circle.id)) throw new AppError('google_instead'); // 018 FR-1840
   const counters = setupCounters(c.req.header('CF-Connecting-IP') ?? 'unknown');
   const r = await reserveAttempt(c.env.DB, counters);
   if (r.locked) throw new AppError('pin_locked', { retryAt: r.until.toISOString() });

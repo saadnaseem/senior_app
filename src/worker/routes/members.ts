@@ -5,8 +5,10 @@ import type { JoinRequest, Member } from '../../shared/types';
 import { now, nowIso } from '../lib/clock';
 import { REQUEST_MS } from '../lib/phone';
 import { activeMember, activeMembers, isUniqueViolation } from '../lib/db';
+import { dropUnlinked, googleOn } from '../lib/google';
 import { AppError, readBody } from '../lib/http';
 import {
+  checkAdmin,
   endAllSessions,
   endSession,
   requireAdmin,
@@ -22,12 +24,22 @@ const ANOTHER_ADMIN = `EXISTS (SELECT 1 FROM member o WHERE o.circle_id = ? AND 
   AND o.is_admin = 1 AND o.removed_at IS NULL)`;
 
 /**
+ * 018 FR-1833: SQL: the row is not the last Google-linked admin. The first bound value is 1 where
+ * Google sign-in is on; off, the rule does not apply (FR-1801).
+ */
+const NOT_LAST_LINKED = `(? = 0 OR is_admin = 0 OR user_id IS NULL
+  OR EXISTS (SELECT 1 FROM member g WHERE g.circle_id = ? AND g.id != ? AND g.is_admin = 1
+    AND g.user_id IS NOT NULL AND g.removed_at IS NULL))`;
+
+/**
  * A conditional write changed nothing: either the member was no longer an admin or no longer
  * active (fine: someone else got there first), or they are the last admin.
  */
 async function refuseIfLastAdmin(db: D1Database, circleId: string, id: string) {
   const m = await activeMember(db, circleId, id);
-  if (m?.is_admin === 1) throw new AppError('last_admin');
+  if (m?.is_admin !== 1) return;
+  const others = await db.prepare(`SELECT ${ANOTHER_ADMIN} AS n`).bind(circleId, id).first('n');
+  throw new AppError(others ? 'last_google_admin' : 'last_admin');
 }
 
 // FR-013
@@ -43,7 +55,9 @@ members.get('/', async (c) => {
 });
 
 // 001 FR-059 (IMP-001): phones waiting to sign in under an existing name. Admins only.
-members.get('/requests', requireAdmin, async (c) => {
+// 018 FR-1830: seeing who waits needs no Google; letting them in does.
+members.get('/requests', async (c) => {
+  if (c.get('member').is_admin !== 1) throw new AppError('not_admin');
   const since = new Date(now().getTime() - REQUEST_MS).toISOString();
   const { results } = await c.env.DB.prepare(
     `SELECT r.id, r.member_id, m.name, r.created_at, r.device FROM join_request r
@@ -118,7 +132,7 @@ members.patch('/:id', async (c) => {
     return c.json({ ok: true });
   }
 
-  if (me.is_admin !== 1) throw new AppError('not_admin');
+  await checkAdmin(c);
   if (body.isAdmin === true) {
     await c.env.DB.prepare('UPDATE member SET is_admin = 1 WHERE id = ? AND removed_at IS NULL')
       .bind(target.id)
@@ -128,9 +142,9 @@ members.patch('/:id', async (c) => {
   // FR-020, FR-040: one statement, so two admins demoting each other can never leave none.
   const res = await c.env.DB.prepare(
     `UPDATE member SET is_admin = 0
-     WHERE id = ? AND is_admin = 1 AND ${ANOTHER_ADMIN}`,
+     WHERE id = ? AND is_admin = 1 AND ${ANOTHER_ADMIN} AND ${NOT_LAST_LINKED}`,
   )
-    .bind(target.id, circle.id, target.id)
+    .bind(target.id, circle.id, target.id, Number(googleOn(c.env)), circle.id, target.id)
     .run();
   if (!res.meta.changes) await refuseIfLastAdmin(c.env.DB, circle.id, target.id);
   return c.json({ ok: true });
@@ -142,15 +156,20 @@ members.post('/leave', async (c) => {
   const me = c.get('member');
   const circle = c.get('circle');
   const res = await c.env.DB.prepare(
-    `UPDATE member SET removed_at = ?
+    `UPDATE member SET removed_at = ?, user_id = NULL
      WHERE id = ? AND circle_id = ? AND removed_at IS NULL
        AND (is_admin = 0 OR (SELECT COUNT(*) FROM member
-            WHERE circle_id = ? AND is_admin = 1 AND removed_at IS NULL) > 1)`,
+            WHERE circle_id = ? AND is_admin = 1 AND removed_at IS NULL) > 1)
+       AND ${NOT_LAST_LINKED}`,
   )
-    .bind(nowIso(), me.id, circle.id, circle.id)
+    .bind(nowIso(), me.id, circle.id, circle.id, Number(googleOn(c.env)), circle.id, me.id)
     .run();
-  if (!res.meta.changes) throw new AppError('last_admin');
+  if (!res.meta.changes) {
+    await refuseIfLastAdmin(c.env.DB, circle.id, me.id);
+    throw new AppError('last_admin');
+  }
   await endAllSessions(c.env.DB, me.id);
+  await dropUnlinked(c.env.DB).run(); // 018: their Google account goes with them
   await endSession(c, c.get('sessionHash'));
   return c.json({ ok: true });
 });
@@ -162,12 +181,14 @@ members.delete('/:id', requireAdmin, async (c) => {
   if (!target) throw new AppError('member_not_found');
   // FR-020, FR-040: removing an admin only while another admin remains, in one statement.
   const res = await c.env.DB.prepare(
-    `UPDATE member SET removed_at = ?
-     WHERE id = ? AND removed_at IS NULL AND (is_admin = 0 OR ${ANOTHER_ADMIN})`,
+    `UPDATE member SET removed_at = ?, user_id = NULL
+     WHERE id = ? AND removed_at IS NULL AND (is_admin = 0 OR ${ANOTHER_ADMIN})
+       AND ${NOT_LAST_LINKED}`,
   )
-    .bind(nowIso(), target.id, circle.id, target.id)
+    .bind(nowIso(), target.id, circle.id, target.id, Number(googleOn(c.env)), circle.id, target.id)
     .run();
   if (!res.meta.changes) await refuseIfLastAdmin(c.env.DB, circle.id, target.id);
   await endAllSessions(c.env.DB, target.id);
+  await dropUnlinked(c.env.DB).run(); // 018: their Google account goes with them
   return c.json({ ok: true });
 });

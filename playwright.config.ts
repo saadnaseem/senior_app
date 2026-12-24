@@ -10,6 +10,10 @@ const ORIGIN = `http://localhost:${PORT}`;
 // Tech-stack §8: the second server, whose clock the tests set. 100 above the first one's port.
 process.env.E2E_CLOCK_PORT ??= String(PORT + 100);
 const CLOCK_ORIGIN = `http://localhost:${process.env.E2E_CLOCK_PORT}`;
+// 018: the third server, with Google sign-in on, and the stand-in for Google its tests run.
+process.env.E2E_GOOGLE_PORT ??= String(PORT + 200);
+process.env.E2E_FAKE_GOOGLE_PORT ??= String(PORT + 300);
+const GOOGLE_ORIGIN = `http://localhost:${process.env.E2E_GOOGLE_PORT}`;
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -55,8 +59,10 @@ export default defineConfig({
     { name: 'assistants', testMatch: 'assistants.spec.ts', dependencies: ['emergency'] },
     // On the clock server, with its own chart: needs nothing from the projects above.
     { name: 'clock', testMatch: 'clock.spec.ts', use: { baseURL: CLOCK_ORIGIN } },
+    // 018: also with its own chart.
+    { name: 'google', testMatch: 'google.spec.ts', use: { baseURL: GOOGLE_ORIGIN } },
   ],
-  // Started one after the other: the second serves the first one's build.
+  // Started one after the other: the others serve the first one's build.
   webServer: [
     {
       command: 'bash scripts/e2e-server.sh',
@@ -67,6 +73,12 @@ export default defineConfig({
     {
       command: 'bash scripts/e2e-server.sh clock',
       url: `${CLOCK_ORIGIN}/api/health`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    {
+      command: 'bash scripts/e2e-server.sh google',
+      url: `${GOOGLE_ORIGIN}/api/health`,
       reuseExistingServer: false,
       timeout: 120_000,
     },
