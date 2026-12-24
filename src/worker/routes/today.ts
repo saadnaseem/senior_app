@@ -3,7 +3,7 @@ import { optionalText } from '../../shared/schedule';
 import { doseBody, doseTimeBody, giveAllBody } from '../../shared/schemas';
 import { band, canGiveAll, EARLY_CONFIRM_MIN, isHighAlert, lastGivenOf } from '../../shared/today';
 import type { GiveAllResult, TodayBody } from '../../shared/types';
-import { HORIZON_MS } from '../../shared/alerts';
+import { HORIZON_MS, sweepAgeMin } from '../../shared/alerts';
 import { addDays, careDate, localToUtc } from '../../shared/tz';
 import { now, nowIso } from '../lib/clock';
 import { isUniqueViolation } from '../lib/db';
@@ -90,6 +90,7 @@ today.get('/today', async (c) => {
     doses,
     yesterday: lateOnes.length ? { date: addDays(date, -1), doses: lateOnes } : null,
     band: band(doses, lateOnes),
+    sweepAgeMin: sweepAgeMin(circle.last_sweep_at, t), // 005 NFR-403
   };
   return c.json(body);
 });

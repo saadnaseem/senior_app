@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { SNOOZE_MIN } from '../../shared/alerts';
+import { NOT_RECEIVING_AFTER, SNOOZE_MIN } from '../../shared/alerts';
 import {
   doseRefBody,
   pushSubBody,
@@ -8,9 +8,9 @@ import {
   bpLimitBody,
   summaryBody,
 } from '../../shared/schemas';
-import type { AlertSettings } from '../../shared/types';
+import type { AlertDevice, AlertSettings } from '../../shared/types';
 import { now, nowIso } from '../lib/clock';
-import { deliver, vapidOf, type SweepResult } from '../lib/alerts';
+import { courier, deliver, vapidOf } from '../lib/alerts';
 import { getCircle } from '../lib/db';
 import { AppError, readBody } from '../lib/http';
 import { notify } from '../lib/hub';
@@ -20,16 +20,6 @@ import { findDose } from '../lib/today';
 
 export const alerts = new Hono<AppEnv>();
 alerts.use('*', requireSession);
-
-const blank = (): SweepResult => ({
-  open: 0,
-  sent: 0,
-  retried: 0,
-  telegram: 0,
-  push: 0,
-  pushGone: 0,
-  failures: 0,
-});
 
 /** Links in alerts need the app's address; the cron has no request to read it from. */
 async function rememberOrigin(
@@ -81,19 +71,28 @@ alerts.get('/settings', async (c) => {
   )
     .bind(c.get('member').id)
     .first<{ n: number }>();
-  // 007 FR-612: how many phones and people in the circle would get an alert. FR-616 (IMP-161):
-  // and who they are, by name.
-  const { results: byPerson } = await c.env.DB.prepare(
-    `SELECT m.name, COUNT(*) AS phones FROM push_subscription p
+  // 007 FR-612: how many phones and people in the circle would get an alert. FR-616 (IMP-161,
+  // IMP-244): who they are, by name, and how each of their phones is doing.
+  const { results: phones } = await c.env.DB.prepare(
+    `SELECT m.id, m.name, p.last_ok_at, p.fail_count FROM push_subscription p
      JOIN member m ON m.id = p.member_id AND m.removed_at IS NULL WHERE m.circle_id = ?
-     GROUP BY m.id ORDER BY m.name COLLATE NOCASE`,
+     ORDER BY m.name COLLATE NOCASE, m.id, p.created_at, p.rowid`,
   )
     .bind(circle.id)
-    .all<{ name: string; phones: number }>();
-  const all = {
-    phones: byPerson.reduce((n, p) => n + p.phones, 0),
-    people: byPerson.length,
-  };
+    .all<{ id: string; name: string; last_ok_at: string | null; fail_count: number }>();
+  const byPerson = new Map<string, { name: string; devices: AlertDevice[] }>();
+  for (const p of vapid ? phones : []) {
+    if (!byPerson.has(p.id)) byPerson.set(p.id, { name: p.name, devices: [] });
+    byPerson.get(p.id)!.devices.push({
+      lastSentAt: p.last_ok_at,
+      notReceiving: p.fail_count >= NOT_RECEIVING_AFTER,
+    });
+  }
+  const who = [...byPerson.values()].map((p) => ({
+    name: p.name,
+    phones: p.devices.filter((d) => !d.notReceiving).length,
+    devices: p.devices,
+  }));
   const body: AlertSettings = {
     telegram: {
       botReady: Boolean(c.env.TELEGRAM_BOT_TOKEN),
@@ -102,9 +101,9 @@ alerts.get('/settings', async (c) => {
     },
     push: { publicKey: vapid?.publicKey ?? null, myDevices: subs?.n ?? 0 },
     coverage: {
-      phones: vapid ? all.phones : 0,
-      people: vapid ? all.people : 0,
-      who: vapid ? byPerson.map((p) => ({ name: p.name, phones: p.phones })) : [],
+      phones: who.reduce((n, p) => n + p.phones, 0),
+      people: who.filter((p) => p.phones > 0).length,
+      who,
       telegram: Boolean(c.env.TELEGRAM_BOT_TOKEN && circle.telegram_chat_id),
     },
     bpLimit: { systolic: circle.bp_alert_systolic, diastolic: circle.bp_alert_diastolic },
@@ -154,20 +153,15 @@ alerts.post('/telegram', requireAdmin, async (c) => {
     .run();
   await rememberOrigin(c, circle.id);
   const fresh = (await getCircle(c.env.DB))!;
-  const r = blank();
+  const text = {
+    title: 'Test',
+    body: `seniorApp is connected. Alerts about ${circle.recipient_name}'s doses will come here.`,
+    urgent: false,
+  };
   await deliver(
-    c.env,
-    fresh,
-    null,
-    {
-      title: 'Test',
-      body: `seniorApp is connected. Alerts about ${circle.recipient_name}'s doses will come here.`,
-      urgent: false,
-    },
-    now().getTime(),
-    { ...r },
-    undefined,
-    true,
+    courier(c.env, fresh, now().getTime()),
+    { doses: [], compose: () => text },
+    { telegramOnly: true },
   );
   const after = (await getCircle(c.env.DB))!;
   return c.json({ ok: !after.telegram_last_error, error: after.telegram_last_error });
@@ -182,7 +176,8 @@ alerts.delete('/telegram', requireAdmin, async (c) => {
   return c.json({ ok: true });
 });
 
-// FR-601: this phone's push subscription.
+// FR-601: this phone's push subscription. FR-616: Alerts sends it again on every open (FR-610), so
+// only new keys clear its count of failed alerts.
 alerts.post('/push/subscribe', async (c) => {
   const body = await readBody(c, pushSubBody);
   const me = c.get('member');
@@ -190,6 +185,7 @@ alerts.post('/push/subscribe', async (c) => {
     `INSERT INTO push_subscription (id, member_id, endpoint, p256dh, auth, created_at)
      VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT (endpoint) DO UPDATE SET member_id = excluded.member_id,
+       fail_count = iif(p256dh = excluded.p256dh AND auth = excluded.auth, fail_count, 0),
        p256dh = excluded.p256dh, auth = excluded.auth`,
   )
     .bind(crypto.randomUUID(), me.id, body.endpoint, body.keys.p256dh, body.keys.auth, nowIso())
@@ -209,34 +205,21 @@ alerts.post('/push/unsubscribe', async (c) => {
 // 007 FR-612: an admin's test alert to everyone: every phone and the Telegram group.
 alerts.post('/test-all', requireAdmin, async (c) => {
   const circle = c.get('circle');
-  const r = blank();
-  const failed = await deliver(
-    c.env,
-    circle,
-    null,
-    {
-      title: 'Test alert',
-      body: `Test from ${c.get('member').name}: this is how alerts about ${circle.recipient_name}'s doses arrive.`,
-      urgent: false,
-    },
-    now().getTime(),
-    r,
-  );
-  return c.json({ phones: r.push, telegram: r.telegram, failed: failed.length });
+  const text = {
+    title: 'Test alert',
+    body: `Test from ${c.get('member').name}: this is how alerts about ${circle.recipient_name}'s doses arrive.`,
+    urgent: false,
+  };
+  const run = courier(c.env, circle, now().getTime());
+  const failed = await deliver(run, { doses: [], compose: () => text });
+  return c.json({ phones: run.result.push, telegram: run.result.telegram, failed: failed.length });
 });
 
 // FR-603: test alert to my own phones.
 alerts.post('/push/test', async (c) => {
   if (!vapidOf(c.env)) throw new AppError('push_not_ready');
-  const r = blank();
-  await deliver(
-    c.env,
-    c.get('circle'),
-    null,
-    { title: 'Test alert', body: 'Alerts are on for this phone.', urgent: false },
-    now().getTime(),
-    r,
-    c.get('member').id,
-  );
-  return c.json({ sent: r.push, failed: r.failures });
+  const text = { title: 'Test alert', body: 'Alerts are on for this phone.', urgent: false };
+  const run = courier(c.env, c.get('circle'), now().getTime());
+  await deliver(run, { doses: [], compose: () => text }, { member: c.get('member').id });
+  return c.json({ sent: run.result.push, failed: run.result.failures });
 });

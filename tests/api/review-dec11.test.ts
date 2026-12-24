@@ -116,7 +116,7 @@ describe('CK-616 FR-616 who has alerts on, by name (IMP-161)', () => {
     const r = await sara.req('GET', '/api/alerts/settings');
     expect(r.body.coverage.people).toBe(1);
     expect(r.body.coverage.phones).toBe(2);
-    expect(r.body.coverage.who).toEqual([{ name: 'Omar', phones: 2 }]);
+    expect(r.body.coverage.who).toMatchObject([{ name: 'Omar', phones: 2 }]);
   });
 });
 

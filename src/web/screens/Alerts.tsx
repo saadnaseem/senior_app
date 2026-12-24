@@ -2,11 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { bpLimitText } from '../../shared/measurements';
 import { SUMMARY_HOURS, hourText } from '../../shared/summary';
 import { Choice } from '../components/Choice';
-import type { AlertSettings, BpLimit } from '../../shared/types';
+import { formatHHMM, utcToLocal } from '../../shared/tz';
+import type { AlertDevice, AlertSettings, BpLimit } from '../../shared/types';
+import { shortDate } from '../format';
 import { Field } from '../components/Field';
 import { api, messageOf } from '../api';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
+import { WarnIcon } from '../components/icons';
 import { Heading, Loading, Screen } from '../components/Screen';
 import { Sheet } from '../components/Sheet';
 import { pushState, resync, turnOff, turnOn, type PushState } from '../push';
@@ -77,7 +80,9 @@ export function Alerts() {
       {settings && (
         <Coverage
           dad={dad}
+          zone={me.circle.timeZone}
           coverage={settings.coverage}
+          botReady={settings.telegram.botReady}
           isAdmin={isAdmin}
           pending={pending}
           onTestAll={() =>
@@ -142,10 +147,7 @@ export function Alerts() {
       <section className="mt-4 rounded-xl border-2 border-line bg-surface px-5 py-5">
         <h2 className="text-title font-bold">Family Telegram group</h2>
         {tg && !tg.botReady && (
-          <p className="mt-2 text-muted">
-            Telegram is not set up for this app yet. Whoever installed it needs to add the bot
-            token.
-          </p>
+          <p className="mt-2 text-muted">Telegram alerts are not set up for this app yet.</p>
         )}
         {tg?.botReady && tg.chatTitle && (
           <>
@@ -308,16 +310,80 @@ export function Alerts() {
   );
 }
 
+/** 007 FR-616 (IMP-244): when a phone was last sent an alert, or that it is not getting them. */
+function deviceText(d: AlertDevice, zone: string): string {
+  const last = d.lastSentAt && utcToLocal(d.lastSentAt, zone);
+  const when = last ? `${shortDate(last.date)}, ${formatHHMM(last.hhmm)}` : null;
+  if (d.notReceiving) return `Not receiving alerts.${when ? ` Last alert sent ${when}.` : ''}`;
+  return when ? `Last alert sent ${when}` : 'No alert sent yet';
+}
+
+/** 007 FR-616 (IMP-161): who has alerts on, by name, and how each of their phones is doing. */
+function WhoList({
+  who,
+  zone,
+  telegram,
+}: {
+  who: AlertSettings['coverage']['who'];
+  zone: string;
+  telegram: boolean;
+}) {
+  return (
+    <>
+      <h3 className="mt-4 font-bold">Alerts on</h3>
+      <ul className="mt-1 space-y-2">
+        {who.map((p) => (
+          <li key={p.name} className="break-words">
+            {p.name}
+            {p.devices.length > 1 && (
+              <span className="text-muted"> · {p.devices.length} phones</span>
+            )}
+            {p.devices.map((d, i) => (
+              <p
+                key={i}
+                className={
+                  d.notReceiving
+                    ? 'mt-1 flex items-start gap-1.5 rounded-lg bg-due-tint px-2 py-1 font-bold text-due-text'
+                    : 'text-muted'
+                }
+              >
+                {d.notReceiving && <WarnIcon />}
+                <span>
+                  {p.devices.length > 1 && `Phone ${i + 1}: `}
+                  {deviceText(d, zone)}
+                </span>
+              </p>
+            ))}
+          </li>
+        ))}
+      </ul>
+      {who.some((p) => p.devices.some((d) => d.notReceiving)) && (
+        <p className="mt-2">
+          On a phone that is not receiving alerts, open this page, turn alerts off, then on again.
+        </p>
+      )}
+      <p className="mt-2 text-muted">
+        Anyone not listed gets no alerts on their phone
+        {telegram ? ', only in the Telegram group' : ''}.
+      </p>
+    </>
+  );
+}
+
 /** 007 FR-612: say plainly who would be told, and warn when nobody would. */
 function Coverage({
   dad,
+  zone,
   coverage,
+  botReady,
   isAdmin,
   pending,
   onTestAll,
 }: {
   dad: string;
+  zone: string;
   coverage: AlertSettings['coverage'];
+  botReady: boolean;
   isAdmin: boolean;
   pending: string | null;
   onTestAll: () => void;
@@ -325,10 +391,19 @@ function Coverage({
   const { phones, people, telegram } = coverage;
   if (phones === 0 && !telegram)
     return (
-      <Message tone="warning">
-        <span className="font-bold">Nobody will be alerted when a dose is late.</span> Turn on
-        alerts on at least one phone below, or ask an admin to connect the family Telegram group.
-      </Message>
+      <>
+        <Message tone="warning">
+          <span className="font-bold">Nobody will be alerted when a dose is late.</span> Turn on
+          alerts on at least one phone below
+          {/* 006 FR-511 (IMP-271): with no bot there is no group to connect. */}
+          {botReady && ', or ask an admin to connect the family Telegram group'}.
+        </Message>
+        {coverage.who.length > 0 && (
+          <section className="mt-4 rounded-xl border-2 border-line bg-surface px-5 pt-1 pb-5">
+            <WhoList who={coverage.who} zone={zone} telegram={false} />
+          </section>
+        )}
+      </>
     );
   const parts = [
     phones > 0 &&
@@ -341,24 +416,7 @@ function Coverage({
       <p className="mt-2">
         Alerts about {dad}'s doses go to {parts.join(' and ')}.
       </p>
-      {/* FR-616 (IMP-161): who has alerts on, by name. */}
-      {coverage.who.length > 0 && (
-        <>
-          <h3 className="mt-4 font-bold">Alerts on</h3>
-          <ul className="mt-1">
-            {coverage.who.map((p) => (
-              <li key={p.name} className="break-words">
-                {p.name}
-                {p.phones > 1 && <span className="text-muted"> · {p.phones} phones</span>}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-muted">
-            Anyone not listed gets no alerts on their phone
-            {telegram ? ', only in the Telegram group' : ''}.
-          </p>
-        </>
-      )}
+      {coverage.who.length > 0 && <WhoList who={coverage.who} zone={zone} telegram={telegram} />}
       {isAdmin && (
         <Button
           small

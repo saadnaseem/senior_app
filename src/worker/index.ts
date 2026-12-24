@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
-import { nowIso } from './lib/clock';
+import { SWEEP_STALE_MS, sweepAgeMin, sweepAgeMs } from '../shared/alerts';
+import { now, nowIso } from './lib/clock';
+import { getCircle } from './lib/db';
 import { AppError, errorResponse } from './lib/http';
 import type { AppEnv } from './lib/session';
 import { circle } from './routes/circle';
@@ -8,7 +10,7 @@ import { me } from './routes/me';
 import { alerts } from './routes/alerts';
 import { history } from './routes/history';
 import { measurements } from './routes/measurements';
-import { sweep } from './lib/alerts';
+import { isPruneTime, pruneAlerts, sweep } from './lib/alerts';
 import { sendSummary } from './lib/summary';
 import type { Env } from './env';
 import { members } from './routes/members';
@@ -51,7 +53,19 @@ app.use('/api/*', async (c, next) => {
   await next();
 });
 
-app.get('/api/health', (c) => c.json({ ok: true, time: nowIso() }));
+// 005 NFR-403 (IMP-239): for an uptime monitor. 503 when the database does not answer or no sweep
+// has finished for 5 minutes. A chart no sweep has ever run for is new (or local): not an outage.
+app.get('/api/health', async (c) => {
+  const t = now().getTime();
+  try {
+    const last = (await getCircle(c.env.DB))?.last_sweep_at ?? null;
+    const ok = (sweepAgeMs(last, t) ?? 0) <= SWEEP_STALE_MS;
+    return c.json({ ok, time: nowIso(), sweepAgeMin: sweepAgeMin(last, t) }, ok ? 200 : 503);
+  } catch (err) {
+    console.error(JSON.stringify({ event: 'health_failed', message: (err as Error).message }));
+    return c.json({ ok: false, time: nowIso(), sweepAgeMin: null }, 503);
+  }
+});
 app.route('/api/setup', setup);
 app.route('/api/invite', invite);
 app.route('/api', me);
@@ -103,5 +117,11 @@ export default {
         console.error(JSON.stringify({ event: 'summary_failed', message: err.message })),
       ),
     );
+    if (isPruneTime(now()))
+      ctx.waitUntil(
+        pruneAlerts(env).catch((err: Error) =>
+          console.error(JSON.stringify({ event: 'prune_failed', message: err.message })),
+        ),
+      );
   },
 } satisfies ExportedHandler<Env>;

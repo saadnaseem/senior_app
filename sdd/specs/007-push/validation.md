@@ -15,6 +15,8 @@
 | FR-614 | CK-614 | ✅ | join.spec.ts: joining as a new member shows "Get alerts on this phone?" with Turn on alerts; Not now opens Today; axe clean |
 | FR-615 | CK-615 | ✅ | push-allow.test.ts: the four services pass; localhost, IP literals, look-alike hosts, other ports, user info and http are refused; subscribe 400 for another host; unsubscribe takes any endpoint |
 | FR-616 | CK-616 | ✅ | api review-dec11.test.ts: coverage.who names each member with a subscription and their phone count |
+| FR-602 (IMP-240) | CK-414 | ✅ | alerts-delivery.test.ts: a reminder push carries `Urgency: high`. Arrival on a sleeping phone: MV-71, the owner's check |
+| FR-616 (IMP-244) | CK-616, CK-511 | ✅ | alerts-delivery.test.ts: not receiving after 5 alerts in a row, retries not counted, out of the counts, back after a success or new keys (not by opening Alerts); improvements.spec.ts: shown on the screen, axe |
 | NFR-601 | OS-71 | ✅ | no push dependency in package.json |
 | NFR-602 | OS-71 | ✅ | private key only read in vapidOf |
 
