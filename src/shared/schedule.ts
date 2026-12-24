@@ -296,7 +296,8 @@ function withMoves(
     );
     const ahead = removed.filter((t) => !cover.has(t) && !open.includes(t) && instant(t) >= start);
     // A new time with no dose on the list (it had passed when the edit started, or a later
-    // edit replaced it) still takes the move, so a later move carries it on.
+    // edit replaced it) still takes the move, so a later move carries it on. A dose scheduled by
+    // this edit or a later one that kept the time is this slot; an older version's dose is not.
     const pairs = editMoves({
       marked,
       open,
@@ -305,15 +306,18 @@ function withMoves(
       isAhead: (t) => instant(t) >= start,
       coverable: (t) => {
         const d = byTime.get(t);
-        return d === undefined || (d.version.version === v.version && !recorded(d.at));
+        return d === undefined || (d.version.version >= v.version && !recorded(d.at));
       },
     });
     for (const { from, to } of pairs.marked) {
       const original = cover.get(from)!;
       cover.delete(from);
+      // The dose moved on from this time: if this or a later edit schedules it, it is a new dose.
+      if ((byTime.get(from)?.version.version ?? 0) >= v.version) hidden.delete(from);
       cover.set(to, original);
       hidden.add(to);
-      original.movedTo = { hhmm: to, version: v };
+      // The latest version that kept the time, so a later rename shows.
+      original.movedTo = { hhmm: to, version: byTime.get(to)?.version ?? v };
     }
     for (const { from, to } of pairs.open) {
       const chain = chains.get(from) ?? [from];

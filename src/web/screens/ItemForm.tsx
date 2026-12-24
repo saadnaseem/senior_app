@@ -1009,7 +1009,7 @@ function WhenToStart({
           <p key={m.from} className="mt-2 font-bold">
             Today's {formatHHMM(m.from)} dose was already{' '}
             {status.get(m.from) === 'skipped' ? 'skipped' : 'given'}, so with Start now it counts
-            for {formatHHMM(m.to)}. There is no second dose today.
+            for {formatHHMM(m.to)}.{!warning.added.length && ' There is no second dose today.'}
           </p>
         ))}
         {warning.late.map((m) => (
