@@ -1,4 +1,5 @@
 import type { FieldChange } from '../shared/schedule';
+import { isolate } from '../shared/bidi';
 import type { LogEntry } from '../shared/history';
 import { formatHHMM, utcToLocal } from '../shared/tz';
 import { serverNow } from './clock';
@@ -16,7 +17,8 @@ export function inviteTokenFrom(text: string): string | null {
 export function logText(e: LogEntry, zone: string): string {
   const t = (iso: string) => formatHHMM(utcToLocal(iso, zone).hhmm);
   if (e.kind === 'dose') {
-    const what = `${e.name} ${formatHHMM(e.hhmm)}`;
+    // 001 FR-070: a right-to-left name keeps its time on the right side.
+    const what = `${isolate(e.name)} ${formatHHMM(e.hhmm)}`;
     if (e.action === 'undone') return `Undid ${what}`;
     // 003 FR-216.
     if (e.action === 'retimed') {
@@ -142,6 +144,7 @@ export function changeText(
   itemName: string,
   fields: FieldChange[],
 ): string {
+  itemName = isolate(itemName);
   if (change === 'add') return `added ${itemName}`;
   if (change === 'stop') return `stopped ${itemName}`;
   // 002 FR-110 (IMP-284): "Start everything now" with nothing else edited.

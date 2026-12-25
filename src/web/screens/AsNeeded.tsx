@@ -9,6 +9,7 @@ import {
   type AsNeededCheck,
 } from '../../shared/asNeeded';
 import type { LogItem } from '../../shared/measurements';
+import { isolate } from '../../shared/bidi';
 import { careDate, formatHHMM, localToUtcPast, utcToLocal } from '../../shared/tz';
 import { ApiFailure, api, messageOf } from '../api';
 import { newId } from '../live';
@@ -61,7 +62,7 @@ export function AsNeededSection({
               {l.doseText && <p className="text-muted break-words">{l.doseText}</p>}
               <p className="mt-1">
                 {last
-                  ? `Last given ${whenText(last.takenAt, now, zone)} by ${last.by}`
+                  ? `Last given ${whenText(last.takenAt, now, zone)} by ${isolate(last.by)}`
                   : 'Not given in the last 24 hours'}
               </p>
               <p className="text-muted">
@@ -145,7 +146,7 @@ export function AsNeededSheet({
         ...(at !== null ? { takenAt: new Date(at).toISOString() } : {}),
         ...(confirmed ? { confirmed: true } : {}),
       });
-      onSaved(`${item.name} given at ${formatHHMM(utcToLocal(at ?? now, zone).hhmm)}.`);
+      onSaved(`${isolate(item.name)} given at ${formatHHMM(utcToLocal(at ?? now, zone).hhmm)}.`);
     } catch (err) {
       if (err instanceof ApiFailure && err.code === 'as_needed_check') {
         // FR-1306: given on another phone meanwhile.

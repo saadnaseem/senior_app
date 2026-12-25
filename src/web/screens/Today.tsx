@@ -678,9 +678,9 @@ function HowThisWorks({ dad, onDismiss }: { dad: string; onDismiss: () => void }
 }
 
 const BAND_STYLE: Record<Band['tone'], string> = {
-  overdue: 'bg-over text-white',
-  due: 'bg-due text-[#14201b]',
-  done: 'bg-done text-white',
+  overdue: 'bg-over text-on-status',
+  due: 'bg-due text-on-due',
+  done: 'bg-done text-on-status',
   neutral: 'bg-surface text-ink border-b-2 border-ink',
 };
 

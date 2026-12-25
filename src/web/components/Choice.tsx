@@ -3,6 +3,8 @@ import { useId } from 'react';
 /**
  * One-of-several choice drawn as full-width rows, each with a real radio circle: empty when not
  * chosen, filled when chosen (002 FR-150, improvements IMP-059). Rows are at least 56px tall.
+ * IMP-355 (owner 2026-12-24): ink everywhere, never the accent blue: a 2px ink border, and the
+ * chosen row is ink with on-ink words (16.8:1 light, 16.2:1 dark).
  */
 export function Choice<T extends string>({
   legend,
@@ -38,8 +40,8 @@ export function Choice<T extends string>({
           return (
             <label
               key={o.value}
-              className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 border-accent-text px-4 py-2 text-button font-bold ${
-                on ? 'bg-accent text-on-accent' : 'bg-surface text-ink'
+              className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 border-ink px-4 py-2 text-button font-bold ${
+                on ? 'bg-ink text-on-ink' : 'bg-surface text-ink'
               } has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-link`}
             >
               <input

@@ -239,7 +239,7 @@ function Log({ entries, date, zone }: { entries: LogEntry[]; date: string; zone:
               <li key={i} className="border-b border-line px-5 py-3">
                 <p className="break-words">{logText(e, zone)}</p>
                 <p className="text-muted">
-                  {e.by} · {when.date === date ? '' : `${shortDate(when.date)}, `}
+                  <bdi>{e.by}</bdi> · {when.date === date ? '' : `${shortDate(when.date)}, `}
                   {formatHHMM(when.hhmm)}
                   {e.late && <span className="font-bold"> · Added later</span>}
                 </p>

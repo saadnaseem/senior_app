@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { isolate } from '../../../shared/bidi';
 import { careDate, formatHHMM, utcToLocal } from '../../../shared/tz';
 import { isRinging, timingText, type Dose } from '../../../shared/today';
 import { ReadingLines, TIME_COL } from '../../screens/Readings';
@@ -57,7 +58,7 @@ export function Chip({ dose, past = false }: { dose: Dose; past?: boolean }) {
     case 'overdue':
       return (
         // FR-251 (owner 2026-12-14): solid red, on a red-tinted row: the row is the alarm now.
-        <span className="chip inline-flex items-center gap-1.5 rounded-lg bg-over px-2 font-bold text-white">
+        <span className="chip inline-flex items-center gap-1.5 rounded-lg bg-over px-2 font-bold text-on-status">
           <AlertIcon /> {past ? 'Not marked' : 'Overdue'}
         </span>
       );
@@ -128,7 +129,7 @@ export function DoseRow({
 }) {
   const r = dose.record;
   const clock = (iso: string) => formatHHMM(utcToLocal(iso, zone).hhmm);
-  const label = `${dose.name} ${formatHHMM(dose.hhmm)}${day ? `, ${day}` : ''}`;
+  const label = `${isolate(dose.name)} ${formatHHMM(dose.hhmm)}${day ? `, ${day}` : ''}`;
   const ringing = !past && isRinging(dose, now);
   const snoozed =
     ringing && dose.snooze && Date.parse(dose.snooze.until) > now ? dose.snooze : null;
@@ -167,7 +168,8 @@ export function DoseRow({
             {saving && !r ? <SavingChip /> : <Chip dose={dose} past={Boolean(past)} />}
             {r && (
               <span className="text-muted">
-                {r.by}
+                {/* 001 FR-070: a right-to-left name keeps the time on its right. */}
+                <bdi>{r.by}</bdi>
                 {r.voice && ', by voice'} · {clock(r.givenAt ?? r.at)}
                 {/* 003 FR-218 (audit 2026-12-10): given far from its time says so. */}
                 {r.status === 'given' && timingText(dose.at, r.givenAt ?? r.at)}
@@ -180,7 +182,9 @@ export function DoseRow({
           {r && dose.movedTo && !past && (
             // 002 FR-139 (D-029): the moved time is this same dose, never a second one today.
             <p className="mt-1 text-muted" data-moved>
-              {dose.movedTo.name !== dose.name ? `Now ${dose.movedTo.name}, at` : 'Time changed to'}{' '}
+              {dose.movedTo.name !== dose.name
+                ? `Now ${isolate(dose.movedTo.name)}, at`
+                : 'Time changed to'}{' '}
               {formatHHMM(dose.movedTo.hhmm)} from today. This{' '}
               {r.status === 'skipped' ? 'skip' : 'dose'} counts for {formatHHMM(dose.movedTo.hhmm)}{' '}
               today.
@@ -194,7 +198,7 @@ export function DoseRow({
           )}
           {snoozed && (
             <p className="mt-1 flex items-center gap-1.5 font-bold text-muted">
-              <ClockIcon /> Snoozed by {snoozed.by} until {clock(snoozed.until)}
+              <ClockIcon /> Snoozed by <bdi>{snoozed.by}</bdi> until {clock(snoozed.until)}
             </p>
           )}
           {ringing && dose.muted && (
@@ -238,8 +242,8 @@ export function DoseRow({
             {dose.alsoGiven.givenAt
               ? clock(dose.alsoGiven.givenAt)
               : formatHHMM(dose.alsoGiven.hhmm)}{' '}
-            by {dose.alsoGiven.by} (the {formatHHMM(dose.alsoGiven.hhmm)} dose, before its time
-            changed).
+            by <bdi>{dose.alsoGiven.by}</bdi> (the {formatHHMM(dose.alsoGiven.hhmm)} dose, before
+            its time changed).
           </span>
         </p>
       )}

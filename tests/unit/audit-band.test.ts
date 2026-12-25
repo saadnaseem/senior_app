@@ -25,7 +25,7 @@ describe('CK-269 audit 2026-12-10: the band after midnight (IMP-126)', () => {
       shown: false,
     });
     expect(band([today], [night, midnight]).headline).toBe(
-      '2 overdue from last night: Night pill 10:30 PM last night and Midnight pill 11:30 PM last night',
+      '2 doses overdue from last night: Night pill 10:30 PM last night and Midnight pill 11:30 PM last night',
     );
     const todayLate = dose('overdue', 'Insulin', '00:00');
     expect(band([todayLate], [night])).toEqual({

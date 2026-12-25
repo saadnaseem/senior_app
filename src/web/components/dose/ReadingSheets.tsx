@@ -1,4 +1,5 @@
 import type { Dose } from '../../../shared/today';
+import { isolate } from '../../../shared/bidi';
 import { formatHHMM } from '../../../shared/tz';
 import { BpSheet, UrineSheet, ValueSheet } from '../../screens/Readings';
 
@@ -58,7 +59,7 @@ export function ReadingSheets({
     onClose,
     onSaved,
   };
-  const title = dose && `${dose.name} ${formatHHMM(dose.hhmm)}`;
+  const title = dose && `${isolate(dose.name)} ${formatHHMM(dose.hhmm)}`;
   return s.kind === 'bp' ? (
     <BpSheet title={title ?? 'Add blood pressure'} {...shared} />
   ) : (
