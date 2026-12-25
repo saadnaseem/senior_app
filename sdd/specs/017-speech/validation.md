@@ -67,8 +67,9 @@ Today, History, the day and Trends: 9 of 9. Two runs before that each lost one s
 Google took over 5 s, once it was busy (503). Hence one try 10 s and up to 3 tries (FR-1715).
 
 ## Doses, 2026-12-24
-`scripts/speech/doses.ts`, real Gemini, typed sentences: 42 of 43 right. The miss, "Everything this morning is done" (in one run also
-"He took one pill"), saves nothing. Readings again after the change of instructions: 56 of 56. By voice through the real app (computer voice, a
+`scripts/speech/doses.ts`, real Gemini, typed sentences: 48 and 49 of 50 right in two runs. "Everything this
+morning is done" gives the morning items, never insulin. The misses, "His heart pills were given" and "He took one
+pill", save nothing. Readings again after the change of instructions: 56 of 56. By voice through the real app (computer voice, a
 made-up person): insulin, metformin and a BP check ticked from one sentence, aspirin skipped, metformin undone, insulin
 said twice shown as already marked. Not tried: a real phone, a real voice.
 An outside review of the rules found ten faults before release (a group ignoring "except", units said in the next

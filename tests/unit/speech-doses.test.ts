@@ -504,4 +504,29 @@ describe('017 safety: what a review found', () => {
     expect(names('He took his vitamin', [h('Vitamin B12')], w)).toEqual(['given one of']);
     expect(names('He took vitamin B12', [h('Vitamin B12')], w)).toEqual(['given Vitamin B12']);
   });
+
+  it.each([
+    'Everything this morning is done',
+    'Everything is done.',
+    "Everything's been given this morning",
+    'All done for this morning',
+  ])('FR-1741: "%s" gives the morning items, never insulin', (text) => {
+    const r = run(text, [h('everything', { slot: 'morning' })], chart);
+    expect(r.doses.filter((d) => !doseProblem(d)).map((d) => d.name)).toEqual([
+      'Metformin',
+      'Aspirin',
+    ]);
+    expect(r.notSaved.some((x) => x.startsWith('Lantus') && x.endsWith('Mark by name.'))).toBe(
+      true,
+    );
+  });
+  it.each([
+    'Everything is fine this morning',
+    'He ate everything this morning',
+    'Is everything done this morning?',
+    'Not everything is done this morning',
+    'Everything will be done later',
+  ])('FR-1741, FR-1745: "%s" ticks nothing', (text) => {
+    expect(got(text, [h('everything', { slot: 'morning' })])).toEqual([]);
+  });
 });

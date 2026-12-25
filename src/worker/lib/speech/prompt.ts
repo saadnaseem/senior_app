@@ -18,13 +18,13 @@ Each reading has these text fields. Use "" for anything that was not said.
 - time: only the words that say when that reading was taken, copied exactly, such as "at 8 this morning", "an hour ago", "yesterday at 9 pm". Use "now" if it was just taken and another reading in the note has a different time. Use "" if no time was said. A time said once for several readings goes on each of them.
 
 Each dose has these text fields:
-- item: the name exactly as listed under "Medicines and tasks", if the speaker clearly meant that one. If they used a general word, copy their word: "insulin", "medicines", "pills". Never choose a listed name for a general word, and never list the medicines of a group one by one.
+- item: the name exactly as listed under "Medicines and tasks", if the speaker clearly meant that one. If they used a general word, copy their word: "insulin", "medicines", "pills", "everything". Never choose a listed name for a general word, and never list the medicines of a group one by one.
 - action: "given" if it was given, taken, applied, injected, provided or done. "skipped" if it was skipped, refused or held. "undo" if a mark must come off: "undo the insulin", "untick metformin", "I marked it by mistake".
 - slot: the words that say which dose it is, such as "morning", "8 o'clock", "last night". Otherwise "".
 - time: the words that say when it was given, such as "at 8:15", "an hour ago", "now", "yesterday at 9 pm". Otherwise "".
 
 Rules:
-- "Insulin was given" is one dose: item "insulin", action "given". "He took his metformin and aspirin" is two doses.
+- "Insulin was given" is one dose: item "insulin", action "given". "He took his metformin and aspirin" is two doses. "Everything this morning is done" is one dose: item "everything", action "given", slot "morning". "Everything" about something else is not a dose: "he ate everything", "everything is fine".
 - A dose not given yet, planned or asked about is not a dose: "he has not taken his insulin", "I need to give metformin", "should I give more insulin?".
 - Several readings in one note are several entries. Two urine amounts at different times are two entries.
 - If the speaker corrects themselves ("100, no, 150"), use only the corrected number.

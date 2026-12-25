@@ -448,6 +448,12 @@ export function toDoses(
     }
 
     const note = text.toLowerCase().replace(FINE, ' ');
+    // "Everything is fine", "he ate everything": not about medicines at all.
+    const sentence = whole.split(/[.;!?]/).find((x) => GROUP.test(x)) ?? whole;
+    if (group && !GIVEN.test(sentence) && !MEDS.test(sentence)) {
+      notSaved.push(say);
+      continue;
+    }
     let unsure = false;
     if (h.action === 'given' && !group && !implied)
       unsure =
