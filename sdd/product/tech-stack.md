@@ -103,4 +103,5 @@ Delete `/tmp/restore-check` afterwards. To put a copy back for real, create a ne
 the file into it with `--remote`, and point `wrangler.jsonc` at the new database.
 
 **Deploys to Dad's app** refuse to run with uncommitted changes or a commit that is not on GitHub
-(`scripts/check-deploy.sh`).
+(`scripts/check-deploy.sh`), and then run the gate (`npm run gate`: typecheck, lint, tests) before
+anything is built or sent (IMP-363).

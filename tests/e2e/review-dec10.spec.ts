@@ -94,7 +94,9 @@ test('CK-932 CK-933 FR-932 FR-933 report zone in words, one date format, names k
   await ctx.close();
 });
 
-test('CK-842 FR-842 Trends table toggle is a button that says Hide table', async ({ browser }) => {
+test('CK-842 FR-842 FR-848 Trends table toggle is a button that says Hide table', async ({
+  browser,
+}) => {
   const ctx = await browser.newContext({ storageState: OWNER_STATE });
   const page = await ctx.newPage();
   const add = await ctx.request.post('/api/measurements', {

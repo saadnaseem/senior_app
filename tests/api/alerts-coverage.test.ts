@@ -60,6 +60,35 @@ describe('CK-56 sign-out drops the phone, coverage is shown (IMP-014, IMP-013)',
     expect((await owner.req('GET', '/api/alerts/settings')).body.push.myDevices).toBe(1);
   });
 
+  it('007 FR-601 (IMP-357): an endpoint moves to another member only with the keys it has', async () => {
+    freezeClock();
+    const { owner, token } = await setupCircle();
+    const ayesha = new Phone('203.0.113.2');
+    await joinAs(ayesha, token, { newName: 'Ayesha' });
+    const ep = 'https://fcm.googleapis.com/fcm/send/sub/o';
+    await owner.req('POST', '/api/alerts/push/subscribe', { endpoint: ep, keys });
+    // Knowing the address is not enough: other keys would only break the owner's alerts.
+    const other = { p256dh: keys.p256dh, auth: 'AAAAAAAAAAAAAAAAAAAAAA' };
+    const taken = await ayesha.req('POST', '/api/alerts/push/subscribe', {
+      endpoint: ep,
+      keys: other,
+    });
+    expect(taken.status).toBe(400);
+    expect((await owner.req('GET', '/api/alerts/settings')).body.push.myDevices).toBe(1);
+    expect((await ayesha.req('GET', '/api/alerts/settings')).body.push.myDevices).toBe(0);
+    // The same phone, signed in as someone else: it has the keys, so it moves.
+    expect(
+      (await ayesha.req('POST', '/api/alerts/push/subscribe', { endpoint: ep, keys })).status,
+    ).toBe(201);
+    expect((await owner.req('GET', '/api/alerts/settings')).body.push.myDevices).toBe(0);
+    expect((await ayesha.req('GET', '/api/alerts/settings')).body.push.myDevices).toBe(1);
+    // Its own phone may still get new keys.
+    expect(
+      (await ayesha.req('POST', '/api/alerts/push/subscribe', { endpoint: ep, keys: other }))
+        .status,
+    ).toBe(201);
+  });
+
   it('007 FR-612: coverage counts phones and people in the circle and the group', async () => {
     freezeClock();
     const { owner, token } = await setupCircle();

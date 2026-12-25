@@ -17,7 +17,7 @@ Node 22 is required (`nvm use`, see `.nvmrc`).
   Needs Playwright's Chromium (`npx playwright install chromium`), or `PW_CHANNEL=chrome npm run e2e` to use installed Chrome.
   Set `E2E_PORT` (default 8788) when another e2e server is already using the port.
 - `npm run deploy:test` — build, migrate and deploy the test app (seniorapp-test); `npm run deploy` does the same for Dad's app and needs the owner's go-ahead
-  It refuses uncommitted or unpushed code (`scripts/check-deploy.sh`).
+  It refuses uncommitted or unpushed code (`scripts/check-deploy.sh`), then runs the gate (`npm run gate`).
 - `npm run backup` — save a dated copy of Dad's database outside the repo (weekly, and before a deploy with a migration)
 - `npm run db:migrate` — apply D1 migrations locally
 - Local secrets live in `.dev.vars` (git-ignored); copy `.dev.vars.example`. First run: open http://localhost:8787 and set up with your `SETUP_CODE`.

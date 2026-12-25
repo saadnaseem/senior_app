@@ -473,6 +473,32 @@ describe('CK-N404 the sweep stays cheap (IMP-241, IMP-242)', () => {
   });
 });
 
+describe('CK-409b a retry that was held back is not an attempt (IMP-357)', () => {
+  it('FR-409 NFR-406: four alerts to 60 phones all arrive, each phone once, over the next sweeps', async () => {
+    const { to, run, s, ownerId } = await world([
+      ['A', '07:00'],
+      ['B', '07:15'],
+      ['C', '07:30'],
+      ['D', '08:00'],
+    ]);
+    await addPhones(ownerId, 59);
+    // 4 alerts x (60 phones + the group) = 244 calls, 45 a sweep: the last alert waits through
+    // more than 3 sweeps without one call of its own.
+    for (let m = 0; m < 9; m++) {
+      to(`08:0${m}`);
+      await run();
+    }
+    const rows = await env.DB.prepare(
+      'SELECT delivered_at, pending, attempts FROM alert_sent',
+    ).all<{ delivered_at: string | null; pending: string | null; attempts: number }>();
+    expect(rows.results).toHaveLength(4);
+    expect(rows.results.filter((r) => !r.delivered_at || r.pending)).toEqual([]);
+    expect(s.tg).toHaveLength(4);
+    for (let i = 0; i < 59; i++)
+      expect(s.push.filter((u) => u === phoneUrl(`x${i}`))).toHaveLength(4);
+  });
+});
+
 describe('CK-616 phones that stopped getting alerts (IMP-244)', () => {
   /** Alerts at the dose time and each stage after it, with a retry a minute later. */
   const STAGES = ['08:00', '08:30', '08:45', '09:00', '09:15'];

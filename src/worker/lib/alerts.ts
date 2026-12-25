@@ -312,7 +312,32 @@ async function retryStage(c: Courier, members: (OpenDose & { row: SentRow })[]):
   const minutesLate = Math.floor((Date.parse(row.sent_at) - Date.parse(row.scheduled_at)) / MINUTE);
   const compose = words(c, row.key, minutesLate, snoozedBy);
   const { failed, writes } = await send(c, { doses, compose }, { retry: targets });
-  await c.env.DB.batch([...writes, outcome(c, doses, row.scheduled_at, row.key, failed)]);
+  await c.env.DB.batch([
+    ...writes,
+    outcome(c, doses, row.scheduled_at, row.key, failed),
+    ...notTried(c, doses, row.scheduled_at, row.key, failed),
+  ]);
+}
+
+/**
+ * FR-409 (IMP-357): a retry whose owed channels were all held back by the call budget (NFR-406)
+ * tried nothing, so it does not count as one of the 3 attempts.
+ */
+function notTried(
+  c: Courier,
+  about: { itemId: string }[],
+  at: string,
+  key: string,
+  failed: DeliveryFailure[],
+): D1PreparedStatement[] {
+  if (!failed.length || failed.some((f) => f.error !== HELD)) return [];
+  return [
+    c.env.DB.prepare(
+      `UPDATE alert_sent SET attempts = attempts - 1
+       WHERE item_id IN (SELECT value FROM json_each(?)) AND scheduled_at = ? AND key = ?
+         AND attempts > 0`,
+    ).bind(JSON.stringify(about.map((a) => a.itemId)), at, key),
+  ];
 }
 
 /** Take a failed stage for another attempt: of two sweeps running at once, only one gets it. */
@@ -419,7 +444,11 @@ async function sendBpAlert(
     { doses: [], compose, tag: `bp|${measurementId}` },
     { retry },
   );
-  await c.env.DB.batch([...writes, outcome(c, about, at, BP_KEY, failed)]);
+  await c.env.DB.batch([
+    ...writes,
+    outcome(c, about, at, BP_KEY, failed),
+    ...(retry ? notTried(c, about, at, BP_KEY, failed) : []),
+  ]);
 }
 
 async function retryBpAlert(c: Courier, row: SentRow): Promise<void> {

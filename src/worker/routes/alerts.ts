@@ -181,15 +181,20 @@ alerts.delete('/telegram', requireAdmin, async (c) => {
 alerts.post('/push/subscribe', async (c) => {
   const body = await readBody(c, pushSubBody);
   const me = c.get('member');
-  await c.env.DB.prepare(
+  // FR-601 (IMP-357): an endpoint moves to another member only with the keys it already has, which
+  // only that phone holds; knowing the address alone is not enough to take it.
+  const r = await c.env.DB.prepare(
     `INSERT INTO push_subscription (id, member_id, endpoint, p256dh, auth, created_at)
      VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT (endpoint) DO UPDATE SET member_id = excluded.member_id,
        fail_count = iif(p256dh = excluded.p256dh AND auth = excluded.auth, fail_count, 0),
-       p256dh = excluded.p256dh, auth = excluded.auth`,
+       p256dh = excluded.p256dh, auth = excluded.auth
+     WHERE push_subscription.member_id = excluded.member_id
+        OR (push_subscription.p256dh = excluded.p256dh AND push_subscription.auth = excluded.auth)`,
   )
     .bind(crypto.randomUUID(), me.id, body.endpoint, body.keys.p256dh, body.keys.auth, nowIso())
     .run();
+  if (!r.meta.changes) throw new AppError('invalid_input');
   await rememberOrigin(c, c.get('circle').id);
   return c.json({ ok: true }, 201);
 });

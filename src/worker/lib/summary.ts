@@ -70,8 +70,9 @@ export async function sendSummary(env: Env, t = now().getTime()): Promise<Summar
   // FR-509: recorded like an alert (FR-503), and released so the next sweep tries again.
   console.error(JSON.stringify({ event: 'summary_failed', error: r.error }));
   await env.DB.batch([
+    // FR-509, FR-503 (IMP-357): with its time in front, as an alert's.
     env.DB.prepare('UPDATE circle SET telegram_last_error = ? WHERE id = ?').bind(
-      r.error,
+      `${new Date(t).toISOString()} ${r.error}`.slice(0, 300),
       circle.id,
     ),
     env.DB.prepare(

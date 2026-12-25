@@ -107,7 +107,7 @@ describe('CK-1502 conflicts and limits', () => {
     });
   });
 
-  it('FR-1507: limits name the field', async () => {
+  it('FR-1507 FR-1504: limits name the field; a contact needs a name and a phone, 8 at most', async () => {
     const { owner } = await circle();
     const bad = async (info: object) =>
       (await owner.req('PUT', '/api/emergency', { version: 0, info: { ...INFO, ...info } })).body

@@ -43,8 +43,10 @@ setup.post('/', async (c) => {
   const token = randomToken(24);
   const ts = nowIso();
   const adminName = normaliseName(body.adminName);
+  // FR-002 (IMP-352): the circle, its first admin and that admin's session are one write, so a
+  // failure never leaves a chart that nobody is signed in to.
   try {
-    await c.env.DB.batch([
+    await startSession(c, memberId, 'pin', [
       c.env.DB.prepare(
         `INSERT INTO circle (id, recipient_name, time_zone, pin_hash, pin_salt, invite_token, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -66,6 +68,5 @@ setup.post('/', async (c) => {
     if (isUniqueViolation(err)) throw new AppError('setup_done');
     throw err;
   }
-  await startSession(c, memberId);
   return c.json({ inviteUrl: inviteUrl(c, token) }, 201);
 });

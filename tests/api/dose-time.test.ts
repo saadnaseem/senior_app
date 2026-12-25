@@ -25,10 +25,11 @@ async function circle() {
 
 describe('CK-37 change time', () => {
   it('FR-216: one step, the dose stays given, the log has one line', async () => {
-    const { owner, ayesha, item, dose } = await circle();
+    const { owner, ayesha, item, dose, advance } = await circle();
     const rec = (
       await owner.req('POST', '/api/doses', { itemId: item.id, at: dose.at, status: 'given' })
     ).body.record;
+    advance(MIN);
     const earlier = '2026-12-06T03:02:00.000Z'; // 08:02
     const r = await ayesha.req('POST', `/api/doses/${rec.id}/time`, { givenAt: earlier });
     expect(r.status).toBe(200);
@@ -40,6 +41,23 @@ describe('CK-37 change time', () => {
       ['retimed', 'Ayesha'],
     ]);
     expect(log[1]).toMatchObject({ wasGivenAt: rec.givenAt, givenAt: earlier });
+    // 008 FR-711 (IMP-357): All activity has the same two lines, not an undo and a new mark.
+    const all = (await owner.req('GET', '/api/history/activity')).body.entries.filter(
+      (e: { kind: string }) => e.kind === 'dose',
+    );
+    expect(all.map((e: { action: string; by: string }) => [e.action, e.by])).toEqual([
+      ['retimed', 'Ayesha'],
+      ['given', 'Omar'],
+    ]);
+    expect(all[0]).toMatchObject({ wasGivenAt: rec.givenAt, givenAt: earlier });
+    // A plain undo still shows as one.
+    advance(MIN);
+    const now = (await owner.req('GET', '/api/today')).body.doses[0].record;
+    expect((await owner.req('POST', `/api/doses/${now.id}/undo`)).status).toBe(200);
+    const after = (await owner.req('GET', '/api/history/activity')).body.entries.filter(
+      (e: { kind: string }) => e.kind === 'dose',
+    );
+    expect(after.map((e: { action: string }) => e.action)).toEqual(['undone', 'retimed', 'given']);
     // The old record can no longer be changed.
     expect(
       (await owner.req('POST', `/api/doses/${rec.id}/time`, { givenAt: earlier })).body.error.code,

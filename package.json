@@ -11,11 +11,12 @@
     "lint": "eslint . && prettier --check src tests",
     "format": "prettier --write src tests",
     "test": "vitest run",
+    "gate": "npm run typecheck && npm run lint && npm test",
     "test:object": "vitest run --config vitest.object.config.ts",
     "e2e": "playwright test",
     "db:migrate": "wrangler d1 migrations apply DB --local",
     "backup": "bash scripts/backup.sh",
-    "deploy": "bash scripts/check-deploy.sh && vite build && wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "deploy": "bash scripts/check-deploy.sh && npm run gate && vite build && wrangler d1 migrations apply DB --remote && wrangler deploy",
     "deploy:test": "vite build && wrangler d1 migrations apply DB --remote --env test && wrangler deploy --env test",
     "eval:speech": "node scripts/speech/eval.mjs",
     "eval:companion": "node --experimental-strip-types scripts/companion/eval.mjs"

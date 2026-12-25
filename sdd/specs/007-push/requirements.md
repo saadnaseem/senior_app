@@ -12,7 +12,7 @@ JTBD 3; D-002, D-015. Roadmap Phase 2, feature 007. Needs 005.
 ## 3. Functional requirements
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-601 | WHEN a member taps Turn on alerts and allows notifications, THE system SHALL register this phone for that member (https push endpoint and keys required). Turn off SHALL remove it. | must |
+| FR-601 | WHEN a member taps Turn on alerts and allows notifications, THE system SHALL register this phone for that member (https push endpoint and keys required). Turn off SHALL remove it. *(Review 2026-12-24, IMP-357: a phone already registered to another member moves to this one only when the keys sent are the keys it has; otherwise `invalid_input` and nothing changes.)* | must |
 | FR-602 | THE system SHALL send pushes signed with VAPID and encrypted (aes128gcm), so only that phone can read them; every alert is sent with `Urgency: high`, so a sleeping phone is woken for the reminder too (IMP-240); overdue alerts stay on screen. | must |
 | FR-603 | WHEN a member taps Send a test alert, THE system SHALL push to that member's phones only. | must |
 | FR-604 | THE Alerts screen SHALL say what to do when push is unavailable: iPhone not on the Home Screen (steps), blocked in settings, browser without push, or keys not set up. Today SHALL show "Alerts are off on this phone. Turn them on" while it is off. | must |

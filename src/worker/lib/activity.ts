@@ -42,6 +42,9 @@ type DoseRow = Row & {
   entry_id: string | null;
   e_value: number | null;
   e_unit: string | null;
+  /** 003 FR-216: the time before a time change, on the new record's line. */
+  was_id: string | null;
+  was_given_at: string | null;
 };
 
 type Values = {
@@ -91,14 +94,24 @@ const after = (ts: string, prefix: string, alias: string, extra = '') =>
 const notEdited = (table: string, alias: string) =>
   `NOT EXISTS (SELECT 1 FROM ${table} y WHERE y.replaces = ${alias}.id AND y.replace_kind = 'edit')`;
 
-const doseSql = (ts: string, who: string, prefix: string, extra = '') =>
+// 003 FR-216, FR-711 (IMP-357): a time change is a given record undone and another added for the
+// same dose at the same instant by the same person. `a` is the old record, `b` the new one.
+const retimePair = (a: string, b: string) =>
+  `${a}.item_id = ${b}.item_id AND ${a}.scheduled_at = ${b}.scheduled_at AND ${a}.id != ${b}.id
+   AND ${a}.status = 'given' AND ${b}.status = 'given'
+   AND ${a}.undone_at = ${b}.recorded_at AND ${a}.undone_by = ${b}.recorded_by`;
+
+/** `undone`: the "undone" lines, without the old half of a time change (it is on the new line). */
+const doseSql = (ts: string, who: string, prefix: string, undone: boolean, extra = '') =>
   `SELECT r.id, r.care_date, ${ts} AS at, m.name AS by_name, r.item_id, r.scheduled_at, r.status,
           r.reason, r.given_at, r.recorded_at, x.systolic, x.diastolic, x.pulse,
-          r.entry_id, e.value AS e_value, e.unit AS e_unit
+          r.entry_id, e.value AS e_value, e.unit AS e_unit,
+          ${undone ? 'NULL AS was_id, NULL AS was_given_at' : 'w.id AS was_id, w.given_at AS was_given_at'}
    FROM dose_record r LEFT JOIN member m ON m.id = ${who}
    LEFT JOIN measurement x ON x.id = r.measurement_id
    LEFT JOIN custom_entry e ON e.id = r.entry_id
-   WHERE ${after(ts, prefix, 'r', extra)}`;
+   ${undone ? '' : `LEFT JOIN dose_record w ON ${retimePair('w', 'r')}`}
+   WHERE ${undone ? `NOT EXISTS (SELECT 1 FROM dose_record n WHERE ${retimePair('r', 'n')}) AND ` : ''}${after(ts, prefix, 'r', extra)}`;
 
 const measureSql = (ts: string, who: string, prefix: string, removed: boolean, extra = '') =>
   `SELECT x.id, x.care_date, ${ts} AS at, ${removed ? 'm.name' : byVoice('x', 'm')} AS by_name, x.kind, x.systolic, x.diastolic,
@@ -230,7 +243,7 @@ export async function activity(
     loadItems(db, circle.id),
     run<DoseRow>(
       doses,
-      (x) => doseSql('r.recorded_at', 'r.recorded_by', 'dg', x),
+      (x) => doseSql('r.recorded_at', 'r.recorded_by', 'dg', false, x),
       'r.recorded_by',
       'r.item_id',
       undefined,
@@ -238,7 +251,7 @@ export async function activity(
     ),
     run<DoseRow>(
       doses,
-      (x) => doseSql('r.undone_at', 'r.undone_by', 'du', x),
+      (x) => doseSql('r.undone_at', 'r.undone_by', 'du', true, x),
       'r.undone_by',
       'r.item_id',
       undefined,
@@ -318,7 +331,9 @@ export async function activity(
   const doseLine = (r: DoseRow, action: 'given' | 'skipped' | 'undone', prefix: string) => ({
     kind: 'dose' as const,
     ...labelOf(r),
-    action,
+    ...(r.was_id && action === 'given'
+      ? { action: 'retimed' as const, wasGivenAt: r.was_given_at }
+      : { action }),
     givenAt: r.given_at,
     reason: r.reason,
     reading: r.systolic !== null ? reading(r) : r.entry_id ? entryText(r.e_value, r.e_unit) : null,

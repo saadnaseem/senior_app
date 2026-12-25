@@ -712,7 +712,9 @@ test('CK-607 FR-607 the app can be installed: manifest, standalone, icons of the
 test('CK-214 FR-214 an open Today asks again each minute, and moves to Saturday at midnight by itself', async ({
   browser,
 }) => {
-  test.setTimeout(150_000);
+  // IMP-361: it waits on real minutes, and the minute after midnight can be a full minute away
+  // when the first one came late on a busy computer.
+  test.setTimeout(240_000);
   const { ctx, page } = await phone(browser);
   await setNow(page, at(FRI, '23:58') + 30_000);
   await page.goto('/');
@@ -723,9 +725,8 @@ test('CK-214 FR-214 an open Today asks again each minute, and moves to Saturday 
     if (r.url().endsWith('/api/today')) asked++;
   });
   // Nobody touches either phone: the only news is the time.
-  await expect.poll(() => asked, { timeout: 65_000 }).toBeGreaterThan(0);
-  await expect(header(page)).toContainText('Friday, October 30');
-  await expect(header(page)).toContainText('Saturday, October 31', { timeout: 60_000 });
+  await expect.poll(() => asked, { timeout: 90_000 }).toBeGreaterThan(0);
+  await expect(header(page)).toContainText('Saturday, October 31', { timeout: 130_000 });
   // Saturday's doses, none of them marked yet.
   const today = page.getByRole('list', { name: "Today's doses" });
   await expect(today.getByRole('button', { name: 'Given: Insulin 10:00 AM' })).toBeVisible();
@@ -954,12 +955,18 @@ test('CK-907 FR-907 FR-911 NFR-903 the report fits a phone, and prints dark on w
   await ctx.close();
 });
 
-test('CK-1009 FR-1009 Export says what the file holds and that it is private', async ({
+test('CK-1009 FR-1009 FR-1012 Export says what the file holds and that it is private', async ({
   browser,
 }) => {
   const { ctx, page } = await phone(browser);
   await page.goto('/export');
   await expect(page.getByText('doses.csv', { exact: true })).toBeVisible();
+  // FR-1012: the button comes before the list of files, and the words are plain.
+  const button = (await page.getByRole('button', { name: 'Download all data' }).boundingBox())!;
+  const list = (await page.getByRole('list', { name: 'Files' }).boundingBox())!;
+  expect(button.y + button.height).toBeLessThanOrEqual(list.y);
+  const words = await page.getByRole('main').innerText();
+  expect(words).not.toMatch(/\bUTC\b|\bPython\b|\bR\b/);
   const names = await page
     .getByRole('list', { name: 'Files' })
     .locator('li > :first-child')

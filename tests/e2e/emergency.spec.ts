@@ -17,7 +17,7 @@ async function axe(page: Page, screen: string) {
   ).toEqual([]);
 }
 
-test('CK-1505 emergency info: one tap from Today, edit, call link, medicines from the schedule', async ({
+test('CK-1505 FR-1504 NFR-1502 emergency info: one tap from Today, edit, call link, medicines from the schedule', async ({
   browser,
 }) => {
   const ctx = await browser.newContext({ storageState: OWNER_STATE });

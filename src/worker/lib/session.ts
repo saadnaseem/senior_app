@@ -33,11 +33,14 @@ export async function startSession(
   c: Context<AppEnv>,
   memberId: string,
   method: 'pin' | 'google' = 'pin', // 018 FR-1823
+  /** Writes that must land with the session or not at all (001 FR-002: setup). */
+  first: D1PreparedStatement[] = [],
 ): Promise<void> {
   const raw = randomToken(32);
   const ts = nowIso();
   const [idHash, phone] = await Promise.all([sha256Hex(raw), phoneHash(c)]);
   await c.env.DB.batch([
+    ...first,
     c.env.DB.prepare(
       'INSERT INTO session (id_hash, member_id, created_at, last_used_at, auth_method) VALUES (?, ?, ?, ?, ?)',
     ).bind(idHash, memberId, ts, ts, method),

@@ -103,7 +103,8 @@ describe('FR-506/FR-507 the evening summary', () => {
     box.status = 500;
     expect(await sendSummary(env, at('21:00'))).toBe('failed');
     const s = (await owner.req('GET', '/api/alerts/settings')).body;
-    expect(s.telegram.lastError).toBeTruthy();
+    // IMP-357: with its time in front, as an alert's failure (FR-503).
+    expect(s.telegram.lastError).toMatch(new RegExp(`^${new Date(at('21:00')).toISOString()} `));
     box.status = 200;
     expect(await sendSummary(env, at('21:05'))).toBe('sent');
     expect((await owner.req('GET', '/api/alerts/settings')).body.telegram.lastError).toBeNull();

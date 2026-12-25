@@ -45,7 +45,7 @@ async function week() {
 }
 
 describe('CK-102 doctor report', () => {
-  it('FR-902–FR-906: counts per item, skips with reasons, BP, urine', async () => {
+  it('FR-902 FR-903 FR-904 FR-905 FR-906: counts per item, skips with reasons, BP, urine', async () => {
     const { owner } = await week();
     const r = await owner.req('GET', '/api/report?from=2026-12-06&to=2026-12-08');
     expect(r.status).toBe(200);

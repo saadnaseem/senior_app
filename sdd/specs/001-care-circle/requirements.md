@@ -32,7 +32,7 @@ As an admin I want to remove someone and change the PIN or link so that a depart
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-001 | WHILE no circle exists, THE system SHALL offer a setup screen requiring the deployment's setup code. | must |
-| FR-002 | WHEN setup is submitted with a valid code, recipient name (1–40 chars), IANA time zone, admin name and PIN, THE system SHALL create the circle and the first admin member and sign that member in. | must |
+| FR-002 | WHEN setup is submitted with a valid code, recipient name (1–40 chars), IANA time zone, admin name and PIN, THE system SHALL create the circle and the first admin member and sign that member in. *(Review 2026-12-24, IMP-352: the circle, the first admin and that admin's session are saved as one write; if any part fails nothing is made and setup can be done again.)* | must |
 | FR-003 | IF a circle already exists THEN THE system SHALL reject setup requests. | must |
 | FR-004 | THE system SHALL provide one invite link per circle containing an unguessable token. | must |
 | FR-005 | WHEN a visitor opens a valid invite link, THE system SHALL show Dad's name and a PIN prompt, and SHALL NOT show member names before the PIN is verified. | must |
