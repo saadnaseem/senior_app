@@ -1,8 +1,18 @@
 // 014 (D-034): what an AI assistant reads and is told. Pure; used by the MCP server.
 import { z } from 'zod';
 import type { LogItem, Measurement } from './measurements';
+import { realCareDate } from './report';
+import { isInstant } from './schemas';
 import { canGiveAll, isHighAlert, type Dose } from './today';
-import { addDays, careDate, formatHHMM, localToUtc, utcToLocal } from './tz';
+import {
+  addDays,
+  careDate,
+  formatHHMM,
+  isValidHHMM,
+  localToUtc,
+  localToUtcPast,
+  utcToLocal,
+} from './tz';
 
 /** FR-1405: one connected assistant, as Family → AI assistants shows it. */
 export interface AgentConnection {
@@ -196,5 +206,158 @@ function asNeededLine(name: string, a: AgentAsNeeded | null, day: AgentDay): str
     a.limitReached ? `, daily limit of ${a.maxPerDay} reached` : '',
     a.nextAllowed ? `, next from ${when(date, time)}` : '',
     '.',
+  ].join('');
+}
+
+/** FR-1420: names compared without case or extra spaces. */
+const nameKey = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+
+export type ItemMatch<T> = { item: T } | { item?: undefined; none: boolean; names: string[] };
+
+/**
+ * FR-1420: the one item a spoken name means. An exact name wins; otherwise the one item whose
+ * name contains every word. The item's dose text after the name is ignored ("Metformin 500 mg").
+ * `items` are the ones in force: a stopped item is never offered.
+ */
+export function matchItem<T extends { name: string; doseText?: string | null }>(
+  said: string,
+  items: T[],
+): ItemMatch<T> {
+  const q = nameKey(said);
+  const names = items.map((i) => i.name);
+  if (!q) return { none: true, names };
+  const bare = (i: T) => {
+    const dose = nameKey(i.doseText ?? '');
+    return dose && q.endsWith(` ${dose}`) ? q.slice(0, -dose.length - 1) : q;
+  };
+  const exact = items.filter((i) => nameKey(i.name) === bare(i));
+  if (exact.length === 1) return { item: exact[0]! };
+  const close = exact.length
+    ? exact
+    : items.filter((i) => {
+        const name = nameKey(i.name);
+        return bare(i)
+          .split(' ')
+          .every((word) => name.includes(word));
+      });
+  if (close.length === 1) return { item: close[0]! };
+  return close.length ? { none: false, names: close.map((i) => i.name) } : { none: true, names };
+}
+
+/** FR-1420: "'pills' could be Metformin, Amlodipine. Name one." */
+export function matchProblem(said: string, m: { none: boolean; names: string[] }): string {
+  const short = [...said.replace(/\s+/g, ' ').trim()].slice(0, 60).join('');
+  if (!short)
+    return m.names.length
+      ? `Name the item. The items are: ${m.names.join(', ')}.`
+      : 'There are no items to log yet; add one in the app.';
+  const quoted = `'${short}'`;
+  if (!m.none) return `${quoted} could be ${m.names.join(', ')}. Name one.`;
+  return m.names.length
+    ? `No item is called ${quoted}. The items are: ${m.names.join(', ')}.`
+    : `No item is called ${quoted}. There are no items to log yet; add one in the app.`;
+}
+
+const LOCAL_TIME = /^(?:(\d{4}-\d{2}-\d{2})[ T])?(\d{1,2}):(\d{2})$/;
+/** A minute of slack for a clock that runs ahead, as the app's own sheets have. */
+const AHEAD_MS = 60_000;
+
+/**
+ * FR-1421: the instant a `time` means. Nothing (or "now") is now; a full instant carries its own
+ * zone; "HH:MM" and "YYYY-MM-DD HH:MM" are read in the care recipient's zone. Later than now is
+ * refused. How far back a time may be is the caller's rule (D-018).
+ */
+export function agentTime(
+  time: string | null | undefined,
+  day: { zone: string; now: number; recipient: string },
+): { at: number } | { problem: string } {
+  const { zone, now, recipient } = day;
+  const said = (time ?? '').trim();
+  if (!said || said.toLowerCase() === 'now') return { at: now };
+  let at: number;
+  const local = LOCAL_TIME.exec(said);
+  if (local) {
+    const date = local[1] ?? careDate(now, zone);
+    const hhmm = `${local[2]!.padStart(2, '0')}:${local[3]}`;
+    if (!realCareDate(date) || !isValidHHMM(hhmm)) return { problem: timeHelp(recipient) };
+    at = localToUtcPast(date, hhmm, zone, now);
+  } else if (said.length <= 40 && isInstant(said)) {
+    at = Date.parse(said);
+  } else {
+    return { problem: timeHelp(recipient) };
+  }
+  if (at > now + AHEAD_MS) {
+    const then = utcToLocal(at, zone);
+    const here = utcToLocal(now, zone);
+    const on = then.date === here.date ? '' : `${then.date} `;
+    return {
+      problem: `${on}${formatHHMM(then.hhmm)} is later than now in ${recipient}'s time (${formatHHMM(here.hhmm)}).`,
+    };
+  }
+  return { at: Math.min(at, now) };
+}
+
+const timeHelp = (recipient: string) =>
+  `Give the time as HH:MM on a 24-hour clock in ${recipient}'s time, as YYYY-MM-DD HH:MM for an earlier day, or as a full time with its zone, like 2026-12-24T08:15:00+05:00.`;
+
+/** FR-1430: what a write tool answers: the facts of the one entry it saved or removed. */
+export interface AgentEntry {
+  /** `saved` or `removed` is true only when the chart changed. */
+  saved: boolean;
+  removed: boolean;
+  dryRun: boolean;
+  /** The reference `undo_entry` takes; null for a dry run. */
+  entry: string | null;
+  kind: 'urine' | 'bp' | 'other';
+  /** "Urine", "BP", or the Other item's name. */
+  name: string;
+  /** "200 mL", "130/85 pulse 72", "110 mg/dL", "done". */
+  value: string;
+  /** The care recipient's local date and time of the reading. */
+  date: string;
+  time: string;
+  timeZone: string;
+  /** D-018: logged after its day ended. */
+  addedLater: boolean;
+  /** FR-1431: "Saad via Claude". */
+  by: string;
+  note?: string;
+  /** Urine: that day's total after this call (as it would be, for a dry run). */
+  urineTotalMl?: number;
+  /** 004 FR-334, FR-335: far from usual readings; worth reading back to the person. */
+  checkNumber?: boolean;
+  /** 004 FR-340: at or above the family's own BP limit, "180/110". */
+  atOrOverLimit?: string;
+}
+
+/** 014 FR-1430: "Saved: urine 200 mL at 9:42 AM (Dad's time). Today's total 650 mL." */
+export function agentEntryLine(
+  e: AgentEntry,
+  action: 'log' | 'undo',
+  recipient: string,
+  today: string,
+): string {
+  const undo = action === 'undo';
+  const lead = e.dryRun
+    ? `Not ${undo ? 'removed' : 'saved'} (dry run). Would ${undo ? 'remove' : 'save'}:`
+    : undo
+      ? 'Removed:'
+      : 'Saved:';
+  const what =
+    e.kind === 'urine'
+      ? `urine ${e.value}`
+      : e.kind === 'bp'
+        ? `BP ${e.value}`
+        : `${e.name} ${e.value}`;
+  const day = e.date === today ? '' : ` on ${e.date}`;
+  const total =
+    e.urineTotalMl === undefined
+      ? ''
+      : ` ${e.date === today ? "Today's total" : `Total on ${e.date}`}${e.dryRun ? ' would be' : ''} ${e.urineTotalMl} mL.`;
+  return [
+    `${lead} ${what} at ${formatHHMM(e.time)}${day} (${recipient}'s time)${e.addedLater && !undo ? ', added later' : ''}.`,
+    total,
+    e.checkNumber && !undo ? ' That is far from usual readings: check the number.' : '',
+    e.atOrOverLimit && !undo ? ` At or above the family's alert limit (${e.atOrOverLimit}).` : '',
   ].join('');
 }

@@ -16,7 +16,7 @@ import { requireSession, type AppEnv } from '../lib/session';
 import { readSpeech, speechFor } from '../lib/speech';
 import { SpeechFailure } from '../lib/speech/types';
 import { doseTaken, dosesFor, loadItems, undoStatements } from '../lib/today';
-import { alertIfOver, asNeededNear, linkable } from './measurements';
+import { alertIfOver, asNeededNear, linkable, writerOf } from './measurements';
 
 export const speech = new Hono<AppEnv>();
 speech.use('*', requireSession);
@@ -401,7 +401,7 @@ speech.post('/save', async (c) => {
       throw new AppError('conflict_retry');
     throw err;
   }
-  for (const m of over) await alertIfOver(c, m, t);
+  for (const m of over) await alertIfOver(writerOf(c), m, t);
   notify(c, circle.id);
   return c.json({ saved: entries.length }, 201);
 });

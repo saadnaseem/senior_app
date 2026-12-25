@@ -73,6 +73,14 @@ export function isUniqueViolation(err: unknown): boolean {
   return err instanceof Error && /UNIQUE constraint failed/i.test(err.message);
 }
 
-/** 017 FR-1735: who logged a reading, "Saad, by voice" for a spoken one. SQL, for two aliases. */
+/** 014 FR-1431: what `via` holds for an entry an assistant made: its client's name after this. */
+export const AGENT_VIA = 'agent:';
+
+/**
+ * Who logged a reading, in SQL, for two aliases. 017 FR-1735: "Saad, by voice" for a spoken one.
+ * 014 FR-1431: "Saad via Claude" for one an assistant made.
+ */
 export const byVoice = (entry: string, member: string) =>
-  `${member}.name || CASE WHEN ${entry}.via = 'voice' THEN ', by voice' ELSE '' END`;
+  `${member}.name || CASE WHEN ${entry}.via = 'voice' THEN ', by voice'
+     WHEN substr(${entry}.via, 1, ${AGENT_VIA.length}) = '${AGENT_VIA}' THEN ' via ' || substr(${entry}.via, ${AGENT_VIA.length + 1})
+     ELSE '' END`;

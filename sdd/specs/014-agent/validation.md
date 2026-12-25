@@ -11,28 +11,28 @@
 | FR-1407 | CK-1407: admin adds Dad; not in the join list, cannot sign in, never admin, no alerts | ⏳ | |
 | FR-1408 | CK-1408: only an admin-made code connects Dad; page asks "as Dad himself"; admin can disconnect | ⏳ | |
 | FR-1409 | CK-1409: Dad's answers say "you"; insulin and as-needed still need confirming; undo only his own | ⏳ | |
-| FR-1410 | CK-1410: exactly four tools; each description states time, names and refusals | ⏳ | |
+| FR-1410 | CK-1410: exactly three tools (`mark_doses` parked, not offered); each description states time, names and refusals | ✅ | `tests/api/agent-writes.test.ts` CK-1410: the tool list, and each write tool's description and schema name the zone, the limits, names, dry_run, request_id and what is refused |
 | FR-1411 | CK-1411: `get_day` today and 30 days back; 31 days and 2026-02-30 refused; as-needed last dose and limits; Dad's zone and local time present | 🟡 | `agents.test.ts` CK-1411, `tests/unit/agent.test.ts` CK-1411: date window, 2026-02-30, zone, as-needed last dose, limits and next time |
-| FR-1412 | CK-1412: urine, BP, Other with and without value; app's value rules and words | ⏳ | |
+| FR-1412 | CK-1412: urine, BP, Other with and without value; app's value rules and words; another kind's fields, a medicine and a timed item refused; unusual numbers and the BP limit said | ✅ | `tests/api/agent-writes.test.ts` CK-1412 (same words as `POST /api/measurements` for each bad value; the BP limit alert goes out once) |
 | FR-1413 | CK-1413: items, time and period each select the right doses; period bounds at 04:59/05:00 etc. | ⏳ | |
 | FR-1414 | CK-1414: period with insulin, BP check and a numbered Other: only one-tap doses marked, the rest listed | ⏳ | |
 | FR-1415 | CK-1415: well early, well late and high-alert refused with the sheet's words; saved with `confirmed` | ⏳ | |
 | FR-1416 | CK-1416: as-needed gap and limit refused with FR-1305 words; saved with `confirmed` | ⏳ | |
-| FR-1417 | CK-1417: undo own entry keeps it as undone; another member's or a phone's entry refused | ⏳ | |
-| FR-1420 | CK-1420: exact wins; unique contains matches; ambiguous and none list names; stopped never matches | ⏳ | |
-| FR-1421 | CK-1421: no time = now; HH:MM in Dad's zone across a zone gap; future refused; earlier day "added later"; past D-018 refused | ⏳ | |
+| FR-1417 | CK-1417: undo own entry keeps it as removed, with who and when; another member's, a phone's, another connection's and an unknown one refused; removed or edited since refused; past D-018 refused | ✅ | `tests/api/agent-writes.test.ts` CK-1417 |
+| FR-1420 | CK-1420: exact wins; unique contains matches; ambiguous and none list names; stopped never matches | 🟡 | `tests/unit/agent.test.ts` CK-1420; `tests/api/agent-writes.test.ts` CK-1420, for `log_reading`'s Other items. Left: dose names (`mark_doses`, parked) |
+| FR-1421 | CK-1421: no time = now; HH:MM in Dad's zone across a zone gap; future refused; earlier day "added later"; past D-018 refused | 🟡 | `agent.test.ts` CK-1421 (zones, a clock change, dates that do not exist); `tests/api/agent-writes.test.ts` CK-1421, for `log_reading`. Left: `mark_doses`'s `given_at` (parked) |
 | FR-1422 | CK-1422: already-marked named dose unchanged and named; group marks the rest | ⏳ | |
-| FR-1423 | CK-1423: same request_id twice saves once and answers the same | ⏳ | |
-| FR-1424 | CK-1424: dry run saves nothing, notifies no one, same answer shape | ⏳ | |
-| FR-1430 | CK-1430: every answer has the plain line and structured facts; errors are tool errors with code and words | 🟡 | `agent.test.ts` (wording, any day), `agents.test.ts` (error code and words, cause only in the log), for `get_day`; the write tools are not built |
-| FR-1431 | CK-1431: "Saad via Claude" on Today, History, activity and export; report shows the name only | ⏳ | |
-| FR-1432 | CK-1432: a tool write reaches an open phone in ≤ 3 s; counts in the sweep, summary and BP limit | ⏳ | |
-| FR-1433 | CK-1433: no tool can change schedule, members, settings, alerts or PIN, or export | ⏳ | |
-| FR-1434 | CK-1434: the 31st call in a minute gets `rate_limited` with seconds | ✅ | `agents.test.ts` CK-1434: 30 sent together pass, the 31st waits 40 s, refused calls write nothing, each connection its own count |
+| FR-1423 | CK-1423: same request_id twice saves once and answers the same; another connection's same id is its own; after 24 hours it saves again; a refused call is not remembered | 🟡 | `tests/api/agent-writes.test.ts` CK-1423, for `log_reading` and `undo_entry`. Left: `mark_doses` (parked) |
+| FR-1424 | CK-1424: dry run saves nothing, notifies no one, same answer shape | 🟡 | `tests/api/agent-writes.test.ts` CK-1424, for `log_reading` and `undo_entry` (no row, no alert, no live message, the refusals still given). Left: `mark_doses` (parked) |
+| FR-1430 | CK-1430: every answer has the plain line and structured facts; errors are tool errors with code and words | 🟡 | `agent.test.ts` (wording, any day), `agents.test.ts` (error code and words, cause only in the log), `agent-writes.test.ts` (the line and the facts of each write, each refusal a tool error with the app's code; a failure says `server_error` only). Arguments of the wrong type (`ml: "200"`) are refused by the MCP library before the tool runs: a tool error in plain words, without an app code, and not counted by FR-1434. Left: `mark_doses` (parked) |
+| FR-1431 | CK-1431: "Saad via Claude" on Today, History, activity and export; report shows the name only | 🟡 | `tests/api/agent-writes.test.ts` CK-1431, for readings: the row stores member, connection and client name; Today, History, All activity and the export say "Omar via Claude"; the report's data has no client name. Left: doses (`mark_doses`, parked); not looked at on a phone screen |
+| FR-1432 | CK-1432: a tool write reaches an open phone in ≤ 3 s; counts in the sweep, summary and BP limit | 🟡 | `tests/api/agent-writes.test.ts` CK-1432: a save and an undo each send the live message; the BP limit alert goes out (CK-1412). Left: the 3 s on a real phone; sweep and summary are about doses (`mark_doses`, parked) |
+| FR-1433 | CK-1433: no tool can change schedule, members, settings, alerts or PIN, or export | 🟡 | `tests/api/agent-writes.test.ts` CK-1410: the three tools are all there is. No test per forbidden action |
+| FR-1434 | CK-1434: the 31st call in a minute gets `rate_limited` with seconds | ✅ | `agents.test.ts` CK-1434: 30 sent together pass, the 31st waits 40 s, refused calls write nothing, each connection its own count; `agent-writes.test.ts` CK-1434: a write over the limit saves nothing |
 | FR-1435 | CK-1435: with no KV, 404 JSON on every 014 address, nothing in `/api/me`, no button | ✅ | `agents.test.ts` CK-1435: 9 addresses 404 JSON, `/api/me` unchanged, `/api/health` never reaches the library |
 | NFR-1401 | timing | ⏳ | |
 | NFR-1402 | secrets in rows and logs | 🟡 | `agents.test.ts` CK-1404 reads the KV and D1 rows; a tool failure's log has no token |
 | NFR-1403 | free plan, no paid service | ⏳ | |
 | NFR-1404 | SDK client; free Claude account on the web; then the Claude phone app | ⏳ | |
 | NFR-1405 | axe | 🟡 | `assistants.spec.ts`: axe on AI assistants (off, on, sheet) and the connect page (off, Allow) |
-| NFR-1406 | migration | ✅ | `agents.test.ts` NFR-1406: migration 0020 adds one table and one column, default 0 |
+| NFR-1406 | migration | ✅ | `agents.test.ts` NFR-1406: migration 0020 adds one table and one column, default 0; `agent-writes.test.ts` NFR-1406: migration 0028 adds one table and two nullable columns |
