@@ -1,6 +1,6 @@
 import type { AsNeededLimits } from './asNeeded';
 // 010-report: the doctor report.
-import type { ItemKind } from './schedule';
+import { compareRows, versionAt, type ItemKind, type ItemVersion } from './schedule';
 import type { BpPoint, CustomSeries } from './trends';
 import { addDays } from './tz';
 
@@ -202,4 +202,60 @@ export function sameNameNotes(
 /** 010 FR-935 (IMP-129): report lists run by care date, then by the dose's clock time. */
 export function byDateTime(a: { date: string; hhmm: string }, b: { date: string; hhmm: string }) {
   return a.date.localeCompare(b.date) || a.hhmm.localeCompare(b.hhmm);
+}
+
+/** FR-938 (IMP-303): one line of the printed medicine list. */
+export interface MedicineListItem {
+  itemId: string;
+  name: string;
+  kind: 'insulin' | 'medicine';
+  doseText: string | null;
+  times: string[];
+  /** 013: an as-needed medicine's limits; null for one with set times. */
+  asNeeded: AsNeededLimits | null;
+  /** FR-939: the latest dose marked given, never a skipped, undone or removed one. */
+  lastGivenAt: string | null;
+}
+
+export interface MedicineListBody {
+  recipientName: string;
+  timeZone: string;
+  generatedAt: string;
+  generatedBy: string;
+  items: MedicineListItem[];
+}
+
+/** FR-938: boxes for an as-needed medicine with no daily limit. */
+export const AS_NEEDED_BOXES = 4;
+
+/** FR-938: how many empty boxes an item gets: one per time, or per dose its daily limit allows. */
+export const tickBoxes = (i: Pick<MedicineListItem, 'times' | 'asNeeded'>): number =>
+  i.asNeeded ? (i.asNeeded.maxPerDay ?? AS_NEEDED_BOXES) : i.times.length;
+
+/**
+ * FR-938, FR-939: the insulins and medicines in force at `t`, in the Schedule's order, as-needed
+ * ones last. Stopped items, BP checks and Other items are left out.
+ */
+export function medicineList(
+  items: { id: string; kind: ItemKind; versions: ItemVersion[] }[],
+  lastGiven: ReadonlyMap<string, string>,
+  t: number,
+): MedicineListItem[] {
+  const list: MedicineListItem[] = [];
+  for (const item of items) {
+    if (item.kind !== 'insulin' && item.kind !== 'medicine') continue;
+    const v = versionAt(item.versions, t);
+    if (!v || (!v.times.length && !v.asNeeded)) continue;
+    list.push({
+      itemId: item.id,
+      name: v.name,
+      kind: item.kind,
+      doseText: v.doseText,
+      times: v.times,
+      asNeeded: v.asNeeded ?? null,
+      lastGivenAt: lastGiven.get(item.id) ?? null,
+    });
+  }
+  const first = (i: MedicineListItem) => [...i.times].sort()[0] ?? '99:99';
+  return list.sort((a, b) => compareRows({ ...a, hhmm: first(a) }, { ...b, hhmm: first(b) }));
 }

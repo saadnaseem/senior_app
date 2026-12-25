@@ -273,3 +273,95 @@ test('CK-230 FR-739 a day outside the chart says why', async ({ browser }) => {
   }
   await ctx.close();
 });
+
+test('CK-938 CK-940 FR-938 FR-940 the medicine list prints in place of the report; 12 items fit one sheet', async ({
+  browser,
+}) => {
+  const { ctx, page } = await phone(browser, at(THU, '10:00'));
+  // 12 items: 2 insulins, 8 medicines of 1 to 4 times, 2 as-needed.
+  const last = new Date(at(WED, '20:02')).toISOString();
+  const med = (n: number, name: string, times: string[], doseText: string | null = '1 tablet') => ({
+    itemId: `m${n}`,
+    name,
+    kind: 'medicine',
+    doseText,
+    times,
+    asNeeded: null,
+    lastGivenAt: n % 3 ? last : null,
+  });
+  const items = [
+    { ...med(0, 'Humalog', ['08:00', '13:00', '19:00'], '4 units'), kind: 'insulin' },
+    med(1, 'Metformin', ['08:00', '20:00'], '500 mg'),
+    med(2, 'Amlodipine', ['08:00'], '5 mg'),
+    med(3, 'Hydrochlorothiazide-and-Amiloride 5/50', ['08:00'], '1 tablet with food'),
+    med(4, 'Morning pills', ['08:00']),
+    med(5, 'Aspirin', ['09:00'], '75 mg'),
+    med(6, 'Eye drops', ['08:00', '12:00', '16:00', '20:00'], '1 drop in each eye'),
+    med(7, 'Atorvastatin', ['20:00'], '20 mg'),
+    med(8, 'Night tablets', ['21:00']),
+    { ...med(9, 'Lantus', ['21:00'], '10 units'), kind: 'insulin' },
+    { ...med(10, 'Paracetamol', [], '500 mg'), asNeeded: { gapHours: 4, maxPerDay: 4 } },
+    { ...med(11, 'Lactulose', [], '15 mL'), asNeeded: { gapHours: null, maxPerDay: null } },
+  ];
+  let mocked = false;
+  await page.route('**/api/report/medicines', async (route) => {
+    if (!mocked) return route.continue();
+    const body = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...body, items } });
+  });
+  await page.addInitScript(() => {
+    (window as unknown as { printed: number }).printed = 0;
+    window.print = () => void (window as unknown as { printed: number }).printed++;
+  });
+
+  // This chart's own list, from the server: the two insulins of CK-316 are on it by name.
+  await page.goto('/report');
+  const list = page.locator('article[data-medicine-list]');
+  const report = page.locator('article[aria-labelledby="report-h"]');
+  await expect(report).toBeVisible();
+  await expect(list).toHaveCount(0);
+  await page.getByRole('button', { name: 'Print medicine list' }).click();
+  expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+  await expect(list).toBeHidden(); // print only
+  await axe(page, 'report');
+  await page.emulateMedia({ media: 'print' });
+  await expect(list).toBeVisible();
+  await expect(report).toBeHidden();
+  await expect(page.locator('main button:visible, nav:visible')).toHaveCount(0);
+  await expect(list.getByRole('heading', { level: 2 })).toHaveText(/^Medicine list: /);
+  await expect(list.getByRole('row').filter({ hasText: 'Lantus' })).toContainText('10 units');
+  await expect(list.getByRole('row').filter({ hasText: 'Humalog' })).toContainText('9:00 PM');
+  await expect(list.getByText('BP check')).toHaveCount(0);
+  expect((await list.innerText()).match(/allerg|condition|phone|doctor/gi)).toBeNull();
+  // The report button puts the report back on the paper.
+  await page.emulateMedia({ media: 'screen' });
+  await page.getByRole('button', { name: 'Print or save as PDF' }).click();
+  await page.emulateMedia({ media: 'print' });
+  await expect(report).toBeVisible();
+  await expect(list).toHaveCount(0);
+  await page.emulateMedia({ media: 'screen' });
+
+  // FR-940: 12 items.
+  mocked = true;
+  await page.goto('/report');
+  await page.getByRole('button', { name: 'Print medicine list' }).click();
+  await page.emulateMedia({ media: 'print' });
+  await expect(list.getByRole('row')).toHaveCount(13);
+  const row = (name: string) => list.getByRole('row').filter({ hasText: name });
+  await expect(row('Eye drops').locator('span[aria-hidden]')).toHaveCount(4);
+  await expect(row('Paracetamol')).toContainText(
+    'As needed · at least 4 hours apart · at most 4 a day',
+  );
+  await expect(row('Paracetamol').locator('span[aria-hidden]')).toHaveCount(4);
+  await expect(row('Lactulose').locator('span[aria-hidden]')).toHaveCount(4);
+  await expect(row('Metformin')).toContainText('Wed, Nov 4, 2026, 8:02 PM');
+  await expect(row('Hydrochlorothiazide')).toContainText('—');
+  for (const format of ['A4', 'Letter'] as const) {
+    const pdf = (await page.pdf({ format, preferCSSPageSize: false })).toString('latin1');
+    expect(pdf.match(/\/Type\s*\/Page\b(?!s)/g), format).toHaveLength(1);
+  }
+  // And by size: A4's width (180 mm inside the margins) is under Letter's height (249 mm).
+  await page.setViewportSize({ width: 680, height: 942 });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(942);
+  await ctx.close();
+});

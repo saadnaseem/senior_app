@@ -118,3 +118,124 @@ describe('CK-102 doctor report', () => {
     });
   });
 });
+
+describe('CK-938 CK-939 medicine list (IMP-303)', () => {
+  // Chart starts 6 Dec, 07:00 Karachi (02:00Z).
+  async function chart() {
+    const advance = freezeClock(Date.parse('2026-12-06T02:00:00Z'));
+    const c = await setupCircle();
+    const add = async (item: object) => (await c.owner.req('POST', '/api/schedule', item)).body;
+    const lantus = await add({
+      kind: 'insulin',
+      name: 'Lantus',
+      doseText: '10 units',
+      times: ['08:00', '20:00'],
+    });
+    const old = await add({ kind: 'medicine', name: 'Old pill', times: ['08:00'] });
+    const prn = await add({
+      kind: 'medicine',
+      name: 'Paracetamol',
+      doseText: '500 mg',
+      times: [],
+      asNeeded: { gapHours: 4, maxPerDay: 3 },
+    });
+    await add({ kind: 'bp', name: 'BP check', times: ['09:00'] });
+    await add({ kind: 'custom', name: 'Walk', times: ['10:00'] });
+    const doses = async () =>
+      (await c.owner.req('GET', '/api/today')).body.doses as { itemId: string; at: string }[];
+    const mark = async (itemId: string, status: string) => {
+      const at = (await doses()).find((d) => d.itemId === itemId)!.at;
+      return c.owner.req('POST', '/api/doses', { itemId, at, status, reason: 'Asleep' });
+    };
+    const list = async () => (await c.owner.req('GET', '/api/report/medicines')).body;
+    return { ...c, advance, lantus, old, prn, mark, list };
+  }
+
+  it('FR-938: each medicine with its dose, times, limits and when it was last given', async () => {
+    const { owner, advance, lantus, old, prn, mark, list } = await chart();
+    advance(65 * MIN); // 08:05
+    expect((await mark(lantus.id, 'given')).status).toBeLessThan(300);
+    const given = new Date(Date.parse('2026-12-06T02:00:00Z') + 65 * MIN).toISOString();
+    expect((await mark(old.id, 'skipped')).status).toBeLessThan(300);
+    advance(60 * MIN); // 09:05
+    const dose = await owner.req('POST', '/api/measurements', {
+      kind: 'custom',
+      itemId: prn.id,
+      value: null,
+    });
+    expect(dose.status).toBeLessThan(300);
+    const body = await list();
+    expect(body).toMatchObject({
+      recipientName: 'Dad',
+      timeZone: 'Asia/Karachi',
+      generatedBy: 'Omar',
+      generatedAt: new Date(Date.parse(given) + 60 * MIN).toISOString(),
+    });
+    expect(body.items).toEqual([
+      {
+        itemId: lantus.id,
+        name: 'Lantus',
+        kind: 'insulin',
+        doseText: '10 units',
+        times: ['08:00', '20:00'],
+        asNeeded: null,
+        lastGivenAt: given,
+      },
+      // FR-939: a skipped dose is not "last given".
+      {
+        itemId: old.id,
+        name: 'Old pill',
+        kind: 'medicine',
+        doseText: null,
+        times: ['08:00'],
+        asNeeded: null,
+        lastGivenAt: null,
+      },
+      {
+        itemId: prn.id,
+        name: 'Paracetamol',
+        kind: 'medicine',
+        doseText: '500 mg',
+        times: [],
+        asNeeded: { gapHours: 4, maxPerDay: 3 },
+        lastGivenAt: new Date(Date.parse(given) + 60 * MIN).toISOString(),
+      },
+    ]);
+    // Nothing about health beyond the schedule (no allergies, conditions or phone numbers).
+    expect(Object.keys(body).sort()).toEqual(
+      ['generatedAt', 'generatedBy', 'items', 'recipientName', 'timeZone'].sort(),
+    );
+  });
+
+  it('FR-939: stopped items are absent; an undone dose is not last given; a waiting change is not on it', async () => {
+    const { owner, advance, lantus, old, mark, list } = await chart();
+    advance(65 * MIN);
+    const given = await mark(lantus.id, 'given');
+    await mark(old.id, 'given');
+    expect(
+      (await owner.req('DELETE', `/api/schedule/${old.id}`, { version: 1 })).status,
+    ).toBeLessThan(300);
+    const undo = await owner.req('POST', `/api/doses/${given.body.record.id}/undo`);
+    expect(undo.status).toBeLessThan(300);
+    const edit = await owner.req('PUT', `/api/schedule/${lantus.id}`, {
+      version: 1,
+      name: 'Lantus',
+      doseText: '12 units',
+      times: ['08:00', '20:00'],
+      startsTomorrow: true,
+    });
+    expect(edit.status).toBe(200);
+    const items = (await list()).items as { name: string; doseText: string; lastGivenAt: string }[];
+    expect(items.map((i) => i.name)).toEqual(['Lantus', 'Paracetamol']);
+    expect(items[0]).toMatchObject({ doseText: '10 units', lastGivenAt: null });
+    advance(DAY);
+    expect((await list()).items[0]).toMatchObject({ doseText: '12 units' });
+  });
+
+  it('FR-938: needs a signed-in member', async () => {
+    await chart();
+    const r = await new Phone('203.0.113.9').req('GET', '/api/report/medicines');
+    expect(r.status).toBe(401);
+    expect(r.body.error.code).toBeTruthy();
+  });
+});
