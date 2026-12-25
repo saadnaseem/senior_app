@@ -3,7 +3,36 @@ import type { AsNeededLimits, Given } from './asNeeded';
 
 export const BP = { sysMin: 50, sysMax: 260, diaMin: 30, diaMax: 160, pulseMin: 30, pulseMax: 220 };
 export const URINE = { min: 1, max: 2000 };
+/** FR-352 (IMP-302): the quick amounts on the urine sheet until an admin sets the family's own. */
 export const QUICK_VOLUMES = [100, 200, 300, 400];
+
+/** FR-352: four whole amounts, each 1 to 2,000 mL, rising. Null when fine. */
+export function urineAmountsProblem(amounts: readonly (number | null)[]): string | null {
+  const n = (v: number) => formatNumber(v);
+  if (
+    amounts.length !== QUICK_VOLUMES.length ||
+    amounts.some((a) => a === null || !Number.isInteger(a) || a < URINE.min || a > URINE.max)
+  )
+    return `Whole numbers, ${n(URINE.min)} to ${n(URINE.max)}.`;
+  if (amounts.some((a, i) => i > 0 && a! <= amounts[i - 1]!)) return 'Smallest first.';
+  return null;
+}
+
+/** FR-352: the amounts as stored on the circle (a JSON list), or the defaults. */
+export function urineAmountsOf(stored: string | null | undefined): number[] {
+  if (!stored) return QUICK_VOLUMES;
+  try {
+    const list: unknown = JSON.parse(stored);
+    if (Array.isArray(list) && !urineAmountsProblem(list as number[])) return list as number[];
+  } catch {
+    // unreadable: the defaults
+  }
+  return QUICK_VOLUMES;
+}
+
+/** FR-352: "100, 200, 300, 400 mL". */
+export const urineAmountsText = (amounts: readonly number[]) =>
+  `${amounts.map((a) => formatNumber(a)).join(', ')} mL`;
 
 export interface Measurement {
   id: string;
@@ -43,6 +72,18 @@ export interface LogItem {
 
 export const VALUE = { min: -1_000_000, max: 1_000_000 };
 export const NOTE_MAX = 80;
+/**
+ * 004 FR-351 (IMP-304): the "Note" pick of Add a reading is an Other item named Note with no
+ * unit; its entries are the note itself, so they take a longer text.
+ */
+export const NOTE_ITEM_MAX = 200;
+export const isNoteItem = (i: { name: string; unit?: string | null }): boolean =>
+  !i.unit && i.name.trim().toLocaleLowerCase('en') === 'note';
+export const noteMaxFor = (i: { name: string; unit?: string | null }): number =>
+  isNoteItem(i) ? NOTE_ITEM_MAX : NOTE_MAX;
+/** Counted in characters, as the field's counter does. */
+export const noteTooLong = (note: string | null | undefined, max: number): boolean =>
+  [...(note ?? '').trim()].length > max;
 
 /**
  * FR-1104: a number when the item has a unit, nothing when it does not. FR-1112: inside the

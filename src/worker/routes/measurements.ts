@@ -2,6 +2,8 @@ import { Hono, type Context } from 'hono';
 import type { z } from 'zod';
 import {
   bpProblems,
+  noteMaxFor,
+  noteTooLong,
   overBpLimit,
   urineProblem,
   valueProblem,
@@ -371,6 +373,13 @@ async function sameSheet(c: Context<AppEnv>, body: Body, firstId: string): Promi
   return replaceEntry(c, body, entry.id);
 }
 
+/** 012 FR-1104: 80 characters; 004 FR-351: 200 on the Note item. */
+function checkNote(note: string | null, item: { name: string; unit?: string | null }) {
+  const max = noteMaxFor(item);
+  if (noteTooLong(note, max))
+    throw new AppError('invalid_input', { fields: ['note'] }, `Note: up to ${max} characters.`);
+}
+
 const create = async (c: Context<AppEnv>, body: Body) =>
   c.json(await createReading(writerOf(c), body), 201);
 
@@ -432,6 +441,7 @@ export async function createReading(w: Writer, body: Body): Promise<Measurement>
     const problem = valueProblem(body.value, v.unit, v.range ?? null);
     if (problem) throw new AppError('invalid_input', { fields: ['value'] }, problem);
     const note = optionalText(body.note);
+    checkNote(note, v); // 004 FR-351
     const entry = db
       .prepare(
         `INSERT INTO custom_entry
@@ -1051,7 +1061,9 @@ async function replaceEntry(c: Context<AppEnv>, body: Body, oldId: string): Prom
     // 012 FR-1107: the entry keeps the unit it was saved with; FR-1112: the limits in force then.
     const versions =
       (await loadItems(db, circle.id)).find((i) => i.id === old.item_id)?.versions ?? [];
-    const range = (versionAt(versions, Date.parse(old.taken_at)) ?? versions[0])?.range ?? null;
+    const then = versionAt(versions, Date.parse(old.taken_at)) ?? versions[0];
+    const range = then?.range ?? null;
+    checkNote(optionalText(body.note), { name: then?.name ?? '', unit: old.unit }); // 004 FR-351
     const p = valueProblem(body.value, old.unit, old.unit ? range : null);
     if (p) throw new AppError('invalid_input', { fields: ['value'] }, p);
     v.value = old.unit ? body.value : null;

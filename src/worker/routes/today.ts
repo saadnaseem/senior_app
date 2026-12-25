@@ -33,6 +33,7 @@ import {
 } from '../lib/today';
 import { checkEditable } from '../lib/history';
 import { dayMeasurements } from './measurements';
+import { urineAmountsOf } from '../../shared/measurements';
 import { snoozesSince } from '../lib/alerts';
 
 export const today = new Hono<AppEnv>();
@@ -97,6 +98,7 @@ today.get('/today', async (c) => {
     yesterday: lateOnes.length ? { date: addDays(date, -1), doses: lateOnes } : null,
     band: band(doses, lateOnes),
     sweepAgeMin: sweepAgeMin(circle.last_sweep_at, t), // 005 NFR-403
+    urineAmounts: urineAmountsOf(circle.urine_amounts), // 004 FR-352
   };
   return c.json(body);
 });

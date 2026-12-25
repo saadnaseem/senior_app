@@ -61,3 +61,11 @@
 |---|---|---|---|
 | FR-349 (IMP-227) | CK-227 | ✅ | dec24-today.spec.ts: title, Day and Time before the value, note and button on each sheet; a time problem under its field; axe |
 | FR-350 (IMP-228) | CK-228 | ✅ | measurements.test.ts, custom.test.ts |
+
+## Readings release (2026-12-24)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-351 (IMP-304) | CK-351 | ✅ | tests/api/readings-release.test.ts: 200 characters saved on Note, 201 refused, 81 refused on another item and on a renamed Note, edit holds the same limits; tests/unit/readings-release.test.ts: isNoteItem, and the evening summary prints the note's text; tests/e2e/dec24-today.spec.ts: the Note pick, "Type the note.", 200 characters, the text on Today |
+| FR-352 (IMP-302) | CK-352 | ✅ | tests/api/readings-release.test.ts: defaults, an admin's four amounts on /api/me, /api/today and a History day, a member refused, bad lists refused, one All activity line, none for the same amounts; tests/unit/readings-release.test.ts: urineAmountsProblem, urineAmountsOf; tests/e2e/dec24-today.spec.ts: set on Family, each field's problem, the sheet of another phone follows without a reload, the All activity line |
+| NFR-301 | CK-301b, CK-352 | ✅ | tests/e2e/clock.spec.ts (unchanged); tests/e2e/dec24-today.spec.ts: one of the family's own amounts saves in 2 taps |

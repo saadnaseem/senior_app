@@ -1,3 +1,4 @@
+import { urineAmountsOf } from '../../shared/measurements';
 import { careDate } from '../../shared/tz';
 import { Hono } from 'hono';
 import { logoutBody } from '../../shared/schemas';
@@ -37,6 +38,7 @@ me.get('/me', requireSession, async (c) => {
         on: circle.companion_enabled === 1,
         company: c.env.GEMINI_API_KEY ? COMPANY : null,
       },
+      urineAmounts: urineAmountsOf(circle.urine_amounts), // 004 FR-352
     },
     now: nowIso(),
     ...(c.env.OAUTH_KV ? { assistants: true as const } : {}), // 014 FR-1435

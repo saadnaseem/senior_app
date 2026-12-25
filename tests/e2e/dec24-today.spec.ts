@@ -4,6 +4,7 @@
 // Runs on the clock server after clock.spec.ts, on its chart, from Tuesday 3 November 2026.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { bpDayParts, bpPartLine, type BpPoint } from '../../src/shared/trends';
 import { localToUtc } from '../../src/shared/tz';
 
 const ZONE = 'America/New_York';
@@ -406,5 +407,144 @@ test('CK-938 CK-940 FR-938 FR-940 the medicine list prints in place of the repor
   // And by size: A4's width (180 mm inside the margins) is under Letter's height (249 mm).
   await page.setViewportSize({ width: 680, height: 942 });
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(942);
+  await ctx.close();
+});
+
+// Readings release (2026-12-24): the family's own urine amounts (IMP-302), the Note pick (IMP-304),
+// BP by part of the day on the report (IMP-301). Last in this file, on Thursday.
+test('CK-352 FR-352 NFR-301 an admin sets the urine amounts; another phone’s sheet follows and saves one in two taps', async ({
+  browser,
+}) => {
+  const one = await phone(browser, at(THU, '10:30'));
+  const two = await phone(browser, at(THU, '10:30'));
+  await two.page.goto('/');
+  await expect(two.page.getByRole('button', { name: 'Urine' })).toBeVisible();
+
+  await one.page.goto('/family');
+  const section = one.page.getByRole('region', { name: 'Urine amounts' });
+  await expect(section).toContainText('100, 200, 300, 400 mL');
+  await section.getByRole('button', { name: 'Change amounts' }).click();
+  const sheet = one.page.getByRole('dialog', { name: 'Urine amounts' });
+  const field = (n: number) => sheet.getByLabel(`Amount ${n} (mL)`);
+  await expect(field(1)).toHaveValue('100');
+  // Not rising, and one past the limit: each field says its own problem; nothing is saved.
+  await field(1).fill('150');
+  await field(2).fill('150');
+  await field(3).fill('350');
+  await field(4).fill('2001');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet.getByText('More than the one before.')).toBeVisible();
+  await expect(sheet.getByText('Whole number, 1 to 2,000.')).toBeVisible();
+  await expect(field(2)).toBeFocused();
+  await axe(one.page, 'urine amounts sheet');
+  await field(2).fill('250');
+  await field(4).fill('500');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await closed(one.page);
+  await expect(section).toContainText('150, 250, 350, 500 mL');
+
+  // The other phone was not reloaded: its sheet has the new four, in the set order.
+  await expect
+    .poll(async () => {
+      await two.page.getByRole('button', { name: 'Urine' }).click();
+      const names = await two.page
+        .getByRole('dialog')
+        .getByRole('button', { name: /^[\d,]+ mL$/ })
+        .allTextContents();
+      await two.page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+      await closed(two.page);
+      return names;
+    })
+    .toEqual(['150 mL', '250 mL', '350 mL', '500 mL']);
+  // NFR-301: two taps.
+  await two.page.getByRole('button', { name: 'Urine' }).click();
+  await two.page.getByRole('dialog').getByRole('button', { name: '350 mL' }).click();
+  await expect(two.page.getByText('Saved 350 mL.')).toBeVisible();
+
+  // One line in All activity, with who.
+  await one.page.goto('/history/activity');
+  await expect(
+    one.page.getByText('Urine amounts changed from 100, 200, 300, 400 mL to 150, 250, 350, 500 mL'),
+  ).toBeVisible();
+  await one.ctx.close();
+  await two.ctx.close();
+});
+
+test('CK-351 FR-351 the Note pick: the text is asked for, takes 200 characters and shows on Today', async ({
+  browser,
+}) => {
+  const { ctx, page } = await phone(browser, at(THU, '10:40'));
+  await page.goto('/');
+  const quick = page.getByRole('region', { name: 'Log a reading' });
+  await quick.getByRole('button', { name: 'Add new reading type' }).click();
+  await page.getByRole('button', { name: 'Note', exact: true }).click();
+  await expect(page.getByLabel('Name')).toHaveValue('Note');
+  await expect(page.getByLabel('Unit (optional)')).toHaveValue('');
+  await page.getByRole('button', { name: 'Add and log it now' }).click();
+
+  const sheet = page.getByRole('dialog', { name: 'Add Note' });
+  const note = sheet.getByLabel('Note', { exact: true });
+  await expect(note).toBeFocused();
+  await sheet.getByRole('button', { name: 'Save note' }).click();
+  await expect(sheet.getByText('Type the note.')).toBeVisible();
+  await axe(page, 'note sheet');
+  const text = `Ate little at lunch, slept after. ${'Ask about the new tablets. '.repeat(10)}`
+    .slice(0, 200)
+    .trim();
+  await note.fill(`${text}${'z'.repeat(40)}`); // the field stops at 200
+  const typed = await note.inputValue();
+  expect([...typed].length).toBe(200);
+  await expect(sheet.getByText('200/200')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Save note' }).click();
+  await closed(page);
+  await expect(page.getByText(`“${typed}”`)).toBeVisible();
+  // No sideways scroll with a 200-character note.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  // Already on the list: not offered again; Weight still takes 80.
+  await quick.getByRole('button', { name: 'Add new reading type' }).click();
+  await expect(page.getByRole('button', { name: 'Oxygen', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Note', exact: true })).toHaveCount(0);
+  await ctx.close();
+});
+
+test('CK-941 FR-941 FR-909 the report gives BP for the morning and the evening, numbers only', async ({
+  browser,
+}) => {
+  const { ctx, page } = await phone(browser, at(THU, '10:50'));
+  const me = (await (await page.request.get('/api/me')).json()) as {
+    circle: { startDate: string };
+  };
+  const bp = async () => {
+    const r = await page.request.get(`/api/report?from=${me.circle.startDate}&to=${THU}`);
+    expect(r.status()).toBe(200);
+    return ((await r.json()) as { bp: BpPoint[] }).bp;
+  };
+  const before = bpDayParts(await bp(), ZONE);
+  // Wednesday in New York: 11:59 AM, 12:00 PM, 5:00 PM.
+  for (const [hhmm, systolic, diastolic] of [
+    ['11:59', 128, 82],
+    ['12:00', 150, 95],
+    ['17:00', 136, 88],
+  ] as const) {
+    const r = await page.request.post('/api/measurements', {
+      data: { kind: 'bp', systolic, diastolic, takenAt: new Date(at(WED, hhmm)).toISOString() },
+    });
+    expect(r.status(), await r.text()).toBe(201);
+  }
+  const all = await bp();
+  const parts = bpDayParts(all, ZONE);
+  expect(parts.morning.count).toBe(before.morning.count + 1);
+  expect(parts.evening.count).toBe(before.evening.count + 1);
+
+  await page.goto('/report'); // the last 30 days: the whole chart
+  const part = page.getByRole('region', { name: 'Blood pressure', exact: true });
+  const morning = `Morning (before noon): ${bpPartLine(parts.morning)}`;
+  const evening = `Evening (from 5 PM): ${bpPartLine(parts.evening)}`;
+  await expect(part.getByText(morning, { exact: true })).toBeVisible();
+  await expect(part.getByText(evening, { exact: true })).toBeVisible();
+  await expect(part).toContainText(`${all.length} readings · average`);
+  for (const line of [morning, evening]) expect(line).not.toMatch(/high|low|normal|abnormal/i);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await axe(page, 'report');
   await ctx.close();
 });

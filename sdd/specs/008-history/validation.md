@@ -63,3 +63,9 @@
 | ID | Check | Status | Evidence |
 |---|---|---|---|
 | FR-739 (IMP-230) | CK-230 | ✅ | dec24-today.spec.ts: a day to come and a day before the chart |
+
+## Readings release (2026-12-24)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-741 | CK-352 | ✅ | tests/api/readings-release.test.ts: setting lines in time order with entries, Done by, Search, the Show filter, paging; req-ids.test.ts: a chart that never changed a setting keeps 11 queries (one more after the first change, not counted by a test) |

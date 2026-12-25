@@ -6,17 +6,29 @@ import {
   type ActivityEntry,
   type ActivityFilter,
 } from '../../shared/history';
-import { entryText, formatMl, reading } from '../../shared/measurements';
+import {
+  entryText,
+  formatMl,
+  reading,
+  urineAmountsOf,
+  urineAmountsText,
+} from '../../shared/measurements';
 import { dosesOn, shownVersion } from '../../shared/schedule';
 import { careDate, utcToLocal } from '../../shared/tz';
 import { entryLine, noted, startDate } from './history';
 import { loadItems } from './today';
 import { CHANGE_AT, CHANGE_COLUMNS, CHANGE_FROM, toChange, type ChangeRow } from './changes';
 
-type CircleLike = { id: string; time_zone: string; created_at: string };
+type CircleLike = {
+  id: string;
+  time_zone: string;
+  created_at: string;
+  /** 004 FR-352: set (and never cleared) by the first change of the urine amounts. */
+  urine_amounts?: string | null;
+};
 type Cursor = { at: string; key: string };
 
-const PREFIXES = ['dg', 'du', 'ma', 'mr', 'ca', 'cr', 'sv'] as const;
+const PREFIXES = ['dg', 'du', 'ma', 'mr', 'ca', 'cr', 'sv', 'cs'] as const;
 const CURSOR_RE = new RegExp(
   `^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z)~((?:${PREFIXES.join('|')}):[\\w-]+)$`,
 );
@@ -79,6 +91,16 @@ type EntryRow = Row & {
   p_value: number | null;
   p_note: string | null;
   p_taken_at: string | null;
+};
+
+/** 004 FR-352: a row of circle_setting_change. */
+type SettingRow = {
+  id: string;
+  setting: string;
+  was: string | null;
+  now: string;
+  at: string;
+  by_name: string | null;
 };
 
 /**
@@ -238,59 +260,89 @@ export async function activity(
         .all<ChangeRow>()
         .then((r) => r.results)
     : Promise.resolve([]);
+  // 004 FR-352: circle settings an admin changed, keyed cs:<id>. They belong to no kind of
+  // entry and no item, so they show only while neither filter is set.
+  // NFR-703: asked only once a setting was ever changed, so a chart that never did pays nothing.
+  const csKey = `('cs:' || s.id)`;
+  const csWords = `'urine amounts'`;
+  const settings: Promise<SettingRow[]> =
+    !w && !filter.item && circle.urine_amounts
+      ? db
+          .prepare(
+            `SELECT s.id, s.setting, s.was, s.now, s.changed_at AS at, m.name AS by_name
+             FROM circle_setting_change s LEFT JOIN member m ON m.id = s.changed_by
+             WHERE s.circle_id = ? AND (s.changed_at < ? OR (s.changed_at = ? AND ${csKey} < ?))${
+               filter.who ? ' AND s.changed_by = ?' : ''
+             }${like ? ` AND (${has('m.name')} OR instr(${csWords}, lower(?)) > 0)` : ''}
+             ORDER BY s.changed_at DESC, ${csKey} DESC LIMIT ?`,
+          )
+          .bind(
+            circle.id,
+            c.at,
+            c.at,
+            c.key,
+            ...(filter.who ? [filter.who] : []),
+            ...(like ? [like, like] : []),
+            limit + 1,
+          )
+          .all<SettingRow>()
+          .then((r) => r.results)
+      : Promise.resolve([]);
   const readings = bp || urine;
-  const [items, given, undone, added, removed, eAdded, eRemoved, svRows] = await Promise.all([
-    loadItems(db, circle.id),
-    run<DoseRow>(
-      doses,
-      (x) => doseSql('r.recorded_at', 'r.recorded_by', 'dg', false, x),
-      'r.recorded_by',
-      'r.item_id',
-      undefined,
-      ['r.reason'],
-    ),
-    run<DoseRow>(
-      doses,
-      (x) => doseSql('r.undone_at', 'r.undone_by', 'du', true, x),
-      'r.undone_by',
-      'r.item_id',
-      undefined,
-      ['r.reason'],
-    ),
-    run<MeasureRow>(
-      readings,
-      (x) => measureSql('x.recorded_at', 'x.recorded_by', 'ma', false, x),
-      'x.recorded_by',
-      null,
-      mKind,
-      ['x.note'],
-    ),
-    run<MeasureRow>(
-      readings,
-      (x) => measureSql('x.removed_at', 'x.removed_by', 'mr', true, x),
-      'x.removed_by',
-      null,
-      mKind,
-      ['x.note'],
-    ),
-    run<EntryRow>(
-      other,
-      (x) => entrySql('e.recorded_at', 'e.recorded_by', 'ca', false, which + x),
-      'e.recorded_by',
-      'e.item_id',
-      undefined,
-      ['e.note'],
-    ),
-    run<EntryRow>(
-      other,
-      (x) => entrySql('e.removed_at', 'e.removed_by', 'cr', true, which + x),
-      'e.removed_by',
-      'e.item_id',
-      undefined,
-      ['e.note'],
-    ),
-    changes,
-  ]);
+  const [items, given, undone, added, removed, eAdded, eRemoved, svRows, csRows] =
+    await Promise.all([
+      loadItems(db, circle.id),
+      run<DoseRow>(
+        doses,
+        (x) => doseSql('r.recorded_at', 'r.recorded_by', 'dg', false, x),
+        'r.recorded_by',
+        'r.item_id',
+        undefined,
+        ['r.reason'],
+      ),
+      run<DoseRow>(
+        doses,
+        (x) => doseSql('r.undone_at', 'r.undone_by', 'du', true, x),
+        'r.undone_by',
+        'r.item_id',
+        undefined,
+        ['r.reason'],
+      ),
+      run<MeasureRow>(
+        readings,
+        (x) => measureSql('x.recorded_at', 'x.recorded_by', 'ma', false, x),
+        'x.recorded_by',
+        null,
+        mKind,
+        ['x.note'],
+      ),
+      run<MeasureRow>(
+        readings,
+        (x) => measureSql('x.removed_at', 'x.removed_by', 'mr', true, x),
+        'x.removed_by',
+        null,
+        mKind,
+        ['x.note'],
+      ),
+      run<EntryRow>(
+        other,
+        (x) => entrySql('e.recorded_at', 'e.recorded_by', 'ca', false, which + x),
+        'e.recorded_by',
+        'e.item_id',
+        undefined,
+        ['e.note'],
+      ),
+      run<EntryRow>(
+        other,
+        (x) => entrySql('e.removed_at', 'e.removed_by', 'cr', true, which + x),
+        'e.removed_by',
+        'e.item_id',
+        undefined,
+        ['e.note'],
+      ),
+      changes,
+      settings,
+    ]);
   const versionsOf = (id: string) => items.find((i) => i.id === id)?.versions ?? [];
 
   // Dose name and time as scheduled on its care day (as dayLog): one schedule pass per day shown.
@@ -409,6 +461,17 @@ export async function activity(
       fields: ch.fields,
       date: careDate(r.at, zone),
       key: `sv:${r.item_id}_${String(r.version).padStart(6, '0')}`,
+    });
+  }
+  for (const r of csRows) {
+    lines.push({
+      kind: 'setting',
+      at: r.at,
+      by: r.by_name ?? '',
+      late: false,
+      text: `Urine amounts changed from ${urineAmountsText(urineAmountsOf(r.was))} to ${urineAmountsText(urineAmountsOf(r.now))}`,
+      date: careDate(r.at, zone),
+      key: `cs:${r.id}`,
     });
   }
   // The SQL's order: time, then key, both descending (plain code-unit comparison, as SQLite).

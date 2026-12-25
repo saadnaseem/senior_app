@@ -3,6 +3,9 @@ import { useRef, useState } from 'react';
 import {
   NOTE_MAX,
   QUICK_VOLUMES,
+  isNoteItem,
+  noteMaxFor,
+  noteTooLong,
   bpProblems,
   bpUnusual,
   entryText,
@@ -368,6 +371,7 @@ export function UrineSheet({
   date,
   now,
   edit,
+  amounts = QUICK_VOLUMES,
   onClose,
   onSaved,
 }: {
@@ -375,6 +379,8 @@ export function UrineSheet({
   date: string;
   now: number;
   edit?: Measurement;
+  /** 004 FR-352: the family's quick amounts, in their set order. */
+  amounts?: number[];
   onClose: () => void;
   /** The day the entry was saved on (004 FR-343) and what was saved, "130/85" (FR-348). */
   onSaved: (day: string | undefined, what: string) => Promise<void>;
@@ -453,7 +459,7 @@ export function UrineSheet({
               Tap an amount to save it, or type it. To add a note, type the note first.
             </p>
             <div className="mt-3 grid grid-cols-2 gap-3">
-              {QUICK_VOLUMES.map((v) => (
+              {amounts.map((v) => (
                 <Button
                   key={v}
                   variant="ghost"
@@ -558,6 +564,9 @@ export function ValueSheet({
   // 013 FR-1306 (IMP-187): the server's as-needed check, shown here; Save anyway confirms it.
   const [check, setCheck] = useState<string | null>(null);
   const parsed = (): number | null => typedNumber(value); // FR-1115
+  // 004 FR-351 (IMP-304): on the Note item the note is the entry: asked for, up to 200 characters.
+  const isNote = isNoteItem({ name: item.name, unit });
+  const noteMax = noteMaxFor({ name: item.name, unit });
 
   return (
     <Sheet title={title} onClose={onClose}>
@@ -570,9 +579,13 @@ export function ValueSheet({
           const n = unit ? parsed() : null;
           const p = valueProblem(n, unit, range ?? null);
           setProblem(p);
-          const tooLong = [...note.trim()].length > NOTE_MAX;
-          setNoteError(tooLong ? `Note: up to ${NOTE_MAX} characters.` : null);
-          if (p || tooLong) return focusError();
+          const noteP = noteTooLong(note, noteMax)
+            ? `Note: up to ${noteMax} characters.`
+            : isNote && !note.trim()
+              ? 'Type the note.'
+              : null;
+          setNoteError(noteP);
+          if (p || noteP) return focusError();
           const t = time.iso();
           if (t.error !== undefined) return focusError(); // said under its field (FR-349)
           setPending(true);
@@ -622,10 +635,11 @@ export function ValueSheet({
           />
         )}
         <Field
-          label="Note (optional)"
+          label={isNote ? 'Note' : 'Note (optional)'}
+          {...(isNote ? { 'data-autofocus': true } : {})}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          limit={NOTE_MAX}
+          limit={noteMax}
           error={noteError}
         />
         {check && (
@@ -642,9 +656,11 @@ export function ValueSheet({
               ? 'Save changes'
               : unit
                 ? 'Save reading'
-                : item.medicine
-                  ? 'Mark given'
-                  : 'Mark done'}
+                : isNote
+                  ? 'Save note'
+                  : item.medicine
+                    ? 'Mark given'
+                    : 'Mark done'}
         </Button>
         <Button variant="ghost" className="mt-4" onClick={onClose}>
           Cancel

@@ -14,7 +14,7 @@ import {
 } from './schedule';
 import { isValidHHMM } from './tz';
 import { REASON_MAX } from './today';
-import { BP, NOTE_MAX } from './measurements';
+import { BP, NOTE_ITEM_MAX, NOTE_MAX, urineAmountsProblem } from './measurements';
 import { REASON_LIMIT, isEmergencyNumber } from './companion';
 import { MAX_DOSES, MAX_DRAFTS, MAX_TEXT } from './speech';
 
@@ -189,7 +189,8 @@ export const measurementBody = z.discriminatedUnion('kind', [
     value: z.number().finite().nullable(),
     // 012 FR-1114 (IMP-214): the unit the number was typed under; absent from older phones.
     unit: z.string().max(200).nullable().optional(),
-    note: optional(NOTE_MAX),
+    // 004 FR-351: the route holds every item but Note to NOTE_MAX.
+    note: optional(NOTE_ITEM_MAX),
     takenAt,
     // 013 FR-1306: the family saw the as-needed check and chose to give it.
     confirmed: z.boolean().optional(),
@@ -246,6 +247,10 @@ export const speechSaveBody = z.object({
     .max(MAX_DRAFTS + MAX_DOSES),
 });
 export const speechSwitchBody = z.object({ on: z.boolean() });
+/** 004 FR-352 (IMP-302): four whole amounts, 1 to 2,000 mL, rising. */
+export const urineAmountsBody = z
+  .object({ amounts: z.array(z.number().int()).length(4) })
+  .refine((b) => !urineAmountsProblem(b.amounts), { path: ['amounts'] });
 /** 019 FR-1901, NFR-1904: on needs an emergency number and the admin's word that the plan is paid. */
 export const companionSwitchBody = z.union([
   z.object({ on: z.literal(false) }),

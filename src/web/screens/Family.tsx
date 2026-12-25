@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isEmergencyNumber } from '../../shared/companion';
+import {
+  QUICK_VOLUMES,
+  URINE,
+  formatNumber,
+  typedNumber,
+  urineAmountsText,
+  urineProblem,
+} from '../../shared/measurements';
 import { PIN_RE } from '../../shared/pin';
 import { MEMBER_NAME_MAX, nameProblem, validateName } from '../../shared/names';
 import type { JoinRequest, Member } from '../../shared/types';
@@ -237,6 +245,7 @@ export function Family() {
       {me.circle.companion.company && (isAdmin || me.circle.companion.on) && (
         <CompanionSetting onChanged={refresh} />
       )}
+      {isAdmin && <UrineAmounts onChanged={refresh} />}
       <ThisPhone />
 
       {/* 001 FR-028 (improvements IMP-056): a full-size button that asks first. */}
@@ -376,6 +385,83 @@ function SpeakSetting({ onChanged }: { onChanged: () => Promise<void> }) {
         >
           {on ? 'Turn off Speak' : 'Turn on Speak'}
         </Button>
+      )}
+    </section>
+  );
+}
+
+/** 004 FR-352 (IMP-302): an admin sets the urine sheet's four quick amounts, for everyone. */
+function UrineAmounts({ onChanged }: { onChanged: () => Promise<void> }) {
+  const { me } = useSession();
+  const amounts = me.circle.urineAmounts ?? QUICK_VOLUMES;
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const [problems, setProblems] = useState<(string | null)[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { ref, focusError } = useFocusFirstError();
+  const close = () => {
+    setDraft(null);
+    setProblems([]);
+    setError(null);
+  };
+  return (
+    <section className="mt-6" aria-labelledby="urine-amounts-h">
+      <h2 id="urine-amounts-h" className="text-title font-bold">
+        Urine amounts
+      </h2>
+      <p className="mt-1 tabular-nums">{urineAmountsText(amounts)}</p>
+      <Button variant="ghost" className="mt-3" onClick={() => setDraft(amounts.map(String))}>
+        Change amounts
+      </Button>
+      {draft && (
+        <Sheet title="Urine amounts" onClose={close}>
+          <form
+            ref={ref}
+            noValidate
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setError(null);
+              const typed = draft.map((v) => (v.trim() === '' ? null : typedNumber(v)));
+              // Each field says its own problem: out of range first, then not above the last.
+              const found = typed.map((n, i) =>
+                urineProblem(n) !== null
+                  ? `Whole number, ${formatNumber(URINE.min)} to ${formatNumber(URINE.max)}.`
+                  : i > 0 && typed[i - 1] !== null && n! <= typed[i - 1]!
+                    ? 'More than the one before.'
+                    : null,
+              );
+              setProblems(found);
+              if (found.some(Boolean)) return focusError();
+              setSaving(true);
+              try {
+                await api('POST', '/api/circle/urine-amounts', { amounts: typed });
+                await onChanged();
+                close();
+              } catch (err) {
+                setError(messageOf(err));
+              }
+              setSaving(false);
+            }}
+          >
+            {draft.map((v, i) => (
+              <Field
+                key={i}
+                label={`Amount ${i + 1} (mL)`}
+                inputMode="numeric"
+                value={v}
+                error={problems[i] ?? null}
+                onChange={(e) => setDraft(draft.map((d, j) => (j === i ? e.target.value : d)))}
+              />
+            ))}
+            {error && <Message tone="error">{error}</Message>}
+            <Button type="submit" className="mt-6" pendingLabel={saving && 'Saving…'}>
+              Save
+            </Button>
+            <Button variant="ghost" className="mt-3" onClick={close}>
+              Cancel
+            </Button>
+          </form>
+        </Sheet>
       )}
     </section>
   );

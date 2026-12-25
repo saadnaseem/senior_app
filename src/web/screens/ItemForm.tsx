@@ -106,6 +106,8 @@ const READING_PICKS = [
   { label: 'Pulse', name: 'Pulse', unit: 'beats a minute', min: '20', max: '250' },
   { label: 'Weight', name: 'Weight', unit: 'kg', min: '20', max: '300' },
   { label: 'Pain', name: 'Pain', unit: 'out of 10', min: '0', max: '10' },
+  // 004 FR-351 (IMP-304): a note for the next person: no unit, so its entry is the text.
+  { label: 'Note', name: 'Note', unit: '', min: '', max: '' },
 ];
 
 /** Add (id undefined) or edit an item: FR-103 – FR-106, FR-110, FR-111. */
