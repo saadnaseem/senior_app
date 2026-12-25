@@ -12,6 +12,8 @@ export interface AudioIn {
 export interface TextIn {
   text: string;
   items: SpeechItem[];
+  /** Phase B: names of what can be marked given. */
+  tasks: string[];
 }
 export interface Speech {
   /** Who receives the recording, in the words shown to the family (FR-1702). */

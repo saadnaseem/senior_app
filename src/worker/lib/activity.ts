@@ -103,7 +103,7 @@ const retimePair = (a: string, b: string) =>
 
 /** `undone`: the "undone" lines, without the old half of a time change (it is on the new line). */
 const doseSql = (ts: string, who: string, prefix: string, undone: boolean, extra = '') =>
-  `SELECT r.id, r.care_date, ${ts} AS at, m.name AS by_name, r.item_id, r.scheduled_at, r.status,
+  `SELECT r.id, r.care_date, ${ts} AS at, ${who === 'r.recorded_by' ? byVoice('r', 'm') : 'm.name'} AS by_name, r.item_id, r.scheduled_at, r.status,
           r.reason, r.given_at, r.recorded_at, x.systolic, x.diastolic, x.pulse,
           r.entry_id, e.value AS e_value, e.unit AS e_unit,
           ${undone ? 'NULL AS was_id, NULL AS was_given_at' : 'w.id AS was_id, w.given_at AS was_given_at'}

@@ -1,4 +1,12 @@
-import { numbersIn, toDrafts, type SpeechItem, type SpeechRead } from '../../../shared/speech';
+import {
+  matchItem,
+  numbersIn,
+  toDrafts,
+  type HeardReading,
+  type SpeechItem,
+  type SpeechRead,
+} from '../../../shared/speech';
+import { isTask, tickChecks, toDoses, type DoseWorld } from '../../../shared/speechDoses';
 import type { Env } from '../../env';
 import { now } from '../clock';
 import { cloudflare } from './cloudflare';
@@ -40,6 +48,8 @@ export async function readSpeech(
   input: { audio: string; type: string } | { text: string },
   items: SpeechItem[],
   zone: string,
+  /** Phase B: today's and yesterday's doses. */
+  world?: Omit<DoseWorld, 'zone' | 'now'>,
 ): Promise<SpeechRead> {
   const speech = speechFor(env);
   if (!speech) throw new SpeechFailure('not_set_up');
@@ -49,18 +59,50 @@ export async function readSpeech(
   );
   late.catch(() => {});
   const work = async (): Promise<SpeechRead> => {
-    const names = items.map((i) => i.name);
+    const listed = world ? [...world.today, ...world.yesterday].filter(isTask) : [];
+    const tasks = [...new Set([...listed, ...(world?.prn ?? [])].map((d) => d.name))];
+    const names = [...new Set([...items.map((i) => i.name), ...tasks])];
     const heard =
       'text' in input
         ? input.text
         : await again(() => speech.transcribe({ ...input, names }, env, signal), signal);
     if (!heard) return { heard, drafts: [], notSaved: [] };
-    const understand = () => speech.understand({ text: heard, items }, env, signal);
+    const understand = () => speech.understand({ text: heard, items, tasks }, env, signal);
     let understood = await again(understand, signal);
     // A model now and then answers with nothing at all for a sentence full of numbers: ask again.
-    if (!understood.readings.length && !understood.notSaved.length && numbersIn(heard).length)
+    if (
+      !understood.readings.length &&
+      !understood.doses?.length &&
+      !understood.notSaved.length &&
+      numbersIn(heard).length
+    )
       understood = await again(understand, signal);
-    return { heard, ...toDrafts(heard, understood, items, zone, now().getTime()) };
+    const t = now().getTime();
+    // "He finished his leg exercises" may come back as a reading with no number: it is a task.
+    const isDose = (r: HeardReading) =>
+      r.kind === 'other' &&
+      !r.amount.trim() &&
+      !matchItem(r.item, items) &&
+      tasks.some((name) => matchItem(r.item, [{ name }]));
+    const asDoses = understood.readings
+      .filter(isDose)
+      .map((r) => ({ item: r.item, action: 'given' as const, slot: '', time: r.time }));
+    const readings = understood.readings.filter((r) => !isDose(r));
+    const read = toDrafts(heard, { ...understood, readings }, items, zone, t);
+    if (!world) return { heard, ...read };
+    tickChecks(read.drafts, [...world.yesterday, ...world.today], zone);
+    const said = toDoses(heard, [...(understood.doses ?? []), ...asDoses], {
+      ...world,
+      zone,
+      now: t,
+    });
+    return {
+      heard,
+      drafts: read.drafts,
+      doses: said.doses,
+      already: said.already,
+      notSaved: [...new Set([...read.notSaved, ...said.notSaved])],
+    };
   };
   return Promise.race([work(), late]);
 }

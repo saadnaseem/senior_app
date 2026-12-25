@@ -61,7 +61,7 @@ exportData.get('/', async (c) => {
     db
       .prepare(
         `SELECT r.item_id, r.scheduled_at, r.care_date, r.status, r.reason, r.given_at,
-                r.recorded_at, r.undone_at, m.name AS by_name, u.name AS undone_name
+                r.recorded_at, r.undone_at, ${byVoice('r', 'm')} AS by_name, u.name AS undone_name
          FROM dose_record r
          JOIN member m ON m.id = r.recorded_by
          LEFT JOIN member u ON u.id = r.undone_by

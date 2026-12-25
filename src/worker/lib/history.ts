@@ -114,7 +114,7 @@ export async function dayLog(
     db
       .prepare(
         `SELECT r.item_id, r.scheduled_at, r.status, r.reason, r.given_at, r.recorded_at, r.undone_at,
-                a.name AS by_name, u.name AS undone_name, x.systolic, x.diastolic, x.pulse,
+                ${byVoice('r', 'a')} AS by_name, u.name AS undone_name, x.systolic, x.diastolic, x.pulse,
                 r.entry_id, e.value AS e_value, e.unit AS e_unit
          FROM dose_record r JOIN member a ON a.id = r.recorded_by
          LEFT JOIN member u ON u.id = r.undone_by

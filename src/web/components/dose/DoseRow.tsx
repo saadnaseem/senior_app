@@ -167,7 +167,8 @@ export function DoseRow({
             {saving && !r ? <SavingChip /> : <Chip dose={dose} past={Boolean(past)} />}
             {r && (
               <span className="text-muted">
-                {r.by} · {clock(r.givenAt ?? r.at)}
+                {r.by}
+                {r.voice && ', by voice'} · {clock(r.givenAt ?? r.at)}
                 {/* 003 FR-218 (audit 2026-12-10): given far from its time says so. */}
                 {r.status === 'given' && timingText(dose.at, r.givenAt ?? r.at)}
               </span>

@@ -10,7 +10,9 @@ import {
   type Draft,
   type SpeechRead,
 } from '../../shared/speech';
+import { doseLabel, doseProblem, withTime, type DoseDraft } from '../../shared/speechDoses';
 import { bpLimitText, overBpLimit } from '../../shared/measurements';
+import { givenAtProblem } from '../../shared/today';
 import { addDays, careDate, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
 import type { AlertSettings } from '../../shared/types';
 import { ApiFailure, api, messageOf, shown } from '../api';
@@ -71,7 +73,7 @@ export function SpeakSheet({
   zone: string;
   now: number;
   onClose: () => void;
-  onSaved: (count: number, days: string[]) => Promise<void>;
+  onSaved: (text: string) => Promise<void>;
 }) {
   const { me } = useSession();
   const company = me.circle.speech.company ?? '';
@@ -293,6 +295,7 @@ function Listening({ recorder }: { recorder: { current: Recorder | null } }) {
       <p className="mt-3">Say things like:</p>
       <p className="font-bold">“Urine 200 mL”</p>
       <p className="font-bold">“Blood pressure 130 over 85”</p>
+      <p className="font-bold">“Insulin was given”</p>
       <div className="mt-5 flex items-center gap-3" aria-hidden="true">
         <MicIcon />
         <svg className="h-4 min-w-0 flex-1" preserveAspectRatio="none" viewBox="0 0 100 10">
@@ -328,12 +331,12 @@ function Typing({
         onSubmit={(e) => {
           e.preventDefault();
           if (text.trim()) onRead(text.trim());
-          else setError('Type what you measured.');
+          else setError('Type what to log.');
         }}
       >
         <Field
-          label="What did you measure?"
-          hint="Like “urine 200 ml, blood pressure 130 over 85”."
+          label="What should I log?"
+          hint="Like “urine 200 ml, insulin was given”."
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={MAX_TEXT}
@@ -375,9 +378,12 @@ function Check({
   onAgain: (() => void) | null;
   onType: () => void;
   onClose: () => void;
-  onSaved: (count: number, days: string[]) => Promise<void>;
+  onSaved: (text: string) => Promise<void>;
 }) {
   const [drafts, setDrafts] = useState(read.drafts);
+  const [doses, setDoses] = useState(read.doses ?? []);
+  const [already, setAlready] = useState(read.already ?? []);
+  const [picking, setPicking] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -386,6 +392,10 @@ function Check({
   const [requestId] = useState(() => crypto.randomUUID());
   const limit = shown<AlertSettings>('/api/alerts/settings')?.data.bpLimit ?? null;
   const problems = drafts.map(draftProblem);
+  const setDose = (i: number, d: DoseDraft | null) => {
+    setError(null);
+    setDoses(doses.flatMap((x, k) => (k !== i ? [x] : d ? [d] : [])));
+  };
   const again = (
     <>
       {onAgain && (
@@ -414,35 +424,63 @@ function Check({
       />
     );
 
+  if (picking !== null && doses[picking])
+    return (
+      <PickGiven
+        dose={doses[picking]}
+        zone={zone}
+        now={now}
+        onClose={() => setPicking(null)}
+        onDone={(takenAt) => {
+          setDose(picking, withTime(doses[picking]!, takenAt, now));
+          setPicking(null);
+        }}
+      />
+    );
+
   const save = async () => {
     setError(null);
     const bad = problems.findIndex(Boolean);
     if (bad >= 0) return setEditing(bad);
+    if (doses.some(doseProblem)) return setError('Answer what is asked above, or remove it.');
     setSaving(true);
     try {
       await api('POST', '/api/speech/save', {
         requestId,
-        entries: drafts.map((d) =>
-          d.kind === 'urine'
-            ? { kind: d.kind, volumeMl: d.volumeMl, takenAt: d.takenAt }
-            : d.kind === 'bp'
-              ? {
-                  kind: d.kind,
-                  systolic: d.systolic,
-                  diastolic: d.diastolic,
-                  pulse: d.pulse,
-                  takenAt: d.takenAt,
-                }
-              : {
-                  kind: d.kind,
-                  itemId: d.itemId,
-                  value: d.value,
-                  unit: d.unit ?? null,
-                  takenAt: d.takenAt,
-                },
-        ),
+        entries: [
+          ...drafts.map((d) =>
+            d.kind === 'urine'
+              ? { kind: d.kind, volumeMl: d.volumeMl, takenAt: d.takenAt }
+              : d.kind === 'bp'
+                ? {
+                    kind: d.kind,
+                    systolic: d.systolic,
+                    diastolic: d.diastolic,
+                    pulse: d.pulse,
+                    takenAt: d.takenAt,
+                    ...tick(d),
+                  }
+                : {
+                    kind: d.kind,
+                    itemId: d.itemId,
+                    value: d.value,
+                    unit: d.unit ?? null,
+                    takenAt: d.takenAt,
+                    ...tick(d),
+                  },
+          ),
+          ...doses.map(({ action, itemId, at, takenAt, recordId, confirmed }) => ({
+            kind: 'dose',
+            action,
+            itemId,
+            at,
+            takenAt,
+            recordId,
+            confirmed,
+          })),
+        ],
       });
-      await onSaved(drafts.length, [...new Set(drafts.map((d) => careDate(d.takenAt!, zone)))]);
+      await onSaved(savedText(drafts, doses, zone, now));
     } catch (err) {
       // FR-1736: the item had another unit on that day. The card shows it, and waits.
       const i = err instanceof ApiFailure && err.code === 'unit_changed' ? err.data.index : null;
@@ -463,24 +501,60 @@ function Check({
         delete next.same;
         setDrafts(drafts.map((d, k) => (k === i ? next : d)));
         setEditing(i);
-      } else setError(messageOf(err));
+      } else {
+        // FR-1743: marked by someone else since. Its card goes; the rest wait for another Save.
+        const k = err instanceof ApiFailure ? Number(err.data.index) - drafts.length : NaN;
+        const gone = err instanceof ApiFailure && /^(dose_taken|record_gone)$/.test(err.code);
+        if (err instanceof ApiFailure && err.code === 'as_needed_check' && doses[k])
+          // FR-1742: too soon, or given on another phone since. Asked on its card.
+          setDose(k, { ...doses[k], check: messageOf(err), checkId: String(err.data.checkId) });
+        else if (gone && doses[k]) {
+          setAlready([...already, `${doseLabel(doses[k], zone, now)}: ${messageOf(err)}`]);
+          setDose(k, null);
+        } else if (gone && drafts[k + drafts.length]?.dose) {
+          setDrafts(
+            drafts.map((d, i) => (i === k + drafts.length ? { ...d, dose: undefined } : d)),
+          );
+          setError(messageOf(err));
+        } else setError(messageOf(err));
+      }
       setSaving(false);
     }
   };
 
-  const count = drafts.length;
+  const count = drafts.length + doses.length;
+  const only = doses.length
+    ? count === 1
+      ? 'entry'
+      : 'entries'
+    : count === 1
+      ? 'reading'
+      : 'readings';
   return (
-    <Sheet title={count ? 'Is this right?' : 'No reading found'} onClose={onClose}>
+    <Sheet
+      title={count ? 'Is this right?' : already.length ? 'Nothing to save' : 'No reading found'}
+      onClose={onClose}
+    >
       <p className="mt-3 break-words">
         <span className="font-bold">Heard:</span> {read.heard ? `“${read.heard}”` : 'nothing'}
       </p>
-      {!count && (
+      {!count && !already.length && (
         <p className="mt-3" role="status">
           I did not find a reading in that. Nothing was saved.
         </p>
       )}
       {count > 0 && (
-        <ul className="mt-4 border-t border-line" aria-label="Readings to check">
+        <ul className="mt-4 border-t border-line" aria-label="Check these">
+          {doses.map((d, i) => (
+            <DoseCard
+              key={`${d.itemId}|${d.at}|${d.choices?.length}`}
+              dose={d}
+              zone={zone}
+              now={now}
+              onChange={(next) => setDose(i, next)}
+              onPick={() => setPicking(i)}
+            />
+          ))}
           {drafts.map((d, i) => (
             <li key={i} className="border-b border-line py-4">
               <p className="font-bold">{draftName(d)}</p>
@@ -489,6 +563,11 @@ function Check({
                 <p className="tabular-nums">Pulse {d.pulse}</p>
               )}
               <p>{timeText(d.takenAt, zone, now)}</p>
+              {d.dose && (
+                <p className="font-bold">
+                  Ticks {d.dose.name} {formatHHMM(d.dose.hhmm)}
+                </p>
+              )}
               {(problems[i] || d.ask.length > 0) && (
                 <Message tone="warning">{d.ask.length ? d.ask.join(' ') : problems[i]}</Message>
               )}
@@ -529,10 +608,34 @@ function Check({
                 >
                   Remove
                 </Button>
+                {d.dose && (
+                  <Button
+                    small
+                    variant="ghost"
+                    aria-label={`Don’t tick ${d.dose.name} ${formatHHMM(d.dose.hhmm)}`}
+                    onClick={() =>
+                      setDrafts(drafts.map((x, k) => (k === i ? { ...x, dose: undefined } : x)))
+                    }
+                  >
+                    Don’t tick
+                  </Button>
+                )}
               </div>
             </li>
           ))}
         </ul>
+      )}
+      {already.length > 0 && (
+        <Message>
+          <strong>Already marked:</strong>
+          <ul>
+            {already.map((s) => (
+              <li key={s} className="break-words">
+                {s}
+              </li>
+            ))}
+          </ul>
+        </Message>
       )}
       {read.notSaved.length > 0 && (
         <Message>
@@ -553,9 +656,7 @@ function Check({
       )}
       {count > 0 && (
         <Button className="mt-6" pendingLabel={saving && 'Saving…'} onClick={() => void save()}>
-          {problems.some(Boolean)
-            ? 'Fill in what is missing'
-            : `Save ${count} ${count === 1 ? 'reading' : 'readings'}`}
+          {problems.some(Boolean) ? 'Fill in what is missing' : `Save ${count} ${only}`}
         </Button>
       )}
       {again}
@@ -563,6 +664,208 @@ function Check({
         {count ? 'Cancel, save nothing' : 'Close'}
       </Button>
     </Sheet>
+  );
+}
+
+const tick = (d: Draft) => (d.dose ? { dose: { itemId: d.dose.itemId, at: d.dose.at } } : {});
+
+/** "Lantus 8:00 AM given. Saved 2 readings." */
+function savedText(drafts: Draft[], doses: DoseDraft[], zone: string, now: number): string {
+  const DONE = { given: 'given', skipped: 'skipped', undo: 'undone' };
+  const n = drafts.length;
+  const past = [...drafts, ...doses].some(
+    (d) => d.takenAt && careDate(d.takenAt, zone) !== careDate(now, zone),
+  );
+  return [
+    doses.length > 3
+      ? `${doses.length} doses marked.`
+      : doses.map((d) => `${doseLabel(d, zone, now)} ${DONE[d.action]}.`).join(' '),
+    n && `Saved ${n} ${n === 1 ? 'reading' : 'readings'}.`,
+    past ? 'Those from another day are in History.' : n && 'See the readings further down.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+const ACTION = { given: 'Given', skipped: 'Skipped', undo: 'Undo' };
+
+/** FR-1740 to FR-1744: one dose to check. */
+function DoseCard({
+  dose: d,
+  zone,
+  now,
+  onChange,
+  onPick,
+}: {
+  dose: DoseDraft;
+  zone: string;
+  now: number;
+  onChange: (d: DoseDraft | null) => void;
+  onPick: () => void;
+}) {
+  const label = doseLabel(d, zone, now);
+  const remove = (
+    <Button
+      small
+      variant={d.check ? 'primary' : 'ghost'}
+      aria-label={`Remove ${label}`}
+      onClick={() => onChange(null)}
+    >
+      Remove
+    </Button>
+  );
+  if (d.choices)
+    return (
+      <li className="border-b border-line py-4">
+        <p className="font-bold">Which one?</p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          {d.choices.map((c) => (
+            <Button key={`${c.itemId}|${c.at}`} small onClick={() => onChange(c)}>
+              {doseLabel(c, zone, now)}
+            </Button>
+          ))}
+          {remove}
+        </div>
+      </li>
+    );
+  const given = (takenAt: string) => onChange(withTime(d, takenAt, now));
+  const when = d.action === 'given' && !d.takenAt;
+  return (
+    <li className="border-b border-line py-4">
+      <p className="break-words font-bold">{label}</p>
+      <p className="text-heading font-extrabold">{ACTION[d.action]}</p>
+      {d.doseText && <p className="break-words">{d.doseText}</p>}
+      {d.takenAt && <p>{timeText(d.takenAt, zone, now)}</p>}
+      {when && <Message tone="warning">{d.askWhen ?? 'When was it given?'}</Message>}
+      {d.check && <Message tone="warning">{d.check}</Message>}
+      <div className="mt-3 flex flex-wrap gap-3">
+        {when && (
+          <>
+            <Button
+              small
+              aria-label={`${label}: just now`}
+              onClick={() => given(new Date(now).toISOString())}
+            >
+              Just now
+            </Button>
+            {d.at && Date.parse(d.at) <= now && (
+              <Button small variant="ghost" onClick={() => given(d.at!)}>
+                On time ({formatHHMM(utcToLocal(d.at, zone).hhmm)})
+              </Button>
+            )}
+          </>
+        )}
+        {d.action === 'given' && (
+          <Button small variant="ghost" aria-label={`Pick the time: ${label}`} onClick={onPick}>
+            Pick the time
+          </Button>
+        )}
+        {/* 003 FR-273: with a warning, the careful answer is the filled one. */}
+        {remove}
+        {d.check && !when && (
+          <Button
+            small
+            variant="ghost"
+            aria-label={`Yes: ${label}`}
+            onClick={() => onChange({ ...d, check: null, confirmed: d.checkId })}
+          >
+            {d.action === 'undo' ? 'Yes, undo' : 'Yes, given'}
+          </Button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** FR-1742: a given time picked by hand. The server checks it by 003 FR-284. */
+function PickGiven({
+  dose,
+  zone,
+  now,
+  onClose,
+  onDone,
+}: {
+  dose: DoseDraft;
+  zone: string;
+  now: number;
+  onClose: () => void;
+  onDone: (takenAt: string) => void;
+}) {
+  const start = utcToLocal(dose.takenAt ?? dose.at ?? now, zone);
+  const [date, setDate] = useState(start.date);
+  const [hhmm, setHhmm] = useState(start.hhmm);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Sheet title={doseLabel(dose, zone, now)} onClose={onClose}>
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!date || !hhmm) return setError('Pick a time.');
+          const at = localToUtc(date, hhmm, zone);
+          const problem = dose.at
+            ? givenAtProblem({ at: dose.at }, careDate(dose.at, zone), at, zone, now)
+            : at > now + 60_000
+              ? 'That time has not happened yet.'
+              : null;
+          if (problem) setError(problem);
+          else onDone(new Date(Math.min(at, now)).toISOString());
+        }}
+      >
+        <DayAndTime {...{ date, setDate, hhmm, setHhmm }} max={careDate(now, zone)} />
+        {error && (
+          <Message tone="error" reveal>
+            {error}
+          </Message>
+        )}
+        <Button type="submit" className="mt-6">
+          Done
+        </Button>
+        <Button variant="ghost" className="mt-4" onClick={onClose}>
+          Back
+        </Button>
+      </form>
+    </Sheet>
+  );
+}
+
+const BOX =
+  'mt-2 block min-h-14 w-full rounded-xl border-2 border-ink bg-surface px-4 text-button text-ink';
+function DayAndTime(p: {
+  date: string;
+  setDate: (v: string) => void;
+  hhmm: string;
+  setHhmm: (v: string) => void;
+  max: string;
+}) {
+  return (
+    <>
+      <div className="mt-5">
+        <label htmlFor="speak-day" className="block font-bold">
+          Day
+        </label>
+        <input
+          id="speak-day"
+          type="date"
+          value={p.date}
+          max={p.max}
+          onChange={(e) => p.setDate(e.target.value)}
+          className={`${BOX} tabular-nums`}
+        />
+      </div>
+      <div className="mt-5">
+        <label htmlFor="speak-time" className="block font-bold">
+          Time
+        </label>
+        <input
+          id="speak-time"
+          type="time"
+          value={p.hhmm}
+          onChange={(e) => p.setHhmm(e.target.value)}
+          className={`${BOX} font-mono`}
+        />
+      </div>
+    </>
   );
 }
 
@@ -595,8 +898,6 @@ function EditDraft({
   const [date, setDate] = useState(local?.date ?? today);
   const [hhmm, setHhmm] = useState(local?.hhmm ?? '');
   const [error, setError] = useState<string | null>(null);
-  const box =
-    'mt-2 block min-h-14 w-full rounded-xl border-2 border-ink bg-surface px-4 text-button text-ink';
   return (
     <Sheet title={draftName(draft)} onClose={onClose}>
       <form
@@ -621,6 +922,8 @@ function EditDraft({
                 : { value: draft.unit ? num(a) : null }),
           };
           if (draftValue(next) !== draftValue(draft)) delete next.same;
+          // FR-1746: another time is another check, or none.
+          if (next.dose && next.takenAt !== draft.takenAt) delete next.dose;
           const problem = draftProblem(next);
           if (problem) setError(problem);
           else onDone(next);
@@ -660,31 +963,7 @@ function EditDraft({
             />
           )
         )}
-        <div className="mt-5">
-          <label htmlFor="speak-day" className="block font-bold">
-            Day
-          </label>
-          <input
-            id="speak-day"
-            type="date"
-            value={date}
-            max={today}
-            onChange={(e) => setDate(e.target.value)}
-            className={`${box} tabular-nums`}
-          />
-        </div>
-        <div className="mt-5">
-          <label htmlFor="speak-time" className="block font-bold">
-            Time
-          </label>
-          <input
-            id="speak-time"
-            type="time"
-            value={hhmm}
-            onChange={(e) => setHhmm(e.target.value)}
-            className={`${box} font-mono`}
-          />
-        </div>
+        <DayAndTime {...{ date, setDate, hhmm, setHhmm }} max={today} />
         {error && (
           <Message tone="error" reveal>
             {error}

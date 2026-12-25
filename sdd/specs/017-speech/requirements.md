@@ -43,7 +43,7 @@ this is built in. It does not need 018 or 016.
 | ID | Requirement | Priority | Phase |
 |---|---|---|---|
 | FR-1720 | THE app SHALL pick out any number of readings, up to 10, from one recording: urine (mL), BP (top, bottom, optional pulse) and the circle's own active Other items. | must | A |
-| FR-1721 | THE model SHALL only propose. It SHALL have no tools, no access to the chart and no way to save. It SHALL be given the text heard and the names and units of active items, and nothing else: no member names, no past readings. | must | A |
+| FR-1721 | THE model SHALL only propose. It SHALL have no tools, no access to the chart and no way to save. It SHALL be given the text heard and the names and units of active items (medicines too, from phase B), and nothing else: no member names, no past readings, no doses or times. | must | A |
 | FR-1722 | Every number shown filled in SHALL be found in the text heard, as digits or words, after unit conversion done by our code (litres, cc and mL). A number that is not SHALL be left empty with "Type the number." "For 100" and "to 100" SHALL be left empty too: they are how "four hundred" and "two hundred" are often misheard. | must | A |
 | FR-1723 | Every proposed reading SHALL pass the same limits as a typed one (004 FR-301, FR-302, FR-308; 012). One that does not SHALL be shown with the limit's own message and cannot be saved until fixed. | must | A |
 | FR-1724 | Missing, unclear or contradictory parts SHALL be left empty and asked for, never guessed: a BP with one number, a volume with no number, two different amounts for one reading. | must | A |
@@ -65,10 +65,14 @@ this is built in. It does not need 018 or 016.
 ### Doses by voice (phase B)
 | ID | Requirement | Priority | Phase |
 |---|---|---|---|
-| FR-1740 | "I gave the 8 o'clock metformin" SHALL propose marking that open dose, matched by 014's name rules (FR-1420). An unclear name SHALL list the choices. | should | B |
-| FR-1741 | A group ("morning medicines are done") SHALL propose only doses Give all may include (003 FR-276). Insulin and other high-alert medicines SHALL never come from a group: they SHALL be named, one at a time, with FR-273's check. | must | B |
-| FR-1742 | Early, late, repeated and as-needed checks (003 FR-218, 013 FR-1305) SHALL ask the same questions as a tap, on the card, before Save. | must | B |
-| FR-1743 | A dose already given SHALL be shown as given, with who and when, and not saved again. | must | B |
+| FR-1740 | "Insulin was given", "he took the 8 o'clock metformin" SHALL propose marking that open dose Given. The name follows 014's rules (FR-1420); "insulin" SHALL mean any insulin item. The dose is the one at the time named, else the one due now, else the next one. WHEN more than one fits, THE card SHALL list them and save nothing until one is picked. | must | B |
+| FR-1741 | A group ("morning medicines are done") SHALL propose only due doses Give all may include (003 FR-276). Insulin and other high-alert medicines SHALL never come from a group, whatever the model says: they SHALL be named in the words heard, and are listed as "Mark by name". Medicines named as an exception or refused SHALL be left out. WHEN the words are not plainly all of them ("some of", "his heart pills", "except the blue one") each card SHALL ask "Was this one given?". "One pill" SHALL ask which. "Everything this morning is done" SHALL count as the group; "everything" without a word for given or done ("everything is fine") SHALL mark nothing. | must | B |
+| FR-1742 | Early, undone before, already given at an earlier time (003 FR-218, FR-258, FR-260) and as-needed (013 FR-1305) SHALL be asked on the card, with the last dose of a high-alert one (003 FR-273), and Save SHALL wait for "Yes, given". An hour or more late with no time said SHALL ask when: "Just now", "On time", or a picked time. Units said that differ from the chart's SHALL be asked too. | must | B |
+| FR-1743 | A dose already given SHALL be shown as given, with who and when, and not saved again. IF someone marks it before Save THEN nothing SHALL be saved, and the card SHALL say so. | must | B |
+| FR-1744 | (owner 2026-12-24: "the speak button should also tick them on and off") "Undo the insulin" SHALL propose taking off the mark; "he refused / skip the metformin" SHALL propose Skip. Both only by name, never a group. | must | B |
+| FR-1745 | "He has not taken it", "I need to give it", "should I give it?" SHALL propose nothing. A dose SHALL be ready to save only when the words plainly say it was given; any doubt in the note ("actually", "wait", "due", a question) SHALL be asked on its card. | must | B |
+| FR-1746 | A spoken blood pressure or numbered item SHALL also tick its open check of that day: the latest one due by 15 minutes after the reading. The card SHALL name it, with a way to leave it. | must | B |
+| FR-1747 | Doses and readings said together SHALL be saved together or not at all (FR-1733), and a dose saved this way SHALL read "Saad, by voice" on Today, History, the activity log and the export. | must | B |
 
 ### Dad speaks for himself (phase C, amends D-036)
 | ID | Requirement | Priority | Phase |
@@ -92,6 +96,7 @@ this is built in. It does not need 018 or 016.
 - `POST /api/speech/save` `{ requestId, entries[] }` → the saved entries, or an error naming the card.
 - Migration 0022: `circle.speech_enabled` (default 0), `via` on `measurement` and `custom_entry` ('voice' or null), `speech_save` (repeat guard), `speech_use` (caps). It does not depend on 0016 to 0021.
 - `GET /api/me` → `circle.speech {on, company}`; `POST /api/circle/speech {on}` (admin).
+- Phase B: `/read` also returns `doses[]` and `already[]`; `/save` also takes `{kind: "dose"}`. Migration 0027: `via` on `dose_record`.
 - `public/_headers`: `microphone=(self)` in place of `microphone=()`; everything else in FR-062 stays off.
 
 ## 6. Edge cases
@@ -120,5 +125,5 @@ saving while offline.
 |---|---|---|
 | Q1 | Which language will Dad and the caretaker speak? The app is English only (D-011). | English first; test a second language in the spike if anyone will use it |
 | Q2 | Answered 2026-12-24: the owner stored a Google (Gemini) key, so recordings go to Google. **Open:** Google's own refusal on 2026-12-24 says this key is on the Free Tier (15 requests a minute), where Google may use what it is sent. Billing has to be on before a real reading is spoken | |
-| Q3 | Readings first, doses later? | Yes: a wrong reading can be corrected; a wrong "given" can cause a missed or double dose |
+| Q3 | Answered 2026-12-24: doses now. Was: readings first, doses later? | Yes: a wrong reading can be corrected; a wrong "given" can cause a missed or double dose |
 | Q4 | Should Dad's own phone get the one-button screen (phase C)? | Yes, after two weeks of family use |

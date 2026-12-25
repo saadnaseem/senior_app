@@ -67,14 +67,14 @@ export const gemini: Speech = {
       },
       signal,
     ),
-  understand: async ({ text, items }, env, signal) =>
+  understand: async ({ text, items, tasks }, env, signal) =>
     readAnswer(
       await interact(
         env,
         {
           model: LANGUAGE_MODEL,
           system_instruction: INSTRUCTIONS,
-          input: describe(text, items),
+          input: describe(text, items, tasks),
           generation_config: { thinking_level: 'low' },
           response_format: { type: 'text', mime_type: 'application/json', schema: SCHEMA },
         },
