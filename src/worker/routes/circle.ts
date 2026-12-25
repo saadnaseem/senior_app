@@ -1,5 +1,11 @@
 import { Hono } from 'hono';
-import { companionSwitchBody, newPinBody, speechSwitchBody } from '../../shared/schemas';
+import { urineAmountsOf } from '../../shared/measurements';
+import {
+  companionSwitchBody,
+  newPinBody,
+  speechSwitchBody,
+  urineAmountsBody,
+} from '../../shared/schemas';
 import { nowIso } from '../lib/clock';
 import { tellTalks } from '../lib/companion/help';
 import { hashPin, newSalt, randomToken } from '../lib/crypto';
@@ -31,6 +37,28 @@ circle.post('/speech', requireAdmin, async (c) => {
     .bind(on ? 1 : 0, c.get('circle').id)
     .run();
   return c.json({ on });
+});
+
+// 004 FR-352 (IMP-302): an admin sets the four quick amounts of the urine sheet, for everyone.
+// The change is one line in All activity; saving the same amounts again writes nothing.
+circle.post('/urine-amounts', requireAdmin, async (c) => {
+  const { amounts } = await readBody(c, urineAmountsBody);
+  const row = c.get('circle');
+  const db = c.env.DB;
+  const now = JSON.stringify(amounts);
+  if (JSON.stringify(urineAmountsOf(row.urine_amounts)) !== now) {
+    await db.batch([
+      db.prepare('UPDATE circle SET urine_amounts = ? WHERE id = ?').bind(now, row.id),
+      db
+        .prepare(
+          `INSERT INTO circle_setting_change (id, circle_id, setting, was, now, changed_by, changed_at)
+           VALUES (?, ?, 'urine_amounts', ?, ?, ?, ?)`,
+        )
+        .bind(crypto.randomUUID(), row.id, row.urine_amounts, now, c.get('member').id, nowIso()),
+    ]);
+    notify(c, row.id); // open urine sheets get the new amounts
+  }
+  return c.json({ amounts });
 });
 
 // 019 FR-1901: off ends any conversation at once.

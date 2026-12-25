@@ -38,6 +38,7 @@ logged data). Needs 008.
 | FR-934 | (daily review 2026-12-10) WHEN two rows of Doses by item have the same name, each SHALL carry a note telling them apart from the item's own dates: "(stopped Dec 9)" for a stopped item, otherwise "(added Dec 7)"; if the notes still match, a number is added. The item dates are fetched only when names repeat, so the usual report keeps NFR-901's 4 queries. | should |
 | FR-935 | (audit 2026-12-10 R6, IMP-129) The not-marked and late lists SHALL run in date, then clock-time order. An item SHALL add nothing to days before its first version took effect. | must |
 | FR-936 | (audit 2026-12-13, IMP-169, IMP-180) On a phone the From and To dates SHALL be one under the other, each showing its whole date; side by side from 640 px. A percentage of doses given SHALL never read 100% with a dose missed nor 0% with one given (99% and 1%). | must |
+| FR-938 | (IMP-301, the averages part) Under the count and average of FR-905, THE report SHALL give two more lines, "Morning (before noon)" and "Evening (from 5 PM)": for each, the count, the average and the median of the readings taken in that part of the day on Dad's clock (his time zone, also across a daylight-saving change). A reading before 12:00 PM is morning; one at or after 5:00 PM is evening; one from 12:00 PM to 4:59 PM is in neither and stays in the overall line, which is unchanged. A part with none says "no readings". Numbers only: no label, band or judgement (FR-909, 004 FR-309). | should |
 | FR-937 | (IMP-234) The screen SHALL open with the heading "Doctor report" above the range, there while the report loads and left off the paper, where the report's own title leads. | should |
 
 ## 4. Non-functional
@@ -66,6 +67,8 @@ No new tables. Codes: `invalid_input` (bad dates, from after to, over 366 days),
 | Item stopped mid-range | counted for the days it ran | FR-903 |
 | Range includes today | today's doses not yet overdue are not counted | FR-908 |
 | No BP readings | "No readings in this range." | FR-905 |
+| Readings at 11:59 AM, 12:00 PM and 5:00 PM | morning, neither, evening | FR-938 |
+| A reading on the day the clocks change | placed by Dad's clock that day | FR-938 |
 
 ## 7. Out of scope
 Server-side PDF files, emailing the report, charts in the report (009 has them), notes for the doctor.

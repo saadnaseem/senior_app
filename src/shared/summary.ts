@@ -99,7 +99,8 @@ export function summaryText(s: SummaryInput): string {
         l.name,
         l.unit
           ? `${entryText(e.value, e.unit)} at ${clock(e.takenAt)}`
-          : `done at ${clock(e.takenAt)}`,
+          : // 004 FR-351 (IMP-304): an entry with no number says its note, not only its time.
+            `${e.note?.trim() || 'done'} at ${clock(e.takenAt)}`,
       );
   // 013 FR-1308: as-needed medicines given today, before the Other items.
   for (const l of s.logs.filter((x) => asNeeded(x) && x.entries.length))

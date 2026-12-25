@@ -47,3 +47,9 @@
 | FR-908 | CK-294e | ✅ | totals-agree.test.ts |
 | FR-909 | CK-309 | ✅ | tests/e2e/clock.spec.ts |
 | NFR-902 | CK-13b | ✅ | tests/e2e/clock.spec.ts: axe |
+
+## Readings release (2026-12-24)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-938 (IMP-301) | CK-938 | ✅ | tests/unit/readings-release.test.ts: 11:59 AM is morning, 12:00 PM neither, 5:00 PM evening, both daylight-saving change days in New York, count / average / median per part, "no readings"; tests/e2e/dec24-today.spec.ts: the two lines on the report after readings at 11:59 AM, 12:00 PM and 5:00 PM, no sideways scroll, axe |

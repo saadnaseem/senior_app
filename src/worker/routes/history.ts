@@ -19,6 +19,7 @@ import { AppError } from '../lib/http';
 import { requireSession, type AppEnv } from '../lib/session';
 import { dosesFor, loadItems } from '../lib/today';
 import { dayMeasurements } from './measurements';
+import { urineAmountsOf } from '../../shared/measurements';
 
 export const history = new Hono<AppEnv>();
 history.use('*', requireSession);
@@ -113,6 +114,7 @@ history.get('/:date', async (c) => {
     startDate: startDate(circle),
     doses,
     log,
+    urineAmounts: urineAmountsOf(circle.urine_amounts), // 004 FR-352
   };
   return c.json(body);
 });

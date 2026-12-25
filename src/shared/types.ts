@@ -25,6 +25,8 @@ export interface Me {
     speech: { on: boolean; company: string | null };
     /** 019 FR-1901: whether Companion is on; `company` hears it, null = not set up. */
     companion: { on: boolean; company: string | null };
+    /** 004 FR-352: the urine sheet's four quick amounts (mL). */
+    urineAmounts: number[];
   };
   /** Server time when this was sent (010 FR-915: screens use Dad's clock, not the phone's). */
   now: string;
@@ -108,6 +110,8 @@ export interface TodayBody {
   bp: Measurement[];
   urine: Measurement[];
   urineTotalMl: number;
+  /** 004 FR-352: the urine sheet's four quick amounts (mL). */
+  urineAmounts: number[];
   /** 012 FR-1103: custom items logged any time, with today's entries. */
   logs: LogItem[];
 }

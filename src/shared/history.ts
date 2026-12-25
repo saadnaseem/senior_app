@@ -172,6 +172,8 @@ export interface DayBody {
   bp: Measurement[];
   urine: Measurement[];
   urineTotalMl: number;
+  /** 004 FR-352. */
+  urineAmounts: number[];
   logs: LogItem[];
   log: LogEntry[];
 }
@@ -204,8 +206,17 @@ export type ScheduleLine = {
   fields: FieldChange[];
 };
 
+/** 004 FR-352: a circle setting changed by an admin, in All activity. `text` is the whole line. */
+export type SettingLine = {
+  kind: 'setting';
+  at: string;
+  by: string;
+  late: false;
+  text: string;
+};
+
 /** FR-711: a log line with its care day; `key` is unique per line. */
-export type ActivityEntry = (LogEntry | ScheduleLine) & { date: string; key: string };
+export type ActivityEntry = (LogEntry | ScheduleLine | SettingLine) & { date: string; key: string };
 
 /** 008 FR-722 (IMP-016): narrow All activity by what, which item and who. */
 export const ACTIVITY_WHAT = ['doses', 'bp', 'urine', 'other', 'schedule'] as const;

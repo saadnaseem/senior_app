@@ -573,6 +573,7 @@ export function Today() {
         zone={zone}
         dateOf={(dose) => (dose ? dateOf(dose) : data!.date)}
         now={now}
+        urineAmounts={data?.urineAmounts}
         onClose={() => setSheet(null)}
         onSaved={async (day, what) => {
           setSheet(null);

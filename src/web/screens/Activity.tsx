@@ -281,11 +281,19 @@ function isOlder(e: ActivityEntry, than: ActivityEntry): boolean {
 function ActivityRow({ entry: e, zone }: { entry: ActivityEntry; zone: string }) {
   const when = utcToLocal(e.at, zone);
   // FR-724: a schedule change opens Schedule changes; everything else opens its care day.
-  const href = e.kind === 'schedule' ? '/schedule/changes' : `/history/${e.date}`;
+  // 004 FR-352: a setting change opens Family, where the setting is.
+  const href =
+    e.kind === 'schedule'
+      ? '/schedule/changes'
+      : e.kind === 'setting'
+        ? '/family'
+        : `/history/${e.date}`;
   const text =
     e.kind === 'schedule'
       ? `${capital(changeText(e.change, e.itemName, e.fields))}`
-      : logText(e, zone);
+      : e.kind === 'setting'
+        ? e.text
+        : logText(e, zone);
   return (
     <>
       <p className="break-words">{text}</p>
@@ -301,7 +309,11 @@ function ActivityRow({ entry: e, zone }: { entry: ActivityEntry; zone: string })
         }}
         className="inline-flex min-h-12 items-center font-bold text-link underline"
       >
-        {e.kind === 'schedule' ? 'Open Schedule changes' : `Open ${shortDate(e.date)}`}
+        {e.kind === 'schedule'
+          ? 'Open Schedule changes'
+          : e.kind === 'setting'
+            ? 'Open Family'
+            : `Open ${shortDate(e.date)}`}
       </a>
     </>
   );

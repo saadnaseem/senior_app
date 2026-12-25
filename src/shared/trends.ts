@@ -2,6 +2,7 @@
 import { doseCounts, type DaySummary } from './history';
 import { entryText, formatMl, formatNumber } from './measurements';
 import { percent } from './report';
+import { utcToLocal } from './tz';
 
 export const RANGES = [7, 30, 90] as const;
 export type Range = (typeof RANGES)[number];
@@ -90,6 +91,32 @@ export function bpStats(bp: BpPoint[]) {
     medianSystolic: Math.round(median(bp.map((p) => p.systolic))),
     medianDiastolic: Math.round(median(bp.map((p) => p.diastolic))),
   };
+}
+
+/** 010 FR-938 (IMP-301): morning ends at noon, evening starts at 5 PM, on Dad's clock. */
+export const BP_MORNING_END = '12:00';
+export const BP_EVENING_START = '17:00';
+
+/** 010 FR-938: which part of Dad's day a reading was taken in; null from noon to 4:59 PM. */
+export function bpDayPart(takenAt: string, zone: string): 'morning' | 'evening' | null {
+  const { hhmm } = utcToLocal(takenAt, zone);
+  return hhmm < BP_MORNING_END ? 'morning' : hhmm >= BP_EVENING_START ? 'evening' : null;
+}
+
+/**
+ * 010 FR-938: count, average and median of the morning and of the evening readings. Numbers only:
+ * nothing here says what a reading means (004 FR-309).
+ */
+export function bpDayParts(bp: BpPoint[], zone: string) {
+  const of = (part: 'morning' | 'evening') =>
+    bpStats(bp.filter((p) => bpDayPart(p.takenAt, zone) === part));
+  return { morning: of('morning'), evening: of('evening') };
+}
+
+/** 010 FR-938: "5 readings · average 128/82 · median 127/82 mmHg", or "no readings". */
+export function bpPartLine(s: ReturnType<typeof bpStats>): string {
+  if (!s.count) return 'no readings';
+  return `${s.count} ${s.count === 1 ? 'reading' : 'readings'} · average ${s.systolic}/${s.diastolic} · median ${s.medianSystolic}/${s.medianDiastolic} mmHg`;
 }
 
 /** All the urine sums need of a day (009 FR-803, 010 FR-906). */

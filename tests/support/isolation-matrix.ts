@@ -260,6 +260,12 @@ export const MATRIX: Record<string, Probe> = {
       }),
     shared: second,
   },
+  // 004 FR-352.
+  'POST /api/circle/urine-amounts': {
+    plain: true,
+    send: () => post('/api/circle/urine-amounts', { amounts: [150, 250, 350, 500] }),
+    shared: second,
+  },
   // 019. Turned on first: Get help and Talk answer `companion_off` until then.
   'POST /api/circle/companion': {
     plain: true,

@@ -33,10 +33,13 @@ export function ReadingSheets({
   zone,
   dateOf,
   now,
+  urineAmounts,
   onClose,
   onSaved,
 }: {
   sheet: ReadingSheet | { kind: string } | null;
+  /** 004 FR-352: the family's quick urine amounts, from the screen's own data (live). */
+  urineAmounts?: number[];
   zone: string;
   /** The care day of the reading: the dose's own, or the screen's. */
   dateOf: (dose?: Dose) => string;
@@ -47,7 +50,16 @@ export function ReadingSheets({
 }) {
   const s = sheet as ReadingSheet | null;
   if (s?.kind === 'urine')
-    return <UrineSheet zone={zone} date={dateOf()} now={now} onClose={onClose} onSaved={onSaved} />;
+    return (
+      <UrineSheet
+        zone={zone}
+        date={dateOf()}
+        now={now}
+        amounts={urineAmounts}
+        onClose={onClose}
+        onSaved={onSaved}
+      />
+    );
   if (s?.kind !== 'bp' && s?.kind !== 'value') return null;
   const { dose } = s;
   const shared = {

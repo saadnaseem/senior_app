@@ -13,7 +13,7 @@ import {
 } from '../../shared/report';
 import { entryText, formatMl } from '../../shared/measurements';
 import { durationText } from '../../shared/today';
-import { bpStats, seriesLine, urineLine } from '../../shared/trends';
+import { bpDayParts, bpPartLine, bpStats, seriesLine, urineLine } from '../../shared/trends';
 import { addDays, careDate, formatHHMM, utcToLocal } from '../../shared/tz';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
@@ -264,6 +264,7 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
   const made = utcToLocal(data.generatedAt, zone);
   const notes = sameNameNotes(data.items); // FR-934
   const bp = bpStats(data.bp);
+  const bpParts = bpDayParts(data.bp, zone); // FR-938
   // FR-906 (IMP-290): today, when the report ends on it, is a part day.
   const today = made.date;
   const urine = urineLine(
@@ -438,6 +439,9 @@ function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {
               {bp.count} {bp.count === 1 ? 'reading' : 'readings'} · average {bp.systolic}/
               {bp.diastolic} mmHg
             </p>
+            {/* FR-938 (IMP-301): numbers only, no label or band. */}
+            <p className="mt-1">Morning (before noon): {bpPartLine(bpParts.morning)}</p>
+            <p className="mt-1">Evening (from 5 PM): {bpPartLine(bpParts.evening)}</p>
             <Table
               caption="Blood pressure readings"
               head={['When', 'Top/bottom', 'Pulse']}

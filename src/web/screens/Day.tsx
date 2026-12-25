@@ -210,6 +210,7 @@ function DayView({ date }: { date: string }) {
         zone={zone}
         dateOf={() => date}
         now={now}
+        urineAmounts={data?.urineAmounts}
         onClose={() => setSheet(null)}
         onSaved={async (day, what) => {
           setSheet(null);

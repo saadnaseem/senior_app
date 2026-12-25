@@ -27,6 +27,8 @@ export interface CircleRow {
   companion_enabled: number;
   /** 019 FR-1930. */
   emergency_number: string | null;
+  /** 004 FR-352: the urine sheet's quick amounts as a JSON list; null = the defaults. */
+  urine_amounts: string | null;
 }
 
 export interface MemberRow {
