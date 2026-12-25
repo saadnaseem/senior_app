@@ -77,7 +77,7 @@ describe('CK-31 today rules', () => {
 
   it('FR-207: many overdue are counted', () => {
     const b = band([dose('overdue', 'A'), dose('overdue', 'B'), dose('overdue', 'C')]);
-    expect(b.headline).toBe('3 overdue: A 8:00 AM, B 8:00 AM and 1 more');
+    expect(b.headline).toBe('3 doses overdue: A 8:00 AM, B 8:00 AM and 1 more');
   });
 });
 

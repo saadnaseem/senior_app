@@ -1,3 +1,4 @@
+import { isolate } from '../../shared/bidi';
 import { limitsText } from '../../shared/asNeeded';
 import { KindTag, kindEdge, kindShown } from '../components/KindTag';
 import { useCallback, useEffect, useState } from 'react';
@@ -154,7 +155,7 @@ function Row({
     item.doseText,
     item.unit && `in ${item.unit}`,
     item.asNeeded && limitsText(item.asNeeded),
-    item.usualBy && `usually ${item.usualBy}`,
+    item.usualBy && `usually ${isolate(item.usualBy)}`,
     item.startsAt &&
       (item.times.join() === item.todayTimes.join()
         ? 'changes start tomorrow'

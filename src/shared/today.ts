@@ -1,5 +1,6 @@
 // Pure rules for today's checklist (003). Shared by the Worker, the web app and the cron sweep.
 import { STAGES } from './alerts';
+import { isolate } from './bidi';
 import type { ItemKind } from './schedule';
 import { addDays, formatHHMM, localToUtc, localToUtcPast, utcToLocal } from './tz';
 
@@ -121,7 +122,7 @@ const fromLastNight = (ds: Dose[]): Named[] => ds.map((d) => ({ ...d, [LAST_NIGH
 
 const named = (ds: Named[]) => {
   const parts = ds.map(
-    (d) => `${d.name} ${formatHHMM(d.hhmm)}${d[LAST_NIGHT] ? ' last night' : ''}`,
+    (d) => `${isolate(d.name)} ${formatHHMM(d.hhmm)}${d[LAST_NIGHT] ? ' last night' : ''}`,
   );
   return parts.length <= 2
     ? parts.join(' and ')
@@ -152,12 +153,12 @@ function bandText(today: Dose[], yesterday: Dose[]): Omit<Band, 'shown'> {
   const nightLine = (ds: Named[]) =>
     ds.length === 1
       ? `${named(ds)} is overdue`
-      : `${ds.length} overdue from last night: ${named(ds)}`;
+      : `${ds.length} doses overdue from last night: ${named(ds)}`;
   if (overdueToday.length || overdueNight.length) {
     const headline = overdueToday.length
       ? overdueToday.length === 1
         ? `${named(overdueToday)} is overdue`
-        : `${overdueToday.length} overdue: ${named(overdueToday)}`
+        : `${overdueToday.length} doses overdue: ${named(overdueToday)}`
       : nightLine(overdueNight);
     const b: Omit<Band, 'shown'> = {
       tone: 'overdue',

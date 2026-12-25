@@ -35,8 +35,8 @@ test('CK-1301 FR-1301 FR-1303 FR-1305 as-needed medicine: add, give, asked befor
   await page.getByLabel('Name').fill('Paracetamol');
   await page.getByText('As needed, like a painkiller').click();
   await expect(page.getByText('Pick a time')).toHaveCount(0);
-  await page.getByLabel('At least … hours apart (optional)').fill('4');
-  await page.getByLabel('At most … a day (optional)').fill('4');
+  await page.getByLabel('Fewest hours apart (optional)').fill('4');
+  await page.getByLabel('Most doses a day (optional)').fill('4');
   await page.getByLabel('Dose (optional)').fill('500 mg');
   await axe(page, 'form');
   await page
@@ -251,7 +251,7 @@ test('CK-1301b FR-1301 the as-needed form refuses a gap over 24 hours', async ({
   await page.getByText('Medicine', { exact: true }).click();
   await page.getByLabel('Name').fill('Laxative');
   await page.getByText('As needed, like a painkiller').click();
-  await page.getByLabel('At least … hours apart (optional)').fill('30');
+  await page.getByLabel('Fewest hours apart (optional)').fill('30');
   await page
     .getByRole('button', { name: /^(Add|Save)/ })
     .last()

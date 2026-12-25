@@ -21,6 +21,7 @@ import {
   bpLimitText,
   overBpLimit,
 } from '../../shared/measurements';
+import { isolate } from '../../shared/bidi';
 import { addDays, formatHHMM, localToUtcPast, utcToLocal } from '../../shared/tz';
 import { ApiFailure, api, messageOf, shown } from '../api';
 import { longDate } from '../format';
@@ -949,7 +950,7 @@ export function Readings({
       )}
       {editing?.m.kind === 'custom' && editing.item && (
         <ValueSheet
-          title={`Change ${editing.item.name} at ${hhmm(editing.m)}`}
+          title={`Change ${isolate(editing.item.name)} at ${hhmm(editing.m)}`}
           item={editing.item}
           zone={zone}
           date={date}
@@ -1038,11 +1039,11 @@ export function Readings({
           <section
             key={l.itemId}
             className={inCard ? undefined : 'mt-8'}
-            aria-label={`${l.name} ${day}`}
+            aria-label={`${isolate(l.name)} ${day}`}
           >
             {!inCard && (
               <h2 className="text-title font-bold break-words">
-                {l.name} {day}
+                <bdi>{l.name}</bdi> {day}
               </h2>
             )}
             {undoNotice(l.itemId)}

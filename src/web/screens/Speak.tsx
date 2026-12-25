@@ -565,7 +565,7 @@ function Check({
               <p>{timeText(d.takenAt, zone, now)}</p>
               {d.dose && (
                 <p className="font-bold">
-                  Ticks {d.dose.name} {formatHHMM(d.dose.hhmm)}
+                  Ticks <bdi>{d.dose.name}</bdi> {formatHHMM(d.dose.hhmm)}
                 </p>
               )}
               {(problems[i] || d.ask.length > 0) && (
@@ -587,7 +587,7 @@ function Check({
                 )}
               {d.same && (
                 <Message tone="warning">
-                  {d.same.by} already logged {draftTitle(d)} at{' '}
+                  <bdi>{d.same.by}</bdi> already logged {draftTitle(d)} at{' '}
                   {formatHHMM(utcToLocal(d.same.at, zone).hhmm)}. Remove this one if it is the same.
                 </Message>
               )}

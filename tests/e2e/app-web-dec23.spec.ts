@@ -159,7 +159,12 @@ for (const size of ['normal', 'largest']) {
       await expect(page.locator(`svg[role=img][aria-label$="${last}"]`)).toHaveCount(2);
       await expect(page.getByText('Tap the chart to read a value.')).toHaveCount(2);
       const plot = (await page.locator('svg[role=img]').first().boundingBox())!;
-      const scale = plot.width / 340;
+      // 009 FR-849: the chart is drawn one unit to a pixel.
+      const scale = 1;
+      await expect(page.locator('svg[role=img]').first()).toHaveAttribute(
+        'viewBox',
+        new RegExp(`^0 0 ${Math.round(plot.width)} `),
+      );
       for (const chart of [0, 1]) {
         const dates = await boxes(page, 'chart-date', chart);
         expect(dates.length, `${range} dates`).toBeGreaterThan(size === 'normal' ? 2 : 1);
@@ -176,7 +181,7 @@ for (const size of ['normal', 'largest']) {
         .evaluateAll((els) => [...new Set(els.map((e) => Number(e.getAttribute('cx'))))]);
       expect(marks).toHaveLength(3);
       expect(marks[1]! - marks[0]!).toBeGreaterThanOrEqual(7.99);
-      expect(marks[2]!).toBeLessThanOrEqual(324.01);
+      expect(marks[2]!).toBeLessThanOrEqual(plot.width - 16 + 0.01);
       // A tap on the middle mark reads the middle reading.
       await page.touchscreen.tap(plot.x + marks[1]! * scale, plot.y + 60 * scale);
       await expect(page.getByText(/^\w{3}, \w{3} \d{1,2}, .*: 135\/80$/)).toBeVisible();
@@ -189,6 +194,32 @@ for (const size of ['normal', 'largest']) {
     const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(bad.map((v) => `${v.id} ${v.nodes.map((n) => n.html).join()}`)).toEqual([]);
     await page.screenshot({ path: `test-results/trends-${size}.png`, fullPage: true });
+
+    // 009 FR-849 (IMP-195): on a 320px phone the axis text is still the body size (it was about
+    // 15px), and nothing leaves the chart.
+    await page.setViewportSize({ width: 320, height: 700 });
+    const chart = page.locator('svg[role=img]').first();
+    // 320 less the page's side padding, which grows with the text size.
+    const wide = size === 'normal' ? 280 : 270;
+    await expect(chart).toHaveAttribute('viewBox', new RegExp(`^0 0 ${wide} `));
+    const drawn = await chart.evaluate((el: SVGSVGElement) => {
+      const svg = el.getBoundingClientRect();
+      const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const texts = [...el.querySelectorAll('text')];
+      return {
+        body: 1.125 * root,
+        sizes: texts.map((t) => parseFloat(getComputedStyle(t).fontSize)),
+        inside: texts.every((t) => {
+          const b = t.getBoundingClientRect();
+          return b.left >= svg.left - 0.5 && b.right <= svg.right + 0.5;
+        }),
+        scale: svg.width / el.viewBox.baseVal.width,
+      };
+    });
+    expect(drawn.scale).toBeCloseTo(1, 2);
+    expect(drawn.sizes.length).toBeGreaterThan(3);
+    for (const px of drawn.sizes) expect(px).toBeCloseTo(drawn.body, 1);
+    expect(drawn.inside).toBe(true);
   });
 }
 

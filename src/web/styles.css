@@ -22,6 +22,10 @@
   --over: #a4231c;
   --over-tint: #fce0dc;
   --over-text: #a4231c;
+  /* IMP-195: words on a solid status colour, the same in light and dark: white on green and
+     red, dark ink on amber. */
+  --on-status: #ffffff;
+  --on-due: #14201b;
   /* D-025: kind tags only, never a status. */
   --kind-med: #3c3489;
   --kind-med-tint: #eeedfe;
@@ -134,6 +138,8 @@
   --color-over: var(--over);
   --color-over-tint: var(--over-tint);
   --color-over-text: var(--over-text);
+  --color-on-status: var(--on-status);
+  --color-on-due: var(--on-due);
   --color-kind-med: var(--kind-med);
   --color-kind-med-tint: var(--kind-med-tint);
   --color-kind-ins: var(--kind-ins);

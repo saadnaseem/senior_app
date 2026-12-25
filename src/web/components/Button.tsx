@@ -8,7 +8,7 @@ const variants: Record<Variant, string> = {
   primary: 'bg-accent text-on-accent border-accent-text',
   ghost: 'bg-transparent text-accent-text border-accent-text',
   danger: 'bg-transparent text-over-text border-over-text',
-  'danger-solid': 'bg-over text-white border-over',
+  'danger-solid': 'bg-over text-on-status border-over',
 };
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {

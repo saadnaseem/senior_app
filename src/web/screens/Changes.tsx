@@ -39,7 +39,7 @@ export function Changes() {
           {changes.map((c, i) => (
             <li key={i} className="border-b border-line px-5 py-3">
               <p className="break-words">
-                <span className="font-bold">{c.memberName}</span>{' '}
+                <bdi className="font-bold">{c.memberName}</bdi>{' '}
                 {changeText(c.change, c.itemName, c.fields)}
               </p>
               <p className="text-muted">

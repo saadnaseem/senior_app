@@ -25,6 +25,7 @@
 | FR-846 | CK-805 | ✅ | clock.spec.ts: Next, End, Left and Home on the urine chart, and the words each one reads |
 | FR-847 | CK-847 | ✅ | app-web-dec23.spec.ts: reload, Back, no extra Back steps, a range that is not offered |
 | FR-848 | CK-842 | ✅ | review-dec10.spec.ts: the toggle names its chart |
+| FR-849 | CK-849 | ✅ | app-web-dec23.spec.ts: at 390 px and at 320 px the chart is one unit to a pixel, every label is the body size and inside the chart |
 | FR-830 | bench | ✅ | summaries 90 days 273 ms → 5.1 ms warm, 13 ms first call in a new zone (local, Node). Cloudflare CPU on the test app: not measured |
 
 | Check | Proves | File |

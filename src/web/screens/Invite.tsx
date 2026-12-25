@@ -47,7 +47,7 @@ export function Invite() {
         placeholder={error ? '' : 'Loading link…'}
         aria-busy={!url && !error}
         onFocus={(e) => e.target.select()}
-        className="mt-2 block min-h-14 w-full truncate rounded-xl border-2 border-ink bg-surface px-4 font-mono text-body"
+        className="mt-2 block min-h-14 w-full truncate rounded-xl border-2 border-ink bg-surface px-4 text-body"
       />
       {canShare && (
         <Button

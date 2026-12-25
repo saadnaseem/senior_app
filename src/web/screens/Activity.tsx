@@ -298,7 +298,7 @@ function ActivityRow({ entry: e, zone }: { entry: ActivityEntry; zone: string })
     <>
       <p className="break-words">{text}</p>
       <p className="text-muted">
-        {e.by} · {shortDate(when.date)}, {formatHHMM(when.hhmm)}
+        <bdi>{e.by}</bdi> · {shortDate(when.date)}, {formatHHMM(when.hhmm)}
         {e.late && <span className="font-bold"> · Added later</span>}
       </p>
       <a

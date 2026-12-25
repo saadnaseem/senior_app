@@ -75,6 +75,7 @@
 | FR-067 | Hidden characters | audit 2026-12-10 | CK-067 | automated | ✅ | review-dec11.test.ts: cleanText drops U+202E and turns NUL into a space; emoji joiners kept |
 | FR-068 | Shared counters and new link | review 2026-12-11 | CK-068 | automated | ✅ | api review-dec11b.test.ts: tries from a locked phone leave the circle counters alone; a lock reached by racing tries still tells admins, once; a new link or new PIN lets the family join at once |
 | FR-069 | A request says which phone and when | IMP-268 | CK-069 | automated | ✅ | app-web-dec23.test.ts: device and time, null when the browser does not say, no place in the answer; device.test.ts: the labels; claim.spec.ts: "… · 9:10 PM · just now", "Is this you on a new phone?" and the own-phone words in the sheet |
+| FR-070 | Right-to-left names beside times | IMP-193 | CK-070 | automated | ✅ | bidi.test.ts: an Urdu member and item name are isolated in the dose row, the log line, the sheet title and the band; Latin names unchanged. Not looked at on a phone with an Urdu name |
 
 Verdicts: ⬜ not run · ✅ pass · ❌ fail · ⚠ accepted exception (with reason).
 

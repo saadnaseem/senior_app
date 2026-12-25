@@ -10,6 +10,7 @@ import {
   quickReasons,
   type Dose,
 } from '../../../shared/today';
+import { isolate } from '../../../shared/bidi';
 import { addDays, formatHHMM, utcToLocal } from '../../../shared/tz';
 import { longDate } from '../../format';
 import { useSession } from '../../session';
@@ -50,7 +51,7 @@ export function ConfirmGivenSheet({
   const zone = me.circle.timeZone;
   const clock = (iso: string) => formatHHMM(utcToLocal(iso, zone).hhmm);
   const t = markTiming(Date.parse(dose.at), now);
-  const what = `${dose.name} ${formatHHMM(dose.hhmm)}`;
+  const what = `${isolate(dose.name)} ${formatHHMM(dose.hhmm)}`;
   const early = t?.kind === 'early';
   const late = t?.kind === 'late' && !reading;
   const also = reading ? null : dose.alsoGiven;
@@ -68,7 +69,7 @@ export function ConfirmGivenSheet({
   const careful = cancelFirst && isHighAlert(dose);
   const last = dose.lastGiven;
   const lastText = last
-    ? `Last given by ${last.by} at ${clock(last.at)}${
+    ? `Last given by ${isolate(last.by)} at ${clock(last.at)}${
         utcToLocal(last.at, zone).date === utcToLocal(now, zone).date ? ' today' : ' yesterday'
       }.`
     : 'Not given today or yesterday.';
@@ -86,7 +87,8 @@ export function ConfirmGivenSheet({
     <Sheet title={title} onClose={onClose}>
       {also && (
         <p className="mt-2">
-          {also.by} gave it at {also.givenAt ? clock(also.givenAt) : formatHHMM(also.hhmm)}, as the{' '}
+          <bdi>{also.by}</bdi> gave it at{' '}
+          {also.givenAt ? clock(also.givenAt) : formatHHMM(also.hhmm)}, as the{' '}
           {formatHHMM(also.hhmm)} dose, before its time changed. Mark it given again only if{' '}
           {me.circle.recipientName} has really had a second dose.
         </p>
@@ -184,9 +186,10 @@ export function GiveAllSheet({
   return (
     <Sheet title={`Give all ${time}?`} onClose={onClose}>
       <p className="mt-2">Each one is marked given now, with its own Undo.</p>
-      <ul className="mt-3 space-y-2" aria-label={`Doses at ${time}`}>
+      {/* IMP-195: rows with hairlines; a card is for an entry on a list (DESIGN.md Layout). */}
+      <ul className="mt-3 border-t border-line" aria-label={`Doses at ${time}`}>
         {all.map((d) => (
-          <li key={d.itemId} className="rounded-xl border-2 border-line px-4 py-3">
+          <li key={d.itemId} className="border-b border-line py-3">
             <span className="font-bold">{d.name}</span>
             {d.doseText && <span className="block text-muted">{d.doseText}</span>}
           </li>
@@ -240,7 +243,7 @@ export function UndoSheet({
   onUndo: () => void;
 }) {
   const r = dose.record!;
-  const what = `${dose.name} ${formatHHMM(dose.hhmm)}`;
+  const what = `${isolate(dose.name)} ${formatHHMM(dose.hhmm)}`;
   const when = formatHHMM(utcToLocal(r.givenAt ?? r.at, zone).hhmm);
   const marked =
     r.status === 'skipped'
@@ -249,10 +252,10 @@ export function UndoSheet({
         ? 'done'
         : 'given';
   return (
-    <Sheet title={mine ? `Undo ${what}?` : `Undo ${r.by}'s entry?`} onClose={onClose}>
+    <Sheet title={mine ? `Undo ${what}?` : `Undo ${isolate(r.by)}'s entry?`} onClose={onClose}>
       <p className="mt-2">
-        {mine ? 'You' : r.by} marked {what} {marked} at {when}. Undoing opens it again for everyone,
-        and its alerts start again if it is late.
+        {mine ? 'You' : <bdi>{r.by}</bdi>} marked {what} {marked} at {when}. Undoing opens it again
+        for everyone, and its alerts start again if it is late.
         {r.reading ? ' Its reading is removed too.' : ''}
       </p>
       <SheetError text={error} />
@@ -296,7 +299,7 @@ export function SkipSheet({
   const [reason, setReason] = useState('');
   const { me } = useSession();
   return (
-    <Sheet title={`Skip ${dose.name} ${formatHHMM(dose.hhmm)}?`} onClose={onClose}>
+    <Sheet title={`Skip ${isolate(dose.name)} ${formatHHMM(dose.hhmm)}?`} onClose={onClose}>
       <p className="mt-2 text-muted">It will show as not given, with your name and the reason.</p>
       <div className="mt-4 flex flex-wrap gap-2">
         {quickReasons(me.circle.recipientName).map((q) => (

@@ -584,22 +584,23 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
                 No reminders. Today shows when it was last given and by whom, and asks first if it
                 is given again too soon.
               </p>
-              <div className="grid grid-cols-2 gap-x-3">
-                <Field
-                  label="At least … hours apart (optional)"
-                  inputMode="numeric"
-                  value={draft.gap}
-                  onChange={(e) => set({ gap: e.target.value.replace(/\D/g, '').slice(0, 2) })}
-                  error={problems.gap}
-                />
-                <Field
-                  label="At most … a day (optional)"
-                  inputMode="numeric"
-                  value={draft.perDay}
-                  onChange={(e) => set({ perDay: e.target.value.replace(/\D/g, '').slice(0, 2) })}
-                  error={problems.perDay}
-                />
-              </div>
+              {/* 013 FR-1301 (IMP-195): whole words, no "…" for the number, and one under the
+                  other: side by side the labels wrapped unevenly at Largest and the boxes did
+                  not line up. */}
+              <Field
+                label="Fewest hours apart (optional)"
+                inputMode="numeric"
+                value={draft.gap}
+                onChange={(e) => set({ gap: e.target.value.replace(/\D/g, '').slice(0, 2) })}
+                error={problems.gap}
+              />
+              <Field
+                label="Most doses a day (optional)"
+                inputMode="numeric"
+                value={draft.perDay}
+                onChange={(e) => set({ perDay: e.target.value.replace(/\D/g, '').slice(0, 2) })}
+                error={problems.perDay}
+              />
             </>
           ) : reading ? null : (
             <Times

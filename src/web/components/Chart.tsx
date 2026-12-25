@@ -1,22 +1,54 @@
 // 009-trends: a small hand-built SVG chart kit (NFR-803). Ink marks only (D-019).
-import { useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { axisLabels, dateTicks, niceTicks, rangeFloor, spreadMarks } from '../../shared/trends';
 import { monthDay } from '../format';
 import { Button } from './Button';
 
-const W = 340;
-const H = 200;
+// The size drawn before the chart is measured, and the least height.
+const W0 = 340;
+const H0 = 200;
 const RIGHT = 16; // FR-844
 const MARK_GAP = 8; // FR-844: the least space between two marks
 const MARK_R = 5.5; // a mark's dot with its outline
 const TOP = 12;
 
 /**
- * Labels use the body size (≥ 18px, NFR-004), which grows with the phone's text size (001
- * FR-050); the viewBox renders about 1:1 on a phone. FR-840: the left margin fits the longest
- * axis label, so labels never run into the plot or off the edge.
+ * 009 FR-849 (IMP-195): the chart is drawn at the width it has on the page, one unit to a pixel,
+ * so its labels stay at the body size on every screen (they were about 15px on a 320px phone and
+ * 30px on a tablet). It keeps its shape, and is never under 200px tall.
  */
-function layout(labels: string[]) {
+function useChartSize(): [RefObject<HTMLDivElement | null>, { W: number; H: number }] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(W0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const w = Math.round(el.getBoundingClientRect().width);
+      if (w > 0) setW(w);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const seen = new ResizeObserver(measure);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
+  return [ref, { W, H: Math.max(H0, Math.round((W * H0) / W0)) }];
+}
+
+/**
+ * Labels use the body size (≥ 18px, NFR-004), which grows with the phone's text size (001
+ * FR-050). FR-840: the left margin fits the longest axis label, so labels never run into the
+ * plot or off the edge.
+ */
+function layout(labels: string[], { W, H }: { W: number; H: number }) {
   const rootPx =
     typeof document === 'undefined'
       ? 16
@@ -27,7 +59,7 @@ function layout(labels: string[]) {
   const bottom = Math.ceil(em * 1.2 + 12);
   // FR-845: the widest date ("Dec 28") and a space.
   const dateW = Math.ceil(em * 3.4);
-  return { left, bottom, dateW, plotW: W - left - RIGHT, plotH: H - TOP - bottom };
+  return { W, H, left, bottom, dateW, plotW: W - left - RIGHT, plotH: H - TOP - bottom };
 }
 type Layout = ReturnType<typeof layout>;
 
@@ -55,6 +87,7 @@ function Frame({
   box: Layout;
   children: ReactNode;
 }) {
+  const { W, H } = box;
   const centre = (i: number) => box.left + ((i + 0.5) / dates.length) * box.plotW;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 block w-full" role="img" aria-label={label}>
@@ -105,12 +138,15 @@ function Picker({
   words,
   sel,
   onPick,
+  sized,
   children,
 }: {
   label: string;
   words: string[];
   sel: number | null;
   onPick: (i: number) => void;
+  /** FR-849: the box whose width the chart is drawn at. */
+  sized: RefObject<HTMLDivElement | null>;
   children: ReactNode;
 }) {
   const last = words.length - 1;
@@ -137,7 +173,7 @@ function Picker({
       >
         {text ?? <span className="font-normal text-muted">Tap the chart to read a value.</span>}
       </p>
-      <div className="relative">
+      <div className="relative" ref={sized}>
         {children}
         {/* Over the chart for the keyboard and its focus ring; taps go through to the bars. */}
         <div
@@ -190,17 +226,18 @@ export function BarChart({
   dates: string[];
 }) {
   const [sel, setSel] = useState<number | null>(null);
+  const [sized, size] = useChartSize();
   const top = max ?? Math.max(1, ...items.map((i) => i.value ?? 0));
   const ticks = niceTicks(0, top, 3);
   const yMax = ticks.at(-1)!;
   const labels = ticks.map(format);
-  const box = layout(labels);
+  const box = layout(labels, size);
   const y = (v: number) => TOP + box.plotH - (v / yMax) * box.plotH;
   const slot = box.plotW / items.length;
   const gap = Math.min(2, slot * 0.3);
   const w = Math.min(24, slot - gap);
   return (
-    <Picker label={label} words={items.map((i) => i.words)} sel={sel} onPick={setSel}>
+    <Picker label={label} words={items.map((i) => i.words)} sel={sel} onPick={setSel} sized={sized}>
       <Frame label={label} ticks={ticks} y={y} labels={labels} dates={dates} box={box}>
         {sel !== null && (
           <rect
@@ -231,7 +268,7 @@ export function BarChart({
             x={box.left + i * slot}
             y={0}
             width={slot}
-            height={H - box.bottom}
+            height={box.H - box.bottom}
             fill="transparent"
             onClick={() => setSel(i === sel ? null : i)}
             data-testid="chart-slot"
@@ -269,6 +306,7 @@ export function RangeChart({
   pad?: number;
 }) {
   const [sel, setSel] = useState<number | null>(null);
+  const [sized, size] = useChartSize();
   const min = Math.min(...items.map((i) => i.lo));
   const max = Math.max(...items.map((i) => i.hi));
   const lo = rangeFloor(min, max, pad); // 009 FR-841
@@ -276,10 +314,10 @@ export function RangeChart({
   const ticks = niceTicks(lo, hi, 4);
   const [t0, t1] = [ticks[0]!, ticks.at(-1)!];
   const labels = axisLabels(ticks);
-  const box = layout(labels);
+  const box = layout(labels, size);
   const y = (v: number) => TOP + box.plotH - ((v - t0) / (t1 - t0)) * box.plotH;
   // FR-844 (IMP-269): marks close in time are moved apart; a tap picks the nearest one.
-  const right = W - RIGHT;
+  const right = box.W - RIGHT;
   const xs = spreadMarks(
     items.map((it) => box.left + ((it.at - from) / (to - from)) * box.plotW),
     box.left + MARK_R,
@@ -288,7 +326,7 @@ export function RangeChart({
   );
   const edges = [box.left, ...xs.slice(1).map((x, i) => (x + xs[i]!) / 2), right + MARK_R];
   return (
-    <Picker label={label} words={items.map((i) => i.words)} sel={sel} onPick={setSel}>
+    <Picker label={label} words={items.map((i) => i.words)} sel={sel} onPick={setSel} sized={sized}>
       <Frame label={label} ticks={ticks} y={y} labels={labels} dates={dates} box={box}>
         {items.map((it, i) => {
           const cx = xs[i]!;
@@ -322,7 +360,7 @@ export function RangeChart({
             x={edges[i]}
             y={0}
             width={edges[i + 1]! - edges[i]!}
-            height={H - box.bottom}
+            height={box.H - box.bottom}
             fill="transparent"
             onClick={() => setSel(i === sel ? null : i)}
             data-testid="chart-slot"
