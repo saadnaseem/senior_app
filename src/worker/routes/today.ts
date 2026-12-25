@@ -348,6 +348,14 @@ today.post('/doses/:id/time', async (c) => {
   );
   if (!rec || rec.undone_at) throw new AppError('record_gone');
   if (rec.status !== 'given') throw new AppError('invalid_input', { fields: ['givenAt'] });
+  // FR-216 (IMP-353): a dose a reading completed has the reading's time; it is changed there.
+  if (rec.measurement_id || rec.entry_id) {
+    throw new AppError(
+      'invalid_input',
+      { fields: ['givenAt'] },
+      'Change the time of its reading instead.',
+    );
+  }
   checkEditable(rec.care_date, circle, t);
   const g = Date.parse(body.givenAt);
   const dose = doseFromRows(

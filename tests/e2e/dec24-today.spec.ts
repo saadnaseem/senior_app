@@ -273,3 +273,46 @@ test('CK-230 FR-739 a day outside the chart says why', async ({ browser }) => {
   }
   await ctx.close();
 });
+
+test('CK-351 FR-1306 FR-312 Undo of a removed as-needed dose asks first when another was given since', async ({
+  browser,
+}) => {
+  const { ctx, page } = await phone(browser, at(THU, '15:00'));
+  const item = await add(page, {
+    kind: 'medicine',
+    name: 'Naproxen',
+    times: [],
+    asNeeded: { gapHours: 4, maxPerDay: 3 },
+  });
+  const give = async () => {
+    const r = await page.request.post('/api/measurements', {
+      data: { kind: 'custom', itemId: item.id, value: null },
+    });
+    expect(r.status(), await r.text()).toBe(201);
+  };
+  await give();
+  await page.goto('/');
+  const card = page
+    .getByRole('region', { name: 'As needed' })
+    .locator('li[data-edge="medicine"]')
+    .filter({ hasText: 'Naproxen' });
+  await card.getByRole('button', { name: 'Remove Naproxen at 3:00 PM' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove Naproxen' }).click();
+  await expect(card).toContainText('Removed Naproxen at 3:00 PM.');
+  // Someone gives it 20 minutes later, before the removal is undone.
+  await page.request.post('/api/e2e/clock', {
+    data: { now: new Date(at(THU, '15:20')).toISOString() },
+  });
+  await give();
+  await card.getByRole('button', { name: /^Undo: put back Naproxen/ }).click();
+  // Asked, with the same words as a new dose; nothing is put back yet.
+  const anyway = card.getByRole('button', { name: /^Save anyway: put back Naproxen/ });
+  await expect(anyway).toBeVisible();
+  await expect(card).toContainText('Naproxen:');
+  await expect(card).toContainText('1 today');
+  await axe(page, 'undo asks');
+  await anyway.click();
+  await expect(card).toContainText('2 today');
+  await expect(anyway).toHaveCount(0);
+  await ctx.close();
+});
