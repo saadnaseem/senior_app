@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Button } from '../components/Button';
+import { PrivacyLink } from '../components/PrivacyLink';
 import { Heading, Screen } from '../components/Screen';
 import { AlertIcon, BellIcon, CheckIcon, ClockIcon, SkipIcon } from '../components/icons';
 import { navigate, useTitle } from '../router';
@@ -169,6 +170,7 @@ export function Help() {
           a new phone, or after clearing the phone&apos;s data, tap your name and ask an admin: they
           tap Let in on the Family screen.
         </p>
+        <PrivacyLink className="mt-2" />
       </Part>
 
       <Part id="help-phone" title="This phone">

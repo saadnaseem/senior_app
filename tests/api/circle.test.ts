@@ -17,7 +17,7 @@ describe('CK-10 PIN change and new link', () => {
     expect(r.body.inviteUrl).toBe(`https://care.test/join/${token}`);
   });
 
-  it('FR-017 (D-044): a new PIN signs out every phone but the one it was set on', async () => {
+  it('FR-017, 018 FR-1836 (D-044): a new PIN signs out every phone but the one it was set on', async () => {
     const { owner, token, ownerId } = await setupCircle();
     const sara = new Phone('203.0.113.41');
     await joinAs(sara, token, { newName: 'Sara' });

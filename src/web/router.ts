@@ -6,12 +6,19 @@ export function navigate(to: string, opts: { replace?: boolean } = {}): void {
   afterSheetStep(() => move(to, opts));
 }
 
+/** 018 FR-1860: a screen was opened from another one here, so Back has somewhere to go. */
+let pushed = 0;
+export const canGoBack = () => pushed > 0;
+
 function move(to: string, opts: { replace?: boolean }): void {
   // 003 FR-287: moving on from an open sheet takes the place of the sheet's step.
   // IMP-337: a tap on the tab already open adds no step, so Back still leaves in one press.
   const here = to === location.pathname + location.search;
   if (opts.replace || here || onSheetStep()) history.replaceState(null, '', to);
-  else history.pushState(null, '', to);
+  else {
+    history.pushState(null, '', to);
+    pushed++;
+  }
   window.dispatchEvent(new PopStateEvent('popstate'));
   window.scrollTo(0, 0);
 }

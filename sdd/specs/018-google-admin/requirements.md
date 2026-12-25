@@ -56,7 +56,7 @@ Tech stack §5 (auth), §10 (dependency policy), §11 (security bar).
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-1835 | "Make a new PIN" and "Make a new invite link" SHALL be admin tools under FR-1830. THE app SHALL make the 6-digit PIN itself, at random, never an easy one (all the same digit, a run such as 123456); an admin MAY type their own instead. | must |
-| FR-1836 | A new PIN SHALL be shown once, large, with Copy, and "Write it down: it cannot be shown again." It stays stored as a hash only. Phones already signed in SHALL stay signed in. | must |
+| FR-1836 | A new PIN SHALL be shown once, large, with Copy, and "Write it down: it cannot be shown again." It stays stored as a hash only. A new PIN SHALL sign out every phone except the one it was made on, drop their alerts and disconnect every AI assistant (D-044, 001 FR-017, 014 FR-1405; corrected 2026-12-24, IMP-356: this row said phones stay signed in). | must |
 | FR-1837 | THE share message for an invite SHALL hold the link and never the PIN, and SHALL tell the admin to give the PIN by phone or in person. | must |
 
 ### Recovery
@@ -73,18 +73,18 @@ Tech stack §5 (auth), §10 (dependency policy), §11 (security bar).
 | FR-1852 | THE callback SHALL verify the ID token: signature against Google's published keys, `iss` (`https://accounts.google.com` or `accounts.google.com`), `aud` equal to our client id, `exp`, and `nonce`. It SHALL refuse an account whose `email_verified` is not true. | must |
 | FR-1853 | THE app SHALL keep no Google access or refresh token after the callback. | must |
 | FR-1854 | A failed or cancelled sign-in SHALL return to the screen it started from with a plain message and no change. `/auth/google/*` SHALL be limited to 10 starts per phone and 30 per network in 15 minutes (the 001 counters' pattern). | must |
-| FR-1855 | IF Google sign-in from the installed iPhone app returns in Safari instead of the app (TG-1800 decides), THEN the Safari page SHALL show a one-time code of 8 characters, valid for 10 minutes, and the app SHALL offer "Enter code from Safari" that starts the same session there. Codes SHALL be one use and limited like FR-1406. | should |
+| FR-1855 | IF Google sign-in from the installed iPhone app returns in Safari instead of the app (TG-1800 decides), THEN the Safari page SHALL show a one-time code of 8 characters, valid for 10 minutes, and the app SHALL offer "Enter code from Safari" that starts the same session there. Codes SHALL be one use and limited like FR-1406. **Not built, on purpose: it waits for the real-iPhone trial (TG-1800). Only if that trial shows the sign-in returning in Safari is it built (TG-1806); otherwise it is dropped.** | should |
 
 ### Pages Google requires
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-1860 | THE app SHALL serve `/privacy`: what is stored (the chart, names, Google email and name for linked members), where (Cloudflare), who can see it (the family), that there is no advertising or analytics, how to export and how to delete. It SHALL be reachable signed out and linked from the join and setup screens. | must |
+| FR-1860 | THE app SHALL serve `/privacy`: what is stored (the chart, names, Google email and name for linked members), where (Cloudflare), who can see it (the family), that there is no advertising or analytics, how to export and how to delete. It SHALL be reachable signed out and linked from the join and setup screens. (2026-12-24, IMP-335) It SHALL also say what is sent to other companies: phone alerts through the phone or browser maker's alert service, Telegram alerts through Telegram, and what is spoken to Speak (017) and Companion (019) to Google's Gemini model once an admin turns them on. It SHALL say only what the code does; a change to what is stored or sent changes the page with it. | must |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |
 |---|---|---|---|
 | NFR-1801 | Secrets | no client secret, code, `state`, ID token, `sub` or email in logs or URLs of our own pages (Google's `code` and `state` in the callback URL excepted); the callback answers with a redirect so they leave the address bar | tests read captured logs; e2e reads the final URL |
-| NFR-1802 | CPU | the callback fits the free plan's 10 ms CPU limit | measured on the test app (TG-1800) |
+| NFR-1802 | CPU | the callback fits the free plan's 10 ms CPU limit | measured by hand on the deployed test app with the real Google (TG-1800), from the Worker's CPU time; a local test cannot measure it. Not measured yet |
 | NFR-1803 | Size | client JS stays ≤ 200 kB gz; the only new server dependency is `jose` | build report; tech-stack §10 |
 | NFR-1804 | Accessibility | WCAG 2.2 AA on the new buttons, the link sheet and `/privacy` | axe in e2e |
 | NFR-1805 | Data kept | migration only adds tables and nullable columns; no existing row changes | migration test |

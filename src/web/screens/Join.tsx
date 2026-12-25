@@ -7,6 +7,7 @@ import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { PinInput } from '../components/PinInput';
+import { PrivacyLink } from '../components/PrivacyLink';
 import { useFocusFirstError } from '../focus';
 import { Heading, Loading, Screen } from '../components/Screen';
 import { ChevronIcon } from '../components/icons';
@@ -254,6 +255,7 @@ function PinStep({
       </form>
       <p className="mt-6 text-muted">Don&apos;t know the PIN? Ask whoever sent you this link.</p>
       <AdminGoogle />
+      <PrivacyLink />
     </Screen>
   );
 }
