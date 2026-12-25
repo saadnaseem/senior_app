@@ -1,5 +1,12 @@
 // 010-report: one report from three queries (NFR-901), with the 008 counting rules (FR-908).
-import { LATE_REPORT_MIN, byDateTime, type ReportBody, type ReportItem } from '../../shared/report';
+import {
+  LATE_REPORT_MIN,
+  byDateTime,
+  medicineList,
+  type MedicineListBody,
+  type ReportBody,
+  type ReportItem,
+} from '../../shared/report';
 import { dosesOn, shownVersion } from '../../shared/schedule';
 import { OVERDUE_AFTER_MS } from '../../shared/today';
 import { addDays, careDate, utcToLocal } from '../../shared/tz';
@@ -217,4 +224,39 @@ function scheduleOf(
   }
   changes.sort((a, b) => a.date.localeCompare(b.date));
   return { schedule, changes };
+}
+
+/**
+ * FR-938, FR-939 (IMP-303): the medicine list, from two queries. Read only: nothing is stored.
+ * "Last given" is the latest live given dose, set-time (dose_record) or as-needed (custom_entry).
+ */
+export async function buildMedicineList(
+  db: D1Database,
+  circle: CircleLike,
+  t: number,
+  by: string,
+): Promise<MedicineListBody> {
+  const now = new Date(t).toISOString();
+  const [items, last] = await Promise.all([
+    loadItems(db, circle.id),
+    db
+      .prepare(
+        `SELECT item_id, MAX(at) AS at FROM (
+           SELECT item_id, given_at AS at FROM dose_record
+           WHERE circle_id = ?1 AND status = 'given' AND undone_at IS NULL AND given_at <= ?2
+           UNION ALL
+           SELECT item_id, taken_at AS at FROM custom_entry
+           WHERE circle_id = ?1 AND removed_at IS NULL AND taken_at <= ?2
+         ) GROUP BY item_id`,
+      )
+      .bind(circle.id, now)
+      .all<{ item_id: string; at: string }>(),
+  ]);
+  return {
+    recipientName: circle.recipient_name,
+    timeZone: circle.time_zone,
+    generatedAt: now,
+    generatedBy: by,
+    items: medicineList(items, new Map(last.results.map((r) => [r.item_id, r.at])), t),
+  };
 }

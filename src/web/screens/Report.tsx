@@ -1,5 +1,6 @@
 import { limitsText } from '../../shared/asNeeded';
 import { useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import {
   dayCount,
   daysInRange,
@@ -8,7 +9,9 @@ import {
   reportDate,
   sameNameNotes,
   shortenedRange,
+  tickBoxes,
   zoneLabel,
+  type MedicineListBody,
   type ReportBody,
 } from '../../shared/report';
 import { entryText, formatMl } from '../../shared/measurements';
@@ -47,6 +50,14 @@ export function Report() {
   const { data, updating, error, reload } = useLoader<ReportBody>(
     bad ? null : `/api/report?from=${from}&to=${to}`,
   );
+
+  // FR-938 (IMP-303): the medicine list is print only; which of the two goes on the paper.
+  const list = useLoader<MedicineListBody>('/api/report/medicines').data;
+  const [paper, setPaper] = useState<'report' | 'list'>('report');
+  const print = (what: typeof paper) => {
+    flushSync(() => setPaper(what));
+    window.print();
+  };
 
   const quick = (n: number) => {
     setWanted(addDays(today, -(n - 1)));
@@ -117,12 +128,21 @@ export function Report() {
         <Updating show={updating} />
         {error && <Message tone="error">{error}</Message>}
         <Loading show={!data && !bad} error={error} onRetry={() => void reload()} shape="card" />
-        <Button className="mt-4" disabled={!data || updating} onClick={() => window.print()}>
+        <Button className="mt-4" disabled={!data || updating} onClick={() => print('report')}>
           Print or save as PDF
+        </Button>
+        {/* FR-938 */}
+        <Button variant="ghost" className="mt-3" disabled={!list} onClick={() => print('list')}>
+          Print medicine list
         </Button>
       </div>
 
-      {data && <ReportDoc data={data} zone={zone} />}
+      {data && (
+        <div data-print-hide={paper === 'list' ? true : undefined}>
+          <ReportDoc data={data} zone={zone} />
+        </div>
+      )}
+      {list && paper === 'list' && <MedicineList data={list} zone={zone} />}
     </Screen>
   );
 }
@@ -254,6 +274,80 @@ const CHANGE_WORD = { add: 'Added', edit: 'Changed', stop: 'Stopped' } as const;
 /** FR-933: a name in a table cell wraps anywhere but never narrows below 8 characters. */
 function Name({ children }: { children: ReactNode }) {
   return <span className="block min-w-[8ch] [overflow-wrap:anywhere]">{children}</span>;
+}
+
+/** FR-938: an empty box to tick on paper. */
+const Box = () => (
+  <span aria-hidden className="mr-1.5 inline-block size-4 border-2 border-ink align-[-2px]" />
+);
+
+/**
+ * FR-938 to FR-940 (IMP-303): the medicine list, on paper only: what he takes, when each was last
+ * given, and empty boxes for today.
+ */
+function MedicineList({ data, zone }: { data: MedicineListBody; zone: string }) {
+  const made = utcToLocal(data.generatedAt, zone);
+  const at = (iso: string) => {
+    const l = utcToLocal(iso, zone);
+    return `${reportDate(l.date)}, ${formatHHMM(l.hhmm)}`;
+  };
+  return (
+    <article data-medicine-list className="hidden print:block" aria-labelledby="ml-h">
+      <h2 id="ml-h" className="text-heading font-extrabold tracking-tight">
+        Medicine list: {data.recipientName}
+      </h2>
+      <p className="mt-1">
+        {reportDate(made.date)}, {formatHHMM(made.hhmm)} ·{' '}
+        {zoneLabel(zone, new Date(data.generatedAt))} · {data.generatedBy}
+      </p>
+      {data.items.length === 0 ? (
+        <p className="mt-3">No medicines on the schedule.</p>
+      ) : (
+        <table className="mt-3 w-full text-left">
+          <thead>
+            <tr className="border-b-2 border-ink">
+              {['Medicine', 'Today', 'Last given'].map((h) => (
+                <th key={h} scope="col" className="py-1 pr-3 font-bold whitespace-nowrap">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.items.map((i) => (
+              <tr key={i.itemId} className="border-b border-line align-top">
+                <td className="py-1 pr-3 [overflow-wrap:anywhere]">
+                  <span className="font-bold">{i.name}</span>
+                  {i.doseText && <> {i.doseText}</>}
+                </td>
+                <td className="py-1 pr-3 tabular-nums">
+                  {i.asNeeded && (
+                    <span className="block">
+                      As needed · {limitsText(i.asNeeded).toLowerCase()}
+                    </span>
+                  )}
+                  {i.asNeeded
+                    ? Array.from({ length: tickBoxes(i) }, (_, n) => (
+                        <span key={n} className="mr-3 inline-block whitespace-nowrap">
+                          <Box />
+                          <span className="inline-block w-12 border-b border-ink" />
+                        </span>
+                      ))
+                    : i.times.map((t) => (
+                        <span key={t} className="mr-3 inline-block whitespace-nowrap">
+                          <Box />
+                          {formatHHMM(t)}
+                        </span>
+                      ))}
+                </td>
+                <td className="py-1 tabular-nums">{i.lastGivenAt ? at(i.lastGivenAt) : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </article>
+  );
 }
 
 function ReportDoc({ data, zone }: { data: ReportBody; zone: string }) {

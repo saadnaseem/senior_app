@@ -39,6 +39,9 @@ logged data). Needs 008.
 | FR-935 | (audit 2026-12-10 R6, IMP-129) The not-marked and late lists SHALL run in date, then clock-time order. An item SHALL add nothing to days before its first version took effect. | must |
 | FR-936 | (audit 2026-12-13, IMP-169, IMP-180) On a phone the From and To dates SHALL be one under the other, each showing its whole date; side by side from 640 px. A percentage of doses given SHALL never read 100% with a dose missed nor 0% with one given (99% and 1%). | must |
 | FR-937 | (IMP-234) The screen SHALL open with the heading "Doctor report" above the range, there while the report loads and left off the paper, where the report's own title leads. | should |
+| FR-938 | (IMP-303) WHEN a member taps "Print medicine list" on the Doctor report, THE system SHALL open the print dialog with one page, "Medicine list: {name}", in place of the report: each insulin and medicine on the schedule now, in the Schedule's order (first time of day, insulin before medicine, then name; as-needed last), with its name, dose text, times, an as-needed medicine's gap and daily limit, and when it was last given (date and time, or "—"). Each time has an empty box to tick on paper today; an as-needed medicine has one box with a line for the time per dose its daily limit allows (4 with no limit). The boxes are always empty. Print only: it is not shown on the screen, nothing is stored, and it SHALL NOT carry allergies, conditions or a doctor's phone number. FR-909 holds. | should |
+| FR-939 | (IMP-303) The medicine list SHALL leave out stopped items, BP checks and Other items, and use the name, dose and times in force when it is made (a change waiting for tomorrow is not on it yet). "Last given" SHALL be the latest dose marked given, set-time or as-needed, never a skipped, undone or removed one. | must |
+| FR-940 | (IMP-303) A medicine list of 12 items SHALL fit one printed sheet, A4 and Letter portrait; with more, no row is split across sheets. | should |
 
 ## 4. Non-functional
 | ID | Requirement | Threshold | Measured by |
@@ -57,6 +60,10 @@ ReportBody: {recipientName, timeZone, from, to, generatedAt, generatedBy,
              bp: [{takenAt, systolic, diastolic, pulse}],
              urine: [{date, totalMl, entries}]}
 ```
+GET /api/report/medicines -> MedicineListBody   (FR-938, FR-939; 2 D1 queries)
+MedicineListBody: {recipientName, timeZone, generatedAt, generatedBy,
+                   items: [{itemId, name, kind, doseText, times, asNeeded, lastGivenAt}]}
+```
 No new tables. Codes: `invalid_input` (bad dates, from after to, over 366 days), `day_unknown` (before the chart or after today).
 
 ## 6. Edge cases
@@ -66,6 +73,10 @@ No new tables. Codes: `invalid_input` (bad dates, from after to, over 366 days),
 | Item stopped mid-range | counted for the days it ran | FR-903 |
 | Range includes today | today's doses not yet overdue are not counted | FR-908 |
 | No BP readings | "No readings in this range." | FR-905 |
+| Medicine list with nothing on the schedule | "No medicines on the schedule." | FR-938 |
+| Medicine never given | "—" under Last given | FR-938 |
+| Medicine stopped this morning, given last night | not on the list | FR-939 |
 
 ## 7. Out of scope
 Server-side PDF files, emailing the report, charts in the report (009 has them), notes for the doctor.
+On the medicine list: allergies, conditions and the doctor's phone number (new health data; the owner has not decided), and a screen view of it.

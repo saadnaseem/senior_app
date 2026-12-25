@@ -375,6 +375,11 @@ export const MATRIX: Record<string, Probe> = {
     send: () => get('/api/report?from=2026-12-06&to=2026-12-06'),
     shared: second,
   },
+  'GET /api/report/medicines': {
+    plain: true,
+    send: () => get('/api/report/medicines'),
+    shared: second,
+  },
   'GET /api/export': { plain: true, send: () => get('/api/export'), shared: second },
   'GET /api/emergency': { plain: true, send: () => get('/api/emergency'), shared: second },
   'PUT /api/emergency': {

@@ -47,3 +47,11 @@
 | FR-908 | CK-294e | ✅ | totals-agree.test.ts |
 | FR-909 | CK-309 | ✅ | tests/e2e/clock.spec.ts |
 | NFR-902 | CK-13b | ✅ | tests/e2e/clock.spec.ts: axe |
+
+## Medicine list (IMP-303, 2026-12-24)
+
+| ID | Check | Status | Evidence |
+|---|---|---|---|
+| FR-938 | CK-938 | ✅ | report.test.ts (unit): order, boxes per time and per allowed dose; report.test.ts (API): name, dose, times, limits and last given; dec24-today.spec.ts: the button prints the list in place of the report, with empty boxes, and it is not on the screen |
+| FR-939 | CK-939 | ✅ | report.test.ts (API): a stopped medicine, the BP check and an Other item are absent; a waiting change is not on it; a skipped or undone dose is not "last given" |
+| FR-940 | CK-940 | ✅ | dec24-today.spec.ts: 12 items (2 insulins, 8 medicines of 1 to 4 times, 2 as-needed) make a one-page PDF at A4 and at Letter. Paper: MV-101 ⏳ |

@@ -17,7 +17,7 @@
 | FR-101 | timetable, one row per time, ordered | TG-12, TG-14 | CK-22, CK-27 | automated | ✅ | schedule.test.ts (CK-22 ordering); e2e rows by time |
 | FR-102 | three item types | TG-13 | CK-23 | automated | ✅ | schedule.test.ts: all three kinds added; unknown kind refused |
 | FR-103 | add with validation | TG-13 | CK-23 | automated | ✅ | schedule.test.ts: limits, duplicate time, trimming; e2e second phone sees item |
-| FR-104 | name pre-fill for insulin / BP | TG-14 | CK-27 | automated | ✅ | e2e: insulin pre-fills "Insulin"; medicine needs a name |
+| FR-104 | name pre-fill for insulin / BP | TG-14 | CK-27 | automated | ✅ | e2e: BP check is filled in; medicine needs a name; insulin: CK-316 below (IMP-316) |
 | FR-105 | edit visible to all | TG-13 | CK-24, CK-27 | automated | ✅ | schedule.test.ts: edit seen by other phone; e2e |
 | FR-106 | stop with named confirmation, kept on records | TG-13, TG-14 | CK-24, CK-27 | automated | ✅ | schedule.test.ts: stopped item gone, versions kept; e2e "Stop Insulin?" sheet |
 | FR-107 | every change recorded | TG-12, TG-13 | CK-25 | automated | ✅ | schedule.test.ts CK-25: one version per write, before/after |
@@ -122,5 +122,5 @@ Owner approves after the matrix is filled.
 
 | ID | Check | Status | Evidence |
 |---|---|---|---|
-| FR-104 (IMP-316) | CK-316 | ✅ | schedule.test.ts: an insulin starts with no name and is high-alert whatever its name; dec24-today.spec.ts: Save refuses an empty name, two insulins at 9:00 PM show their own names and doses, an old "Insulin" keeps its name and is asked about |
+| FR-104 (IMP-316) | CK-316 | ✅ | insulin-name.test.ts: an insulin starts with no name and is high-alert whatever its name; dec24-today.spec.ts: Save refuses an empty name, two insulins at 9:00 PM show their own names and doses, an old "Insulin" keeps its name and is asked about |
 | FR-143, FR-152 (IMP-231) | CK-231 | ✅ | dec24-today.spec.ts: "Stop {name}", an amber note, and no "every day", "Morning pills" or "reminders" on an as-needed medicine |

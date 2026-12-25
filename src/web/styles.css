@@ -407,6 +407,11 @@ dialog::backdrop {
     max-width: none;
     min-height: 0;
   }
+  /* FR-940: the sheet's margins are @page's, so 12 medicines fit one sheet. */
+  [data-screen] > main {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
   tr,
   li {
     break-inside: avoid;
