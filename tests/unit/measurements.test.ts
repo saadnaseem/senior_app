@@ -94,3 +94,26 @@ describe('CK-334 far-from-usual BP asks to be checked (IMP-054)', () => {
     expect(bpUnusual(null, 80, null)).toBe(false);
   });
 });
+
+describe('FR-340 the BP alert limit (IMP-345)', () => {
+  it('FR-340: a limit above the highest reading that can be entered is refused', async () => {
+    const { bpLimitBody } = await import('../../src/shared/schemas');
+    const ok = (b: unknown) => bpLimitBody.safeParse(b).success;
+    expect(ok({ systolic: 260, diastolic: 160 })).toBe(true);
+    expect(ok({ systolic: 261, diastolic: null })).toBe(false);
+    expect(ok({ systolic: null, diastolic: 161 })).toBe(false);
+    expect(ok({ systolic: 180, diastolic: null })).toBe(true);
+    expect(ok({ systolic: null, diastolic: null })).toBe(true);
+  });
+});
+
+describe('FR-1507 an emergency phone number (IMP-346)', () => {
+  it('FR-1507: a tab or a line break is refused; spaces and + ( ) - . are fine', async () => {
+    const { isPhone } = await import('../../src/shared/emergency');
+    expect(isPhone('+92 (300) 123-4567')).toBe(true);
+    expect(isPhone(' 911 ')).toBe(true);
+    expect(isPhone('1\n2\n3')).toBe(false);
+    expect(isPhone('1\t2 3')).toBe(false);
+    expect(isPhone('12')).toBe(false);
+  });
+});

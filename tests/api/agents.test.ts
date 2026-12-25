@@ -323,6 +323,23 @@ describe('CK-1403 the connect page', () => {
     expect(res.status).toBe(400);
     expect((await agentsApi(owner)).body.connections).toEqual([]);
   });
+
+  it('FR-1403 (IMP-350): a body that is not a form is a bad request, never a server fault', async () => {
+    await family();
+    for (const [type, body] of [
+      ['application/json', '{"decision":"approve"}'],
+      ['text/plain', 'decision=approve'],
+      ['multipart/form-data; boundary=x', 'not a form'],
+    ] as const) {
+      const res = await go('/oauth/authorize', {
+        method: 'POST',
+        headers: { 'Content-Type': type },
+        body,
+      });
+      expect(res.status, type).toBe(400);
+      expect(await res.text(), type).toContain('Could not connect');
+    }
+  });
 });
 
 describe('CK-1404 tokens', () => {

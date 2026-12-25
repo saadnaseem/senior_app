@@ -14,4 +14,4 @@ export const EMERGENCY_LIMITS = { long: 500, dob: 40, name: 60, role: 40, phone:
 
 /** FR-1507: digits, spaces and + ( ) - . with at least 3 digits. */
 export const isPhone = (v: string) =>
-  /^[0-9+()\-.\s]{3,30}$/.test(v.trim()) && (v.match(/\d/g) ?? []).length >= 3;
+  /^[0-9+()\-. ]{3,30}$/.test(v.trim()) && (v.match(/\d/g) ?? []).length >= 3;

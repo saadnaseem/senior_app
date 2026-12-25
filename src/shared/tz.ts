@@ -171,6 +171,23 @@ export function localToUtc(date: string, hhmm: string, zone: string): number {
 }
 
 /**
+ * 003 FR-284 (IMP-343): the instant of a clock time that a person says has already happened. As
+ * localToUtc, except on the night the clocks go back: of the two instants that read `hhmm`, the
+ * later one once it has happened (a minute of slack for the phone's clock), else the first.
+ */
+export function localToUtcPast(date: string, hhmm: string, zone: string, now: number): number {
+  const first = localToUtc(date, hhmm, zone);
+  // Clocks go back by 30 minutes (Lord Howe), an hour, or two (Troll).
+  for (const back of [120, 60, 30]) {
+    const again = first + back * MIN;
+    if (again > now + MIN) continue;
+    const w = utcToLocal(again, zone);
+    if (w.date === date && w.hhmm === hhmm) return again;
+  }
+  return first;
+}
+
+/**
  * The instant of a scheduled dose (002 FR-140). As localToUtc, except that times inside a
  * spring-forward gap stay distinct and in clock order. With T the first instant after the gap,
  * G its length in minutes and m the minutes into it, a gap time is at T - (G - m) x 0.5 s: inside

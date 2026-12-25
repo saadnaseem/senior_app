@@ -68,6 +68,18 @@ export function valueProblem(
 }
 
 /**
+ * 012 FR-1115 (IMP-342): a typed number. A comma may be a decimal point ("7,5"), but "1,200" is
+ * how this app itself prints one thousand two hundred: it is never guessed to be 1.2, and comes
+ * back as not a number, so the field asks again. Empty is null.
+ */
+export function typedNumber(text: string): number | null {
+  const t = text.trim();
+  if (t === '') return null;
+  if (/^\d{1,3}(,\d{3})+$/.test(t)) return NaN;
+  return Number(t.replace(',', '.'));
+}
+
+/**
  * FR-332 (improvements IMP-053): the one number format on screen and in the printed report.
  * A thousands comma, up to 3 decimals, never "-0". The CSV export keeps raw numbers (011).
  */

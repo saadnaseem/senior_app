@@ -615,25 +615,17 @@ measurements.delete('/:id', async (c) => {
     .first<{ care_date: string; removed_at: string | null }>();
   if (!row || row.removed_at) throw new AppError('measurement_gone');
   checkEditable(row.care_date, circle, now().getTime()); // 008 FR-706
-  const linked = await c.env.DB.prepare(
-    'SELECT id FROM dose_record WHERE measurement_id = ? AND undone_at IS NULL',
-  )
-    .bind(c.req.param('id'))
-    .first<{ id: string }>();
   const ts = nowIso();
   const me = c.get('member').id;
   const res = await c.env.DB.batch([
     c.env.DB.prepare(
       'UPDATE measurement SET removed_at = ?, removed_by = ? WHERE id = ? AND removed_at IS NULL',
     ).bind(ts, me, c.req.param('id')),
-    // A BP check completed by this reading opens again.
-    ...(linked
-      ? [
-          c.env.DB.prepare(
-            'UPDATE dose_record SET undone_at = ?, undone_by = ? WHERE id = ? AND undone_at IS NULL',
-          ).bind(ts, me, linked.id),
-        ]
-      : []),
+    // A BP check completed by this reading opens again. By the reading, in the same write
+    // (IMP-349): a record a time change made a moment ago is found too.
+    c.env.DB.prepare(
+      'UPDATE dose_record SET undone_at = ?, undone_by = ? WHERE measurement_id = ? AND undone_at IS NULL',
+    ).bind(ts, me, c.req.param('id')),
   ]);
   if (!res[0]!.meta.changes) throw new AppError('measurement_gone');
   notify(c, circle.id);

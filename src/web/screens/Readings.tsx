@@ -10,6 +10,7 @@ import {
   reading,
   savedWords,
   urineProblem,
+  typedNumber,
   urineUnusual,
   valueProblem,
   type LogItem,
@@ -17,7 +18,7 @@ import {
   bpLimitText,
   overBpLimit,
 } from '../../shared/measurements';
-import { addDays, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
+import { addDays, formatHHMM, localToUtcPast, utcToLocal } from '../../shared/tz';
 import { ApiFailure, api, messageOf, shown } from '../api';
 import { longDate } from '../format';
 import { newId } from '../live';
@@ -100,7 +101,7 @@ function useTakenAt(
       };
     if (!hhmm) return { error: 'Pick a time.', field: 'time' };
     const day = late && dose?.hhmm && hhmm < dose.hhmm ? addDays(date, 1) : date;
-    const t = localToUtc(day, hhmm, zone);
+    const t = localToUtcPast(day, hhmm, zone, now); // 003 FR-284: the repeated hour
     if (t > now + 60_000) return { error: 'That time has not happened yet.', field: 'time' };
     return { iso: new Date(t).toISOString() };
   };
@@ -556,10 +557,7 @@ export function ValueSheet({
     : (then ?? { unit: item.unit, range: item.range });
   // 013 FR-1306 (IMP-187): the server's as-needed check, shown here; Save anyway confirms it.
   const [check, setCheck] = useState<string | null>(null);
-  const parsed = (): number | null => {
-    const v = value.trim().replace(',', '.');
-    return v === '' ? null : Number(v);
-  };
+  const parsed = (): number | null => typedNumber(value); // FR-1115
 
   return (
     <Sheet title={title} onClose={onClose}>

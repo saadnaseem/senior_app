@@ -29,7 +29,7 @@ one task at a time, and ship to the test app first and to Dad's app only after t
 8. **Keep it honest.** Never mark a task done that was not verified; write what was not checked.
    Append to the Work log, never rewrite it. New findings go in as new tasks with a source.
 
-**Sources:** `D9` = the owner's daily review of 2026-12-09 (pasted in; R2 is its second part, the tester's "Daily senior app test"; C9 is Critiquito's check-off in it) · `U` = owner's test report (2026-12-07) · `B` = browser testing of the test app ·
+**Sources:** `R24` = independent review of 2026-12-24 on `review-dec24` (three code reviews, a local run at phone size, the browser suite) · `D9` = the owner's daily review of 2026-12-09 (pasted in; R2 is its second part, the tester's "Daily senior app test"; C9 is Critiquito's check-off in it) · `U` = owner's test report (2026-12-07) · `B` = browser testing of the test app ·
 `C` = code review (read-only bug hunt) · `Q` = second tester's full pass on the test app
 (2026-12-07, pasted in by the owner; numbered Q1 to Q4 for its "fix first" bugs). · `A` = independent audit of 2026-12-10
 (numbered A-R1 to A-R10 for its health-safety risks, H/M/L for its security findings). · `IA` = "Independent senior app analysis" (pasted in 2026-12-11; High 1–2, Medium, Low, and improvements 1–7) · `D10` = the owner's daily review of 2026-12-10 (pasted in 2026-12-11; numbered D10-1 to D10-19 for its "Worth fixing" list). · `T13` = full test pass and code audit of 2026-12-13 (browser on the test app and a fresh local build, API edge cases, three parallel code reviews). · `T13b` = the owner's UI requests of 2026-12-13 (leaner Today, readings on earlier days, kind colours) and a second pass that evening (live test app at phone size with gstack, and a code review of the new work). · `R23` = independent review of 2026-12-23 (three code reviews: server, shared rules, web) · `B23` = that day's browser run on the test app · `N` = the nightly reviews of 2026-12-13 to 2026-12-22 (pasted in 2026-12-23; N19, W6 and the like are Critiquito's ids).
@@ -39,6 +39,7 @@ one task at a time, and ship to the test app first and to Dad's app only after t
 | Task | Owner | Since |
 |---|---|---|
 | IMP-237 to IMP-297: built. Waiting on the owner: a real-phone check (IMP-240), an uptime monitor and the first real backup. | build coordinator session | 2026-12-24 |
+| IMP-330 to IMP-363 (independent review `R24`): 21 built on `review-dec24`, gate green, not committed or deployed; 5 left to do; 8 wait on the owner. | review-dec24 session | 2026-12-24 |
 
 ## Done and left
 
@@ -697,11 +698,11 @@ out-of-range numbers are refused with a plain sentence; two phones marking one d
 | IMP-186 P1 | Two phones giving an as-needed medicine at the same moment both save, past the gap and the daily limit (013 FR-1306): the check and the insert are separate steps. Needs a conditional insert | review (built 2026-12-13, T13b; see below) |
 | IMP-187 P1 | Editing an as-needed entry's time skips the gap and limit check (`PUT /api/measurements/:id`) | review (built 2026-12-13, T13b) |
 | IMP-188 P1 | Undo on a past day never asks, even for someone else's days-old record; Today asks (003 FR-258). Needs an 008 spec row, then reuse Today's sheet | review (built 2026-12-13, T13b: 008 FR-734) |
-| IMP-189 P2 | As-needed: "N today" and the daily limit look back 24 hours, so the 25-hour autumn day undercounts (arithmetic only); a check on an older day says "yesterday" and "today" | todo |
-| IMP-190 P2 | Export and All activity do not know as-needed medicines: no gap or limit column, doses under `other.csv` as "done" | todo |
-| IMP-191 P2 | Trends and Report: switching 7/30/90 quickly can end on the wrong range, with no "Updating…"; Print stays enabled on the old range | todo |
-| IMP-192 P2 | Charts: at 90 days a day's tap area is about 3px wide, and has no keyboard access (the table is the fallback) | todo |
-| IMP-193 P2 | Screen readers: a tab change moves no focus and announces nothing; time-field errors are not tied to the field. Names in Arabic or Urdu are not direction-isolated, so a time beside one can reorder (plausible, not seen) | todo |
+| IMP-189 P2 | As-needed: "N today" and the daily limit look back 24 hours, so the 25-hour autumn day undercounts (arithmetic only); a check on an older day says "yesterday" and "today" | built (2002a33, 2d58a46: 013 FR-1313; tracker row was stale, found by review-dec24) |
+| IMP-190 P2 | Export and All activity do not know as-needed medicines: no gap or limit column, doses under `other.csv` as "done" | built (1203494: 008 FR-738, 011 FR-1011; row was stale) |
+| IMP-191 P2 | Trends and Report: switching 7/30/90 quickly can end on the wrong range, with no "Updating…"; Print stays enabled on the old range | built with IMP-254 (3adcec8, fd1ab40: newest answer wins; row was stale) |
+| IMP-192 P2 | Charts: at 90 days a day's tap area is about 3px wide, and has no keyboard access (the table is the fallback) | built (1203494: 009 FR-846, keys and Previous/Next; row was stale) |
+| IMP-193 P2 | Screen readers: a tab change moves no focus and announces nothing; time-field errors are not tied to the field. Names in Arabic or Urdu are not direction-isolated, so a time beside one can reorder (plausible, not seen) | focus and field errors built with IMP-259 (003 FR-288); direction isolation of Arabic or Urdu names still todo, not seen |
 | IMP-194 P2 | Invisible characters pass the name rules: "Ali" plus a zero-width space is a second "Ali"; a blank-looking Hangul filler is a valid name. Extends 001 FR-067 | review (built 2026-12-13, T13b: 001 FR-067) |
 | IMP-195 P2 | Design: the As needed list and the Give all sheet use bordered cards (DESIGN.md says rows); the as-needed limit labels use "…" as a blank and misalign at Largest; `text-white` and one hex colour are hard-coded; chart axis text scales with the chart (about 15px on a 320px phone) | in part (T13b: As needed list is rows now; the rest still todo) |
 | IMP-196 | Today is long (over 4,000px with 10 doses): (a) "Give all 8:00 AM (2)" sits under the first row's buttons, easy to miss: move it above the slot? (b) five empty "X today · Nothing logged yet" sections: fold the empty ones into one line? (c) two items may share a name ("Metformin" and "metformin"): warn on Add? (d) History rows say "Urine 0 mL · 0 BP" on days with no readings | in part (T13b: (b) empty sections left off Today, (d) History says "No readings"; (a) and (c) still need a decision) |
@@ -731,7 +732,7 @@ testing … improvements md, and build them"). Spec rows first; D-032, D-033.
 | IMP-211 P2 | Family in another time zone could not tell whose day the Day field meant. The hint says "(Dad's day)" | review | 004 FR-343 |
 | IMP-212 P2 | BP and Other edges were both blue-grey (1.98:1 apart; dark BP was exactly the muted text colour). BP is a deep slate now (#2B3646 / dark #E2E8F0); the date field uses the body font, not mono | review | DESIGN.md |
 | IMP-213 P2 | History rows said "Urine 0 mL · 0 BP" on days with nothing logged (IMP-196d). Now only what was logged, or "No readings" | review | 008 FR-702 |
-| IMP-214 P2 | Past-day Other entry: if the item's unit changed since that day, the field is labelled with today's unit but the server saves the old version's unit (rare; found by reading the code) | todo | 012 FR-1107 |
+| IMP-214 P2 | Past-day Other entry: if the item's unit changed since that day, the field is labelled with today's unit but the server saves the old version's unit (rare; found by reading the code) | built (2d58a46: 012 FR-1114; row was stale) | 012 FR-1107 |
 | IMP-216 P1 | Owner's request: "a + by Log a reading … similar to Schedule adding an item, where one can add anything optional". "+ Add new" beside the heading opens "Add a reading": picks (Blood sugar, Temperature, Oxygen, Pulse, Weight, Pain; ones already there are hidden) or a typed name, optional unit and limits, no times. Saving returns to Today with its entry open. It is a Schedule item from then on | review | 004 FR-346 |
 | IMP-215 P2 | The CK-277 swipe test measured the tab bar while Today was still loading (got nothing back) and failed once; it now waits for the doses first | review | — |
 
@@ -748,18 +749,18 @@ testing … improvements md, and build them"). Spec rows first; D-032, D-033.
 | IMP-222 P1 | QA 9: a double tap on Given, or a second phone of the same person, said "Not saved: <you> already recorded this … Check with them". It now says "already marked by you. Nothing more was saved."; the confirm sheet says "You marked it given … and undid it" | review | 003 FR-206, FR-258 |
 | IMP-223 P1 | QA 10: at Largest, "Diastolic (bottom)" wraps and its box sat 32px below Systolic's. They line up by their bottoms | review | 004 FR-331 |
 | IMP-224 P2 | QA 19: "No connection — try again." stayed after the connection came back. It goes when the phone is online again | review | 003 FR-206 |
-| IMP-225 P2 | QA 11: the phone's Back with a sheet open leaves the page and drops what was typed. Back should close the sheet | todo | NFR |
+| IMP-225 P2 | QA 11: the phone's Back with a sheet open leaves the page and drops what was typed. Back should close the sheet | built with IMP-258 (3fe6756: 003 FR-287; row was stale) | NFR |
 | IMP-226 P2 | QA 12: the first tap on Blood sugar silently adds a Schedule item in your name (by design, 004 FR-341); with "+ Add new" (FR-346) there is now an explicit way, so consider dropping the silent add | needs decision | 004 FR-341, FR-346 |
-| IMP-227 P2 | QA 13, 14: reading sheets differ: titles ("Add a reading" for BP), verbs ("Save reading", "Add amount", "Save", "Mark done"), Day/Time order; the urine hint says "do that first" but Time is below the amounts. One pattern: title names the reading, Day and Time together on top, value, Note, "Save reading" | todo | 004 |
-| IMP-228 P2 | QA 15: "Amount in mL: 1 to 2000." for 150.5 (should say whole numbers); 99999999 mg/dL says "Enter a number" (should give the range) | todo | 004 FR-302, 012 FR-1112 |
-| IMP-229 P2 | QA 16, 17: History day rows differ from Today (stacked narrow buttons, "Mark given", no kind tags, "Not marked" where Today says "Overdue"); History list chip is filled red, Today's is outlined; ragged readings line | todo | 008, DESIGN.md |
-| IMP-230 P2 | QA 18: a future day's page says "That day is not in the care chart." (use "That day has not happened yet."); days before the chart started keep "Previous day" enabled and do not say when it started | todo | 008 FR-706 |
-| IMP-231 P2 | QA 20, 21: Stop confirm button should name the item; the "will not be on today's list" note uses the error tint; as-needed Add form still says "It repeats every day", "Morning pills", "Everyone still gets reminders" | todo | 002, 013 |
-| IMP-232 P2 | QA 22: an as-needed medicine shows twice on Today (card and a separate list); its "check before giving" sheet cannot pick an earlier time | todo | 013 |
-| IMP-233 P2 | QA 23: mono on numbers where DESIGN.md wants body-font tabular figures (urine quick amounts, Report numbers, Trends axis, counters) | todo | DESIGN.md |
-| IMP-234 P2 | QA 24, 25, 26: jargon ("bot token", "R or Python", file list before the button), Report has no heading, Help and Invite have no way back but the tabs, Help lacks Log a reading, Day field, as-needed and Not marked | todo | 001, 009, 010 |
-| IMP-235 P2 | QA 27, 28: History at Largest clips "Go to a day" and pushes the first day below the fold; at Largest the 170px time column leaves ~150px for names (stack time above name at Larger/Largest) | todo | DESIGN.md |
-| IMP-236 P2 | QA 29, 30: today's and yesterday's rows of the same item have the same screen-reader names; the as-needed entry reads "Edit Given at …"; the Trends range is not kept on reload or Back (IMP-191 too) | todo | 003, 011 |
+| IMP-227 P2 | QA 13, 14: reading sheets differ: titles ("Add a reading" for BP), verbs ("Save reading", "Add amount", "Save", "Mark done"), Day/Time order; the urine hint says "do that first" but Time is below the amounts. One pattern: title names the reading, Day and Time together on top, value, Note, "Save reading" | built (2d58a46: 004 FR-349; row was stale) | 004 |
+| IMP-228 P2 | QA 15: "Amount in mL: 1 to 2000." for 150.5 (should say whole numbers); 99999999 mg/dL says "Enter a number" (should give the range) | built (2d58a46: 004 FR-350; row was stale) | 004 FR-302, 012 FR-1112 |
+| IMP-229 P2 | QA 16, 17: History day rows differ from Today (stacked narrow buttons, "Mark given", no kind tags, "Not marked" where Today says "Overdue"); History list chip is filled red, Today's is outlined; ragged readings line | built (50be210, e0f3255: the day page uses Today's rows; row was stale) | 008, DESIGN.md |
+| IMP-230 P2 | QA 18: a future day's page says "That day is not in the care chart." (use "That day has not happened yet."); days before the chart started keep "Previous day" enabled and do not say when it started | built (1203494, 2d58a46: 008 FR-739; row was stale) | 008 FR-706 |
+| IMP-231 P2 | QA 20, 21: Stop confirm button should name the item; the "will not be on today's list" note uses the error tint; as-needed Add form still says "It repeats every day", "Morning pills", "Everyone still gets reminders" | built (2d58a46: 002 FR-143, FR-152; row was stale) | 002, 013 |
+| IMP-232 P2 | QA 22: an as-needed medicine shows twice on Today (card and a separate list); its "check before giving" sheet cannot pick an earlier time | built (2d58a46: 013 FR-1311, FR-1312; row was stale) | 013 |
+| IMP-233 P2 | QA 23: mono on numbers where DESIGN.md wants body-font tabular figures (urine quick amounts, Report numbers, Trends axis, counters) | in part (1203494: date fields and file names in the body font; Report numbers, Trends axis and counters not rechecked) | DESIGN.md |
+| IMP-234 P2 | QA 24, 25, 26: jargon ("bot token", "R or Python", file list before the button), Report has no heading, Help and Invite have no way back but the tabs, Help lacks Log a reading, Day field, as-needed and Not marked | built (1203494: 010 FR-937, 011 FR-1012, 001 FR-052; FR-1012 has no test, IMP-335) | 001, 009, 010 |
+| IMP-235 P2 | QA 27, 28: History at Largest clips "Go to a day" and pushes the first day below the fold; at Largest the 170px time column leaves ~150px for names (stack time above name at Larger/Largest) | built (1203494: 008 FR-740; row was stale) | DESIGN.md |
+| IMP-236 P2 | QA 29, 30: today's and yesterday's rows of the same item have the same screen-reader names; the as-needed entry reads "Edit Given at …"; the Trends range is not kept on reload or Back (IMP-191 too) | built (2d58a46, 1203494: 003 FR-296, 009 FR-847; row was stale) | 003, 011 |
 
 **Built from the T13 list in this pass:** IMP-186 (a conditional insert: the dose is written only if the
 number of doses near that time is what the check counted, otherwise it asks again), IMP-187 (moving an
@@ -1067,6 +1068,70 @@ retries; the family hears nothing until the 30-minute overdue alert.
 - [ ] CSP and `frame-ancestors 'none'` on the consent page; `/mcp` answers 404 JSON where there is no KV; API tests for `/oauth/authorize` and `/mcp`; confirmations for writes stay on the server (FR-1415), since notes and item names typed by the family reach the model.
 
 
+### IMP-330 to IMP-363 (independent review, 2026-12-24, source `R24`)
+
+**How it was done.** A fresh worktree from `speak-companion` (e146914), the newest line: the main folder
+was 103 commits behind it. Gate, three read-only code reviews (server, shared rules, web; Speak and
+Companion left to their own session), the app run on a new local database at 375 and 320 px, light and
+dark (16 screens: no sideways overflow, no control under 44 px, no text under 18 px, no field without a
+label; about 60 bad-input API calls, none answered 500; three Given taps at the same moment saved one),
+and the browser suite with installed Chrome.
+
+**What held up.** Admin-only routes, circle scoping, forged and old cookies, the Origin and JSON checks,
+dose writes under a race, the sweep's stages and retries, token redaction, no `Date.now()` outside the
+clock, no PIN or token in a log line. Day and dose maths over every IANA zone and change day through
+2027, and 50,000 random edits and marks: no dose lost, doubled or hidden.
+
+**Built in this pass** (branch `review-dec24`; spec rows first; not committed, not deployed).
+
+| ID | What was wrong | P | Status | Spec, test |
+|---|---|---|---|---|
+| IMP-330 | `npm test` failed on a clean checkout (4 isolation tests): the `/auth/google/*` walk needs the built page in `dist`, and the gate's `test` job does not build. Tests now bring their own page | P1 | built | `tests/setup.ts` |
+| IMP-331 | A developer's own `.dev.vars` reached the tests: with a real `GEMINI_API_KEY` there, 8 Speak tests failed and a test could call the real model. The optional secrets are empty in the test config | P1 | built | `vitest.config.ts` |
+| IMP-332 | A dose due 12:00 AM and given at 1:57:40 said "1:57 AM · 1 hour 58 minutes late". Early and late are counted in whole clock minutes | P2 | built | 003 FR-218 |
+| IMP-333 | The service worker kept any HTML answer as the app's page: after connecting an assistant, a weak-signal open showed the Allow page instead of Today | P1 | built | 003 NFR-206 |
+| IMP-334 | Sign out showed the signed-out screen when the request had failed; a reload was signed in again, with alerts off | P1 | built | 001 FR-028 |
+| IMP-336 | Alerts: "No connection" stayed above the settings after Try again worked | P2 | built | — |
+| IMP-337 | A tap on the open tab added a Back step each time | P2 | built | 003 FR-287 |
+| IMP-338 | All activity: Show more under a filter that then changed put the old filter's rows under the new one | P2 | built | 008 FR-722 |
+| IMP-339 | An app opened with no signal stayed on the error until Try again was tapped | P2 | built | 003 FR-209 |
+| IMP-340 | Edit an item: if today's doses could not be read, the Start now question lost its "already marked" warning without a word | P1 | built | 002 FR-110 |
+| IMP-341 | The live socket never noticed a dead connection (Wi-Fi to mobile data): an open History day stopped updating | P2 | built | 003 FR-209 |
+| IMP-342 | A typed "1,200" was saved as 1.2 | P2 | built | 012 FR-1115 (new) |
+| IMP-343 | On the clocks-back night a time picked in the repeated hour was saved an hour early, and an as-needed "next from" came an hour early | P1 | built | 003 FR-284, 013 FR-1312 |
+| IMP-344 | IMP-194 again: "Ali" plus U+061C, U+034F, U+FE0F, a tag or a Khmer invisible vowel was a second "Ali" | P2 | built | 001 FR-067 |
+| IMP-345 | A BP alert limit of 261 to 300 (or 161 to 200) could be saved and could never alert | P2 | built | 004 FR-340 |
+| IMP-346 | An emergency phone number took tabs and line breaks | P2 | built | 015 FR-1507 |
+| IMP-347 | Edge cases the rules get right had no test: 45-minute zones, the year's end at +13:45, 29 February, a gap at the end of the day, a two-hour gap, NaN and Infinity readings, odd instants and zones | P2 | built | `tests/unit/edge-dec24.test.ts` |
+| IMP-348 | **A sign-in request outlived a PIN change**: one already let in, or still waiting, got a phone in without the new PIN (D-044) | P1 security | built | 001 FR-017 |
+| IMP-349 | Removing a reading while its BP check's time was being changed left the check Given with no reading | P2 | built | 003 FR-262 |
+| IMP-350 | `POST /oauth/authorize` with a body that is not a form answered 500, signed in or not | P2 | built | 014 FR-1403 |
+| IMP-358 | `npm run lint` in the main folder fails with 1,257 errors: it reads the other sessions' worktrees under `.claude/` | P1 | built | `eslint.config.js` |
+
+**Left, no decision needed** (next in line).
+
+| ID | What | P | Status |
+|---|---|---|---|
+| IMP-335 | Requirements no test names: 007 NFR-601 · 008 FR-730 · 009 FR-830, FR-848, NFR-803 · 010 FR-903 to FR-905, FR-930 · 011 FR-1012 · 015 FR-1504, NFR-1502 · 018 FR-1855, FR-1860, NFR-1802, NFR-1803 | P2 | todo |
+| IMP-352 | Setup is two writes: if the session write fails after the circle is made, a retry says "already set up" and nobody is signed in (the owner path with the setup code still gets in; the first screen does not lead there) | P2 | todo (traced, not run) |
+| IMP-357 | Small, server: a push endpoint can be re-owned by a member who knows it (`ON CONFLICT … SET member_id`); the summary's Telegram error has no time in front; a channel held back by the call budget uses up a retry; All activity shows a time change as an undo and a mark | P2 | todo |
+| IMP-361 | Browser suite: CK-214 (Today moves to the next day at midnight) failed once in 181 while three reviews and the unit tests ran beside it, and passed on a quiet rerun: it waits on real minutes. Playwright's own Chromium is not installed on this computer, so the suite ran with `PW_CHANNEL=chrome` | P2 | todo (give CK-214 more room, or run it apart) |
+| IMP-363 | `npm run deploy` checks git only; it does not run typecheck or the tests first | P2 | todo (adds about a minute to a deploy) |
+
+**Needs the owner.**
+
+| ID | Question | P |
+|---|---|---|
+| IMP-351 | Undoing the removal of an as-needed dose skips the gap and daily-limit check (given 10:01, removed, another at 10:31, then the removal undone: two doses 30 minutes apart, no warning). Ask "Save anyway" as for a new dose, or refuse? | P2 safety |
+| IMP-353 | The server lets a dose that a reading completed have its time changed (the app hides the button): the dose says 9:10, the reading 10:00. Refuse it on the server? | P2 |
+| IMP-354 | High-alert names (IMP-287 kept the list short): Humulin, Novolin, NovoMix, Mixtard, Fiasp, Ryzodeg, Actrapid, Insulatard, Admelog, Lyumjev, Semglee, Soliqua and Xultophy added as a Medicine are in Give all and get no check. Add them? | P1 |
+| IMP-355 | Few words on screen: explanatory lines are still on History, All activity, Schedule, Today, the dose sheets, Readings, Add an item, Family and Invite. Which go? And DESIGN.md says choice rows are ink in one place and accent blue in another | P2 |
+| IMP-356 | 018 FR-1836 says phones stay signed in after a new PIN; D-044 and the code sign them out. Which stands? | P2 |
+| IMP-359 | The main folder is on `agent-mcp-spike`, 103 commits behind, with old uncommitted spike work already snapshotted in afd4357. `main` is from 9 December; PRs #21 to #24 are open and overtaken; Dad's app runs `speak-companion`, which is not on `main`. One merge to `main`, close the old PRs, clear the old worktrees? | P1 process |
+| IMP-360 | For the Speak and Companion session: with a dead live socket, "Dad asked for help" does not appear on an open Today (HelpCard loads on open and on live news only; Today's own 60 s refresh does not include it) | P1 |
+| IMP-362 | 014: only `get_day` is built. `log_reading`, `mark_doses`, `undo_entry`, Dad's assistant and connect codes (FR-1406 to FR-1424) are spec only: 23 of 34 requirements have no test. Build next, or park? | P1 |
+
+
 ## Work log
 
 | Date | Who | Task | What happened |
@@ -1141,3 +1206,4 @@ retries; the family hears nothing until the 30-minute overdue alert.
 | 2026-12-24 | build coordinator + five sessions | IMP-237 to IMP-297 | Owner: "divide it into different tasks with different sessions and continue building till you have the final product". Built in parallel on `claude/dec23-*` branches, merged into `build-dec23` with Emergency info (IMP-295) and IMP-296. An independent review of the merge found four faults, all fixed with tests: a schedule shift could take tonight's dose off the list (D-042), a moved dose refused its true given time, a snooze over about 130 min late never rang, an old page's "Start now" became tomorrow. IMP-297 fixed too. IMP-183 brought over from `agent-mcp-spike` as FR-415. `build-dec23`: 776 unit/API tests; all 156 browser tests pass, one (CK-1505) after fixing a timing fault in the test, rerun three times on its own. `test-app-dec23` (the same plus the assistant connector): 818 unit/API tests, run again after the deploy; all 157 browser tests. Deployed to the test app: f9768922, migrations 0016 to 0021. Not checked: signed-in screens on the test app itself, real phones, Telegram, a screen reader, CPU per sweep. Test-app leftovers (IMP-283): members QA Claude, QA Bot Dec13, Review Dec23, Review Dec23 b; items QA Bot item 1, 2, 4 and PRN. The main checkout holds other sessions' uncommitted work (Google sign-in 015, specs 016, IMP-298 to 306 and its own IMP-252 and 237), not merged here; its IMP-296 and 297 are different tasks from the ones above. Dad's app not deployed. |
 | 2026-12-24 | build coordinator | IMP-237 to IMP-297, D-044 to D-047 | Owner's answers built (new PIN signs out the other phones, open doses show the edited text, stopping never changes the past, yesterday's never-marked doses off Today) and "deploy on dad's app too". Commit 55dccc0 pushed and deployed with `npm run deploy`: version b798bee3-aa1e-4aaa-9a8a-c384c2eb2de8, migrations 0016, 0017, 0018, 0019, 0021 applied; database bookmark before it 0000005b-0000004a-0000514b-d8a6b1580e801aad496f49c9aca0456b. Before: 789 unit/API tests and every browser test (two tests were wrong, fixed and rerun: CK-259b, CK-1505). After: 789 again, counts of members, doses, readings and versions unchanged, alerts sweep running, signed-out page at 390/320/195 px. Not checked: signed-in screens on the live app, real phones. Test app: 4 QA members and 4 QA items removed; it runs the Speak session's build, which is to carry these changes in its next deploy. |
 | 2026-12-24 | speak + companion session | IMP-309, IMP-321 to IMP-323 | Owner: "build it and also deploy on dad's app" (Speak, 017) and "do your own test and then deploy directly into Dad's app" (Companion, 019, English and Urdu). Built on c7efb8f, migrations 0022 and 0026. Both arrive off; an admin turns them on in Family. Real-model check 28 of 28 after two fixes (a number wrong in Urdu; "on their way"). Left: Dad's own locked-down phone, memory, a pilot on a real phone, Google billing on the key's project. Sheet text cut to the minimum at the owner's word. |
+| 2026-12-24 | review-dec24 session | IMP-330 to IMP-363 | Owner: "independent reviewer … go over the code, run extensive unit tests … run it live … to-do items for which you don't need my decision, work on them". The main folder was on `agent-mcp-spike`, 103 commits behind; reviewed `speak-companion` (e146914) in a new worktree, branch `review-dec24`. Found on arrival: `npm test` red on a clean checkout (IMP-330), tests reading the developer's secrets (IMP-331), lint red in the main folder (IMP-358). Three read-only reviews (server, shared rules, web), a local run on a new database at 375 and 320 px, light and dark. Built IMP-330 to 334, 336 to 350, 358, spec rows first (001 FR-017, FR-028, FR-067; 002 FR-110; 003 FR-209, FR-218, FR-284, FR-287, NFR-206; 004 FR-340; 008 FR-722; 012 FR-1115 new; 013 FR-1312; 015 FR-1507). CK-206 now checks that the app opens by itself when the signal is back. Also set right 17 tracker rows that said todo for work built on Dec 23 and 24 (IMP-189 to 236). Gate green: typecheck, lint, 1,134 unit and API tests (was 1,109), browser suite 181 of 181 with installed Chrome. **Not done:** not committed, not on the test app or Dad's app, no real phone; Speak and Companion were not reviewed (their session has uncommitted work in `speak-dad`); IMP-335, 352, 357, 361, 363 are left; IMP-351, 353 to 356, 359, 360, 362 wait on the owner. |

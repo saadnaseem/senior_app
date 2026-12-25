@@ -21,6 +21,8 @@ export function cleanText(raw: string): string {
       // separator and the Hangul fillers. The joiners (U+200C, U+200D) stay inside text, where
       // Urdu, Persian and emoji need them, but not at either end.
       .replace(/[\u200B\u200E\u200F\u2060-\u2064\uFEFF\u00AD\u180E\u115F\u1160\u3164\uFFA0]/gu, '')
+      // IMP-344: the Arabic letter mark, combining grapheme joiner, Khmer invisible vowels, tags.
+      .replace(/[\u061C\u034F\u17B4\u17B5\u{E0000}-\u{E007F}]/gu, '')
       .trim()
       .replace(/^[\u200C\u200D\s]+|[\u200C\u200D\s]+$/gu, '')
       .replace(/\s+/gu, ' ')
@@ -33,7 +35,10 @@ export function normaliseName(raw: string): string {
 
 /** Comparison key: case-insensitive, surrounding spaces ignored (FR-008). */
 export function nameKey(raw: string): string {
-  return normaliseName(raw).toLocaleLowerCase('en');
+  // IMP-344: a variation selector changes how a character is drawn, not which name it is.
+  return normaliseName(raw)
+    .replace(/[\uFE00-\uFE0F]/gu, '')
+    .toLocaleLowerCase('en');
 }
 
 export function validateName(raw: string, max = MEMBER_NAME_MAX): NameResult {

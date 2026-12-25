@@ -8,7 +8,9 @@ export function navigate(to: string, opts: { replace?: boolean } = {}): void {
 
 function move(to: string, opts: { replace?: boolean }): void {
   // 003 FR-287: moving on from an open sheet takes the place of the sheet's step.
-  if (opts.replace || onSheetStep()) history.replaceState(null, '', to);
+  // IMP-337: a tap on the tab already open adds no step, so Back still leaves in one press.
+  const here = to === location.pathname + location.search;
+  if (opts.replace || here || onSheetStep()) history.replaceState(null, '', to);
   else history.pushState(null, '', to);
   window.dispatchEvent(new PopStateEvent('popstate'));
   window.scrollTo(0, 0);

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { duplicateName, nameFull, nameProblem, validateName } from '../../shared/names';
 import { GAP_HOURS, MAX_PER_DAY } from '../../shared/asNeeded';
+import { typedNumber } from '../../shared/measurements';
 import {
   DEFAULT_NAME,
   DOSE_TEXT_MAX,
@@ -71,7 +72,7 @@ const fromItem = (i: ScheduleItem): Draft => ({
   highAlert: null,
 });
 
-const numOrNull = (s: string) => (s.trim() === '' ? null : Number(s.trim().replace(',', '.')));
+const numOrNull = typedNumber; // 012 FR-1115
 
 /** FR-1112: the Blood sugar shortcut. */
 const SUGAR = { name: 'Blood sugar', unit: 'mg/dL', min: '20', max: '600' };
@@ -248,8 +249,15 @@ export function ItemForm({ id, reading = false }: { id?: string; reading?: boole
       const change = todayChange(item.todayTimes, draft.times, serverNow(), zone);
       if (change) {
         // FR-110: a dose already marked today makes "Start now" risky (it can add a dose).
-        const today = await api<TodayBody>('GET', '/api/today').catch(() => null);
-        const all = (today?.doses ?? []).filter((d) => d.itemId === item.id);
+        // IMP-340: without today's list the question cannot say what was already given, so a
+        // failed read stops here and says so; it is never taken as "nothing marked".
+        let today: TodayBody;
+        try {
+          today = await api<TodayBody>('GET', '/api/today');
+        } catch (err) {
+          return setError(messageOf(err));
+        }
+        const all = today.doses.filter((d) => d.itemId === item.id);
         const mine = all.filter((d) => d.record);
         // IMP-285: due already and not marked.
         const open = all

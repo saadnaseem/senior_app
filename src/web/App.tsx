@@ -207,6 +207,21 @@ function Shell({ onSession }: { onSession: (s: Session | null) => void }) {
   useEffect(() => {
     void load();
   }, [load]);
+  // IMP-339: a start that failed with no signal tries again by itself when the signal is back or
+  // the app is looked at again; Try again stays for the person who does not wait.
+  const failed = boot.kind === 'error';
+  useEffect(() => {
+    if (!failed) return;
+    const again = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    window.addEventListener('online', again);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      window.removeEventListener('online', again);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, [failed, load]);
   useEffect(
     () =>
       onSignedOut(() => {

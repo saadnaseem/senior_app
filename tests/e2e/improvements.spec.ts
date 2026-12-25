@@ -235,8 +235,9 @@ test("CK-206 NFR-206 the app opens with no signal; Dad's data is never kept", as
   await ctx.setOffline(true);
   await page.reload();
   await expect(page.getByText('No connection — try again.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  // FR-209 (IMP-339): with the signal back it opens by itself; nobody has to tap Try again.
   await ctx.setOffline(false);
-  await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('list', { name: "Today's doses" })).toBeVisible();
   await ctx.close();
 });

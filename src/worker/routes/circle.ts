@@ -73,6 +73,12 @@ circle.post('/pin', requireAdmin, async (c) => {
            AND member_id IN (SELECT id FROM member WHERE circle_id = ?)`,
       )
       .bind(c.get('member').id, endpoint ?? '', id),
+    // IMP-348: a sign-in request made with the old PIN ends too, waiting or already let in.
+    db
+      .prepare(
+        'DELETE FROM join_request WHERE member_id IN (SELECT id FROM member WHERE circle_id = ?)',
+      )
+      .bind(id),
   ]);
   await clearCircleCounters(db, id); // FR-068
   notify(c, id); // open screens refetch, and find they are signed out

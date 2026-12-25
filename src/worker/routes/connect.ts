@@ -143,7 +143,14 @@ ${details.redirectIsLoopback ? '<p class="warn">This sends access to an app on t
 connect.post('/oauth/authorize', async (c) => {
   try {
     const oauth = c.env.OAUTH_PROVIDER!;
-    const form = await c.req.formData();
+    // IMP-350: a body that is not a form is a bad request, not a server fault.
+    const form = await c.req.formData().catch(() => null);
+    if (!form)
+      return page(
+        'Could not connect',
+        '<h1>Could not connect</h1><p class="muted">Start connecting again from the assistant.</p>',
+        400,
+      );
     const handle = String(form.get('handle') ?? '');
     if (form.get('decision') !== 'approve') {
       const denied = await oauth.denyConsent(c.req.raw, handle);

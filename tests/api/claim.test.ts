@@ -223,3 +223,33 @@ describe('CK-061 phones signed in before the change', () => {
     expect((await joinAs(owner, token, { memberId: ownerId })).status).toBe(201);
   });
 });
+
+describe('FR-017 a new PIN ends sign-in requests (IMP-348)', () => {
+  it('FR-017: a request let in under the old PIN cannot be picked up after a new PIN', async () => {
+    const { owner, token, saraId } = await circle();
+    const tablet = new Phone('203.0.113.90');
+    const r = await ask(tablet, token, saraId);
+    expect(
+      (await owner.req('POST', `/api/members/requests/${r.body.requestId}`, { letIn: true }))
+        .status,
+    ).toBe(200);
+    expect((await owner.req('POST', '/api/circle/pin', { newPin: '135790' })).status).toBe(200);
+    const late = await check(tablet, token, r.body.requestId);
+    expect(late.status).not.toBe(201);
+    expect((await tablet.req('GET', '/api/me')).status).toBe(401);
+  });
+
+  it('FR-017: a request still waiting when the PIN changes is gone from the admin’s list', async () => {
+    const { owner, token, saraId } = await circle();
+    const tablet = new Phone('203.0.113.91');
+    const r = await ask(tablet, token, saraId);
+    expect((await owner.req('GET', '/api/members/requests')).body).toHaveLength(1);
+    expect((await owner.req('POST', '/api/circle/pin', { newPin: '135790' })).status).toBe(200);
+    expect((await owner.req('GET', '/api/members/requests')).body).toEqual([]);
+    const let_ = await owner.req('POST', `/api/members/requests/${r.body.requestId}`, {
+      letIn: true,
+    });
+    expect(let_.body.error.code).toBe('request_gone');
+    expect((await tablet.req('GET', '/api/me')).status).toBe(401);
+  });
+});

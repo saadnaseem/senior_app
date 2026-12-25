@@ -9,7 +9,7 @@ import {
   type AsNeededCheck,
 } from '../../shared/asNeeded';
 import type { LogItem } from '../../shared/measurements';
-import { careDate, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
+import { careDate, formatHHMM, localToUtcPast, utcToLocal } from '../../shared/tz';
 import { ApiFailure, api, messageOf } from '../api';
 import { newId } from '../live';
 import { Button } from '../components/Button';
@@ -162,7 +162,7 @@ export function AsNeededSheet({
 
   function pick() {
     if (!hhmm) return setError('Pick a time.');
-    const at = localToUtc(date, hhmm, zone);
+    const at = localToUtcPast(date, hhmm, zone, now); // 013 FR-1312
     if (at > now + 60_000) return setError('That time has not happened yet.');
     const c = local(at);
     if (c) return setAsk({ text: checkText(c, now, zone), at, max: c.kind === 'max' });

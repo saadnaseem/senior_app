@@ -21,6 +21,14 @@ export default defineConfig(async () => {
             VAPID_PUBLIC_KEY: 'BEXbi4Y2jHkNVVit2ByRWSqb83eX2cYF0W45HyFFq1k_yuyCw_uF-QGdvUXnYqNIiw_lDKMtGyKbiHR4UVVA2Sc',
             VAPID_PRIVATE_KEY: 'TjNQujFn_sVs4okqCxoKFCRHMS6gX_MRLQM9ArQD8DU',
             VAPID_SUBJECT: 'mailto:test@example.invalid',
+            // Empty on purpose: a developer's own .dev.vars never reaches a test (IMP-331), so no
+            // test can call a real model or Google with a real key.
+            GEMINI_API_KEY: '',
+            GOOGLE_CLIENT_ID: '',
+            GOOGLE_CLIENT_SECRET: '',
+            COMPANION_VOICE_URL: '',
+            E2E_CLOCK: '',
+            E2E_GOOGLE: '',
           },
         },
       }),

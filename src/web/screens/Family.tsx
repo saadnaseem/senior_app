@@ -3,7 +3,7 @@ import { isEmergencyNumber } from '../../shared/companion';
 import { PIN_RE } from '../../shared/pin';
 import { MEMBER_NAME_MAX, nameProblem, validateName } from '../../shared/names';
 import type { JoinRequest, Member } from '../../shared/types';
-import { api, messageOf, shown } from '../api';
+import { api, ApiFailure, messageOf, shown } from '../api';
 import { useShown } from '../perf';
 import { Button } from '../components/Button';
 import { Choice } from '../components/Choice';
@@ -55,6 +55,7 @@ export function Family() {
   const [open, setOpen] = useState<Open>(null);
   const [confirmOut, setConfirmOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [outError, setOutError] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
 
   const load = useCallback(async () => {
@@ -260,20 +261,29 @@ export function Family() {
             This phone stops getting {me.circle.recipientName}'s alerts. To come back you will need
             the invite link and the family PIN.
           </p>
+          {outError && <Message tone="error">{outError}</Message>}
           <Button
             variant="danger-solid"
             className="mt-6"
             pendingLabel={signingOut && 'Signing out…'}
             onClick={async () => {
               setSigningOut(true);
+              setOutError(null);
               try {
                 // 007 FR-608: a signed-out phone must stop receiving Dad's alerts.
                 const endpoint = await currentEndpoint().catch(() => null);
                 await turnOff().catch(() => {});
                 // 007 FR-609: the server drops it too, in case the unsubscribe above failed.
                 await api('POST', '/api/logout', endpoint ? { endpoint } : undefined);
-              } finally {
                 signOut();
+              } catch (err) {
+                // 001 FR-028 (IMP-334): the server still has this phone signed in, so it says so
+                // and stays; a phone the server no longer knows is signed out already.
+                if (err instanceof ApiFailure && err.code === 'not_signed_in') signOut();
+                else {
+                  setOutError(messageOf(err));
+                  setSigningOut(false);
+                }
               }
             }}
           >

@@ -123,3 +123,28 @@ describe('CK-295 a tapped alert', () => {
     expect(w.openWindow).toHaveBeenCalledWith('/');
   });
 });
+
+describe('IMP-333 only the app page is kept', () => {
+  it('NFR-206: another HTML answer never replaces the kept page', async () => {
+    const w = await worker({
+      '/': () => html(page('b1')),
+      '/build.json': () => Response.json({ id: 'b1', assets: [] }),
+      '/other': () => html('<h1>Let Assistant log for Dad?</h1>'),
+    });
+    await w.get('/', 'navigate');
+    const res = await w.get('/other', 'navigate');
+    expect(await res!.text()).toContain('Let Assistant');
+    expect(await (await w.cache.match('/index.html'))!.text()).toContain('content="b1"');
+  });
+
+  it('FR-1403: the assistants’ addresses are left to the network', async () => {
+    const w = await worker({});
+    for (const path of [
+      '/oauth/authorize',
+      '/mcp',
+      '/mcp/x',
+      '/.well-known/oauth-protected-resource',
+    ])
+      expect(await w.get(path, 'navigate'), path).toBeUndefined();
+  });
+});

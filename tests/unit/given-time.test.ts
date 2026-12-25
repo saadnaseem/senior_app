@@ -148,3 +148,48 @@ describe('CK-284 a refusal says why, and a moved dose counts from its first time
     );
   });
 });
+
+describe('CK-284 the hour that happens twice', () => {
+  const Z = (s: string) => Date.parse(s);
+  it('FR-284: a time picked in the repeated hour is the latest one that has happened', async () => {
+    const { localToUtcPast } = await import('../../src/shared/tz');
+    // New York, 1 November 2026: 1:00 to 2:00 AM happens twice (05:00Z and 06:00Z).
+    expect(iso(localToUtcPast('2026-11-01', '01:20', NY, Z('2026-11-01T06:40:00Z')))).toBe(
+      '2026-11-01T06:20:00.000Z',
+    );
+    // In the first pass the second one has not happened yet.
+    expect(iso(localToUtcPast('2026-11-01', '01:20', NY, Z('2026-11-01T05:50:00Z')))).toBe(
+      '2026-11-01T05:20:00.000Z',
+    );
+    // 1:50 AM picked at the second 1:40 AM: only the first has happened.
+    expect(iso(localToUtcPast('2026-11-01', '01:50', NY, Z('2026-11-01T06:40:00Z')))).toBe(
+      '2026-11-01T05:50:00.000Z',
+    );
+    // Any other time, and any other day, is as before.
+    for (const [d, t] of [
+      ['2026-11-01', '00:59'],
+      ['2026-11-01', '02:00'],
+      ['2026-11-02', '01:20'],
+      ['2026-03-08', '02:30'],
+    ] as const)
+      expect(localToUtcPast(d, t, NY, Z('2026-12-01T00:00:00Z')), `${d} ${t}`).toBe(
+        localToUtc(d, t, NY),
+      );
+    // Lord Howe goes back by 30 minutes: 1:30 to 2:00 AM happens twice on 5 April 2026.
+    const LH = 'Australia/Lord_Howe';
+    const first = localToUtc('2026-04-05', '01:45', LH);
+    expect(localToUtcPast('2026-04-05', '01:45', LH, first + 3_600_000)).toBe(first + 1_800_000);
+  });
+
+  it('FR-284: a dose given at the second 1:35 AM is saved then, not an hour early', () => {
+    const dose = { at: '2026-11-01T05:30:00.000Z' };
+    expect(givenInstant(dose, '2026-11-01', '01:35', NY, Z('2026-11-01T06:40:00Z'))).toEqual({
+      at: '2026-11-01T06:35:00.000Z',
+      date: '2026-11-01',
+    });
+    expect(givenInstant(dose, '2026-11-01', '01:35', NY, Z('2026-11-01T05:50:00Z'))).toEqual({
+      at: '2026-11-01T05:35:00.000Z',
+      date: '2026-11-01',
+    });
+  });
+});

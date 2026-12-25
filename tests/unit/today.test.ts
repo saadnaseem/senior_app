@@ -153,6 +153,19 @@ describe('FR-218 early or late marks ask first', () => {
     expect(durationText(120)).toBe('2 hours');
     expect(durationText(1)).toBe('1 minute');
   });
+  it('FR-218: counted in whole clock minutes, so the note agrees with the two times shown', async () => {
+    const { markTiming, timingText } = await import('../../src/shared/today');
+    // 12:00 dose, given at 1:57:40: the row shows 1:57, so 1 hour 57 minutes.
+    expect(markTiming(at, at + 117 * m + 40_000)).toEqual({ kind: 'late', minutes: 117 });
+    expect(timingText('2026-12-06T15:00:00.000Z', '2026-12-06T16:57:40.000Z')).toBe(
+      ' · 1 hour 57 minutes late',
+    );
+    // 59 minutes and 40 seconds late reads 59 minutes: still close enough to just mark.
+    expect(markTiming(at, at + 59 * m + 40_000)).toBeNull();
+    // 7:45:30 for an 8:00 dose reads 15 minutes early; 7:46:30 reads 14.
+    expect(markTiming(at, at - 15 * m + 30_000)).toEqual({ kind: 'early', minutes: 15 });
+    expect(markTiming(at, at - 14 * m + 30_000)).toBeNull();
+  });
 });
 
 describe('CK-221 tap shows the saved dose at once (IMP-065)', () => {

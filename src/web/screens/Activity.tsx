@@ -71,12 +71,15 @@ export function Activity() {
     if (!entries?.length || !next) return;
     setLoadingMore(true);
     olderLoaded.current = true;
+    const asked = filterRef.current;
     try {
       const body = await api<ActivityBody>(
         'GET',
         `/api/history/activity${activityQuery(filterRef.current, next)}`,
       );
-      setEntries([...entries, ...body.entries]);
+      // IMP-338: a page asked for under another filter is dropped; the newest list is added to.
+      if (filterRef.current !== asked) return;
+      setEntries((prev) => [...(prev ?? []), ...body.entries]);
       setNext(body.next);
     } catch (err) {
       setError(messageOf(err));

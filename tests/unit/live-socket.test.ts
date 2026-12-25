@@ -12,7 +12,11 @@ class FakeSocket {
   constructor() {
     FakeSocket.all.push(this);
   }
-  send() {}
+  /** A socket whose far end has gone without a close event answers nothing. */
+  silent = false;
+  send() {
+    if (!this.silent) this.onmessage?.({ data: 'pong' }); // the hub answers each ping
+  }
   open() {
     this.readyState = 1;
     this.onopen?.();
@@ -107,5 +111,22 @@ describe('CK-216 one live socket', () => {
     expect(sockets()).toBe(1);
     show('visible');
     expect(sockets()).toBe(2);
+  });
+  it('FR-209 (IMP-341): a socket that stops answering is dropped; polling and a new socket take over', () => {
+    const fire = vi.fn();
+    stop = openLive(fire);
+    const ws = FakeSocket.all[0]!;
+    ws.open();
+    // It answers each ping: it stays, however long.
+    vi.advanceTimersByTime(150_000);
+    expect([sockets(), ws.readyState]).toEqual([1, 1]);
+    ws.silent = true;
+    // No answer for more than two pings, and no close event from the network.
+    vi.advanceTimersByTime(75_000);
+    expect(ws.readyState).toBe(3);
+    vi.advanceTimersByTime(1_000);
+    expect(sockets()).toBe(2);
+    FakeSocket.all[1]!.open();
+    expect(fire).toHaveBeenCalled(); // it catches up on what the dead socket missed
   });
 });

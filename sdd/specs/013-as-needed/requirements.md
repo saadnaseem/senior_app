@@ -27,7 +27,7 @@ D-031. Competitor scan lesson 2 (sdd/product/competitors.md). Builds on 002 (sch
 | FR-1308 | THE evening summary (006 FR-507) SHALL list each as-needed medicine given that day: "Paracetamol (as needed): given at 2:10 PM, 6:30 PM". | should |
 | FR-1310 | (audit 2026-12-13, IMP-175, IMP-180) The check sheet's title SHALL fit its case: "Check before giving {name} again", or "{name}: today's limit is reached". "Yes, give another now" SHALL record the moment it is tapped, not when the sheet opened. A count of one reads "once". | must |
 | FR-1311 | (IMP-232) An as-needed medicine SHALL be in one place on Today: today's doses are listed in its own card, under the Given button, not in a second section below. A History day, and a medicine stopped today, keep the "{name} …" section. | must |
-| FR-1312 | (IMP-232) The check sheet (FR-1305) SHALL also offer "Pick the time it was given", so a dose given earlier and not logged can be entered at its real time; the picked time is checked again. | must |
+| FR-1312 | (IMP-232) The check sheet (FR-1305) SHALL also offer "Pick the time it was given", so a dose given earlier and not logged can be entered at its real time; the picked time is checked again. *(IMP-343: a picked time in the repeated hour of the clocks-back night is the latest one that has happened, 003 FR-284, so "next from" is a full gap after the real dose.)* | must |
 | FR-1313 | (IMP-189) The words of a check SHALL be true on any day: "yesterday" and "tomorrow" only for those days, otherwise the date ("on Sat, Dec 5 at 2:10 PM"), and the daily limit names the day it counts ("given 3 times on Sat, Dec 5"), "today" only for today. | must |
 
 ## 4. Non-functional

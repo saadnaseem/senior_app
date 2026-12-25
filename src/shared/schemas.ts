@@ -14,7 +14,7 @@ import {
 } from './schedule';
 import { isValidHHMM } from './tz';
 import { REASON_MAX } from './today';
-import { NOTE_MAX } from './measurements';
+import { BP, NOTE_MAX } from './measurements';
 import { REASON_LIMIT, isEmergencyNumber } from './companion';
 import { MAX_DRAFTS, MAX_TEXT } from './speech';
 
@@ -268,8 +268,9 @@ export const summaryBody = z.object({
 /** 004 FR-340: a limit for either number, or neither (off). */
 export const bpLimitBody = z
   .object({
-    systolic: z.number().int().min(100).max(300).nullable(),
-    diastolic: z.number().int().min(50).max(200).nullable(),
+    // IMP-345: never above the highest reading that can be entered, or it could never alert.
+    systolic: z.number().int().min(100).max(BP.sysMax).nullable(),
+    diastolic: z.number().int().min(50).max(BP.diaMax).nullable(),
   })
   // IMP-173: "100/200 or higher" is a mistyped limit that would alert on every reading.
   .refine((b) => b.systolic === null || b.diastolic === null || b.diastolic < b.systolic, {

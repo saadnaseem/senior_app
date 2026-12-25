@@ -46,6 +46,8 @@ async function page(request, later) {
     const type = res.headers.get('Content-Type') || '';
     if (res.ok && res.type === 'basic' && type.includes('text/html')) {
       const html = await res.clone().text();
+      // Only the app's own page is kept (IMP-333): any other HTML answer is passed on as it is.
+      if (!html.includes('name="build"')) return res;
       // 001 FR-062: the kept page keeps the security headers (CSP, HSTS and the rest) it came with.
       const headers = new Headers(res.headers);
       headers.delete('Content-Length'); // the kept body is the decoded text
@@ -90,6 +92,8 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) return; // Dad's data: always the network, never kept
   // 018: the way to Google and back. The kept page must never answer it, however slow it is.
   if (url.pathname.startsWith('/auth/')) return;
+  // 014: the assistants' pages (the Allow page among them) are not the app (IMP-333).
+  if (/^\/(oauth\/|mcp(\/|$)|\.well-known\/)/.test(url.pathname)) return;
   if (req.mode === 'navigate') event.respondWith(page(req, (p) => keepAlive(event, p)));
   else if (url.pathname.startsWith('/assets/')) event.respondWith(asset(req));
 });

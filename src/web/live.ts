@@ -84,22 +84,31 @@ export function openLive(fire: () => void = fireAll): () => void {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     const mine = new WebSocket(`${proto}://${location.host}/api/live?id=${LIVE_ID}`);
     ws = mine;
+    let heard = performance.now();
     mine.onopen = () => {
       retry = 1_000;
       stopPoll();
       if (missed) fire();
       missed = false;
-      ping = window.setInterval(
-        () => mine.readyState === WebSocket.OPEN && mine.send('ping'),
-        PING_MS,
-      );
+      heard = performance.now();
+      ping = window.setInterval(() => {
+        // IMP-341: a socket that has answered nothing for two pings is dead (a change of network
+        // gives no close event): drop it, so polling and the reconnect take over.
+        if (performance.now() - heard > 2 * PING_MS + 5_000) {
+          mine.onclose = null;
+          mine.close();
+          return closed();
+        }
+        if (mine.readyState === WebSocket.OPEN) mine.send('ping');
+      }, PING_MS);
     };
     mine.onmessage = (e) => {
+      heard = performance.now();
       if (e.data !== 'pong') fire();
     };
-    mine.onclose = () => {
+    const closed = () => {
       window.clearInterval(ping);
-      ws = null;
+      if (ws === mine) ws = null;
       if (stopped) return;
       missed = true;
       startPoll();
@@ -107,6 +116,7 @@ export function openLive(fire: () => void = fireAll): () => void {
       reconnect = window.setTimeout(() => !hidden() && connect(), retry);
       retry = Math.min(retry * 2, POLL_MS);
     };
+    mine.onclose = closed;
   };
   connect();
 

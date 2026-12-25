@@ -66,3 +66,19 @@ describe('FR-1112 valueProblem with limits', () => {
     expect(valueProblem(-5, 'mg/dL')).toBeNull();
   });
 });
+
+describe('FR-1115 a typed number', () => {
+  it('FR-1115: "1,200" is never read as 1.2; a decimal comma still is', async () => {
+    const { typedNumber } = await import('../../src/shared/measurements');
+    expect(typedNumber('1,200')).toBeNaN();
+    expect(typedNumber(' 12,345,678 ')).toBeNaN();
+    expect(valueProblem(typedNumber('1,200'), 'mL')).toBe('Enter a number in mL.');
+    expect(typedNumber('7,5')).toBe(7.5);
+    expect(typedNumber('1,25')).toBe(1.25);
+    expect(typedNumber('1200')).toBe(1200);
+    expect(typedNumber('98.6')).toBe(98.6);
+    expect(typedNumber('  ')).toBeNull();
+    expect(typedNumber('abc')).toBeNaN();
+    expect(typedNumber('1,2,3')).toBeNaN();
+  });
+});

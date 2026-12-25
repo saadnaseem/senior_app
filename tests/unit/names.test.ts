@@ -67,3 +67,19 @@ describe('IMP-194 (001 FR-067) invisible characters', () => {
     expect(cleanText('👨\u200D👩\u200D👧')).toBe('👨\u200D👩\u200D👧');
   });
 });
+
+describe('FR-067 invisible characters (IMP-344)', () => {
+  it('FR-067: Ali with a hidden mark is the same name as Ali', () => {
+    for (const hidden of ['\u061C', '\u034F', '\uFE0F', '\u{E0061}', '\u17B5', '\u17B4'])
+      expect(nameKey(`Ali${hidden}`), hidden.codePointAt(0)!.toString(16)).toBe(nameKey('Ali'));
+    expect(cleanText('Ali\u061C')).toBe('Ali');
+    expect(validateName('\u034F\u{E0061}')).toMatchObject({ ok: false });
+  });
+
+  it('FR-067: emoji keep their joiners and their look', () => {
+    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467} Ali';
+    expect(cleanText(family)).toBe(family);
+    expect(cleanText('\u2764\uFE0F Mom')).toBe('\u2764\uFE0F Mom');
+    expect(nameKey('\u2764\uFE0F Mom')).toBe(nameKey('\u2764 mom'));
+  });
+});

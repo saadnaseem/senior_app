@@ -143,6 +143,31 @@ describe('FR-262 undoing a BP check removes its reading', () => {
     await owner.req('POST', `/api/doses/${rec.id}/undo`);
     expect((await owner.req('GET', '/api/today')).body.bp).toEqual([]);
   });
+
+  it('FR-262 (IMP-349): removing the reading opens the check again, also after its time was changed', async () => {
+    const advance = freezeClock(Date.parse('2026-12-06T02:00:00Z')); // 07:00
+    const { owner } = await setupCircle();
+    const item = (
+      await owner.req('POST', '/api/schedule', { kind: 'bp', name: 'BP check', times: ['08:00'] })
+    ).body;
+    advance(90 * MIN);
+    const at = (await owner.req('GET', '/api/today')).body.doses[0].at;
+    const m = await owner.req('POST', '/api/measurements', {
+      kind: 'bp',
+      systolic: 130,
+      diastolic: 85,
+      dose: { itemId: item.id, at },
+    });
+    const first = (await owner.req('GET', '/api/today')).body.doses[0].record;
+    // An older phone, or the API itself, may still change the time: that makes a new record.
+    const moved = await owner.req('POST', `/api/doses/${first.id}/time`, { givenAt: at });
+    const now = (await owner.req('GET', '/api/today')).body.doses[0].record;
+    if (moved.status === 200) expect(now.id).not.toBe(first.id);
+    expect((await owner.req('DELETE', `/api/measurements/${m.body.id}`, {})).status).toBe(200);
+    const after = (await owner.req('GET', '/api/today')).body;
+    expect(after.bp).toEqual([]);
+    expect(after.doses[0].record).toBeNull();
+  });
 });
 
 describe('FR-340 the family BP alert limit', () => {

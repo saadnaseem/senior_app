@@ -39,6 +39,7 @@ export function Alerts() {
       ]);
       setSettings(s);
       setPhone(p);
+      setError(null); // IMP-336: a Try again that worked takes the message away
     } catch (err) {
       setError(messageOf(err));
     }

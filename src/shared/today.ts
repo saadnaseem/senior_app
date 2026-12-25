@@ -1,7 +1,7 @@
 // Pure rules for today's checklist (003). Shared by the Worker, the web app and the cron sweep.
 import { STAGES } from './alerts';
 import type { ItemKind } from './schedule';
-import { addDays, formatHHMM, localToUtc, utcToLocal } from './tz';
+import { addDays, formatHHMM, localToUtc, localToUtcPast, utcToLocal } from './tz';
 
 export const OVERDUE_AFTER_MS = 30 * 60_000; // D-014
 export const REASON_MAX = 80;
@@ -224,7 +224,9 @@ export function markTiming(
   at: number,
   now: number,
 ): { kind: 'early' | 'late'; minutes: number } | null {
-  const diff = Math.round((now - at) / 60_000);
+  // Whole minutes, as the two clock times on the row read (IMP-332): given at 1:57:40 for a
+  // 12:00 dose is 1 hour 57 minutes late, not 58.
+  const diff = Math.floor(now / 60_000) - Math.floor(at / 60_000);
   if (diff <= -EARLY_CONFIRM_MIN) return { kind: 'early', minutes: -diff };
   if (diff >= LATE_CONFIRM_MIN) return { kind: 'late', minutes: diff };
   return null;
@@ -294,7 +296,7 @@ export function givenInstant(
   const away = (t: number) => Math.max(first - t, t - last, 0);
   const days = [0, -1, 1].map((n) => {
     const day = addDays(date, n);
-    const t = localToUtc(day, hhmm, zone);
+    const t = localToUtcPast(day, hhmm, zone, now); // IMP-343: the repeated hour
     return { day, t, problem: givenAtProblem(dose, date, t, zone, now) };
   });
   const best = days.filter((d) => !d.problem).sort((a, b) => away(a.t) - away(b.t))[0];

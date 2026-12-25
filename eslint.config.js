@@ -1,7 +1,9 @@
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', '.wrangler', 'node_modules', 'playwright-report', 'test-results'] },
+  { ignores: ['dist', '.wrangler', 'node_modules', 'playwright-report', 'test-results', '.claude', '.gstack'] },
+  // IMP-358: other sessions' worktrees live under .claude/; each has its own tsconfig.
+  { languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } } },
   ...tseslint.configs.recommended,
   {
     rules: {
