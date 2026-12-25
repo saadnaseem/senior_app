@@ -59,6 +59,15 @@ export function Companion() {
   }, []);
   useEffect(load, [load]);
   useLive(load); // FR-1934: someone tapped "I'm on it"
+  // IMP-360: also when the live socket has died without a word. He is waiting for this one.
+  const waiting = Boolean(info?.alarm && !info.alarm.answeredBy);
+  useEffect(() => {
+    if (!waiting) return;
+    const t = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void load();
+    }, 15_000);
+    return () => window.clearInterval(t);
+  }, [waiting, load]);
 
   useEffect(() => {
     open.current = true;
