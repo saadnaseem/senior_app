@@ -47,9 +47,10 @@
 ### TG-1808 — PIN and invites [satisfies: FR-1835–FR-1837] (after TG-1804)
 - [ ] random PIN with the easy ones left out, shown once; share text without the PIN
 ### TG-1805 — Privacy page and Google console [satisfies: FR-1860]
-- [ ] `/privacy`, links; publish the consent screen to Production; brand verification (owner, needs Q3)
+- [x] `/privacy` (`src/web/screens/Privacy.tsx`, opened before the app knows who is signed in), linked from join, setup and Help (2026-12-24)
+- [ ] publish the consent screen to Production; brand verification (owner, needs Q3)
 ### TG-1806 — Code from Safari [satisfies: FR-1855] (only if TG-1800 says so)
-- [ ] handoff codes, the entry field, lockout
+- [ ] handoff codes, the entry field, lockout. Not started on purpose: waits for the real-iPhone trial in TG-1800
 ### TG-1807 — Tests
 - [x] API and unit (ID token checks with a test key set, a stand-in for Google's token endpoint and keys), e2e on a third local server with a stand-in for Google's pages: link, sign in, admin gate, family path (2026-12-24)
 - [ ] a real sign-in on the test app (owner, with TG-1800)

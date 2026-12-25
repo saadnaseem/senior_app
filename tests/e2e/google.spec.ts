@@ -109,6 +109,88 @@ const later = async (page: Page, minutes: number) => {
   expect(r.status()).toBe(200);
 };
 
+const PRIVACY_PARTS = [
+  'What is stored',
+  'Where it is kept',
+  'Who can see it',
+  'What is sent to other companies',
+  'Advertising and tracking',
+  'Get a copy',
+  'Delete',
+];
+const privacyLink = (page: Page) => page.getByRole('link', { name: 'Privacy', exact: true });
+const onPrivacy = async (page: Page) => {
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible();
+};
+
+// Before any circle exists: the only time the setup screen shows.
+test('CK-1860 FR-1860 NFR-1804 /privacy opens signed out, from the setup screen; light, dark, Largest, 320 px', async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({ colorScheme: 'light' });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Set up the care circle' })).toBeVisible();
+  await privacyLink(page).click();
+  await onPrivacy(page);
+  expect((await page.request.get('/api/me')).status()).toBe(401); // nobody is signed in
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(PRIVACY_PARTS);
+  // What the requirement names, and what leaves the app.
+  for (const said of [
+    /Google account: its email, name/,
+    /On Cloudflare/,
+    /The family: everyone who joined/,
+    /no adverts and runs no tracking or analytics code/,
+    /open History, then Download all data/,
+    /Family, then Leave the circle/,
+    /sent to Google's Gemini AI to be turned into text/,
+    /goes to Google's Gemini AI as it is said/,
+    /Telegram alerts go through Telegram/,
+    /alert service of the phone or browser maker/,
+  ])
+    await expect(page.getByText(said)).toBeVisible();
+  await axe(page, 'privacy, light');
+  // Nothing under 18px (DESIGN.md).
+  const smallest = () =>
+    page.evaluate(() =>
+      Math.min(
+        ...[...document.querySelectorAll('main *')]
+          .filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
+          .map((el) => parseFloat(getComputedStyle(el).fontSize)),
+      ),
+    );
+  expect(await smallest()).toBeGreaterThanOrEqual(18);
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await axe(page, 'privacy, dark');
+
+  // Back goes to the screen it was opened from.
+  await button(page, 'Back').click();
+  await expect(page.getByRole('heading', { name: 'Set up the care circle' })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+
+  // Opened by its address (Google's consent screen links here), at Largest and on a small phone.
+  await page.evaluate(() => localStorage.setItem('care.textSize', 'largest'));
+  await page.goto('/privacy');
+  await onPrivacy(page);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
+    '20px',
+  );
+  await axe(page, 'privacy, Largest, dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await axe(page, 'privacy, Largest, light');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await axe(page, 'privacy, Largest, 320 px');
+  await page.evaluate(() => localStorage.removeItem('care.textSize'));
+  await page.reload();
+  await axe(page, 'privacy, 320 px');
+  await button(page, 'Back').click(); // nothing behind it: the app's first screen
+  await expect(page.getByRole('heading', { name: 'Set up the care circle' })).toBeVisible();
+  await axe(page, 'setup, 320 px');
+  await ctx.close();
+});
+
 test('CK-1810 FR-1810 FR-1831 FR-1850 an admin links from Family; Cancel links nothing', async ({
   browser,
   baseURL,
@@ -156,6 +238,62 @@ test('CK-1810 FR-1810 FR-1831 FR-1850 an admin links from Family; Cancel links n
     page.getByText('Add a second admin in case this Google account is lost.'),
   ).toBeVisible();
   await axe(page, 'family, linked');
+});
+
+test('CK-1860 FR-1860 /privacy is linked from the join screen and Help, and comes back', async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.goto(join);
+  await expect(page.getByLabel('Enter the family PIN')).toBeVisible();
+  expect((await privacyLink(page).boundingBox())!.y).toBeGreaterThan(
+    (await button(page, 'Continue').boundingBox())!.y,
+  );
+  await privacyLink(page).click();
+  await onPrivacy(page);
+  await button(page, 'Back').click();
+  await expect(page).toHaveURL(new RegExp(`${join}$`));
+  await expect(page.getByLabel('Enter the family PIN')).toBeVisible();
+  // Signed out with no link at all: the address still opens.
+  await page.goto('/privacy');
+  await onPrivacy(page);
+  await ctx.close();
+
+  // Signed in: the same page, from Help.
+  const omar = await phone(browser, 'omar');
+  await omar.goto('/help');
+  await privacyLink(omar).click();
+  await onPrivacy(omar);
+  await expect(omar.getByRole('heading', { level: 2 })).toHaveText(PRIVACY_PARTS);
+  await button(omar, 'Back').click();
+  await expect(omar).toHaveURL(/\/help$/);
+  await expect(omar.getByRole('heading', { level: 1, name: 'Help' })).toBeVisible();
+});
+
+test('CK-1837 FR-1837 what is shared for an invite is the link, never the PIN', async ({
+  browser,
+  baseURL,
+}) => {
+  const omar = await phone(browser, 'omar');
+  await omar.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: (data: unknown) => {
+        (window as unknown as { shared: unknown }).shared = data;
+        return Promise.resolve();
+      },
+    });
+  });
+  await omar.goto('/invite');
+  await expect(
+    omar.getByText('Send this link, then tell them the PIN yourself. The PIN is not in the link.'),
+  ).toBeVisible();
+  await expect(omar.getByLabel('Invite link')).toHaveValue(`${baseURL}${join}`);
+  await button(omar, 'Share link').click();
+  const shared = await omar.evaluate(() => (window as unknown as { shared: unknown }).shared);
+  expect(shared).toEqual({ title: "Dad's care circle", url: `${baseURL}${join}` });
+  expect(JSON.stringify(shared)).not.toContain(PIN);
 });
 
 test('CK-1850 FR-1850 no Google script in the page, and the policy is unchanged', async ({

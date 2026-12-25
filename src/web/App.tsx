@@ -95,6 +95,7 @@ const Export = onDemand(() => import('./screens/Export'), 'Export');
 const Emergency = onDemand(() => import('./screens/Emergency'), 'Emergency'); // 015
 const Companion = onDemand(() => import('./screens/Companion'), 'Companion'); // 019
 const Report = onDemand(() => import('./screens/Report'), 'Report');
+const Privacy = onDemand(() => import('./screens/Privacy'), 'Privacy'); // 018 FR-1860
 // 003 NFR-205 (IMP-073): the other tabs load on demand too, so the first screen is smaller,
 // and are fetched quietly once the app is up (warmTabs), so switching to them stays instant.
 const loadHistory = () => import('./screens/History');
@@ -259,6 +260,13 @@ function Shell({ onSession }: { onSession: (s: Session | null) => void }) {
   // 003 FR-223 (IMP-072): never an empty first screen while the app finds out who this is.
   // NFR-210 (IMP-097): with the tab bar and a heading, not a bare page.
   const waiting = <Frame path={path} />;
+  // 018 FR-1860: the same page for everyone, signed in or not, so it never waits to know which.
+  if (path === '/privacy')
+    return (
+      <Suspense fallback={<Screen>{null}</Screen>}>
+        <Privacy />
+      </Suspense>
+    );
   if (boot.kind === 'loading' || moved) return waiting;
   if (boot.kind === 'error')
     return (

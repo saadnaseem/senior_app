@@ -6,6 +6,7 @@ import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Message } from '../components/Message';
 import { PinInput } from '../components/PinInput';
+import { PrivacyLink } from '../components/PrivacyLink';
 import { useFocusFirstError } from '../focus';
 import { Heading, Screen } from '../components/Screen';
 import { navigate, useTitle } from '../router';
@@ -60,6 +61,8 @@ export function Setup({ onDone }: { onDone: () => Promise<void> }) {
       <Heading sub="You only do this once. Then you invite the family.">
         Set up the care circle
       </Heading>
+      {/* 018 FR-1860: before the fields, so opening it loses nothing typed. */}
+      <PrivacyLink className="mt-2" />
       <form ref={ref} onSubmit={submit} noValidate>
         <Field
           label="Setup code"

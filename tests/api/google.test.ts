@@ -466,6 +466,53 @@ describe('018 admin tools', () => {
       expect([path, code(await p.req(method, path, body))]).not.toEqual([path, 'google_needed']);
   });
 
+  it('FR-1835: a new PIN and a new invite link are admin tools: Google, once an admin is linked', async () => {
+    const { owner, bilal, token } = await family();
+    await link(owner, OMAR);
+    advance(31 * MIN);
+    for (const [path, body] of [
+      ['/api/circle/pin', { newPin: '135790' }],
+      ['/api/circle/invite/rotate', undefined],
+    ] as const) {
+      expect([path, code(await owner.req('POST', path, body))]).toEqual([path, 'google_needed']);
+      expect([path, code(await bilal.req('POST', path, body))]).toEqual([path, 'not_admin']);
+    }
+    // Refused, so the old PIN still opens the door.
+    expect((await enterPin(phone('203.0.113.30'), token, PIN)).status).toBe(200);
+    expect((await roundTrip(owner, OMAR)).result).toBe('confirmed');
+    expect((await owner.req('POST', '/api/circle/pin', { newPin: '135790' })).status).toBe(200);
+    expect((await owner.req('POST', '/api/circle/invite/rotate')).status).toBe(200);
+  });
+
+  it('FR-1836 (D-044): a new PIN signs out every other phone, however it signed in, and is never returned', async () => {
+    const { owner, bilal, token } = await family();
+    await link(owner, OMAR);
+    const tablet = phone('203.0.113.31'); // the admin's second phone, signed in with Google
+    expect((await roundTrip(tablet, OMAR)).result).toBe('in');
+    for (const p of [owner, bilal, tablet])
+      expect((await p.req('GET', '/api/me')).status).toBe(200);
+
+    const made = await owner.req('POST', '/api/circle/pin', { newPin: '135790' });
+    expect(made.status).toBe(200);
+    expect(JSON.stringify(made.body)).not.toContain('135790');
+    expect((await owner.req('GET', '/api/me')).status).toBe(200); // the phone it was made on
+    for (const p of [bilal, tablet])
+      expect(code(await p.req('GET', '/api/today'))).toBe('not_signed_in');
+
+    // Kept as a hash only: no table and no answer holds the PIN.
+    const tables = await env.DB.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite_%' AND name != 'd1_migrations'",
+    ).all<{ name: string }>();
+    for (const { name } of tables.results) {
+      const rows = await env.DB.prepare(`SELECT * FROM ${name}`).all();
+      expect([name, JSON.stringify(rows.results).includes('135790')]).toEqual([name, false]);
+    }
+    for (const path of ['/api/me', '/api/circle/invite', '/api/members'])
+      expect(JSON.stringify((await owner.req('GET', path)).body)).not.toContain('135790');
+    expect((await enterPin(bilal, token, PIN)).status).toBe(401);
+    expect((await enterPin(bilal, token, '135790')).status).toBe(200);
+  });
+
   it('FR-1830: only the member’s own Google account confirms', async () => {
     const { owner, bilal } = await family();
     await link(owner, OMAR);
