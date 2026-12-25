@@ -1068,6 +1068,269 @@ retries; the family hears nothing until the 30-minute overdue alert.
 - [ ] CSP and `frame-ancestors 'none'` on the consent page; `/mcp` answers 404 JSON where there is no KV; API tests for `/oauth/authorize` and `/mcp`; confirmations for writes stay on the server (FR-1415), since notes and item names typed by the family reach the model.
 
 
+### IMP-316 to IMP-318, IMP-299 to IMP-306 (market research, 2026-12-23, source `MR`)
+
+> Carried over on 2026-12-25 by the release-dec25 session: this section and the next (`O24`) were written in the main folder on `agent-mcp-spike` and never committed, so the merged tracker did not have them. Statuses below were brought up to date on 2026-12-25.
+
+**What this is.** The owner's pasted market report, checked against the apps' own pages, their App
+Store screenshots, medical papers and this repo; then a verdict on every feature: have, wait, or
+leave out. It builds on `sdd/product/competitors.md` (2026-12-13), whose first lessons are already
+built (evening summary, as-needed medicines, Give all, "on time"). Nothing here is built yet.
+
+**The short answer.**
+1. The app already has most of what the report calls white space. The gap to rivals is not
+   features; it is proof that a reminder arrives. **IMP-238, IMP-239 and IMP-240 (P0) come before
+   everything below.**
+2. Four additions are worth it soon: reminders that do not ring every phone at minute 0 (IMP-306),
+   which insulin it is (IMP-316), medicines that are not daily (IMP-317), and a way for a far-away
+   sibling to act on an alert (IMP-318).
+3. Seven small ones can follow (IMP-299 to IMP-305). About twenty things rivals have should stay out.
+
+#### What the report got wrong or missed
+
+| Report says | What the source shows |
+|---|---|
+| Sipcare is "best-in-class" for urine output, with net balance, a urine-colour scale and CSV | **Not on its pages.** They describe a drinks log only (water, tea, juice, soup), kept on one phone: [product](https://www.shadowfetch.com/apps/sipcare), [support](https://www.shadowfetch.com/apps/sipcare/support) |
+| No app combines medicines, vitals and urine | **IntakeOutput** logs urine, other output, intake, vitals and medicines, synced between web and iPhone, with CSV and reports: [site](https://intakeoutput.com/). Its pages show no missed-dose alert to family. It is one account, not named members, as far as the pages say |
+| (absent) | **CircleCare is the closest rival and is not in the report.** It alerts at 15 min, then caregivers at 30, everyone at 1 hour, on every plan; shows who marked a dose; has as-needed medicines, vitals and a 7 PM update: [site](https://circlecare.app/), [App Store](https://apps.apple.com/us/app/circlecare-family-caregiver/id6757629684). Free for one caregiver, then $6.99 a month. New: 14 ratings |
+| DoseAnchor escalates 30 min, then 60 min | True, but paid ($4.99 a month), Android only so far, and its page gives family a view-only log; whether they can mark is not stated: [site](https://doseanchor.com/) |
+| Hero cannot dispense insulin | Its page rules out liquids, half pills and refrigerated medicines and does not name insulin: [llms.txt](https://herohealth.com/llms.txt) |
+| BP, insulin and urine totals are "clinically inseparable" | No source found. Dad needs all three; that is reason enough |
+| "4 distinct roles" with a view each | Not needed: one screen serves all. What differs by person is which alerts they want (IMP-306) |
+
+**White space that is really left:** any family member can mark (not just view), the alerts reach a
+chat the family already uses, urine totals sit beside doses, nothing is ever erased, and it is free.
+
+#### Their screens, and what to take
+
+Seen as App Store screenshots only (marketing pictures; no app was installed or used).
+
+| App | What the screen does | Take | Leave |
+|---|---|---|---|
+| CircleCare | "Today for Margaret", one "Next up" list; "Marked taken by Tom · 8:04 AM"; medicines grouped Morning to Bedtime | We match the first two. Clock-time order is better for us: insulin at 8:00 is not "morning" | Small grey text; two rows of tabs (Calendar, Meds, Tasks, Notes, then icons) |
+| Medisafe | Doses under a time heading with "Mark all doses"; a week strip on top; a miss alert with **Text, Call, Email** | The Call button (IMP-318). "Mark all" is our Give all | Four tabs plus "More"; a weekly percentage |
+| MyTherapy | Confirm or Postpone on the lock screen; "Confirm all"; low-stock reminder with a threshold | The low-stock idea, simpler (IMP-300) | Lock-screen Confirm (see below) |
+| Hero | One big block for the dose due now, the rest of the day quiet beneath | Already ours: due and overdue first, solid button only when due (FR-264, FR-265) | Slide to confirm; confetti at 100% |
+| CareClinic | A wall of 8 or more tiles (mood, sleep, cycle, nutrition…); forecasts of flare-ups | Nothing. It shows what our "Log a reading" grid turns into if every reading gets a tile | Everything on one screen; predictions |
+| Caring Village | A feed to post in, pill photos, "I'll do it" buttons, an AI that sums up the journal | "I'll do it", only for a late dose (IMP-318, option B) | Feed, tasks and chat: a second WhatsApp |
+| IntakeOutput | The family makes its own quick buttons with amounts filled in; a parent's review calls them one of the most useful parts | Own urine amounts (IMP-302) | Seven entry types |
+
+#### Should have: new tasks
+
+| ID | Task | Pri | Status | Source |
+|---|---|---|---|---|
+| IMP-306 | Every phone rings for every dose at its time, siblings abroad included; let each person choose "when due" or "only when late" | P1 | needs decision | MR (confirmed in `lib/alerts.ts`: no per-person choice) |
+| IMP-316 | Insulin is saved as just "Insulin": ask which one, as written on the pen | P1 | built (2d58a46: 002 FR-104, CK-316; found already built 2026-12-25) | MR (002 FR-104, `DEFAULT_NAME`) |
+| IMP-317 | Medicines that are not daily: chosen weekdays, every N days, and an end date | P1 | needs decision (002 §11: the owner chose every day only) | MR, competitors.md 3 |
+| IMP-318 | A sibling abroad gets "Insulin is overdue" and can do nothing in the app: Call, or "I'm on it" | P1 | needs decision | MR; mission §3 "being able to nudge someone" has no requirement |
+| IMP-299 | Injection site: optional, asked after Given, showing the last one | P2 | needs decision (splits IMP-031) | MR |
+| IMP-300 | "Runs out around" date per medicine, with a reminder a week before | P2 | needs decision (002 §11 left stock out) | MR, competitors.md 8 |
+| IMP-301 | Blood pressure for the doctor: morning and evening averages; a second reading in one go | P2 | averages built (2026-12-25: 010 FR-941) · needs decision (second reading) | MR |
+| IMP-302 | Urine quick amounts are fixed at 100, 200, 300, 400 mL; let the family set their own | P2 | built (2026-12-25: 004 FR-352, 008 FR-741, migration 0029; admins, on Family) | MR (`QUICK_VOLUMES`) |
+| IMP-303 | One-page medicine list to print for a hospital visit or a relief carer | P2 | built (2026-12-25: 010 FR-938 to FR-940; not printed on real paper) | MR |
+| IMP-304 | A note for the next person ("ate little, dizzy after lunch") has no obvious place | P2 | built (2026-12-25: 004 FR-351, a Note pick, 200 characters; the evening summary prints the text) | MR |
+| IMP-305 | iPhone notifications probably show no Snooze or End buttons; check, and say so in Help | P1 (with IMP-240) | todo · owner action (a real iPhone) | MR |
+
+**Order.** IMP-238 to 240 with IMP-305 → IMP-316 with IMP-287 (same form) → IMP-306 → IMP-318 →
+IMP-317 → the P2 rows. IMP-317 touches dose rules, so IMP-284 and IMP-285 go before it.
+
+**IMP-306 Who rings when — P1, needs decision.**
+*Why have it:* with 8 dose times a day, a sibling's phone rings 8 times a day for doses that are
+nearly always given. People then mute the app, and the overdue alert, the one that matters, is muted
+too. CircleCare and DoseAnchor both stage their alerts. *Why be careful:* if everyone picks "only when
+late", nobody is reminded on time.
+- **A (recommended).** On Alerts, each person picks "When a dose is due, and if it is late" (default,
+  as now) or "Only if it is late" (from +30 min). At least one phone must stay on "when due"; the
+  last one cannot switch without a warning. The Telegram group is unchanged. **B.** A named first
+  person, then everyone (the roadmap's rota): needs someone to keep it up to date. **C.** Leave as is.
+- [ ] Spec: 005 FR-401 amended, new 007 FR; roadmap "On-duty rota" row points here.
+- [ ] Plan: a column on `member` (`alert_from`: `due` or `late`); `deliver` and `deliverGroup` leave those members out at stage 0 only. "Who gets alerts" (FR-616) shows each choice.
+- [ ] Tests: `FR-4xx: a member on "only if late" gets nothing at 0 min and the alert at 30`; `FR-4xx: with nobody on "when due" Alerts warns`; retries (FR-409) follow the same rule.
+
+**IMP-316 Which insulin — P1.**
+*Why have it:* mixing up two insulins is a known mistake at home. One US poison centre reviewed 652
+such cases over 11 years; 89% of the calls came from homes
+([Glogan 2013](https://doi.org/10.1016/j.jemermed.2013.01.032)). Our form fills in "Insulin", so two of
+them look the same on Today. *Limits:* most of those cases ended well, and the app cannot see the pen.
+- [ ] Spec: 002 FR-104 amended: Insulin starts with an empty name, "Name on the pen (for example Lantus)"; the dose text asks for units. Existing items keep their names; Edit shows a hint when the name is only "Insulin".
+- [ ] Plan: `DEFAULT_NAME` keeps BP check only; two insulins on the schedule with the same name warn (FR-151 already does this). No new tap on Given. An item of kind Insulin stays high-alert whatever its name. Do it with IMP-287, which covers insulin entered as a Medicine.
+- [ ] Tests: `FR-104: an insulin needs a name typed by the member`; e2e: two insulins at 9:00 PM show different names and doses.
+
+**IMP-317 Not every day — P1, needs decision.**
+*Why have it:* a weekly tablet or a 7-day antibiotic cannot be entered truthfully. As a daily item it
+rings on the wrong days and invites a dose that is not due, or it fills the doctor's report with
+"skipped". Hero's schedule shows "Mon, Wed, Fri" as standard. *Why wait:* it changes the rule
+that every count, alert and report uses, so it is the riskiest item here.
+- **A (recommended).** Weekdays and an optional last day first; "every N days" after. **B.** All three together. **C.** Stay daily; Help says to stop a course by hand and use as-needed for weekly ones (which never reminds). If Dad takes nothing like this, choose C until he does.
+- [ ] Spec: 002 new FRs and §11; 003, 008, 009, 010 say "due that day".
+- [ ] Plan: `item_version` gains `days` (null = every day) and `last_day`; the only code that decides is `dosesOn` in `src/shared/schedule.ts`. The Schedule row reads "Mondays"; the form shows "Next: Mon, Dec 28".
+- [ ] Tests (unit, first): each weekday; a last day in the past, today, and on a clock-change day; a change of days "Start tomorrow"; `FR-1xx: History, Trends and the report count no dose on an off day`; no alert on an off day.
+
+**IMP-318 Act on a late dose from far away — P1, needs decision.**
+*Why have it:* the mission promises a nudge and there is none. The app already sends up to 8 alerts for
+one dose, so a ninth push would add nothing; a phone call would. *Risks:* phone numbers are private
+data; "I'm on it" can make others relax while nobody gives the dose.
+- **A (recommended).** A member may add their own phone number. An overdue row and its day show "Call Ayesha" (`tel:`), for people who added one. Free, and it works on any phone. **B.** A, plus "I'm on it": shows "Ayesha is on it · 8:42 PM" to everyone and never stops or delays an alert (D-015). It adds a fifth button to a row that already has four, so it would replace End alarm in the row. **C.** Neither.
+- [ ] Spec: 001 (number: optional, own only, admins can remove, visible to members, never in logs or alerts; listed in the export's README), 003 new FR. With 016: visible only inside its circle.
+- [ ] Tests: `FR-0xx: only the member sets their number`; `FR-2xx: Call shows only on an overdue dose`; axe on the row; B: `FR-4xx: "I'm on it" changes no alert`.
+
+**IMP-299 Injection site — P2, needs decision (from IMP-031).**
+*Why have it:* injecting in the same place causes lumps under the skin, which disturb how insulin is
+absorbed. In a pooled analysis about 42% of insulin users had them
+([Wang 2021](https://doi.org/10.1016/j.therap.2021.04.002)); poor rotation was the strongest risk factor,
+odds 8.9 times higher ([Mader 2025](https://doi.org/10.1177/19322968251325569)). Several carers cannot
+know where the last one went. MyTherapy has it. *Why it might be left out:* one more question on the most
+urgent row, and no value if only half the carers answer.
+- **A (recommended, if Dad's nurse or doctor says rotation matters).** Per insulin item, off by default. After Given is saved, the row offers "Where? Belly left · Belly right · Thigh left · Thigh right · Arm left · Arm right", with "Last: belly left". Skipping it is fine; the dose is already saved. It says where the last ones went, never where to inject next. **B.** Leave out.
+- The rest of IMP-031: **units given** waits for the doctor to ask (roadmap); **glucose** is done (Blood sugar, 012 FR-1113).
+
+**IMP-300 Runs out around — P2, needs decision.**
+*Why have it:* running out on a weekend is a missed dose nobody can fix. Medisafe, MyTherapy, Hero,
+DoseAnchor and CareClinic all have refill reminders. *Why not a pill count:* a count is wrong after the
+first dropped pill, half tablet or unlogged dose, and a wrong count is worse than none.
+- **A (recommended).** One optional date per item, "Runs out around"; 7 days before, a line in the evening summary and an amber line on Schedule until someone changes the date. No push. **B.** A counted stock. **C.** Leave to the pharmacy or a phone calendar.
+- [ ] Tests: `the summary names an item 7 days before its date and stops once the date moves`.
+
+**IMP-301 Blood pressure the way doctors read it — P2.**
+A summary of the 2025 US guideline asks for two readings in the morning and two before bed
+([AAFP](https://www.aafp.org/afp/2026/1000/practice-guidelines-hypertension-aha-acc)); a 2020 Taiwanese
+consensus says two readings, twice a day, for 7 days
+([Lin 2020](https://doi.org/10.6515/ACS.202011_36%286%29.20201106A)). Our report gives one average for all.
+- [ ] Averages (todo): the report adds "Morning (before noon)" and "Evening (from 5 PM)" with count, average and median, in Dad's time. No label or band (004 FR-309). Tests: `FR-9xx: a 11:59 AM reading is morning; 12:00 PM is in neither`; the overall average is unchanged.
+- [ ] Second reading (decision): after saving, "Add a second reading" opens the sheet again. Only if Dad's doctor wants pairs; otherwise it is an extra tap twice a day.
+
+**IMP-302 Own urine amounts — P2.** Containers differ; a wrong preset means typing every time.
+- [ ] An admin sets four amounts (1 to 2,000 mL, in rising order) under Family → Settings; the defaults stay 100, 200, 300, 400. They stay put: buttons that reorder themselves by use would cause wrong taps. Spec 004; test `NFR-301` still ≤ 3 taps.
+
+**IMP-303 One-page medicine list — P2.** The report covers 30 days and is long. In an emergency room
+or for a relief carer the question is "what does he take, and what has he had today?".
+- [ ] Doctor report → "Medicine list": name, dose, times, as-needed limits, each item's last given time, and blank boxes for today, so it is also a paper fallback when the internet is down. Print only; no new data. Allergies, conditions and the doctor's number would be new health data: ask the owner first. Spec 010; tests: stopped items are absent, the page fits one sheet with 12 items.
+
+**IMP-304 A note for the next person — P2.** A review of 36 studies lists communication between carers
+among the causes of medicine mistakes at home (most of the studies were of parents and children):
+[Parand 2016](https://doi.org/10.1371/journal.pone.0167204).
+- [ ] No new feature: add **Note** to the picks on "Add a reading" (004 FR-346). It is an Other item with no unit, so Today, History and the report show it already. Check that the evening summary prints the text and not only a time. Raise the limit from 80 to 200 characters for this pick only. If it goes unused for a month, drop it.
+
+**IMP-305 iPhone alert buttons — P1, part of the IMP-240 check.** 007 FR-606 promises Snooze and End on
+the notification. OneSignal's guide lists [no buttons for Safari](https://documentation.onesignal.com/docs/en/action-buttons.md),
+and no Apple page was found saying they work.
+- [ ] On a real iPhone: are the buttons there, on a long press too? If not, FR-606 says "where the phone supports it" and Help says "On an iPhone, tap the alert to open the app". A tap must land on that dose (IMP-260).
+
+#### Open decisions this research helps with
+
+| Task | Recommendation from the market |
+|---|---|
+| IMP-123 snooze | **B: a snooze never delays the 30-minute family alert.** Repeated snoozes can hide a missed insulin from the family |
+| IMP-135 after the last alert | **B, inside the evening summary:** name yesterday's never-marked doses. Cheaper than a new alert, and CircleCare and DoseAnchor both send a daily summary |
+| IMP-267 status on Today | **A.** Rivals show missed days in a week strip; one slim line says it with less on the screen, which is what the owner asked for |
+
+#### Wait: good ideas, not yet
+
+| Feature | Who has it | Why wait | Bring it back when |
+|---|---|---|---|
+| Units actually given | MyTherapy, InPen (competitors.md 5) | Owner chose given or not given (D-005); a typed number is a new way to be wrong | The doctor asks |
+| Drinks and net balance | IntakeOutput, Sipcare | Doubles the logging, and a half-logged intake gives a false balance | The doctor sets a fluid limit |
+| Another language | CareClinic, MyTherapy | English only (D-011). Would help more than any feature if a carer reads little English | A carer needs it |
+| Phone calls or texts for a missed dose | Report says Hero (not found on its page) | Costs money per message; IMP-318 gives a free call by a person | Push and Telegram both prove unreliable |
+| Saving readings while offline | CareClinic | Needs IMP-247 first, or a retry doubles a urine amount. **Never for doses** (see below) | IMP-247 is done and the caretaker's signal is poor |
+| Voice logging | CareClinic, IntakeOutput (Siri) | **No longer waiting:** the owner asked for it on 2026-12-24, see IMP-308 to IMP-311 | |
+
+#### Should not have
+
+| Feature | Who has it | Why it stays out |
+|---|---|---|
+| Marking doses offline | CareClinic syncs later | Two phones could each show insulin as not given, and it is given twice. A refused tap (FR-220) is safer than a queued one |
+| "Given" on the lock screen or in Telegram | MyTherapy (lock screen) | Skips the checks for early, repeated and high-alert doses, and is easy to tap by mistake. In a group chat it also needs each Telegram user tied to a member |
+| Insulin dose calculator, dose advice | Diabetes apps | A wrong number can do serious harm, and it moves toward a regulated device. FDA names medicine tracking and reminders among the [low-risk functions it does not enforce on](https://www.fda.gov/media/80958/download); stay there. "Record, don't advise" |
+| Drug interaction warnings | Medisafe, Hero | Needs a paid, current drug database. Even pharmacy systems [flag unimportant ones and miss real ones](https://pmc.ncbi.nlm.nih.gov/articles/PMC3005877). The pharmacist does this. IMP-303 gives them the list |
+| AI care advice, flare-up forecasts | Caring Village, CareClinic, CircleCare | Interprets readings; one confident wrong answer costs more than all the right ones save |
+| Labels such as "high" or "low" | Many | 004 FR-309. The family's own limit (D-026) covers the real need |
+| Chat, feed, photos | Caring Village | The family has Telegram and WhatsApp. A second place means messages missed in both |
+| Shared calendar, tasks, rides, meal rota | CircleCare, Caring Village, Lotsa | Another product. A phone calendar does it, and every extra tab hides Today |
+| Shift planner | CircleCare (paid) | One caretaker. IMP-306 solves the noise without a rota to maintain |
+| Document vault, insurance cards | Caring Village, CircleCare | Raises what a leak would cost, for papers needed a few times a year |
+| Mood, symptom, sleep and wellness trackers | CareClinic | Owner already called Today congested. "+ Add new" lets a family add the one thing it needs |
+| Pill photos, camera entry, pill identification | Hero, Caring Village | Photo storage and stale pictures; a wrong identification is dangerous. The name and dose text are enough for a handful of items |
+| BP cuff, glucose meter, Apple Health, hospital records | Medisafe, CareClinic | Web apps cannot read Apple Health; pairing breaks and duplicates entries. Mission non-goal |
+| A native app | All of them | Store reviews, two codebases and fees, for one family. Revisit only if IMP-240 shows push cannot be trusted |
+| Smart dispenser | Hero (from $29.99 a month) | Cannot hold what Dad needs most, by its own exclusions |
+| View-only family | DoseAnchor free plan | Whoever is with Dad must be able to mark it |
+| A different home screen per role | Report's idea | Four screens to test, and people on the phone together would see different things |
+| Slide to confirm, extra confirmations | Hero | Slides are hard for stiff hands. Undo, plus questions only when something is odd, is better |
+| Streaks, scores, confetti | Hero, CareClinic (as shown in their screenshots) | Rewards marking, not giving. A carer keeping a streak has a reason to tap Given |
+| Ads, paid tiers | MyTherapy, Medisafe, CareClinic | An alert behind a paywall is a missed alert |
+
+#### Rules to hold every new idea to
+1. It helps the person with Dad do or record something, or tells the family something they can act on.
+2. It adds no tap to Given, and no permanent row or tile to Today.
+3. It never makes a dose easier to give twice, or a missed one easier to hide.
+4. If it is ignored for a month, nothing becomes wrong. (A pill count fails this.)
+
+**Not checked.** No app was installed. Google Play pages were not read. Medisafe's "about 1 hour"
+Medfriend delay comes from [a third-party guide](https://www.choosingtherapy.com/apps-for-medication-management/),
+and Guava, Snug, Caily, ianacare, Lotsa and CaringBridge were taken from the report unchecked. Papers
+were read as abstracts, found through PubMed; the AAFP, FDA, OneSignal and pharmacy-software points
+come from search summaries of those pages. The noon and 5 PM cut-offs in IMP-301 are a proposal. Prices are from December 2026.
+
+### IMP-307 to IMP-315 (owner's future plan, 2026-12-24, source `O24`)
+
+**What the owner asked for.** (1) A Google account for each family that holds admin access, a
+separate database for each so families cannot see each other, and the PIN and invite links made from
+that account. (2) A Speak button: say "I collected 100 ml of urine, higher pressure 100, lower 70"
+and have it entered. Full plans, tests and risks are in the specs; this is the working list.
+
+| ID | Task | Pri | Status | Where |
+|---|---|---|---|---|
+| IMP-307 | Clear the numbering clash before any of this is built | P1 | done: Google sign-in is now 018 (FR-18xx), decisions are D-048 and D-049, market-research rows are IMP-316 to 318 | below |
+| IMP-308 | Speak: spike with real phones and 60 phrases, go or no-go | P1 | done with computer voices (017 validation); real phones and voices with the pilot | 017 TG-1700 |
+| IMP-309 | Speak: urine, BP and Other readings, checked before Save | P1 | built, on the test app (cc42ef69); Dad's app waits for the owner's try on a real phone and the commit | 017 TG-1701 to 1704 |
+| IMP-310 | Speak: doses, never insulin as part of a group | P2 | built by the Speak session (bf4be77, 32570a9: 017 FR-1740 to FR-1747, migration 0027) | 017 TG-1705 |
+| IMP-311 | Speak: a one-button phone for Dad | P2 | needs decision (017 Q4) | 017 TG-1706 |
+| IMP-312 | Google sign-in for admins; PIN and invite links made from it | P1 | needs decision (018 Q5) · spike code exists, waits for the owner's Google Cloud project | 018, FR-1835 to 1837 new |
+| IMP-313 | A database per family: spike, go or no-go | P1 | todo, after IMP-307 | 016 TG-1610 |
+| IMP-314 | Many families, each in its own database | P1 | blocked on IMP-312, IMP-313 | 016 §8 |
+| IMP-315 | Move Dad's data into his own database | P1 | blocked on IMP-314 and the owner's go-ahead | 016 TG-1613 |
+| IMP-321 | Companion: trial of the voice AI with a made-up person | P1 | done: English and Urdu, 28 of 28 | 019 TG-1900 |
+| IMP-322 | Get help: an alarm button that needs no AI | P1 | done, on Dad's app (cb055263), off | 019 TG-1901 |
+| IMP-323 | Companion for Dad, on Today and on his own phone | P1 | built and on Dad's app (cb055263), off · left: his own locked phone, memory, a pilot | 019 TG-1902 to 1906 |
+
+**Order.** Reminder work already in progress → IMP-307 → 308 → 309 → 312 → 313 → 314 → 315; 310 and
+311 after 309 has been used for two weeks. Speak goes first because it helps Dad now, needs no new
+sign-in and can be dropped cheaply if the spike fails. If a second family is waiting, swap: 312 to
+315 first.
+
+**IMP-307 — P1.** This folder and the merged branch (`build-dec23`, `combine-dec24`) grew apart.
+- [ ] Two specs are numbered 015, and both use FR-15xx: Emergency info (merged, on the test-app branch) and Google sign-in (uncommitted here). Renumber the uncommitted one, with its tests.
+- [ ] IMP-296 and IMP-297 mean different things in the two trackers.
+- [ ] Migrations go up to 0021 on the merged branch; 016 to 018 take the next free numbers, not the ones first written.
+- [ ] 014, 016, 017 and 018 are uncommitted: a lost laptop loses them. Commit them to a branch (owner's go-ahead).
+
+**What to do and not to do**
+| | Do | Do not |
+|---|---|---|
+| Google | Let each admin link their own account, two at least; know them by Google's id | Share one Google password; match by email; make the caretaker use Google |
+| PIN and invites | Make the PIN at random, show it once; give it by phone | Put the PIN in the invite message, or show an old one again |
+| Databases | Test that family A can never reach B before adding features; copy, count and compare when moving Dad | Put names or readings in the shared directory; promise that the operator cannot see data |
+| Speak | Show what was understood and wait for Save; leave a gap when unsure | Save by itself; keep recordings; guess a number; take insulin from "all medicines done" |
+
+**How it is tested**
+| Part | Unit | API | On the phone screen | By hand |
+|---|---|---|---|---|
+| Google and PIN | sign-in checks with a test key; no easy PINs | fake Google; each admin route with and without it | link, sign in, new PIN; the family's path unchanged | real sign-in on an installed iPhone |
+| Databases | the database stand-in answers as D1 does | two families, every route; a failed update or sweep in one leaves the other working | switch between two circles | restore one family; speed; rehearse Dad's move on a copy |
+| Speak | number words, units, times, limits, a number nobody said | fake model: bad answers, timeouts, all-or-none, nothing kept | fake microphone: record, fix, save, cancel, refused | 60-phrase accuracy run; real voices, television on |
+
+Tests are named by requirement (`FR-1722: …`), use the fixed clock, and never call Google or a real
+model in `npm test`.
+
+**Not checked.** Nothing was built or run. Provider facts are from Cloudflare, MDN, WebKit and caniuse
+pages read on 2026-12-24; whether an installed iPhone app can record, and whether the speech model
+takes its file, are not stated there and are the first things IMP-308 tests. One Cloudflare page now
+gives the free plan 1,000 database queries per call, not the 50 that D-040 and 016 cite; $5 a month
+is still advised for the write and CPU limits, but check it again before paying.
+
+---
+
 ### IMP-330 to IMP-363 (independent review, 2026-12-24, source `R24`)
 
 **How it was done.** A fresh worktree from `speak-companion` (e146914), the newest line: the main folder
