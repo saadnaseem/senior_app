@@ -47,8 +47,8 @@ Changes D-036, 014 FR-1407 and mission §3 (Dad has no app screens). Uses 017 FR
 | FR-1930 | **Get help** SHALL be on the screen at all times during a conversation and SHALL work without the AI. It asks once ("Tell your family you need help?") with an 88 px Yes, and shows a call link to the emergency number an admin entered. | must |
 | FR-1931 | The AI SHALL raise an alarm when Dad asks for help, or describes danger: chest pain, trouble breathing, a fall, stroke signs, very low sugar, heavy bleeding, confusion, a wrong or double dose, or wanting to harm himself or not to live. Our own code SHALL also check the words heard for these, so an alarm does not depend on the model alone. | must |
 | FR-1932 | In danger it SHALL first tell Dad to call the emergency number, showing the call link. It SHALL never say that it has called anyone it has not, or that anyone is coming. | must |
-| FR-1933 | An alarm SHALL go to every member who gets alerts, by phone alert and Telegram, whatever they muted, and repeat every 2 minutes, up to 10 times, until someone taps **I'm on it**. | must |
-| FR-1934 | Dad SHALL be told the truth: "I sent it to your family", then "Saad has seen it", or "I could not reach them. Please call". | must |
+| FR-1933 | An alarm SHALL go to every member who gets alerts, by phone alert and Telegram, whatever they muted, and repeat every 2 minutes, up to 10 times, until someone taps **I'm on it**. An open Today SHALL show it within a minute, also when the live connection is dead (IMP-360). | must |
+| FR-1934 | Dad SHALL be told the truth: "I sent it to your family", then "Saad has seen it", or "I could not reach them. Please call". Who is on it SHALL show within 15 seconds, also when the live connection is dead (IMP-360). | must |
 | FR-1935 | The alert on a lock screen SHALL say only "{name} asked for help. Open the app." The reason, in Dad's words, is inside the app. | must |
 | FR-1936 | Low mood without danger SHALL NOT be sent secretly. It SHALL ask "Would you like me to tell Saad?" and act on the answer. | must |
 

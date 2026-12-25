@@ -44,6 +44,8 @@ test('CK-1901 Companion: off until an admin turns it on; talk, danger, get help,
     });
     ws.send('{"t":"ready"}');
   });
+  // FR-1934 (IMP-360): his phone's live socket is dead, so nothing tells it someone is on it.
+  await page.routeWebSocket(/\/api\/live/, () => {});
   const tell = (m: object) => line!.send(JSON.stringify(m));
   const button = (name: string) => page.getByRole('button', { name, exact: true });
 
@@ -115,11 +117,28 @@ test('CK-1901 Companion: off until an admin turns it on; talk, danger, get help,
   await button('No, I am OK').click();
   await expect.poll(() => got).toContain('{"t":"ok"}');
 
+  // FR-1933 (IMP-360): a family phone with Today open, whose live socket has died without a word.
+  const deaf = await ctx.newPage();
+  let deafSockets = 0;
+  await deaf.routeWebSocket(/\/api\/live/, () => void deafSockets++);
+  await deaf.clock.install();
+  await deaf.goto('/');
+  await expect(deaf.getByRole('link', { name: 'Companion', exact: true })).toBeVisible();
+  await expect.poll(() => deafSockets).toBe(1);
+  await deaf.waitForLoadState('networkidle');
+  await page.bringToFront();
+
   // FR-1930, FR-1934: Get help is the real one. This chart has nobody to alert, and says so.
   await button('Get help').click();
   await button('Yes, tell them').click();
   await expect(page.getByText('Could not reach your family. Please call.')).toBeVisible();
   await check(page, 'companion-help');
+
+  // FR-1933: no live news reaches that phone, and its next minute shows the call.
+  await expect(deaf.getByText(/asked for help$/)).toHaveCount(0);
+  await deaf.clock.fastForward(61_000);
+  await expect(deaf.getByText(/asked for help$/)).toBeVisible();
+  await deaf.close();
 
   // FR-1912: the microphone is off after the end, and it says it ended.
   await button('End the talk').click();
@@ -136,7 +155,7 @@ test('CK-1901 Companion: off until an admin turns it on; talk, danger, get help,
   await check(other, 'companion-family');
   await other.getByRole('button', { name: 'I’m on it', exact: true }).click();
   await expect(other.getByText(/asked for help$/)).toHaveCount(0);
-  await expect(page.getByText(/ is on it\.$/)).toBeVisible();
+  await expect(page.getByText(/ is on it\.$/)).toBeVisible({ timeout: 20_000 });
 
   // Largest text and a small phone.
   await page.setViewportSize({ width: 320, height: 640 });
