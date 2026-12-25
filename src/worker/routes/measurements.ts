@@ -853,12 +853,38 @@ measurements.post('/:id/restore', async (c) => {
   const old = await loadStored(db, circle.id, c.req.param('id'));
   if (!old) throw new AppError('measurement_gone');
   if (!old.removed_at) throw new AppError('measurement_live');
-  checkEditable(old.care_date, circle, now().getTime());
+  const t = now().getTime();
+  checkEditable(old.care_date, circle, t);
   const taken = await db
     .prepare(`SELECT 1 FROM ${old.table} WHERE replaces = ?`)
     .bind(old.id)
     .first();
   if (taken) throw new AppError('measurement_restored');
+  // 013 FR-1306 (IMP-351): an as-needed dose that comes back is checked like a new one, so a dose
+  // given since the removal is never doubled without being asked.
+  const sent = (await c.req.json().catch(() => null)) as { confirmed?: unknown } | null;
+  if (old.kind === 'custom' && old.item_id && sent?.confirmed !== true) {
+    const versions =
+      (await loadItems(db, circle.id)).find((i) => i.id === old.item_id)?.versions ?? [];
+    const v = versionAt(versions, Date.parse(old.taken_at));
+    if (v?.asNeeded) {
+      const { check } = await asNeededNear(
+        db,
+        old.item_id,
+        v.asNeeded,
+        Date.parse(old.taken_at),
+        old.care_date,
+        circle.time_zone,
+      );
+      if (check) {
+        throw new AppError(
+          'as_needed_check',
+          { check },
+          `${v.name}: ${checkText(check, t, circle.time_zone)}`,
+        );
+      }
+    }
+  }
 
   const id = crypto.randomUUID();
   const ts = nowIso();

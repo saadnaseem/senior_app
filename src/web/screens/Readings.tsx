@@ -802,6 +802,8 @@ export function Readings({
   const [removed, setRemoved] = useState<{ m: Measurement; what: string } | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [undoError, setUndoError] = useState<string | null>(null);
+  // 013 FR-1306 (IMP-351): the server's check on putting an as-needed dose back.
+  const [undoCheck, setUndoCheck] = useState<string | null>(null);
   // FR-313.
   const [editing, setEditing] = useState<{ m: Measurement; item?: LogItem } | null>(null);
 
@@ -816,6 +818,7 @@ export function Readings({
     setRemoving(true);
     setRemoved(null);
     setUndoError(null);
+    setUndoCheck(null);
     try {
       await api('DELETE', `/api/measurements/${m.id}`);
       setRemoved({ m, what });
@@ -831,10 +834,16 @@ export function Readings({
     setUndoing(true);
     setUndoError(null);
     try {
-      await api('POST', `/api/measurements/${m.id}/restore`);
+      await api(
+        'POST',
+        `/api/measurements/${m.id}/restore`,
+        undoCheck ? { confirmed: true } : undefined,
+      );
       setRemoved(null);
+      setUndoCheck(null);
     } catch (e) {
-      setUndoError(messageOf(e));
+      if (e instanceof ApiFailure && e.code === 'as_needed_check') setUndoCheck(e.message);
+      else setUndoError(messageOf(e));
     } finally {
       setUndoing(false);
     }
@@ -848,15 +857,20 @@ export function Readings({
           Removed {removed.what} at {hhmm(removed.m)}.
         </p>
         {undoError && <p className="mt-1 font-bold text-over-text">{undoError}</p>}
+        {undoCheck && <p className="mt-1 font-bold text-over-text">{undoCheck}</p>}
         <Button
           small
           variant="ghost"
           className="mt-2"
           onClick={() => void undo(removed.m)}
           pendingLabel={undoing && 'Putting back…'}
-          aria-label={`Undo: put back ${removed.what} at ${hhmm(removed.m)}`}
+          aria-label={
+            undoCheck
+              ? `Save anyway: put back ${removed.what} at ${hhmm(removed.m)}`
+              : `Undo: put back ${removed.what} at ${hhmm(removed.m)}`
+          }
         >
-          Undo
+          {undoCheck ? 'Save anyway' : 'Undo'}
         </Button>
       </Message>
     ) : null;

@@ -307,3 +307,32 @@ describe('CK-284 the given time of a dose that was moved', () => {
     );
   });
 });
+
+describe('IMP-353 a dose a reading completed', () => {
+  it('FR-216: its time cannot be changed here; the dose and the reading stay as they were', async () => {
+    const advance = freezeClock(Date.parse('2026-12-06T02:00:00Z'));
+    const { owner } = await setupCircle();
+    const item = (
+      await owner.req('POST', '/api/schedule', { kind: 'bp', name: 'BP check', times: ['08:00'] })
+    ).body;
+    advance(70 * MIN); // 08:10
+    const dose = (await owner.req('GET', '/api/today')).body.doses[0];
+    const reading = await owner.req('POST', '/api/measurements', {
+      kind: 'bp',
+      systolic: 130,
+      diastolic: 80,
+      dose: { itemId: item.id, at: dose.at },
+    });
+    expect(reading.status).toBe(201);
+    advance(10 * MIN);
+    const before = (await owner.req('GET', '/api/today')).body.doses[0].record;
+    const r = await owner.req('POST', `/api/doses/${before.id}/time`, {
+      givenAt: '2026-12-06T03:02:00.000Z',
+    });
+    expect(r.status).toBe(400);
+    expect(r.body.error).toMatchObject({ code: 'invalid_input', fields: ['givenAt'] });
+    const after = (await owner.req('GET', '/api/today')).body;
+    expect(after.doses[0].record).toMatchObject({ id: before.id, givenAt: before.givenAt });
+    expect(after.bp).toHaveLength(1);
+  });
+});

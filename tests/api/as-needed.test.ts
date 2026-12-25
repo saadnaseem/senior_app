@@ -311,3 +311,38 @@ describe('FR-1308 and the words', () => {
     });
   });
 });
+
+describe('IMP-351 putting a removed as-needed dose back', () => {
+  it('FR-1306 FR-312: Undo is checked like a new dose; confirmed puts it back', async () => {
+    const { owner, ayesha, item, advance } = await family();
+    advance(3 * H); // 10:00
+    const first = (await give(owner, item.id)).body as { id: string };
+    advance(MIN);
+    expect((await owner.req('DELETE', `/api/measurements/${first.id}`)).status).toBe(200);
+    advance(30 * MIN); // 10:31
+    expect((await give(ayesha, item.id)).status).toBe(201);
+    advance(MIN);
+    // Two doses 31 minutes apart, with a 4 hour gap: asked first, nothing put back.
+    const asked = await owner.req('POST', `/api/measurements/${first.id}/restore`);
+    expect(asked.status).toBe(409);
+    expect(asked.body.error.code).toBe('as_needed_check');
+    expect(asked.body.error.message).toContain('Paracetamol');
+    expect((await prn(owner)).entries).toHaveLength(1);
+    const anyway = await owner.req('POST', `/api/measurements/${first.id}/restore`, {
+      confirmed: true,
+    });
+    expect(anyway.status).toBe(201);
+    expect((await prn(owner)).entries).toHaveLength(2);
+  });
+
+  it('FR-312: with nothing given since, Undo puts it back without asking', async () => {
+    const { owner, item, advance } = await family();
+    advance(3 * H);
+    const first = (await give(owner, item.id)).body as { id: string };
+    advance(MIN);
+    await owner.req('DELETE', `/api/measurements/${first.id}`);
+    advance(MIN);
+    expect((await owner.req('POST', `/api/measurements/${first.id}/restore`)).status).toBe(201);
+    expect((await prn(owner)).entries).toHaveLength(1);
+  });
+});
