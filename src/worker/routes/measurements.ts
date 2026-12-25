@@ -14,7 +14,8 @@ import { measurementBody } from '../../shared/schemas';
 import { addDays, careDate, localToUtc } from '../../shared/tz';
 import { claimBpAlert, courier } from '../lib/alerts';
 import { now, nowIso } from '../lib/clock';
-import { byVoice, isUniqueViolation } from '../lib/db';
+import type { Env } from '../env';
+import { AGENT_VIA, byVoice, isUniqueViolation, type CircleRow, type MemberRow } from '../lib/db';
 import { AppError, readBody } from '../lib/http';
 import { notify } from '../lib/hub';
 import { requireSession, waitUntil, type AppEnv } from '../lib/session';
@@ -23,6 +24,37 @@ import { checkEditable } from '../lib/history';
 
 export const measurements = new Hono<AppEnv>();
 measurements.use('*', requireSession);
+
+/**
+ * Who is saving, and how the rest of the app hears of it: a phone's request, or an assistant's
+ * tool call (014 plan: one path for writes, so the checks cannot drift).
+ */
+export interface Writer {
+  env: Env;
+  circle: CircleRow;
+  member: MemberRow;
+  /** 014 FR-1431: the connection the write came through; absent for a phone. */
+  agent?: { id: string; name: string };
+  /** 014 FR-1424: check everything, save nothing, tell no one. */
+  dryRun?: boolean;
+  /** FR-208: tell the open screens. */
+  changed(): void;
+  /** Work that may finish after the answer is sent. */
+  later(p: Promise<unknown>): void;
+}
+
+export const writerOf = (c: Context<AppEnv>): Writer => ({
+  env: c.env,
+  circle: c.get('circle'),
+  member: c.get('member'),
+  changed: () => notify(c, c.get('circle').id),
+  later: (p) => waitUntil(c, p),
+});
+
+/** 014 FR-1431: "Saad via Claude". */
+const byName = (w: Writer) => (w.agent ? `${w.member.name} via ${w.agent.name}` : w.member.name);
+/** The `via` and `agent_connection_id` of a new row. */
+const madeBy = (w: Writer) => [w.agent ? AGENT_VIA + w.agent.name : null, w.agent?.id ?? null];
 
 interface Row {
   id: string;
@@ -240,20 +272,20 @@ const BP_ALERT_RECENT_MS = 6 * 60 * 60_000;
  * urgent alert would read as a crisis now. `replaces` is the entry this one is an edit of.
  */
 export async function alertIfOver(
-  c: Context<AppEnv>,
+  w: Pick<Writer, 'env' | 'circle' | 'later'>,
   m: { id: string; systolic: number; diastolic: number; takenAt: string },
   t: number,
   replaces?: string,
 ): Promise<void> {
-  const circle = c.get('circle');
+  const { circle } = w;
   const limit = { systolic: circle.bp_alert_systolic, diastolic: circle.bp_alert_diastolic };
   if (t - Date.parse(m.takenAt) > BP_ALERT_RECENT_MS) return;
   if (!overBpLimit(m.systolic, m.diastolic, limit)) return;
   // The reading is saved already: nothing here may turn its answer into an error.
   const log = (err: unknown) =>
     console.error(JSON.stringify({ event: 'bp_alert_failed', error: String(err) }));
-  const alert = await claimBpAlert(courier(c.env, circle, t), m.id, replaces).catch(log);
-  if (alert) waitUntil(c, alert.send().catch(log));
+  const alert = await claimBpAlert(courier(w.env, circle, t), m.id, replaces).catch(log);
+  if (alert) w.later(alert.send().catch(log));
 }
 
 // FR-301, FR-302, FR-305, FR-306, FR-308
@@ -339,10 +371,16 @@ async function sameSheet(c: Context<AppEnv>, body: Body, firstId: string): Promi
   return replaceEntry(c, body, entry.id);
 }
 
-/** A new entry. */
-async function create(c: Context<AppEnv>, body: Body): Promise<Response> {
-  const circle = c.get('circle');
-  const me = c.get('member');
+const create = async (c: Context<AppEnv>, body: Body) =>
+  c.json(await createReading(writerOf(c), body), 201);
+
+/**
+ * A new entry, with every check the app makes. A dry run (014 FR-1424) stops before the first
+ * write and returns the entry as it would be, with no id.
+ */
+export async function createReading(w: Writer, body: Body): Promise<Measurement> {
+  const { circle, member: me } = w;
+  const db = w.env.DB;
   const requestId = body.requestId ?? null;
   const t = now().getTime();
   const taken = body.takenAt ? Date.parse(body.takenAt) : t;
@@ -354,11 +392,11 @@ async function create(c: Context<AppEnv>, body: Body): Promise<Response> {
   const today = careDate(takenAt, circle.time_zone);
   checkEditable(today, circle, t);
 
-  const id = crypto.randomUUID();
+  const id = w.dryRun ? '' : crypto.randomUUID();
   const ts = nowIso();
   if (body.kind === 'custom') {
     // 012 FR-1104 – FR-1107: the item must exist then; its unit at that moment is copied in.
-    const item = (await loadItems(c.env.DB, circle.id)).find(
+    const item = (await loadItems(db, circle.id)).find(
       (i) => i.id === body.itemId && (i.kind === 'custom' || i.kind === 'medicine'),
     );
     // An entry from before the item was added (a picked earlier time, or "now" rounded down to the
@@ -378,14 +416,7 @@ async function create(c: Context<AppEnv>, body: Body): Promise<Response> {
     // 013 FR-1306: the server checks again, so a dose given on another phone is never missed.
     const guard =
       v.asNeeded && !body.confirmed && !body.dose
-        ? await asNeededNear(
-            c.env.DB,
-            item.id,
-            v.asNeeded,
-            Date.parse(takenAt),
-            today,
-            circle.time_zone,
-          )
+        ? await asNeededNear(db, item.id, v.asNeeded, Date.parse(takenAt), today, circle.time_zone)
         : null;
     if (guard?.check) {
       throw new AppError(
@@ -401,21 +432,58 @@ async function create(c: Context<AppEnv>, body: Body): Promise<Response> {
     const problem = valueProblem(body.value, v.unit, v.range ?? null);
     if (problem) throw new AppError('invalid_input', { fields: ['value'] }, problem);
     const note = optionalText(body.note);
-    const entry = c.env.DB.prepare(
-      `INSERT INTO custom_entry
-        (id, circle_id, item_id, value, unit, note, taken_at, care_date, recorded_by, recorded_at, request_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(id, circle.id, item.id, body.value, v.unit, note, takenAt, today, me.id, ts, requestId);
+    const entry = db
+      .prepare(
+        `INSERT INTO custom_entry
+        (id, circle_id, item_id, value, unit, note, taken_at, care_date, recorded_by, recorded_at, request_id, via, agent_connection_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        id,
+        circle.id,
+        item.id,
+        body.value,
+        v.unit,
+        note,
+        takenAt,
+        today,
+        me.id,
+        ts,
+        requestId,
+        ...madeBy(w),
+      );
+    const saved = toEntry(
+      {
+        id,
+        item_id: item.id,
+        value: body.value,
+        unit: v.unit,
+        note,
+        taken_at: takenAt,
+        by_name: byName(w),
+      },
+      v.name,
+    );
+    if (w.dryRun) {
+      // FR-1104: a dose it would complete is checked too.
+      if (body.dose) {
+        const { dose, date } = await findDose(db, circle, body.dose.itemId, body.dose.at, t);
+        if (dose.itemId !== item.id || !linkable(dose.at, date, takenAt, today))
+          throw new AppError('dose_unknown');
+      }
+      return saved;
+    }
     if (guard) {
       // IMP-186: written only if nobody added a dose near this time since the check, so two
       // phones giving it at the same moment cannot both pass the gap or the daily limit.
-      const res = await c.env.DB.prepare(
-        `INSERT INTO custom_entry
-          (id, circle_id, item_id, value, unit, note, taken_at, care_date, recorded_by, recorded_at, request_id)
-         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      const res = await db
+        .prepare(
+          `INSERT INTO custom_entry
+          (id, circle_id, item_id, value, unit, note, taken_at, care_date, recorded_by, recorded_at, request_id, via, agent_connection_id)
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
          WHERE (SELECT COUNT(*) FROM custom_entry WHERE item_id = ? AND removed_at IS NULL
                 AND taken_at >= ? AND taken_at <= ?) = ?`,
-      )
+        )
         .bind(
           id,
           circle.id,
@@ -428,6 +496,7 @@ async function create(c: Context<AppEnv>, body: Body): Promise<Response> {
           me.id,
           ts,
           requestId,
+          ...madeBy(w),
           item.id,
           guard.lo,
           guard.hi,
@@ -436,7 +505,7 @@ async function create(c: Context<AppEnv>, body: Body): Promise<Response> {
         .run();
       if (!res.meta.changes) {
         const again = await asNeededNear(
-          c.env.DB,
+          db,
           item.id,
           v.asNeeded!,
           Date.parse(takenAt),
@@ -458,50 +527,50 @@ async function create(c: Context<AppEnv>, body: Body): Promise<Response> {
       await entry.run();
     } else {
       // FR-1104: the entry completes a scheduled dose of this item, atomically.
-      const { dose, date } = await findDose(c.env.DB, circle, body.dose.itemId, body.dose.at, t);
+      const { dose, date } = await findDose(db, circle, body.dose.itemId, body.dose.at, t);
       if (dose.itemId !== item.id || !linkable(dose.at, date, takenAt, today))
         throw new AppError('dose_unknown');
       try {
-        await c.env.DB.batch([
+        await db.batch([
           entry,
-          c.env.DB.prepare(
-            `INSERT INTO dose_record
+          db
+            .prepare(
+              `INSERT INTO dose_record
               (id, circle_id, item_id, scheduled_at, care_date, status, given_at, recorded_by, recorded_at, entry_id)
              VALUES (?, ?, ?, ?, ?, 'given', ?, ?, ?, ?)`,
-          ).bind(crypto.randomUUID(), circle.id, item.id, dose.at, date, takenAt, me.id, ts, id),
+            )
+            .bind(crypto.randomUUID(), circle.id, item.id, dose.at, date, takenAt, me.id, ts, id),
         ]);
       } catch (err) {
-        if (isUniqueViolation(err)) throw await doseTaken(c.env.DB, circle, dose.itemId, dose.at);
+        if (isUniqueViolation(err)) throw await doseTaken(db, circle, dose.itemId, dose.at);
         throw err;
       }
     }
-    notify(c, circle.id);
-    return c.json(
-      toEntry(
-        {
-          id,
-          item_id: item.id,
-          value: body.value,
-          unit: v.unit,
-          note,
-          taken_at: takenAt,
-          by_name: me.name,
-        },
-        v.name,
-      ),
-      201,
-    );
+    w.changed();
+    return saved;
   }
-  const insert = c.env.DB.prepare(
+  const insert = db.prepare(
     `INSERT INTO measurement
-      (id, circle_id, kind, systolic, diastolic, pulse, volume_ml, note, taken_at, care_date, recorded_by, recorded_at, request_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, circle_id, kind, systolic, diastolic, pulse, volume_ml, note, taken_at, care_date, recorded_by, recorded_at, request_id, via, agent_connection_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const note = optionalText(body.note); // 004 FR-320
+  const saved = toMeasurement({
+    id,
+    kind: body.kind,
+    systolic: body.kind === 'bp' ? body.systolic : null,
+    diastolic: body.kind === 'bp' ? body.diastolic : null,
+    pulse: body.kind === 'bp' ? (body.pulse ?? null) : null,
+    volume_ml: body.kind === 'urine' ? body.volumeMl : null,
+    note,
+    taken_at: takenAt,
+    by_name: byName(w),
+  });
 
   if (body.kind === 'urine') {
     const problem = urineProblem(body.volumeMl);
     if (problem) throw new AppError('invalid_input', { fields: ['volumeMl'] }, problem);
+    if (w.dryRun) return saved;
     await insert
       .bind(
         id,
@@ -517,6 +586,7 @@ async function create(c: Context<AppEnv>, body: Body): Promise<Response> {
         me.id,
         ts,
         requestId,
+        ...madeBy(w),
       )
       .run();
   } else {
@@ -536,106 +606,114 @@ async function create(c: Context<AppEnv>, body: Body): Promise<Response> {
       me.id,
       ts,
       requestId,
+      ...madeBy(w),
     );
     if (!body.dose) {
+      if (w.dryRun) return saved;
       await row.run();
     } else {
       // FR-305: the reading completes a scheduled BP check, atomically.
-      const { dose, date } = await findDose(c.env.DB, circle, body.dose.itemId, body.dose.at, t);
+      const { dose, date } = await findDose(db, circle, body.dose.itemId, body.dose.at, t);
       if (dose.kind !== 'bp' || !linkable(dose.at, date, takenAt, today))
         throw new AppError('dose_unknown');
+      if (w.dryRun) return saved;
       try {
-        await c.env.DB.batch([
+        await db.batch([
           row,
-          c.env.DB.prepare(
-            `INSERT INTO dose_record
+          db
+            .prepare(
+              `INSERT INTO dose_record
               (id, circle_id, item_id, scheduled_at, care_date, status, given_at, recorded_by, recorded_at, measurement_id)
              VALUES (?, ?, ?, ?, ?, 'given', ?, ?, ?, ?)`,
-          ).bind(
-            crypto.randomUUID(),
-            circle.id,
-            dose.itemId,
-            dose.at,
-            date,
-            takenAt,
-            me.id,
-            ts,
-            id,
-          ),
+            )
+            .bind(
+              crypto.randomUUID(),
+              circle.id,
+              dose.itemId,
+              dose.at,
+              date,
+              takenAt,
+              me.id,
+              ts,
+              id,
+            ),
         ]);
       } catch (err) {
-        if (isUniqueViolation(err)) throw await doseTaken(c.env.DB, circle, dose.itemId, dose.at);
+        if (isUniqueViolation(err)) throw await doseTaken(db, circle, dose.itemId, dose.at);
         throw err;
       }
     }
-    await alertIfOver(c, { id, systolic: body.systolic, diastolic: body.diastolic, takenAt }, t);
+    await alertIfOver(w, { id, systolic: body.systolic, diastolic: body.diastolic, takenAt }, t);
   }
-  notify(c, circle.id);
-  return c.json(
-    toMeasurement({
-      id,
-      kind: body.kind,
-      systolic: body.kind === 'bp' ? body.systolic : null,
-      diastolic: body.kind === 'bp' ? body.diastolic : null,
-      pulse: body.kind === 'bp' ? (body.pulse ?? null) : null,
-      volume_ml: body.kind === 'urine' ? body.volumeMl : null,
-      note,
-      taken_at: takenAt,
-      by_name: me.name,
-    }),
-    201,
-  );
+  w.changed();
+  return saved;
 }
 
 // FR-307
 measurements.delete('/:id', async (c) => {
-  const circle = c.get('circle');
-  const entry = await c.env.DB.prepare(
-    'SELECT care_date, removed_at FROM custom_entry WHERE id = ? AND circle_id = ?',
-  )
-    .bind(c.req.param('id'), circle.id)
+  await removeReading(writerOf(c), c.req.param('id'));
+  return c.json({ ok: true });
+});
+
+/**
+ * FR-307: Remove. The entry is kept and marked removed, with who and when. A dry run (014
+ * FR-1424) makes the checks and removes nothing.
+ */
+export async function removeReading(w: Writer, id: string): Promise<void> {
+  const { circle } = w;
+  const db = w.env.DB;
+  const me = w.member.id;
+  const entry = await db
+    .prepare('SELECT care_date, removed_at FROM custom_entry WHERE id = ? AND circle_id = ?')
+    .bind(id, circle.id)
     .first<{ care_date: string; removed_at: string | null }>();
   if (entry) {
     // 012 FR-1106: kept and marked removed; a dose it completed opens again.
     if (entry.removed_at) throw new AppError('measurement_gone');
     checkEditable(entry.care_date, circle, now().getTime());
+    if (w.dryRun) return;
     const ts = nowIso();
-    const me = c.get('member').id;
-    const res = await c.env.DB.batch([
-      c.env.DB.prepare(
-        'UPDATE custom_entry SET removed_at = ?, removed_by = ? WHERE id = ? AND removed_at IS NULL',
-      ).bind(ts, me, c.req.param('id')),
-      c.env.DB.prepare(
-        'UPDATE dose_record SET undone_at = ?, undone_by = ? WHERE entry_id = ? AND undone_at IS NULL',
-      ).bind(ts, me, c.req.param('id')),
+    const res = await db.batch([
+      db
+        .prepare(
+          'UPDATE custom_entry SET removed_at = ?, removed_by = ? WHERE id = ? AND removed_at IS NULL',
+        )
+        .bind(ts, me, id),
+      db
+        .prepare(
+          'UPDATE dose_record SET undone_at = ?, undone_by = ? WHERE entry_id = ? AND undone_at IS NULL',
+        )
+        .bind(ts, me, id),
     ]);
     if (!res[0]!.meta.changes) throw new AppError('measurement_gone');
-    notify(c, circle.id);
-    return c.json({ ok: true });
+    w.changed();
+    return;
   }
-  const row = await c.env.DB.prepare(
-    'SELECT care_date, removed_at FROM measurement WHERE id = ? AND circle_id = ?',
-  )
-    .bind(c.req.param('id'), circle.id)
+  const row = await db
+    .prepare('SELECT care_date, removed_at FROM measurement WHERE id = ? AND circle_id = ?')
+    .bind(id, circle.id)
     .first<{ care_date: string; removed_at: string | null }>();
   if (!row || row.removed_at) throw new AppError('measurement_gone');
   checkEditable(row.care_date, circle, now().getTime()); // 008 FR-706
+  if (w.dryRun) return;
   const ts = nowIso();
-  const me = c.get('member').id;
-  const res = await c.env.DB.batch([
-    c.env.DB.prepare(
-      'UPDATE measurement SET removed_at = ?, removed_by = ? WHERE id = ? AND removed_at IS NULL',
-    ).bind(ts, me, c.req.param('id')),
+  const res = await db.batch([
+    db
+      .prepare(
+        'UPDATE measurement SET removed_at = ?, removed_by = ? WHERE id = ? AND removed_at IS NULL',
+      )
+      .bind(ts, me, id),
     // A BP check completed by this reading opens again. By the reading, in the same write
     // (IMP-349): a record a time change made a moment ago is found too.
-    c.env.DB.prepare(
-      'UPDATE dose_record SET undone_at = ?, undone_by = ? WHERE measurement_id = ? AND undone_at IS NULL',
-    ).bind(ts, me, c.req.param('id')),
+    db
+      .prepare(
+        'UPDATE dose_record SET undone_at = ?, undone_by = ? WHERE measurement_id = ? AND undone_at IS NULL',
+      )
+      .bind(ts, me, id),
   ]);
   if (!res[0]!.meta.changes) throw new AppError('measurement_gone');
-  notify(c, circle.id);
-  return c.json({ ok: true });
-});
+  w.changed();
+}
 
 /** An entry with everything Undo and Edit need, from either table. */
 interface Stored {
@@ -653,6 +731,8 @@ interface Stored {
   taken_at: string;
   care_date: string;
   removed_at: string | null;
+  /** 014 FR-1417: the assistant connection that made it; null for a phone. */
+  agent_connection_id: string | null;
   /** The latest dose this entry completed, if any. */
   dose: {
     id: string;
@@ -663,10 +743,15 @@ interface Stored {
   } | null;
 }
 
-async function loadStored(db: D1Database, circleId: string, id: string): Promise<Stored | null> {
+export async function loadStored(
+  db: D1Database,
+  circleId: string,
+  id: string,
+): Promise<Stored | null> {
   const m = await db
     .prepare(
-      `SELECT id, kind, systolic, diastolic, pulse, volume_ml, note, taken_at, care_date, removed_at
+      `SELECT id, kind, systolic, diastolic, pulse, volume_ml, note, taken_at, care_date, removed_at,
+              agent_connection_id
        FROM measurement WHERE id = ? AND circle_id = ?`,
     )
     .bind(id, circleId)
@@ -675,7 +760,8 @@ async function loadStored(db: D1Database, circleId: string, id: string): Promise
     ? null
     : await db
         .prepare(
-          `SELECT id, item_id, value, unit, note, taken_at, care_date, removed_at
+          `SELECT id, item_id, value, unit, note, taken_at, care_date, removed_at,
+                  agent_connection_id
            FROM custom_entry WHERE id = ? AND circle_id = ?`,
         )
         .bind(id, circleId)
@@ -688,6 +774,7 @@ async function loadStored(db: D1Database, circleId: string, id: string): Promise
           taken_at: string;
           care_date: string;
           removed_at: string | null;
+          agent_connection_id: string | null;
         }>();
   if (!m && !e) return null;
   const table = m ? 'measurement' : 'custom_entry';
@@ -809,7 +896,7 @@ async function customName(db: D1Database, circleId: string, itemId: string, take
   return (versionAt(versions, Date.parse(takenAt)) ?? versions.at(-1))?.name ?? 'Entry';
 }
 
-async function asMeasurement(
+export async function asMeasurement(
   db: D1Database,
   circleId: string,
   old: Stored,
@@ -998,7 +1085,7 @@ async function replaceEntry(c: Context<AppEnv>, body: Body, oldId: string): Prom
   if (!res[0]!.meta.changes) throw new AppError('measurement_gone');
   if (body.kind === 'bp') {
     const { systolic, diastolic } = body;
-    await alertIfOver(c, { id, systolic, diastolic, takenAt }, t, old.id);
+    await alertIfOver(writerOf(c), { id, systolic, diastolic, takenAt }, t, old.id);
   }
   notify(c, circle.id);
   return c.json(await asMeasurement(db, circle.id, old, v, id, me.name), 200);

@@ -44,13 +44,18 @@
 - The page's policy leaves out `form-action`: Chrome applies it to the redirect after the form, which goes to the
   assistant's own address, so it would block Allow. The page escapes everything the client sent and allows no script.
 ### TG-1401 — Data [satisfies: FR-1404, FR-1423, FR-1431, NFR-1406]
-- [ ] the rest of the tables (a later migration), shared types
+- [x] migration 0028 (IMP-362): `agent_request`, `agent_connection_id` on readings; `via` is 017's column
+- [ ] `member.is_recipient`, `agent_code` (parked with Dad's assistant and connect codes)
 ### TG-1402 — Shared write path [satisfies: FR-1432]
-- [ ] move dose, Give all, reading and undo logic into lib functions; routes call them; existing tests stay green
+- [x] readings (IMP-362): `createReading` and `removeReading` in `routes/measurements.ts` take a `Writer` (a phone's
+  request or an assistant's call); the routes and the tools both call them
+- [ ] dose and Give all logic (parked with `mark_doses`)
 ### TG-1403 — Names, times, wording [satisfies: FR-1413, FR-1414, FR-1420–FR-1422, FR-1430]
-- [ ] `src/shared/agent.ts`
+- [x] names (`matchItem`), times (`agentTime`), the write answer's line (`agentEntryLine`) (IMP-362)
+- [ ] periods and dose wording (parked with `mark_doses`)
 ### TG-1404 — MCP server and tools [satisfies: FR-1410–FR-1417, FR-1423, FR-1424, FR-1433, FR-1434]
-- [ ] `/mcp`, the four tools, rate limit, request ids
+- [x] `log_reading`, `undo_entry`, request ids, dry runs (`src/worker/mcp/writes.ts`, IMP-362)
+- [ ] `mark_doses` (parked, owner 2026-12-24)
 ### TG-1405 — Connecting [satisfies: FR-1402–FR-1406, NFR-1402]
 - [ ] OAuth, `/connect` page, connect codes, lockout
 ### TG-1408 — Dad's own assistant [satisfies: FR-1407–FR-1409] (D-036)

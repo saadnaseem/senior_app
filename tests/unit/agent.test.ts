@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { agentDay, agentDaySummary } from '../../src/shared/agent';
+import {
+  agentDay,
+  agentDaySummary,
+  agentEntryLine,
+  agentTime,
+  matchItem,
+  matchProblem,
+  type AgentEntry,
+} from '../../src/shared/agent';
 import type { LogItem } from '../../src/shared/measurements';
 import type { Dose } from '../../src/shared/today';
 
@@ -188,5 +196,147 @@ describe('CK-1411 as-needed medicines', () => {
     expect(agentDaySummary(day)).not.toContain('Panadol');
     const walk = read({ itemId: 'w', name: 'Walk', unit: 'min', entries: [] });
     expect(walk.other[0]!.asNeeded).toBeNull();
+  });
+});
+
+describe('CK-1420 names (014)', () => {
+  const items = [
+    { name: 'Metformin', doseText: '500 mg' },
+    { name: 'Vitamin D', doseText: '1 tablet' },
+    { name: 'Vitamin B12', doseText: null },
+    { name: 'Blood sugar' },
+  ];
+  const named = (said: string) => {
+    const m = matchItem(said, items);
+    return m.item ? m.item.name : matchProblem(said, m);
+  };
+
+  it('FR-1420: case, extra spaces and the dose text are ignored', () => {
+    expect(named('metformin')).toBe('Metformin');
+    expect(named('  METFORMIN  ')).toBe('Metformin');
+    expect(named('Metformin 500 mg')).toBe('Metformin');
+    expect(named('metformin  500   MG')).toBe('Metformin');
+    expect(named('blood   sugar')).toBe('Blood sugar');
+  });
+
+  it('FR-1420: an exact name wins; otherwise the one item whose name has the words', () => {
+    expect(named('vitamin d')).toBe('Vitamin D');
+    expect(named('b12')).toBe('Vitamin B12');
+    expect(named('sugar')).toBe('Blood sugar');
+    expect(named('sugar blood')).toBe('Blood sugar');
+    expect(matchItem('Vitamin', [{ name: 'Vitamin' }, { name: 'Vitamin D' }])).toEqual({
+      item: { name: 'Vitamin' },
+    });
+  });
+
+  it('FR-1420: several or none save nothing and list the names', () => {
+    expect(named('vitamin')).toBe("'vitamin' could be Vitamin D, Vitamin B12. Name one.");
+    expect(named('pills')).toBe(
+      "No item is called 'pills'. The items are: Metformin, Vitamin D, Vitamin B12, Blood sugar.",
+    );
+    expect(named('   ')).toBe(
+      'Name the item. The items are: Metformin, Vitamin D, Vitamin B12, Blood sugar.',
+    );
+    expect(matchProblem('walk', matchItem('walk', []) as never)).toBe(
+      "No item is called 'walk'. There are no items to log yet; add one in the app.",
+    );
+    // Two items with one name: neither is picked.
+    const twins = matchItem('weight', [{ name: 'Weight' }, { name: 'weight' }]);
+    expect(twins.item).toBeUndefined();
+    expect(matchProblem('weight', twins as never)).toBe(
+      "'weight' could be Weight, weight. Name one.",
+    );
+  });
+});
+
+describe('CK-1421 times (014)', () => {
+  const karachi = { zone: 'Asia/Karachi', now: NOW, recipient: 'Dad' }; // 9:42 AM, 2026-12-15
+  const iso = (r: ReturnType<typeof agentTime>) =>
+    'at' in r ? new Date(r.at).toISOString() : r.problem;
+
+  it("FR-1421: nothing means now; HH:MM is read in Dad's zone", () => {
+    expect(agentTime(undefined, karachi)).toEqual({ at: NOW });
+    expect(agentTime('', karachi)).toEqual({ at: NOW });
+    expect(agentTime('now', karachi)).toEqual({ at: NOW });
+    expect(iso(agentTime('08:15', karachi))).toBe('2026-12-15T03:15:00.000Z');
+    expect(iso(agentTime('8:15', karachi))).toBe('2026-12-15T03:15:00.000Z');
+    expect(iso(agentTime('2026-12-14 23:00', karachi))).toBe('2026-12-14T18:00:00.000Z');
+    expect(iso(agentTime('2026-12-14T23:00', karachi))).toBe('2026-12-14T18:00:00.000Z');
+  });
+
+  it('FR-1421: a full instant keeps its own zone', () => {
+    expect(iso(agentTime('2026-12-14T19:15:00-08:00', karachi))).toBe('2026-12-15T03:15:00.000Z');
+    expect(iso(agentTime('2026-12-15T03:15:00Z', karachi))).toBe('2026-12-15T03:15:00.000Z');
+  });
+
+  it("FR-1421: later than now is refused, in Dad's time; a minute ahead is the clock", () => {
+    expect(iso(agentTime('20:30', karachi))).toBe(
+      "8:30 PM is later than now in Dad's time (9:42 AM).",
+    );
+    expect(iso(agentTime('2026-12-16 08:00', karachi))).toBe(
+      "2026-12-16 8:00 AM is later than now in Dad's time (9:42 AM).",
+    );
+    // 9:00 PM on the 14th in Los Angeles is 10:00 AM on the 15th in Karachi.
+    expect(iso(agentTime('2026-12-14T21:00:00-08:00', karachi))).toBe(
+      "10:00 AM is later than now in Dad's time (9:42 AM).",
+    );
+    expect(iso(agentTime('09:42', { ...karachi, now: NOW - 20_000 }))).toBe(
+      new Date(NOW - 20_000).toISOString(),
+    );
+  });
+
+  it('FR-1421: dates that do not exist and other forms are refused', () => {
+    for (const bad of [
+      '2026-02-30 09:00',
+      '24:00',
+      '09:60',
+      '8am',
+      'morning',
+      '2026-12-14T23:00:00',
+      '2026-02-30T09:00:00Z',
+      '2026-12-14',
+    ])
+      expect(iso(agentTime(bad, karachi))).toMatch(/^Give the time as HH:MM on a 24-hour clock/);
+  });
+
+  it('FR-1421: on the night the clocks go back, a time said to be past is the later of the two', () => {
+    // New York, 2026-11-01: 01:30 happens at 05:30Z and again at 06:30Z.
+    const ny = { zone: 'America/New_York', recipient: 'Dad' };
+    expect(iso(agentTime('01:30', { ...ny, now: Date.parse('2026-11-01T06:45:00Z') }))).toBe(
+      '2026-11-01T06:30:00.000Z',
+    );
+    expect(iso(agentTime('01:30', { ...ny, now: Date.parse('2026-11-01T05:45:00Z') }))).toBe(
+      '2026-11-01T05:30:00.000Z',
+    );
+  });
+});
+
+describe('CK-1430 the write answer (014)', () => {
+  const entry: AgentEntry = {
+    saved: true,
+    removed: false,
+    dryRun: false,
+    entry: 'e1',
+    kind: 'urine',
+    name: 'Urine',
+    value: '200 mL',
+    date: '2026-12-15',
+    time: '09:42',
+    timeZone: 'Asia/Karachi',
+    addedLater: false,
+    by: 'Saad via Claude',
+    urineTotalMl: 650,
+  };
+
+  it('FR-1430: one plain line for any person and any day', () => {
+    expect(agentEntryLine(entry, 'log', 'Dad', '2026-12-15')).toBe(
+      "Saved: urine 200 mL at 9:42 AM (Dad's time). Today's total 650 mL.",
+    );
+    expect(agentEntryLine({ ...entry, addedLater: true }, 'log', 'Ammi', '2026-12-16')).toBe(
+      "Saved: urine 200 mL at 9:42 AM on 2026-12-15 (Ammi's time), added later. Total on 2026-12-15 650 mL.",
+    );
+    expect(
+      agentEntryLine({ ...entry, saved: false, removed: true }, 'undo', 'Dad', '2026-12-15'),
+    ).toBe("Removed: urine 200 mL at 9:42 AM (Dad's time). Today's total 650 mL.");
   });
 });

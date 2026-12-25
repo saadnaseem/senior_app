@@ -105,7 +105,7 @@ export function Assistants() {
             </h2>
             <p className="mt-2">
               {settings.enabled
-                ? `Anyone in the family can connect their own assistant. It can read ${dad}'s chart.`
+                ? `Anyone in the family can connect their own assistant. It can read ${dad}'s chart and log readings.`
                 : `No assistant can read ${dad}'s chart.`}
             </p>
             {isAdmin ? (

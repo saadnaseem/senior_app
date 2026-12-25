@@ -326,7 +326,12 @@ describe('FR-1665 one family’s sweep fails', () => {
 });
 
 /** NFR-1601: "every assistant tool": a new tool fails until it is tried here. */
-const TOOLS: Record<string, Record<string, unknown>> = { get_day: { date: '2026-12-06' } };
+const TOOLS: Record<string, (entry: string) => Record<string, unknown>> = {
+  get_day: () => ({ date: '2026-12-06' }),
+  log_reading: () => ({ kind: 'urine', ml: 120 }),
+  // `entry` is what log_reading just made.
+  undo_entry: (entry) => ({ entry }),
+};
 
 describe.each(MODES)('NFR-1601 assistant connections, databases: %s', (mode) => {
   type Props = { connectionId: string; memberId: string; circleId: string };
@@ -362,13 +367,25 @@ describe.each(MODES)('NFR-1601 assistant connections, databases: %s', (mode) => 
       const list = await rpc(me, propsOf(me), 'tools/list');
       const names = (JSON.parse(list.text).result.tools as { name: string }[]).map((t) => t.name);
       expect(names.sort(), 'try the new tool in TOOLS').toEqual(Object.keys(TOOLS).sort());
+      let entry = '';
       for (const [name, args] of Object.entries(TOOLS)) {
-        const r = await rpc(me, propsOf(me), 'tools/call', { name, arguments: args });
+        const r = await rpc(me, propsOf(me), 'tools/call', { name, arguments: args(entry) });
         expect(r.status).toBe(200);
         expect(r.text).toContain(me.mark);
+        const result = JSON.parse(r.text).result;
+        expect(result.isError, name).toBeUndefined();
+        entry = result.structuredContent.entry ?? entry;
         for (const text of [list.text, r.text])
           expect(other.secrets.filter((s) => text.includes(s))).toEqual([]);
       }
+      // 014 FR-1417: the other family's entry is not this assistant's to undo, or to learn of.
+      const before = await rowsOf(other);
+      const no = await rpc(me, propsOf(me), 'tools/call', {
+        name: 'undo_entry',
+        arguments: { entry: other.refs.editEntry },
+      });
+      expect(JSON.parse(no.text).result.structuredContent.error.code).toBe('not_allowed');
+      expect(await rowsOf(other)).toEqual(before);
     }
   });
 
