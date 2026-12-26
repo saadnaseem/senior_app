@@ -44,7 +44,8 @@ Includes the "1 and 1/2" fix, which is not on the test app yet. Real voices not 
 | FR-1736 | CK-1736: a card in kg for a day in lb saves nothing, opens with lb and waits | ✅ | api; speak.spec.ts |
 | FR-1740 | CK-1740: named dose, due first, next, unclear name lists choices | ✅ | unit, api, screen CK-1740, real Gemini |
 | FR-1741 | CK-1741: "morning medicines done" leaves insulin out and names it | ✅ | unit, real Gemini |
-| FR-1742 | CK-1742: early, late, repeat, units and as-needed questions appear on the card | ✅ | unit, api, screen |
+| FR-1742 | CK-1742: early, repeat, units and as-needed questions appear on the card | ✅ | unit, api, screen |
+| FR-1748 | CK-1748: two late medicines are one confirmation; Given saves both now; Pick a time moves both; one early dose is one "Yes, given" | ✅ | unit, screen |
 | FR-1743 | CK-1743: already given dose not saved again; marked before Save | ✅ | unit, api, screen |
 | FR-1744 | CK-1744: undo and skip | ✅ | unit, api, real Gemini |
 | FR-1745 | CK-1745: not given, plans and questions propose nothing | ✅ | unit, real Gemini |

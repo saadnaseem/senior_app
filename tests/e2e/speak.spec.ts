@@ -327,7 +327,8 @@ test('CK-1740 FR-1740 to FR-1746 doses: check, pick, answer, then one Save', asy
   await expect(page.getByText('Answer what is asked above, or remove it.')).toBeVisible();
   expect(saves).toHaveLength(0);
   await page.getByRole('button', { name: /^Yes: Lantus/ }).click();
-  await page.getByRole('button', { name: /^Metformin .+: just now$/ }).click();
+  await page.getByRole('button', { name: /^Pick a time: Metformin/ }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page
     .getByRole('button', { name: /^Aspirin \d/ })
     .first()
@@ -351,5 +352,84 @@ test('CK-1740 FR-1740 to FR-1746 doses: check, pick, answer, then one Save', asy
   ]);
   expect(saves[0]!.entries[0]!.dose).toMatchObject({ itemId: 'bp' });
   expect(saves[1]!.entries[0]!.dose).toBeUndefined();
+  await ctx.close();
+});
+
+test('CK-1748 FR-1748 medicines given: one confirmation, one Given; a picked time is for all', async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({ storageState: OWNER_STATE });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => localStorage.setItem('cc-speak-told', 'Google'));
+  const start = Date.now();
+  const iso = (ms: number) => new Date(start + ms).toISOString();
+  const d = (name: string, more: object = {}) => ({
+    action: 'given',
+    itemId: name,
+    name,
+    doseText: null,
+    at: iso(-90 * 60_000),
+    takenAt: iso(0),
+    check: null,
+    ...more,
+  });
+  let doses = [d('Metformin'), d('Aspirin')];
+  await page.route('**/api/speech/read', (route) =>
+    route.fulfill({
+      json: { heard: 'Morning medicines were given', drafts: [], doses, already: [], notSaved: [] },
+    }),
+  );
+  const saves: { entries: { itemId: string; takenAt: string; confirmed?: string }[] }[] = [];
+  await page.route('**/api/speech/save', async (route) => {
+    saves.push(route.request().postDataJSON());
+    await route.fulfill({ status: 201, json: { saved: 1 } });
+  });
+  const say = async () => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Speak', exact: true }).click();
+    await page.waitForTimeout(1500);
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Is this right?', exact: true })).toBeVisible();
+  };
+  const sheet = page.getByRole('dialog');
+  const given = sheet.getByRole('button', { name: 'Given', exact: true });
+
+  // Nothing is asked: one tap saves both, now.
+  await say();
+  await expect(sheet.getByText('When was it given?')).toHaveCount(0);
+  await expect(sheet.getByText(/^Given \d.+, today$/)).toHaveCount(1);
+  await check(page, 'speak-given');
+  await given.click();
+  await expect(page.getByText(/^Metformin .+ given\. Aspirin .+ given\./)).toBeVisible();
+  expect(saves[0]!.entries.map((e) => [e.itemId, e.takenAt])).toEqual([
+    ['Metformin', iso(0)],
+    ['Aspirin', iso(0)],
+  ]);
+
+  // One picked time (it starts at the dose's own) is for both.
+  doses = doses.map((x) => ({
+    ...x,
+    takenAt: null as unknown as string,
+    askWhen: 'When was it given?',
+  }));
+  await say();
+  await expect(given).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Pick a time', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'When were they given?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await given.click();
+  await expect.poll(() => saves.length).toBe(2);
+  const [a, b] = saves[1]!.entries;
+  expect(a!.takenAt).toBe(b!.takenAt);
+  expect(start - Date.parse(a!.takenAt)).toBeGreaterThanOrEqual(90 * 60_000);
+
+  // FR-1742: one dose with a question is still one tap, with Cancel first.
+  doses = [d('Lantus', { at: iso(2 * 3_600_000), check: 'Not due for 2 hours.' })];
+  await say();
+  await expect(sheet.getByText('Not due for 2 hours.')).toBeVisible();
+  await expect(given).toHaveCount(0);
+  await check(page, 'speak-given-early');
+  await sheet.getByRole('button', { name: 'Yes, given', exact: true }).click();
+  await expect.poll(() => saves.length).toBe(3);
   await ctx.close();
 });

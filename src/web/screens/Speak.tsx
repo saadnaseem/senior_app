@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   MAX_SECONDS,
   MAX_TEXT,
@@ -10,7 +10,13 @@ import {
   type Draft,
   type SpeechRead,
 } from '../../shared/speech';
-import { doseLabel, doseProblem, withTime, type DoseDraft } from '../../shared/speechDoses';
+import {
+  doseLabel,
+  doseProblem,
+  oneConfirm,
+  withTime,
+  type DoseDraft,
+} from '../../shared/speechDoses';
 import { bpLimitText, overBpLimit } from '../../shared/measurements';
 import { givenAtProblem } from '../../shared/today';
 import { addDays, careDate, formatHHMM, localToUtc, utcToLocal } from '../../shared/tz';
@@ -383,7 +389,7 @@ function Check({
   const [drafts, setDrafts] = useState(read.drafts);
   const [doses, setDoses] = useState(read.doses ?? []);
   const [already, setAlready] = useState(read.already ?? []);
-  const [picking, setPicking] = useState<number | null>(null);
+  const [picking, setPicking] = useState<number | 'all' | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -424,21 +430,23 @@ function Check({
       />
     );
 
-  if (picking !== null && doses[picking])
+  const picked = picking === 'all' ? doses : doses.filter((_, i) => i === picking);
+  if (picked.length)
     return (
       <PickGiven
-        dose={doses[picking]}
+        doses={picked}
         zone={zone}
         now={now}
         onClose={() => setPicking(null)}
         onDone={(takenAt) => {
-          setDose(picking, withTime(doses[picking]!, takenAt, now));
+          setError(null);
+          setDoses(doses.map((d) => (picked.includes(d) ? withTime(d, takenAt, now) : d)));
           setPicking(null);
         }}
       />
     );
 
-  const save = async () => {
+  const save = async (doses: DoseDraft[]) => {
     setError(null);
     const bad = problems.findIndex(Boolean);
     if (bad >= 0) return setEditing(bad);
@@ -521,6 +529,53 @@ function Check({
       setSaving(false);
     }
   };
+
+  const notes = (
+    <>
+      {already.length > 0 && (
+        <Message>
+          <strong>Already marked:</strong>
+          <ul>
+            {already.map((s) => (
+              <li key={s} className="break-words">
+                {s}
+              </li>
+            ))}
+          </ul>
+        </Message>
+      )}
+      {read.notSaved.length > 0 && (
+        <Message>
+          <strong>Not saved:</strong>
+          <ul>
+            {read.notSaved.map((s) => (
+              <li key={s} className="break-words">
+                “{s}”
+              </li>
+            ))}
+          </ul>
+        </Message>
+      )}
+      {error && (
+        <Message tone="error" reveal>
+          {error}
+        </Message>
+      )}
+    </>
+  );
+
+  if (!drafts.length && oneConfirm(doses))
+    return (
+      <Confirm
+        {...{ doses, zone, now, notes, saving, onClose }}
+        heard={read.heard}
+        onRemove={(i) => setDose(i, null)}
+        onPick={() => setPicking('all')}
+        onGiven={() =>
+          void save(doses.map((d) => ({ ...d, check: null, confirmed: d.checkId ?? d.confirmed })))
+        }
+      />
+    );
 
   const count = drafts.length + doses.length;
   const only = doses.length
@@ -625,37 +680,13 @@ function Check({
           ))}
         </ul>
       )}
-      {already.length > 0 && (
-        <Message>
-          <strong>Already marked:</strong>
-          <ul>
-            {already.map((s) => (
-              <li key={s} className="break-words">
-                {s}
-              </li>
-            ))}
-          </ul>
-        </Message>
-      )}
-      {read.notSaved.length > 0 && (
-        <Message>
-          <strong>Not saved:</strong>
-          <ul>
-            {read.notSaved.map((s) => (
-              <li key={s} className="break-words">
-                “{s}”
-              </li>
-            ))}
-          </ul>
-        </Message>
-      )}
-      {error && (
-        <Message tone="error" reveal>
-          {error}
-        </Message>
-      )}
+      {notes}
       {count > 0 && (
-        <Button className="mt-6" pendingLabel={saving && 'Saving…'} onClick={() => void save()}>
+        <Button
+          className="mt-6"
+          pendingLabel={saving && 'Saving…'}
+          onClick={() => void save(doses)}
+        >
           {problems.some(Boolean) ? 'Fill in what is missing' : `Save ${count} ${only}`}
         </Button>
       )}
@@ -688,6 +719,108 @@ function savedText(drafts: Draft[], doses: DoseDraft[], zone: string, now: numbe
 }
 
 const ACTION = { given: 'Given', skipped: 'Skipped', undo: 'Undo' };
+
+/** FR-1748: what was given, when, and one button. */
+function Confirm({
+  heard,
+  doses,
+  zone,
+  now,
+  notes,
+  saving,
+  onRemove,
+  onPick,
+  onGiven,
+  onClose,
+}: {
+  heard: string;
+  doses: DoseDraft[];
+  zone: string;
+  now: number;
+  notes: ReactNode;
+  saving: boolean;
+  onRemove: (i: number) => void;
+  onPick: () => void;
+  onGiven: () => void;
+  onClose: () => void;
+}) {
+  const ask = doses.find((d) => !d.takenAt);
+  const check = doses[0]!.check;
+  const times = new Set(doses.map((d) => d.takenAt));
+  const given = !ask && (
+    <Button
+      key="given"
+      variant={check ? 'ghost' : 'primary'}
+      className={check ? 'mt-4' : 'mt-6'}
+      pendingLabel={saving && 'Saving…'}
+      onClick={onGiven}
+    >
+      {check ? 'Yes, given' : 'Given'}
+    </Button>
+  );
+  const cancel = (
+    <Button
+      key="cancel"
+      variant={check ? 'primary' : 'ghost'}
+      className={check ? 'mt-6' : 'mt-4'}
+      onClick={onClose}
+      disabled={saving}
+    >
+      Cancel
+    </Button>
+  );
+  const pick = (
+    <Button
+      key="pick"
+      variant={ask ? 'primary' : 'ghost'}
+      className="mt-4"
+      onClick={onPick}
+      disabled={saving}
+    >
+      Pick a time
+    </Button>
+  );
+  return (
+    <Sheet title="Is this right?" onClose={onClose}>
+      <p className="mt-3 break-words">“{heard}”</p>
+      <ul className="mt-4 border-t border-line" aria-label="Check these">
+        {doses.map((d, i) => (
+          <li
+            key={`${d.itemId}|${d.at}`}
+            className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-3"
+          >
+            <div className="min-w-0">
+              <p className="break-words font-bold">{doseLabel(d, zone, now)}</p>
+              {d.doseText && <p className="break-words">{d.doseText}</p>}
+              {times.size > 1 && d.takenAt && <p>Given {timeText(d.takenAt, zone, now)}</p>}
+            </div>
+            {doses.length > 1 && (
+              <Button
+                small
+                variant="ghost"
+                aria-label={`Remove ${doseLabel(d, zone, now)}`}
+                onClick={() => onRemove(i)}
+                disabled={saving}
+              >
+                Remove
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {!ask && times.size === 1 && (
+        <p className="mt-4 text-heading font-extrabold">
+          Given {timeText(doses[0]!.takenAt, zone, now)}
+        </p>
+      )}
+      {ask && <Message tone="warning">{ask.askWhen ?? 'When was it given?'}</Message>}
+      {check && <Message tone="warning">{check}</Message>}
+      {notes}
+      {/* 003 FR-273: with a warning, the careful answer is the filled one and comes first. */}
+      {check ? [cancel, given, pick] : [given, pick, cancel]}
+    </Sheet>
+  );
+}
 
 /** FR-1740 to FR-1744: one dose to check. */
 function DoseCard({
@@ -728,7 +861,6 @@ function DoseCard({
         </div>
       </li>
     );
-  const given = (takenAt: string) => onChange(withTime(d, takenAt, now));
   const when = d.action === 'given' && !d.takenAt;
   return (
     <li className="border-b border-line py-4">
@@ -739,25 +871,14 @@ function DoseCard({
       {when && <Message tone="warning">{d.askWhen ?? 'When was it given?'}</Message>}
       {d.check && <Message tone="warning">{d.check}</Message>}
       <div className="mt-3 flex flex-wrap gap-3">
-        {when && (
-          <>
-            <Button
-              small
-              aria-label={`${label}: just now`}
-              onClick={() => given(new Date(now).toISOString())}
-            >
-              Just now
-            </Button>
-            {d.at && Date.parse(d.at) <= now && (
-              <Button small variant="ghost" onClick={() => given(d.at!)}>
-                On time ({formatHHMM(utcToLocal(d.at, zone).hhmm)})
-              </Button>
-            )}
-          </>
-        )}
         {d.action === 'given' && (
-          <Button small variant="ghost" aria-label={`Pick the time: ${label}`} onClick={onPick}>
-            Pick the time
+          <Button
+            small
+            variant={when ? 'primary' : 'ghost'}
+            aria-label={`Pick a time: ${label}`}
+            onClick={onPick}
+          >
+            Pick a time
           </Button>
         )}
         {/* 003 FR-273: with a warning, the careful answer is the filled one. */}
@@ -779,35 +900,43 @@ function DoseCard({
 
 /** FR-1742: a given time picked by hand. The server checks it by 003 FR-284. */
 function PickGiven({
-  dose,
+  doses,
   zone,
   now,
   onClose,
   onDone,
 }: {
-  dose: DoseDraft;
+  doses: DoseDraft[];
   zone: string;
   now: number;
   onClose: () => void;
   onDone: (takenAt: string) => void;
 }) {
-  const start = utcToLocal(dose.takenAt ?? dose.at ?? now, zone);
+  const first = doses[0]!;
+  const start = utcToLocal(first.takenAt ?? first.at ?? now, zone);
   const [date, setDate] = useState(start.date);
   const [hhmm, setHhmm] = useState(start.hhmm);
   const [error, setError] = useState<string | null>(null);
   return (
-    <Sheet title={doseLabel(dose, zone, now)} onClose={onClose}>
+    <Sheet
+      title={doses.length > 1 ? 'When were they given?' : doseLabel(first, zone, now)}
+      onClose={onClose}
+    >
       <form
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
           if (!date || !hhmm) return setError('Pick a time.');
           const at = localToUtc(date, hhmm, zone);
-          const problem = dose.at
-            ? givenAtProblem({ at: dose.at }, careDate(dose.at, zone), at, zone, now)
-            : at > now + 60_000
-              ? 'That time has not happened yet.'
-              : null;
+          const problem = doses
+            .map((d) =>
+              d.at
+                ? givenAtProblem({ at: d.at }, careDate(d.at, zone), at, zone, now)
+                : at > now + 60_000
+                  ? 'That time has not happened yet.'
+                  : null,
+            )
+            .find(Boolean);
           if (problem) setError(problem);
           else onDone(new Date(Math.min(at, now)).toISOString());
         }}

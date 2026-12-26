@@ -83,9 +83,9 @@ const MEDS = /\b(medicines?|medications?|meds|pills?|tablets?)\b/;
  */
 const PLAIN_WORDS = new Set(
   (
-    'all of the his her my our dad dads father s he she i we has have had took taken take got gotten given gave give ' +
+    'all of the his him her my our dad dads father s he she i we has have had took taken take got gotten given gave give ' +
     'were was are is been be done finished completed today this morning afternoon evening night tonight ' +
-    'breakfast lunch dinner bedtime now just already everything medicines medications meds pills tablets ' +
+    'breakfast lunch dinner bedtime now just to on time already everything medicines medications meds pills tablets ' +
     'and also okay ok so yes please mark as marked at in for with am pm noon o clock last yesterday insulin ' +
     'but except apart from other than excluding minus not did refused skipped'
   ).split(' '),
@@ -198,6 +198,11 @@ function atSlot(slot: string): ((hhmm: string) => boolean) | null {
 }
 
 const SURE = 'Was this one given?';
+/** Yesterday, said as such: "now" would be wrong for it. */
+const BACK = /\b(yesterday|last night)\b/;
+/** FR-1742: "this morning" names a part of today and no time. */
+const PART_OF_TODAY =
+  /^((in|at|during) )?(this |the |today )?(morning|noon|midday|afternoon|evening|night|tonight|breakfast|lunch|dinner|bed ?time)$/;
 
 const isOpen = (d: Dose) => !d.record && !d.movedTo;
 
@@ -260,15 +265,26 @@ export function toDoses(
         : {}),
     };
     // A dose named by its time ("the 8 o'clock one") says nothing about when it was given.
-    const when = h.time.trim()
-      ? whenSaid(h.time, text, zone, now)
-      : h.slot.trim()
-        ? { at: now }
-        : whenSaid('', clause, zone, now);
-    const saidWhen = Boolean(h.time.trim());
-    const late = now - Date.parse(d.at) >= LATE_CONFIRM_MIN * 60_000;
+    const time = tidy(h.time);
+    const noTime = !time || PART_OF_TODAY.test(time) || time === 'on time';
+    const onTime = noTime && /\bon time\b/.test(clause) && Date.parse(d.at) <= now;
+    const back = BACK.test(tidy(`${h.slot} ${h.time}`));
+    const when = onTime
+      ? { at: Date.parse(d.at) }
+      : back && noTime
+        ? { ask: '' }
+        : time && !noTime
+          ? whenSaid(h.time, text, zone, now)
+          : h.slot.trim() || time
+            ? { at: now }
+            : whenSaid(
+                '',
+                clause.replace(/\b(this (morning|afternoon|evening)|tonight)\b/g, ' '),
+                zone,
+                now,
+              );
     let askWhen: string | null = null;
-    if ('ask' in when || (late && !saidWhen)) askWhen = 'When was it given?';
+    if ('ask' in when) askWhen = 'When was it given?';
     else if (when.at !== now) askWhen = givenAtProblem(d, careDate(d.at, zone), when.at, zone, now);
     if (askWhen || 'ask' in when)
       return { ...withTime(draft, null, now), askWhen: askWhen ?? 'When was it given?' };
@@ -311,7 +327,7 @@ export function toDoses(
   for (const h of heard) {
     const say = [h.item, h.slot, h.time].filter((x) => x.trim()).join(' ') || text;
     // Which day: yesterday's list only when they said so.
-    const back = /\b(yesterday|last night)\b/.test(tidy(`${h.slot} ${h.time}`));
+    const back = BACK.test(tidy(`${h.slot} ${h.time}`));
     const day = back ? all.filter((d) => careDate(d.at, zone) === addDays(today, -1)) : near;
     const slot = atSlot(h.slot.replace(/last night/i, 'night'));
     const inSlot = (ds: Dose[]) => (slot ? ds.filter((d) => slot(d.hhmm)) : ds);
@@ -612,6 +628,11 @@ export const doseLabel = (d: DoseDraft, zone: string, now: number): string => {
   const l = utcToLocal(d.at, zone);
   return `${d.name} ${formatHHMM(l.hhmm)}${l.date === careDate(now, zone) ? '' : ' yesterday'}`;
 };
+
+/** FR-1748: only doses given, with at most one question between them: one confirmation. */
+export const oneConfirm = (doses: readonly DoseDraft[]): boolean =>
+  doses.length > 0 &&
+  doses.every((d) => d.action === 'given' && !d.choices && (!d.check || doses.length === 1));
 
 export const doseProblem = (d: DoseDraft): string | null =>
   d.choices

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { HeardDose } from '../../src/shared/speech';
 import {
   doseProblem,
+  oneConfirm,
   tickChecks,
   toDoses,
   withTime,
@@ -187,17 +188,57 @@ describe('017 FR-1742: asks what a tap asks', () => {
     expect(d.check).toBe('Not due for 2 hours. Last given by Ayesha at 7:00 AM.');
     expect(doseProblem(d)).toBe('Check this first.');
   });
-  it('FR-1742: an hour late asks when, unless they said', () => {
+  it('FR-1742: an hour late is now without a question, unless they said a time', () => {
     const w = world([lantus('07:00')]);
     const d = run('Insulin given', [h('insulin')], w).doses[0]!;
-    expect([d.takenAt, d.askWhen]).toEqual([null, 'When was it given?']);
-    expect(doseProblem(d)).toBe('When was it given?');
+    expect([clock(d.takenAt), d.askWhen, doseProblem(d)]).toEqual(['8:10 AM', undefined, null]);
     expect(run('I just gave insulin now', [h('insulin', { time: 'now' })], w).shown).toEqual([
       'given Lantus 7:00 AM at 8:10 AM',
     ]);
     expect(run('Insulin given at 7:05', [h('insulin', { time: 'at 7:05' })], w).shown).toEqual([
       'given Lantus 7:00 AM at 7:05 AM',
     ]);
+  });
+  it.each([
+    ['Morning medicines were given', { slot: 'morning' }],
+    ['Morning medicines were given to him', { slot: 'morning' }],
+    ['Medicines were given this morning', { time: 'this morning' }],
+    ['Medicines were given this morning', {}],
+  ])('FR-1742, FR-1748: "%s" is every one, now, in one confirmation', (text, more) => {
+    const w = world([dose('Metformin', '06:30'), dose('Aspirin', '07:00')]);
+    const r = run(text, [h('medicines', more)], w);
+    expect(r.shown).toEqual([
+      'given Metformin 6:30 AM at 8:10 AM',
+      'given Aspirin 7:00 AM at 8:10 AM',
+    ]);
+    expect(r.doses.map(doseProblem)).toEqual([null, null]);
+    expect(oneConfirm(r.doses)).toBe(true);
+  });
+  it.each([{ time: 'on time' }, {}])('FR-1742: "on time" is the dose’s own time (%o)', (more) => {
+    const w = world([dose('Metformin', '06:30'), dose('Aspirin', '07:00')]);
+    expect(run('Medicines were given on time', [h('medicines', more)], w).shown).toEqual([
+      'given Metformin 6:30 AM at 6:30 AM',
+      'given Aspirin 7:00 AM at 7:00 AM',
+    ]);
+  });
+  it('FR-1742: yesterday, or a time that cannot be used, still asks when', () => {
+    const w = world([dose('Metformin', '07:00')], {
+      yesterday: [dose('Metformin', '21:00', { day: '2026-12-23' })],
+    });
+    const back = run('Metformin was given last night', [h('Metformin', { slot: 'last night' })], w)
+      .doses[0]!;
+    expect([back.takenAt, doseProblem(back)]).toEqual([null, 'When was it given?']);
+    const odd = run('Metformin was given earlier', [h('Metformin', { time: 'earlier' })], w);
+    expect(odd.doses[0]!.takenAt).toBeNull();
+  });
+  it('FR-1748: one dose may carry its question; several with one, a choice or a skip may not', () => {
+    const d = run('Lantus given', [h('Lantus')], world([lantus('08:00')])).doses[0]!;
+    const asked = { ...d, check: 'Not due for 2 hours.' };
+    expect(oneConfirm([asked])).toBe(true);
+    expect(oneConfirm([asked, d])).toBe(false);
+    expect(oneConfirm([{ ...d, choices: [d] }])).toBe(false);
+    expect(oneConfirm([{ ...d, action: 'skipped' }])).toBe(false);
+    expect(oneConfirm([])).toBe(false);
   });
   it('FR-1742: marked then undone, and given before a time change', () => {
     const undone = { ...by('Ayesha', '08:01'), undoneBy: 'Saad', undoneAt: '' };
